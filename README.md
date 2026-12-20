@@ -1,1 +1,80 @@
-# VidXtube-
+# VidXtube — consolidated Android source project
+
+**Application ID:** `app.vidxtube`
+**Version:** `0.2.0-dev`
+**Minimum Android:** 8.0 (API 26)
+**Target SDK:** 36
+**Language/UI:** Kotlin, Jetpack Compose, Media3
+
+VidXtube is a clean-room Android video client. Morphe is used as a behavioral and UX research reference only. This project does not copy Morphe's proprietary source, modify or redistribute Google's YouTube APK, spoof Google identity, bypass signatures, or promise access to restricted content.
+
+## Included systems
+
+- Multi-module Android project with Compose Material 3 app shell.
+- NewPipe search and extraction adapter.
+- Progressive stream selection plus paired NewPipe DASH video-only/audio resources, merged in Media3; HLS fallback when no direct rendition is returned; audio-only renditions are selectable from the quality menu.
+- NewPipe caption tracks are attached as Media3 subtitle configurations, exposing the native subtitle selector when the selected stream provides compatible VTT/SRT/TTML tracks.
+- Optional yt-dlp Android fallback adapter using the bundled `youtubedl-android` runtime. It requests public format metadata and does not add cookies or attempt access-control circumvention.
+- Service-owned Media3 ExoPlayer and MediaSession, MediaController UI attachment, background playback and PiP source wiring.
+- Watch page, swipe-down mini-player, queue controls and persisted queue restoration.
+- Room-backed subscriptions, public RSS feed cache, history/resume position, playlists and saved videos.
+- SponsorBlock segment retrieval and service-side automatic segment skipping.
+- DeArrow community title lookup and Return YouTube Dislike count display.
+- Bounded thumbnail memory cache, bounded network timeouts and graceful optional-service failures.
+- Unit-test sources, static source checks, Termux verification script, build notes and dependency/license inventory.
+
+## Playback architecture
+
+`NewPipeProvider` exposes progressive combined renditions, paired DASH video/audio renditions, and HLS when no direct rendition is available. For a paired DASH rendition, the resolver returns both URLs and the playback service constructs a Media3 `MergingMediaSource`. The watch UI does not own ExoPlayer; it attaches a `MediaController` to `VidXtubePlaybackService`.
+
+`VideoExtractionRepository` calls the primary provider first and invokes yt-dlp only for failures classified as eligible for an alternate extractor. Explicitly unavailable, private, removed, age-restricted and members-only errors are not blindly retried. The yt-dlp adapter is isolated with reflection to tolerate wrapper API variations; its actual runtime API, QuickJS/native ABI availability and output format must be verified on device. It is not an anti-bot or access-control bypass.
+
+## Important limitations
+
+This archive is a complete source-work package for the current scope, **not a verified release APK**. Android Gradle compilation, unit-test execution, lint, APK assembly and physical-device playback have not been run in this packaging environment because it has no Android SDK or Gradle executable. Source-level checks are not a substitute for those gates.
+
+YouTube extraction is subject to upstream changes, network/IP restrictions, consent/age/private-content rules and expiring stream URLs. No app can honestly guarantee every video or every resolution. DASH pairing is implemented for the extractor's returned direct resources; adaptive manifest behavior and codec/device compatibility still require real-device testing.
+
+The current watch page offers same-channel RSS uploads as recommendations. It does not claim to reproduce YouTube's private personalized recommendation ranking. Captions and track selection rely on Media3's available tracks and require validation against actual extractor results. Downloads are not implemented.
+
+## Build
+
+Use a JDK and Gradle/Android Gradle Plugin combination compatible with the versions pinned in the project. Install Android SDK platform 36 and the corresponding build tools, then run:
+
+```bash
+bash scripts/check_source_only.sh
+gradle test :app:assembleDebug :app:lintDebug --no-daemon --console=plain
+```
+
+For Termux, follow `scripts/termux-setup-notes.md`, then run:
+
+```bash
+bash scripts/verify_termux.sh
+```
+
+The script checks the generated `app/build/outputs/apk/debug/app-debug.apk` and prints its SHA-256. This archive intentionally does not ship a fabricated or unverified APK.
+
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| `:app` | Compose application, search/watch UI, controller attachment and navigation |
+| `:core:model` | Video and stream domain models |
+| `:core:network` | Shared OkHttp transport and public YouTube RSS |
+| `:core:extractor` | NewPipe primary and yt-dlp fallback adapters |
+| `:core:player` | Media3 service, MediaSession, DASH source merge and SponsorBlock skipping |
+| `:core:database` | Room persistence, queue and schema migration |
+| `:core:community` | SponsorBlock, DeArrow and Return YouTube Dislike APIs |
+| `:feature:home` | Home, Explore, Subscriptions and Library surfaces |
+| `:feature:watch` | Watch screen components |
+
+## Privacy
+
+- No account sign-in, OAuth or analytics SDK is included.
+- Watch history, queue, subscriptions, saved items and playlists are stored locally.
+- Public RSS and community enhancement lookups send the relevant channel/video identifiers to their respective public services.
+- No raw listening history is uploaded by this application code.
+
+## Licensing
+
+Review `LICENSES/DEPENDENCIES.md` before distribution. NewPipeExtractor and yt-dlp Android components carry GPL-3.0 obligations; verify all transitive/native licenses, notices and corresponding-source requirements for the exact shipped build.

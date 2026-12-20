@@ -1,0 +1,49 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+android {
+    namespace = "app.vidxtube"
+    compileSdk = 37; compileSdkMinor = 1
+    defaultConfig {
+        applicationId = "app.vidxtube"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 2
+        versionName = "0.2.0-dev"
+    }
+    buildFeatures { compose = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:network"))
+    implementation(project(":core:extractor"))
+    implementation(project(":core:player"))
+    implementation(project(":core:database"))
+    implementation(project(":core:community"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:watch"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.activity.compose)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.icons)
+    implementation(libs.navigation.compose)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    implementation(libs.datastore)
+    implementation(libs.work.runtime)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui)
+    implementation(libs.okhttp)
+    debugImplementation(libs.compose.ui.tooling)
+}

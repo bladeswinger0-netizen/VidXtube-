@@ -1,0 +1,61 @@
+package app.vidxtube.core.extractor
+
+import app.vidxtube.core.model.ResolveOutcome
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VideoExtractionRepositoryTest {
+    private class FakeProvider(
+        override val id: String,
+        private val result: ResolveOutcome
+    ) : ExtractionProvider {
+        var calls = 0
+        override suspend fun resolve(url: String): ResolveOutcome {
+            calls++
+            return result
+        }
+    }
+
+    @Test
+    fun nonRetryableFailureDoesNotCallFallback() = runBlocking {
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("blocked", false))
+        val fallback = FakeProvider("fallback", ResolveOutcome.Failed("unused", false))
+        val result = VideoExtractionRepository(primary, fallback).resolve("https://example.test/watch")
+        assertEquals("blocked", (result as ResolveOutcome.Failed).message)
+        assertEquals(1, primary.calls)
+        assertEquals(0, fallback.calls)
+    }
+
+    @Test
+    fun retryableFailureUsesConfiguredFallback() = runBlocking {
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("temporary network failure", true))
+        val fallback = FakeProvider("fallback", ResolveOutcome.Failed("fallback unavailable", false))
+        val result = VideoExtractionRepository(primary, fallback).resolve("https://example.test/watch")
+        assertTrue((result as ResolveOutcome.Failed).message.contains("fallback unavailable"))
+        assertEquals(1, primary.calls)
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test
+    fun retryableFailureReturnsFallbackSuccess() = runBlocking {
+        val video = app.vidxtube.core.model.Video("id", "title", null, null, null, null, url = "https://example.test/watch")
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("sign in to confirm not a bot", true))
+        val fallback = FakeProvider("fallback", ResolveOutcome.Resolved(
+            video, listOf(app.vidxtube.core.model.StreamVariant("https://cdn.test/v", "video/mp4", 1080, 1_000_000, false)), "yt-dlp"
+        ))
+        val result = VideoExtractionRepository(primary, fallback).resolve(video.url)
+        assertTrue(result is ResolveOutcome.Resolved)
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test
+    fun missingFallbackPreservesPrimaryFailure() = runBlocking {
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("network timeout", true))
+        val result = VideoExtractionRepository(primary).resolve("https://example.test/watch")
+        assertTrue(result is ResolveOutcome.Failed)
+        assertEquals("network timeout", (result as ResolveOutcome.Failed).message)
+        assertEquals(1, primary.calls)
+    }
+}
