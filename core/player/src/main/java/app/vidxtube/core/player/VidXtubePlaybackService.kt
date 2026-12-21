@@ -88,8 +88,15 @@ class VidXtubePlaybackService : MediaSessionService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS) {
+        if (intent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
+            intent?.action == PlaybackCommands.ACTION_PIP_STOP) {
             stopAndRelease()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == PlaybackCommands.ACTION_PIP_PLAY_PAUSE) {
+            player?.let { active ->
+                if (active.isPlaying) active.pause() else if (active.currentMediaItem != null) active.play()
+            }
             return START_NOT_STICKY
         }
         if (intent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
