@@ -23,3 +23,28 @@ PipePipeExtractor contains a YouTube SABR extractor implementation and exposes Y
 ## Next implementation boundary
 
 Port or adapt the extractor protocol in an isolated YouTube-only module with explicit API compatibility and license review. Implement a Media3 MediaSource/MediaPeriod/ChunkSource backed by the UMP client. Add deterministic protocol fixtures and integration tests before routing normal playback to SABR.
+
+## Detailed source audit (December 2026)
+
+The reference implementation is not a small player extension. LibreTube's current implementation is split across:
+- `SabrManifest`: turns SABR stream metadata into video/audio adaptation sets.
+- `SabrClient`: UMP requests, protobuf messages, playback cookies, streamer contexts, format initialization, segment state, buffering, seeking, and proof-of-origin token handling.
+- `SabrMediaSource` and `SabrMediaPeriod`: Media3 lifecycle, track groups, track selection, period loading and seeking.
+- `SabrChunkSource` and `DefaultSabrChunkSource`: segment scheduling, initialization chunks, adaptive selection and Media3 chunk extraction.
+- `SabrDataSource`: bridges UMP-delivered media segments into Media3's extractor pipeline.
+- Generated protobuf classes for UMP/SABR message types.
+
+LibreTube currently depends on its own NewPipeExtractor fork (commit `894ae97`) rather than the unmodified upstream NewPipeExtractor release used by VidxSrot. Its player also depends on protobuf generation/runtime and a PoToken provider. This is important: simply changing VidxSrot's NewPipe dependency or copying `SabrClient.kt` will not compile or provide a complete player.
+
+PipePipeExtractor's inspected release line is `v5.7.1`; its current Gradle build declares Java 25 and additional dependencies including Wire-generated protobuf classes, OkHttp 5.4.0, Bouncy Castle and Brotli. VidxSrot's CI currently compiles with Java 21 and its Android modules target JVM 17. Treating that extractor as a drop-in dependency is therefore unsafe without a deliberate compatibility build and dependency verification update.
+
+## Safe implementation sequence
+
+1. Select one extractor fork/commit and prove it can be built for VidxSrot's Android/JVM target without breaking the existing NewPipe provider.
+2. Extend the internal extraction result with a typed SABR descriptor only when both required fields and a usable format list are present. Never infer a SABR URL from ordinary stream URLs.
+3. Port the UMP protocol client and generated messages with license notices and deterministic captured fixtures; handle PoToken availability as an explicit capability, not a hard-coded bypass.
+4. Port the Media3 manifest, media source, media period, chunk source and data source as one coherent feature. Add seek, adaptive-switch, buffer, malformed-response, timeout and session-refresh tests.
+5. Gate SABR to eligible non-live videos. If metadata, token, protocol negotiation or media loading fails, fall back to the existing progressive/HLS path without losing the requested playback position.
+6. Validate real YouTube playback on a physical device before exposing SABR as an enabled delivery mode.
+
+Until those steps are complete, the existing progressive/HLS playback remains the supported path and SABR remains an engineering target, not a shipped feature.
