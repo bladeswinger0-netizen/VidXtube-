@@ -5,7 +5,9 @@ import androidx.media3.datasource.HttpDataSource
 
 /** Identifies HTTP responses for which a fresh YouTube extraction may repair an expired stream URL. */
 object StreamErrorClassifier {
-    private val refreshableStatusCodes = setOf(403, 410)
+    /** Pure status policy, kept separate so it can be tested without Android framework objects. */
+    internal fun isRefreshableStatusCode(statusCode: Int): Boolean =
+        statusCode == 403 || statusCode == 410
 
     fun isRefreshable(error: PlaybackException): Boolean {
         val visited = java.util.Collections.newSetFromMap(
@@ -14,7 +16,7 @@ object StreamErrorClassifier {
         var cause: Throwable? = error
         while (cause != null && visited.add(cause)) {
             if (cause is HttpDataSource.InvalidResponseCodeException &&
-                cause.responseCode in refreshableStatusCodes
+                isRefreshableStatusCode(cause.responseCode)
             ) return true
             cause = cause.cause
         }
