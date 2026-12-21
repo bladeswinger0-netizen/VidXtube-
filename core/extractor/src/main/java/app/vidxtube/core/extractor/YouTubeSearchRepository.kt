@@ -148,7 +148,7 @@ class YouTubeSearchRepository {
             id = videoId,
             title = item.name,
             channelId = channelId,
-            channelName = item.uploaderName.takeIf { it.isNotBlank() },
+            channelName = item.uploaderName?.takeIf { it.isNotBlank() },
             thumbnailUrl = item.thumbnails.firstOrNull()?.url,
             durationSeconds = item.duration.takeIf { it >= 0L },
             publishedAtEpochMs = item.uploadDate?.instant?.toEpochMilli(),
@@ -172,7 +172,7 @@ class YouTubeSearchRepository {
     private fun requirePlaylistUrl(value: String): String {
         val uri = URI(value)
         require(uri.scheme.equals("https", ignoreCase = true)) { "Playlist URL must use HTTPS" }
-        require(uri.host?.lowercase() in setOf("youtube.com", "www.youtube.com", "m.youtube.com")) {
+        require(uri.host?.lowercase()?.let { it in setOf("youtube.com", "www.youtube.com", "m.youtube.com") } == true) {
             "Playlist URL must belong to YouTube"
         }
         require(uri.path == "/playlist" || uri.path == "/watch") {
