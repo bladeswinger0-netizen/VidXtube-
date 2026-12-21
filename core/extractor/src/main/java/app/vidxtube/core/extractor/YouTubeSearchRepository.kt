@@ -1,75 +1,203 @@
 package app.vidxtube.core.extractor
 
+import app.vidxtube.core.model.SearchContinuation
 import app.vidxtube.core.model.Video
+import app.vidxtube.core.model.YouTubePlaylistPage
+import app.vidxtube.core.model.YouTubePlaylistSearchPage
+import app.vidxtube.core.model.YouTubePlaylistSummary
+import app.vidxtube.core.model.YouTubePlaylistVideoPage
+import app.vidxtube.core.model.YouTubeSearchPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import java.net.URI
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 
+/**
+ * YouTube discovery backed by NewPipeExtractor.
+ *
+ * Search is deliberately paged: callers decide when to request another page,
+ * rather than walking an unbounded result set on the UI thread.
+ */
 class YouTubeSearchRepository {
 
-    suspend fun search(query: String): List<Video> =
-        withContext(Dispatchers.IO) {
-            val cleanQuery = query.trim()
-            require(cleanQuery.isNotEmpty()) {
-                "Search query cannot be empty"
-            }
+    suspend fun searchVideos(
+        query: String,
+        continuation: SearchContinuation? = null
+    ): YouTubeSearchPage = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        require(cleanQuery.isNotEmpty()) { "Search query cannot be empty" }
+        NewPipeRuntime.initialize()
 
-            NewPipeRuntime.initialize()
-
-            val service = ServiceList.YouTube
-            val handler = service.searchQHFactory.fromQuery(cleanQuery)
-            val extractor = service.getSearchExtractor(handler)
-
+        val service = ServiceList.YouTube
+        val handler = service.searchQHFactory.fromQuery(
+            cleanQuery,
+            listOf(YoutubeSearchQueryHandlerFactory.VIDEOS),
+            ""
+        )
+        val extractor = service.getSearchExtractor(handler)
+        val page = if (continuation == null) {
             extractor.fetchPage()
+            extractor.initialPage
+        } else {
+            extractor.getPage(Page(continuation.url, continuation.token))
+        }
 
-            val page = extractor.initialPage
-
-            page.items
-                .asSequence()
+        YouTubeSearchPage(
+            videos = page.items.asSequence()
                 .filter { it.infoType == InfoItem.InfoType.STREAM }
                 .filterIsInstance<StreamInfoItem>()
-                .mapNotNull { item ->
-                    val url = item.url.takeIf { it.isNotBlank() }
-                        ?: return@mapNotNull null
+                .mapNotNull(::toVideo)
+                .distinctBy { it.id }
+                .toList(),
+            continuation = page.nextPage.toContinuation()
+        )
+    }
 
-                    val thumbnails = item.thumbnails
-                    val thumbnail = thumbnails.firstOrNull()?.url
+    suspend fun searchPlaylists(
+        query: String,
+        continuation: SearchContinuation? = null
+    ): YouTubePlaylistSearchPage = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        require(cleanQuery.isNotEmpty()) { "Search query cannot be empty" }
+        NewPipeRuntime.initialize()
 
-                    val uploadDate = item.uploadDate
-                        ?.instant
-                        ?.toEpochMilli()
-
-                    val duration = item.duration
-                        .takeIf { it >= 0L }
-
-                    val views = item.viewCount
-                        .takeIf { it >= 0L }
-
-                    val channelUrl = item.uploaderUrl
-                    val channelId = channelUrl
-                        ?.substringAfter("/channel/", "")
-                        ?.substringBefore("/")
-                        ?.takeIf { it.isNotBlank() }
-
-                    val videoId = Regex(
-                        """(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([A-Za-z0-9_-]{11})"""
-                    ).find(url)?.groupValues?.get(1) ?: url
-
-                    Video(
-                        id = videoId,
-                        title = item.name,
-                        channelId = channelId,
-                        channelName = item.uploaderName
-                            .takeIf { it.isNotBlank() },
-                        thumbnailUrl = thumbnail,
-                        durationSeconds = duration,
-                        publishedAtEpochMs = uploadDate,
-                        viewCount = views,
-                        url = url
-                    )
-                }
-                .toList()
+        val service = ServiceList.YouTube
+        val handler = service.searchQHFactory.fromQuery(
+            cleanQuery,
+            listOf(YoutubeSearchQueryHandlerFactory.PLAYLISTS),
+            ""
+        )
+        val extractor = service.getSearchExtractor(handler)
+        val page = if (continuation == null) {
+            extractor.fetchPage()
+            extractor.initialPage
+        } else {
+            extractor.getPage(Page(continuation.url, continuation.token))
         }
+
+        YouTubePlaylistSearchPage(
+            playlists = page.items.asSequence()
+                .filter { it.infoType == InfoItem.InfoType.PLAYLIST }
+                .filterIsInstance<PlaylistInfoItem>()
+                .mapNotNull(::toPlaylistSummary)
+                .distinctBy { it.id }
+                .toList(),
+            continuation = page.nextPage.toContinuation()
+        )
+    }
+
+    suspend fun loadPlaylist(url: String): YouTubePlaylistPage = withContext(Dispatchers.IO) {
+        val cleanUrl = requirePlaylistUrl(url)
+        NewPipeRuntime.initialize()
+        val service = ServiceList.YouTube
+        val extractor = service.getPlaylistExtractor(cleanUrl)
+        extractor.fetchPage()
+        val info = PlaylistInfo.getInfo(extractor)
+        val id = playlistId(cleanUrl)
+        val summary = YouTubePlaylistSummary(
+            id = id,
+            title = info.name,
+            channelName = info.uploaderName.takeIf { it.isNotBlank() },
+            thumbnailUrl = info.thumbnails.firstOrNull()?.url
+                ?: info.relatedItems.firstOrNull()?.thumbnails?.firstOrNull()?.url,
+            videoCount = info.streamCount.takeIf { it >= 0L },
+            url = cleanUrl
+        )
+        YouTubePlaylistPage(
+            playlist = summary,
+            videos = info.relatedItems.mapNotNull(::toVideo).distinctBy { it.id },
+            continuation = info.nextPage.toContinuation()
+        )
+    }
+
+    suspend fun loadMorePlaylist(
+        url: String,
+        continuation: SearchContinuation
+    ): YouTubePlaylistVideoPage = withContext(Dispatchers.IO) {
+        val cleanUrl = requirePlaylistUrl(url)
+        NewPipeRuntime.initialize()
+        val page = PlaylistInfo.getMoreItems(
+            ServiceList.YouTube,
+            cleanUrl,
+            Page(continuation.url, continuation.token)
+        )
+        YouTubePlaylistVideoPage(
+            videos = page.items.mapNotNull(::toVideo).distinctBy { it.id },
+            continuation = page.nextPage.toContinuation()
+        )
+    }
+
+    private fun toVideo(item: StreamInfoItem): Video? {
+        val url = item.url.takeIf { it.isNotBlank() } ?: return null
+        val videoId = Regex(
+            """(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|shorts/|embed/))([A-Za-z0-9_-]{11})"""
+        ).find(url)?.groupValues?.get(1) ?: return null
+        val channelId = item.uploaderUrl
+            ?.substringAfter("/channel/", "")
+            ?.substringBefore("/")
+            ?.takeIf { it.matches(Regex("UC[A-Za-z0-9_-]{20,}")) }
+        return Video(
+            id = videoId,
+            title = item.name,
+            channelId = channelId,
+            channelName = item.uploaderName.takeIf { it.isNotBlank() },
+            thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+            durationSeconds = item.duration.takeIf { it >= 0L },
+            publishedAtEpochMs = item.uploadDate?.instant?.toEpochMilli(),
+            viewCount = item.viewCount.takeIf { it >= 0L },
+            url = url
+        )
+    }
+
+    private fun toPlaylistSummary(item: PlaylistInfoItem): YouTubePlaylistSummary? {
+        val url = runCatching { requirePlaylistUrl(item.url) }.getOrNull() ?: return null
+        return YouTubePlaylistSummary(
+            id = playlistId(url),
+            title = item.name,
+            channelName = item.uploaderName.takeIf { it.isNotBlank() },
+            thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+            videoCount = item.streamCount.takeIf { it >= 0L },
+            url = url
+        )
+    }
+
+    private fun requirePlaylistUrl(value: String): String {
+        val uri = URI(value)
+        require(uri.scheme.equals("https", ignoreCase = true)) { "Playlist URL must use HTTPS" }
+        require(uri.host?.lowercase() in setOf("youtube.com", "www.youtube.com", "m.youtube.com")) {
+            "Playlist URL must belong to YouTube"
+        }
+        require(uri.path == "/playlist" || uri.path == "/watch") {
+            "URL is not a YouTube playlist"
+        }
+        require(!playlistIdOrNull(uri).isNullOrBlank()) { "Playlist URL has no list identifier" }
+        return value
+    }
+
+    private fun playlistId(url: String): String =
+        playlistIdOrNull(URI(url)) ?: error("Playlist URL has no list identifier")
+
+    private fun playlistIdOrNull(uri: URI): String? {
+        val raw = uri.rawQuery ?: return null
+        val value = raw.split('&').firstOrNull { it.substringBefore('=') == "list" }
+            ?.substringAfter('=', "")
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return URLDecoder.decode(value, StandardCharsets.UTF_8.name())
+            .takeIf { it.matches(Regex("[A-Za-z0-9_-]{10,}")) }
+    }
+
+    private fun Page?.toContinuation(): SearchContinuation? {
+        val page = this ?: return null
+        val url = page.url?.takeIf { it.isNotBlank() } ?: return null
+        val token = page.id?.takeIf { it.isNotBlank() } ?: return null
+        return SearchContinuation(url, token)
+    }
 }
