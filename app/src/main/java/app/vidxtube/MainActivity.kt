@@ -219,6 +219,7 @@ private fun VidXtubeApp(
     var destination by remember { mutableStateOf(Destination.HOME) }
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var activeSearchQuery by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Video>>(emptyList()) }
     var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
     var channelResults by remember { mutableStateOf<List<YouTubeChannelSummary>>(emptyList()) }
@@ -529,9 +530,62 @@ private fun VidXtubeApp(
         val nextFromList = autoplayItems.getOrNull(nextIndex)
         if (nextFromList != null) {
             openVideo(nextFromList, autoplayItemsForVideo = autoplayItems)
-        } else if (playQueue.isNotEmpty()) {
-            playNext()
+            return
         }
+
+        // Continue the active YouTube result/playlist page before falling back
+        // to the independent manual queue. Keep the visible ordering intact.
+        if (selectedPlaylist != null && playlistPage?.continuation != null && !playlistLoadingMore) {
+            val current = playlistPage ?: return
+            val continuation = current.continuation ?: return
+            playlistLoadingMore = true
+            scope.launch {
+                try {
+                    val nextPage = searchRepository.loadMorePlaylist(current.playlist.url, continuation)
+                    val combined = (current.videos + nextPage.videos).distinctBy(Video::id)
+                    playlistPage = current.copy(videos = combined, continuation = nextPage.continuation)
+                    autoplayItems = combined
+                    autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
+                    combined.getOrNull(autoplayIndex + 1)?.let {
+                        openVideo(it, autoplayItemsForVideo = combined)
+                    } ?: if (playQueue.isNotEmpty()) playNext()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    playbackError = exception.message ?: "The next playlist page could not be loaded."
+                    if (playQueue.isNotEmpty()) playNext()
+                } finally {
+                    playlistLoadingMore = false
+                }
+            }
+            return
+        }
+        if (searchOpen && activeSearchQuery.isNotBlank() && searchContinuation != null && !loadingMoreSearch) {
+            val continuation = searchContinuation ?: return
+            loadingMoreSearch = true
+            scope.launch {
+                try {
+                    val nextPage = searchRepository.searchVideos(activeSearchQuery, continuation)
+                    val combined = (results + nextPage.videos).distinctBy(Video::id)
+                    results = combined
+                    searchContinuation = nextPage.continuation
+                    autoplayItems = combined
+                    autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
+                    combined.getOrNull(autoplayIndex + 1)?.let {
+                        openVideo(it, autoplayItemsForVideo = combined)
+                    } ?: if (playQueue.isNotEmpty()) playNext()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    playbackError = exception.message ?: "More search results could not be loaded."
+                    if (playQueue.isNotEmpty()) playNext()
+                } finally {
+                    loadingMoreSearch = false
+                }
+            }
+            return
+        }
+        if (playQueue.isNotEmpty()) playNext()
     }
 
     fun toggleSubscription(video: Video) {
@@ -596,6 +650,7 @@ private fun VidXtubeApp(
         selectedPlaylist = null
         playlistPage = null
         hasSearched = true
+        activeSearchQuery = cleanQuery
         scope.launch {
             try {
                 val videoPage = searchRepository.searchVideos(cleanQuery)
@@ -630,7 +685,7 @@ private fun VidXtubeApp(
         loadingMoreSearch = true
         scope.launch {
             try {
-                val page = searchRepository.searchVideos(query, continuation)
+                val page = searchRepository.searchVideos(activeSearchQuery, continuation)
                 results = (results + page.videos).distinctBy { it.id }
                 searchContinuation = page.continuation
             } catch (cancelled: CancellationException) {
@@ -649,7 +704,7 @@ private fun VidXtubeApp(
         loadingMoreChannelSearch = true
         scope.launch {
             try {
-                val page = searchRepository.searchChannels(query, continuation)
+                val page = searchRepository.searchChannels(activeSearchQuery, continuation)
                 channelResults = (channelResults + page.channels).distinctBy { it.id }
                 channelSearchContinuation = page.continuation
             } catch (cancelled: CancellationException) {
@@ -690,7 +745,7 @@ private fun VidXtubeApp(
         loadingMorePlaylistSearch = true
         scope.launch {
             try {
-                val page = searchRepository.searchPlaylists(query, continuation)
+                val page = searchRepository.searchPlaylists(activeSearchQuery, continuation)
                 playlistResults = (playlistResults + page.playlists).distinctBy { it.id }
                 playlistSearchContinuation = page.continuation
             } catch (cancelled: CancellationException) {
