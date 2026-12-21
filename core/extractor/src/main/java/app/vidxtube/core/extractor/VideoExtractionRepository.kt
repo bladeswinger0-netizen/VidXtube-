@@ -97,33 +97,35 @@ class NewPipeProvider : ExtractionProvider {
                         ))
                     }
 
-                // DASH video-only resources are not playable alone. Pair every
-                // video rendition with the best available audio resource.
-                val bestAudio = info.audioStreams
-                    .asSequence()
+                // DASH video-only resources are not playable alone. Pair each
+                // rendition only with an audio track using the same media container.
+                info.videoOnlyStreams.asSequence()
                     .filter { it.isUrl && it.content.isNotBlank() }
-                    .maxByOrNull { it.averageBitrate }
-                if (bestAudio != null) {
-                    info.videoOnlyStreams.asSequence()
-                        .filter { it.isUrl && it.content.isNotBlank() }
-                        .forEach { stream ->
+                    .forEach { stream ->
+                        val matchingAudio = info.audioStreams.asSequence()
+                            .filter { it.isUrl && it.content.isNotBlank() }
+                            .filter { MediaFormatCompatibility.canMerge(
+                                stream.format?.mimeType, it.format?.mimeType
+                            ) }
+                            .maxByOrNull { it.averageBitrate }
+                        if (matchingAudio != null) {
                             add(StreamVariant(
                                 url = stream.content,
                                 mimeType = stream.format?.mimeType,
                                 height = stream.height.takeIf { it > 0 },
                                 bitrate = stream.bitrate.takeIf { it > 0 }?.toLong(),
                                 isAudioOnly = false,
-                                audioUrl = bestAudio.content,
-                                audioMimeType = bestAudio.format?.mimeType,
-                                audioBitrate = bestAudio.averageBitrate.takeIf { it > 0 }?.toLong(),
+                                audioUrl = matchingAudio.content,
+                                audioMimeType = matchingAudio.format?.mimeType,
+                                audioBitrate = matchingAudio.averageBitrate.takeIf { it > 0 }?.toLong(),
                                 deliveryType = DeliveryType.DASH_MERGED,
                                 codec = stream.codec,
-                                audioCodec = bestAudio.codec,
+                                audioCodec = matchingAudio.codec,
                                 frameRate = stream.fps.takeIf { it > 0 },
                                 width = stream.width.takeIf { it > 0 }
                             ))
                         }
-                }
+                    }
             }.distinctBy { Triple(it.height, it.url, it.audioUrl) }
                 .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
 
@@ -285,14 +287,19 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
                     add(StreamVariant(format.url, format.mime, format.height, format.bitrate, false,
                         deliveryType = DeliveryType.PROGRESSIVE, httpHeaders = format.headers))
                 }
-                val bestAudio = parsed.filter { !it.video && it.audio }.maxByOrNull { it.bitrate }
-                if (bestAudio != null) parsed.filter { it.video && !it.audio }.forEach { video ->
-                    add(StreamVariant(video.url, video.mime, video.height, video.bitrate, false,
-                        audioUrl = bestAudio.url, audioMimeType = bestAudio.mime,
-                        audioBitrate = bestAudio.bitrate, deliveryType = DeliveryType.DASH_MERGED,
-                        codec = video.videoCodec, audioCodec = bestAudio.audioCodec,
-                        frameRate = video.fps.takeIf { it > 0 }, width = video.width.takeIf { it > 0 },
-                        httpHeaders = video.headers, audioHeaders = bestAudio.headers))
+                parsed.filter { it.video && !it.audio }.forEach { video ->
+                    val matchingAudio = parsed.asSequence()
+                        .filter { !it.video && it.audio }
+                        .filter { MediaFormatCompatibility.canMerge(video.mime, it.mime) }
+                        .maxByOrNull { it.bitrate }
+                    if (matchingAudio != null) {
+                        add(StreamVariant(video.url, video.mime, video.height, video.bitrate, false,
+                            audioUrl = matchingAudio.url, audioMimeType = matchingAudio.mime,
+                            audioBitrate = matchingAudio.bitrate, deliveryType = DeliveryType.DASH_MERGED,
+                            codec = video.videoCodec, audioCodec = matchingAudio.audioCodec,
+                            frameRate = video.fps.takeIf { it > 0 }, width = video.width.takeIf { it > 0 },
+                            httpHeaders = video.headers, audioHeaders = matchingAudio.headers))
+                    }
                 }
             }.distinctBy { it.url to it.audioUrl }
                 .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
