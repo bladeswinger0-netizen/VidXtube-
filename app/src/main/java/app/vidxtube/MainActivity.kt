@@ -580,6 +580,10 @@ private fun VidXtubeApp(
                 val page = searchRepository.searchVideos(query, continuation)
                 results = (results + page.videos).distinctBy { it.id }
                 searchContinuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                if (results.isEmpty()) error = exception.message ?: "More search results could not be loaded."
             } finally {
                 loadingMoreSearch = false
             }
@@ -595,6 +599,10 @@ private fun VidXtubeApp(
                 val page = searchRepository.searchPlaylists(query, continuation)
                 playlistResults = (playlistResults + page.playlists).distinctBy { it.id }
                 playlistSearchContinuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                if (playlistResults.isEmpty() && results.isEmpty()) error = exception.message ?: "More playlists could not be loaded."
             } finally {
                 loadingMorePlaylistSearch = false
             }
