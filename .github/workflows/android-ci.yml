@@ -6,7 +6,6 @@ on:
       - main
       - vidxtube-reconstruction-20261221
       - vidxtube-peak-player-upgrade-20261221
-      - vidxsrot-peak-20261221
   pull_request:
     branches:
       - main
@@ -17,7 +16,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

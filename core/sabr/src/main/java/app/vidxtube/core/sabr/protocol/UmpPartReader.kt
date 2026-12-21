@@ -1,6 +1,7 @@
 package app.vidxtube.core.sabr.protocol
 
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 /**
  * Decodes YouTube UMP envelope framing.
@@ -30,6 +31,73 @@ object UmpPartReader {
         }
         return parts
     }
+
+    /**
+     * Reads one framed UMP part from a stream. Returns null only when EOF occurs
+     * between parts; EOF inside an integer or payload is treated as truncation.
+     */
+    fun readNext(
+        input: InputStream,
+        maxPartBytes: Int = DEFAULT_MAX_PART_BYTES
+    ): Part? {
+        require(maxPartBytes > 0) { "maxPartBytes must be positive" }
+        val type = readUmpInt(input, allowCleanEof = true) ?: return null
+        val size = readUmpInt(input, allowCleanEof = false)
+            ?: error("Missing UMP part size")
+        require(size <= maxPartBytes) { "UMP part exceeds configured size limit" }
+        val payload = ByteArray(size)
+        var offset = 0
+        while (offset < size) {
+            val count = input.read(payload, offset, size - offset)
+            if (count < 0) error("Unexpected end of UMP payload")
+            if (count == 0) {
+                val next = input.read()
+                if (next < 0) error("Unexpected end of UMP payload")
+                payload[offset++] = next.toByte()
+            } else offset += count
+        }
+        return Part(type, payload)
+    }
+
+    fun readAll(
+        input: InputStream,
+        maxPartBytes: Int = DEFAULT_MAX_PART_BYTES,
+        maxParts: Int = DEFAULT_MAX_PARTS
+    ): List<Part> {
+        require(maxParts > 0) { "maxParts must be positive" }
+        val parts = ArrayList<Part>()
+        while (true) {
+            val part = readNext(input, maxPartBytes) ?: break
+            require(parts.size < maxParts) { "UMP response contains too many parts" }
+            parts += part
+        }
+        return parts
+    }
+
+    private fun readUmpInt(input: InputStream, allowCleanEof: Boolean): Int? {
+        val first = input.read()
+        if (first < 0) {
+            if (allowCleanEof) return null
+            error("Unexpected end of UMP integer")
+        }
+        val value = when {
+            first < 128 -> first.toLong()
+            first < 192 -> (first and 0x3f) + 64L * readRequiredByte(input)
+            first < 224 -> (first and 0x1f) + 32L *
+                (readRequiredByte(input).toLong() + 256L * readRequiredByte(input))
+            first < 240 -> (first and 0x0f) + 16L *
+                (readRequiredByte(input).toLong() + 256L *
+                    (readRequiredByte(input) + 256L * readRequiredByte(input)))
+            else -> readRequiredByte(input).toLong() + 256L *
+                (readRequiredByte(input) + 256L *
+                    (readRequiredByte(input) + 256L * readRequiredByte(input)))
+        }
+        require(value in 0..Int.MAX_VALUE.toLong()) { "UMP integer is out of range" }
+        return value.toInt()
+    }
+
+    private fun readRequiredByte(input: InputStream): Int =
+        input.read().takeIf { it >= 0 } ?: error("Unexpected end of UMP integer")
 
     /** Encodes one UMP integer; useful for deterministic protocol fixtures. */
     fun encodeInteger(value: Int): ByteArray {

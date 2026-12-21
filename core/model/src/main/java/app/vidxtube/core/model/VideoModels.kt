@@ -64,6 +64,21 @@ data class ChannelSubscription(val channelId: String, val name: String, val rssU
 /** Opaque YouTube continuation state; never display or log the token. */
 data class SearchContinuation(val url: String, val token: String)
 
+data class YouTubeChannelSummary(
+    val id: String,
+    val name: String,
+    val thumbnailUrl: String?,
+    val url: String,
+    val subscriberCount: Long? = null,
+    val videoCount: Long? = null,
+    val verified: Boolean = false
+)
+
+data class YouTubeChannelSearchPage(
+    val channels: List<YouTubeChannelSummary>,
+    val continuation: SearchContinuation?
+)
+
 data class YouTubePlaylistSummary(
     val id: String,
     val title: String,

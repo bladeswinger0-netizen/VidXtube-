@@ -6,6 +6,8 @@ import app.vidxtube.core.model.YouTubePlaylistPage
 import app.vidxtube.core.model.YouTubePlaylistSearchPage
 import app.vidxtube.core.model.YouTubePlaylistSummary
 import app.vidxtube.core.model.YouTubePlaylistVideoPage
+import app.vidxtube.core.model.YouTubeChannelSummary
+import app.vidxtube.core.model.YouTubeChannelSearchPage
 import app.vidxtube.core.model.YouTubeSearchPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,6 +16,7 @@ import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.net.URI
@@ -94,6 +97,38 @@ class YouTubeSearchRepository {
         )
     }
 
+    suspend fun searchChannels(
+        query: String,
+        continuation: SearchContinuation? = null
+    ): YouTubeChannelSearchPage = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        require(cleanQuery.isNotEmpty()) { "Search query cannot be empty" }
+        NewPipeRuntime.initialize()
+        val service = ServiceList.YouTube
+        val handler = service.searchQHFactory.fromQuery(
+            cleanQuery,
+            listOf(YoutubeSearchQueryHandlerFactory.CHANNELS),
+            ""
+        )
+        val extractor = service.getSearchExtractor(handler)
+        val page = if (continuation == null) {
+            extractor.fetchPage()
+            extractor.initialPage
+        } else {
+            extractor.getPage(Page(continuation.url, continuation.token))
+        }
+        YouTubeChannelSearchPage(
+            channels = page.items.asSequence()
+                .filter { it.infoType == InfoItem.InfoType.CHANNEL }
+                .filterIsInstance<ChannelInfoItem>()
+                .mapNotNull(::toChannelSummary)
+                .distinctBy { it.id }
+                .toList(),
+            continuation = page.nextPage.toContinuation()
+                .takeUnless { continuation != null && it == continuation }
+        )
+    }
+
     suspend fun loadPlaylist(url: String): YouTubePlaylistPage = withContext(Dispatchers.IO) {
         val cleanUrl = requirePlaylistUrl(url)
         NewPipeRuntime.initialize()
@@ -157,6 +192,21 @@ class YouTubeSearchRepository {
         )
     }
 
+    private fun toChannelSummary(item: ChannelInfoItem): YouTubeChannelSummary? {
+        val url = item.url.takeIf { it.isNotBlank() } ?: return null
+        val channelId = Regex("""(?:youtube\.com/)?channel/(UC[A-Za-z0-9_-]{20,})""")
+            .find(url)?.groupValues?.get(1) ?: return null
+        return YouTubeChannelSummary(
+            id = channelId,
+            name = item.name,
+            thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+            url = url,
+            subscriberCount = item.subscriberCount.takeIf { it >= 0L },
+            videoCount = item.streamCount.takeIf { it >= 0L },
+            verified = item.isVerified
+        )
+    }
+
     private fun toPlaylistSummary(item: PlaylistInfoItem): YouTubePlaylistSummary? {
         val url = runCatching { requirePlaylistUrl(item.url) }.getOrNull() ?: return null
         return YouTubePlaylistSummary(
@@ -196,8 +246,8 @@ class YouTubeSearchRepository {
 
     private fun Page?.toContinuation(): SearchContinuation? {
         val page = this ?: return null
-        val url = page.url?.takeIf { it.isNotBlank() } ?: return null
-        val token = page.id?.takeIf { it.isNotBlank() } ?: return null
+        val url = page.url?.takeIf { it.isNotBlank() && it.length <= 16_384 } ?: return null
+        val token = page.id?.takeIf { it.isNotBlank() && it.length <= 65_536 } ?: return null
         return SearchContinuation(url, token)
     }
 }

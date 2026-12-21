@@ -85,9 +85,11 @@ import app.vidxtube.core.model.Video
 import app.vidxtube.core.model.SearchContinuation
 import app.vidxtube.core.model.YouTubePlaylistPage
 import app.vidxtube.core.model.YouTubePlaylistSummary
+import app.vidxtube.core.model.YouTubeChannelSummary
 import app.vidxtube.feature.home.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -219,6 +221,13 @@ private fun VidXtubeApp(
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Video>>(emptyList()) }
     var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
+    var channelResults by remember { mutableStateOf<List<YouTubeChannelSummary>>(emptyList()) }
+    var channelSearchContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var loadingMoreChannelSearch by remember { mutableStateOf(false) }
+    var browsingChannel by remember { mutableStateOf<YouTubeChannelSummary?>(null) }
+    var browsingChannelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var browsingChannelLoading by remember { mutableStateOf(false) }
+    var browsingChannelError by remember { mutableStateOf<String?>(null) }
     var searchContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var playlistSearchContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var loadingMoreSearch by remember { mutableStateOf(false) }
@@ -546,8 +555,13 @@ private fun VidXtubeApp(
         error = null
         results = emptyList()
         playlistResults = emptyList()
+        channelResults = emptyList()
         searchContinuation = null
         playlistSearchContinuation = null
+        channelSearchContinuation = null
+        browsingChannel = null
+        browsingChannelVideos = emptyList()
+        browsingChannelError = null
         selectedPlaylist = null
         playlistPage = null
         hasSearched = true
@@ -556,11 +570,19 @@ private fun VidXtubeApp(
                 val videoPage = searchRepository.searchVideos(cleanQuery)
                 results = videoPage.videos
                 searchContinuation = videoPage.continuation
-                runCatching { searchRepository.searchPlaylists(cleanQuery) }
-                    .onSuccess { page ->
-                        playlistResults = page.playlists
-                        playlistSearchContinuation = page.continuation
-                    }
+                val secondary = kotlinx.coroutines.coroutineScope {
+                    val playlistsDeferred = async { runCatching { searchRepository.searchPlaylists(cleanQuery) } }
+                    val channelsDeferred = async { runCatching { searchRepository.searchChannels(cleanQuery) } }
+                    playlistsDeferred.await() to channelsDeferred.await()
+                }
+                secondary.first.onSuccess { page ->
+                    playlistResults = page.playlists
+                    playlistSearchContinuation = page.continuation
+                }
+                secondary.second.onSuccess { page ->
+                    channelResults = page.channels
+                    channelSearchContinuation = page.continuation
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
@@ -586,6 +608,47 @@ private fun VidXtubeApp(
                 if (results.isEmpty()) error = exception.message ?: "More search results could not be loaded."
             } finally {
                 loadingMoreSearch = false
+            }
+        }
+    }
+
+    fun loadMoreChannelSearch() {
+        val continuation = channelSearchContinuation ?: return
+        if (loadingMoreChannelSearch) return
+        loadingMoreChannelSearch = true
+        scope.launch {
+            try {
+                val page = searchRepository.searchChannels(query, continuation)
+                channelResults = (channelResults + page.channels).distinctBy { it.id }
+                channelSearchContinuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                if (channelResults.isEmpty() && results.isEmpty() && playlistResults.isEmpty()) {
+                    error = exception.message ?: "More channels could not be loaded."
+                }
+            } finally {
+                loadingMoreChannelSearch = false
+            }
+        }
+    }
+
+    fun openChannel(channel: YouTubeChannelSummary) {
+        browsingChannel = channel
+        browsingChannelVideos = emptyList()
+        browsingChannelError = null
+        browsingChannelLoading = true
+        scope.launch {
+            try {
+                val result = channelFeedRepository.latestForChannel(channel.id)
+                result.onSuccess { browsingChannelVideos = it.distinctBy(Video::id) }
+                    .onFailure { browsingChannelError = it.message ?: "Channel uploads could not be loaded." }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                browsingChannelError = exception.message ?: "Channel uploads could not be loaded."
+            } finally {
+                browsingChannelLoading = false
             }
         }
     }
@@ -1053,14 +1116,23 @@ private fun VidXtubeApp(
                             onQueueClick = ::enqueueVideo,
                             onLoadMore = ::loadMorePlaylist
                         )
+                    } else if (browsingChannel != null) {
+                        ChannelBrowseContent(
+                            Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
+                            browsingChannel!!, browsingChannelVideos, browsingChannelLoading, browsingChannelError,
+                            onBack = { browsingChannel = null; browsingChannelVideos = emptyList(); browsingChannelError = null },
+                            onVideoClick = ::openVideo,
+                            onQueueClick = ::enqueueVideo
+                        )
                     } else if (searchOpen) {
                         SearchContent(
                             Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
-                            query, { query = it }, ::submitSearch, loading, results, playlistResults,
+                            query, { query = it }, ::submitSearch, loading, results, playlistResults, channelResults,
                             error, hasSearched, playQueue.size, queueMessage,
-                            ::openVideo, ::enqueueVideo, ::openPlaylist,
+                            ::openVideo, ::enqueueVideo, ::openPlaylist, ::openChannel,
                             searchContinuation != null, loadingMoreSearch, ::loadMoreSearch,
-                            playlistSearchContinuation != null, loadingMorePlaylistSearch, ::loadMorePlaylistSearch
+                            playlistSearchContinuation != null, loadingMorePlaylistSearch, ::loadMorePlaylistSearch,
+                            channelSearchContinuation != null, loadingMoreChannelSearch, ::loadMoreChannelSearch
                         )
                     } else {
                         Column(Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp)) {
@@ -1097,6 +1169,7 @@ private fun SearchContent(
     loading: Boolean,
     results: List<Video>,
     playlists: List<YouTubePlaylistSummary>,
+    channels: List<YouTubeChannelSummary>,
     error: String?,
     hasSearched: Boolean,
     queueCount: Int,
@@ -1104,12 +1177,16 @@ private fun SearchContent(
     onVideoClick: (Video) -> Unit,
     onQueueClick: (Video) -> Unit,
     onPlaylistClick: (YouTubePlaylistSummary) -> Unit,
+    onChannelClick: (YouTubeChannelSummary) -> Unit,
     canLoadMoreVideos: Boolean,
     loadingMoreVideos: Boolean,
     onLoadMoreVideos: () -> Unit,
     canLoadMorePlaylists: Boolean,
     loadingMorePlaylists: Boolean,
-    onLoadMorePlaylists: () -> Unit
+    onLoadMorePlaylists: () -> Unit,
+    canLoadMoreChannels: Boolean,
+    loadingMoreChannels: Boolean,
+    onLoadMoreChannels: () -> Unit
 ) {
     Column(modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(
@@ -1162,7 +1239,7 @@ private fun SearchContent(
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onSearch, enabled = query.isNotBlank()) { Text("Try again") }
             }
-            results.isNotEmpty() || playlists.isNotEmpty() -> {
+            results.isNotEmpty() || playlists.isNotEmpty() || channels.isNotEmpty() -> {
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     if (playlists.isNotEmpty()) {
                         item { Text("PLAYLISTS · ${playlists.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -1174,6 +1251,20 @@ private fun SearchContent(
                                 OutlinedButton(onClick = onLoadMorePlaylists, enabled = !loadingMorePlaylists, modifier = Modifier.fillMaxWidth()) {
                                     if (loadingMorePlaylists) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                     else Text("More playlists")
+                                }
+                            }
+                        }
+                    }
+                    if (channels.isNotEmpty()) {
+                        item { Text("CHANNELS · ${channels.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        items(channels, key = { "channel:${it.id}" }) { channel ->
+                            ChannelSearchCard(channel) { onChannelClick(channel) }
+                        }
+                        if (canLoadMoreChannels) {
+                            item {
+                                OutlinedButton(onClick = onLoadMoreChannels, enabled = !loadingMoreChannels, modifier = Modifier.fillMaxWidth()) {
+                                    if (loadingMoreChannels) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("More channels")
                                 }
                             }
                         }
@@ -1200,6 +1291,82 @@ private fun SearchContent(
                 Text("Try a different search phrase.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> Text("Find videos, creators and playlists.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ChannelSearchCard(channel: YouTubeChannelSummary, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                Modifier.size(64.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Thumbnail(channel.thumbnailUrl, Modifier.fillMaxSize())
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(channel.name + if (channel.verified) " ✓" else "",
+                    style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                Text(
+                    listOfNotNull(
+                        channel.subscriberCount?.let { "${formatCount(it)} subscribers" },
+                        channel.videoCount?.let { "${formatCount(it)} videos" }
+                    ).joinToString(" · ").ifBlank { "YouTube channel · View latest uploads" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            Text("OPEN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun ChannelBrowseContent(
+    modifier: Modifier,
+    channel: YouTubeChannelSummary,
+    videos: List<Video>,
+    loading: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onVideoClick: (Video) -> Unit,
+    onQueueClick: (Video) -> Unit
+) {
+    Column(modifier.padding(horizontal = 16.dp)) {
+        TextButton(onClick = onBack) { Text("Back to search") }
+        Text(channel.name, style = MaterialTheme.typography.titleLarge)
+        Text(
+            listOfNotNull(
+                channel.subscriberCount?.let { "${formatCount(it)} subscribers" },
+                channel.videoCount?.let { "${formatCount(it)} videos" }
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(12.dp))
+        when {
+            loading -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            error != null && videos.isEmpty() -> Text(error, color = MaterialTheme.colorScheme.error)
+            videos.isEmpty() -> Text("No recent public uploads were returned by this channel's feed.")
+            else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)) {
+                items(videos, key = { it.id }) { video ->
+                    SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                }
+            }
         }
     }
 }

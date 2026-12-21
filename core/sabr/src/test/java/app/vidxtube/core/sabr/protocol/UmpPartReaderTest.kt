@@ -3,6 +3,7 @@ package app.vidxtube.core.sabr.protocol
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UmpPartReaderTest {
@@ -63,4 +64,27 @@ class UmpPartReaderTest {
     private fun frame(type: Int, payload: ByteArray): ByteArray =
         UmpPartReader.encodeInteger(type) +
             UmpPartReader.encodeInteger(payload.size) + payload
+
+    @Test
+    fun streamReaderReadsPartsAcrossShortReads() {
+        val encoded = UmpPartReader.encodeInteger(3) +
+            UmpPartReader.encodeInteger(4) + byteArrayOf(1, 2, 3, 4)
+        val input = object : java.io.ByteArrayInputStream(encoded) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                super.read(b, off, minOf(len, 2))
+        }
+        val parts = UmpPartReader.readAll(input)
+        assertEquals(1, parts.size)
+        assertEquals(3, parts.single().type)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), parts.single().payload)
+    }
+
+    @Test
+    fun streamReaderReturnsNullOnlyAtCleanBoundary() {
+        assertNull(UmpPartReader.readNext(java.io.ByteArrayInputStream(byteArrayOf())))
+        val truncated = UmpPartReader.encodeInteger(2) + UmpPartReader.encodeInteger(3) + byteArrayOf(1)
+        assertThrows(IllegalStateException::class.java) {
+            UmpPartReader.readNext(java.io.ByteArrayInputStream(truncated))
+        }
+    }
 }
