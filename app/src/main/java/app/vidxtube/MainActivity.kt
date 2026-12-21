@@ -260,6 +260,9 @@ private fun VidXtubeApp(
     var relatedVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var channelFeedLoading by remember { mutableStateOf(false) }
     var playQueue by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var autoplayEnabled by remember { mutableStateOf(true) }
+    var autoplayItems by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var autoplayIndex by remember { mutableIntStateOf(-1) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
     var playbackRequest by remember { mutableIntStateOf(0) }
@@ -373,7 +376,14 @@ private fun VidXtubeApp(
 
     SideEffect { onClosePlayerChanged(::closePlayer) }
 
-    fun openVideo(video: Video, requestedResumePositionMs: Long? = null, isAutomaticRefresh: Boolean = false) {
+    fun openVideo(video: Video, requestedResumePositionMs: Long? = null, isAutomaticRefresh: Boolean = false, autoplayItemsForVideo: List<Video>? = null) {
+        if (autoplayItemsForVideo != null) {
+            autoplayItems = autoplayItemsForVideo.distinctBy(Video::id)
+            autoplayIndex = autoplayItems.indexOfFirst { it.id == video.id }
+        } else if (!isAutomaticRefresh) {
+            autoplayItems = emptyList()
+            autoplayIndex = -1
+        }
         if (!isAutomaticRefresh) {
             autoRefreshAttemptedVideoId = null
             preferredStreamHeight = null
@@ -509,6 +519,21 @@ private fun VidXtubeApp(
 
     fun playNext() = playQueuedAt(0)
 
+    fun playFromList(video: Video, items: List<Video>) {
+        openVideo(video, autoplayItemsForVideo = items)
+    }
+
+    fun handleVideoEnded() {
+        if (!autoplayEnabled) return
+        val nextIndex = autoplayIndex + 1
+        val nextFromList = autoplayItems.getOrNull(nextIndex)
+        if (nextFromList != null) {
+            openVideo(nextFromList, autoplayItemsForVideo = autoplayItems)
+        } else if (playQueue.isNotEmpty()) {
+            playNext()
+        }
+    }
+
     fun toggleSubscription(video: Video) {
         val channelId = video.channelId ?: return
         val isSubscribed = channelId in subscribedChannelIds
@@ -537,13 +562,19 @@ private fun VidXtubeApp(
         }
     }
 
-    BackHandler(enabled = selectedVideo != null || selectedPlaylist != null) {
-        if (selectedVideo != null) {
-            if (playerExpanded) playerExpanded = false else closePlayer()
-        } else {
-            selectedPlaylist = null
-            playlistPage = null
-            playlistError = null
+    BackHandler(enabled = selectedVideo != null || selectedPlaylist != null || browsingChannel != null) {
+        when {
+            selectedVideo != null -> if (playerExpanded) playerExpanded = false else closePlayer()
+            selectedPlaylist != null -> {
+                selectedPlaylist = null
+                playlistPage = null
+                playlistError = null
+            }
+            browsingChannel != null -> {
+                browsingChannel = null
+                browsingChannelVideos = emptyList()
+                browsingChannelError = null
+            }
         }
     }
 
@@ -733,7 +764,7 @@ private fun VidXtubeApp(
                 if (!inPipMode) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else selectedPlaylist?.title ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
                                 Text("WATCH WITHOUT THE NOISE",
@@ -745,6 +776,8 @@ private fun VidXtubeApp(
                     navigationIcon = {
                         if (selectedVideo != null && playerExpanded) {
                             TextButton(onClick = { playerExpanded = false }) { Text("Minimise") }
+                        } else if (browsingChannel != null) {
+                            TextButton(onClick = { browsingChannel = null; browsingChannelVideos = emptyList(); browsingChannelError = null }) { Text("Back") }
                         }
                     },
                     actions = {
@@ -815,7 +848,7 @@ private fun VidXtubeApp(
                                             )) }
                                         }
                                     },
-                                    onEnded = ::playNext,
+                                    onEnded = ::handleVideoEnded,
                                     onRetry = { openVideo(video) },
                                     onRecoverableStreamError = { position ->
                                         if (autoRefreshAttemptedVideoId != video.id) {
@@ -998,6 +1031,10 @@ private fun VidXtubeApp(
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text("Autoplay", style = MaterialTheme.typography.labelMedium)
+                                                Switch(checked = autoplayEnabled, onCheckedChange = { autoplayEnabled = it })
+                                            }
                                             if (playQueue.isNotEmpty()) {
                                                 TextButton(onClick = ::playNext) { Text("Play next") }
                                             }
@@ -1112,7 +1149,7 @@ private fun VidXtubeApp(
                                 playlistPage = null
                                 playlistError = null
                             },
-                            onVideoClick = ::openVideo,
+                            onVideoClick = { playFromList(it, playlistPage?.videos.orEmpty()) },
                             onQueueClick = ::enqueueVideo,
                             onLoadMore = ::loadMorePlaylist
                         )
@@ -1121,7 +1158,7 @@ private fun VidXtubeApp(
                             Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
                             browsingChannel!!, browsingChannelVideos, browsingChannelLoading, browsingChannelError,
                             onBack = { browsingChannel = null; browsingChannelVideos = emptyList(); browsingChannelError = null },
-                            onVideoClick = ::openVideo,
+                            onVideoClick = { playFromList(it, browsingChannelVideos) },
                             onQueueClick = ::enqueueVideo
                         )
                     } else if (searchOpen) {
@@ -1129,7 +1166,7 @@ private fun VidXtubeApp(
                             Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
                             query, { query = it }, ::submitSearch, loading, results, playlistResults, channelResults,
                             error, hasSearched, playQueue.size, queueMessage,
-                            ::openVideo, ::enqueueVideo, ::openPlaylist, ::openChannel,
+                            { playFromList(it, results) }, ::enqueueVideo, ::openPlaylist, ::openChannel,
                             searchContinuation != null, loadingMoreSearch, ::loadMoreSearch,
                             playlistSearchContinuation != null, loadingMorePlaylistSearch, ::loadMorePlaylistSearch,
                             channelSearchContinuation != null, loadingMoreChannelSearch, ::loadMoreChannelSearch
