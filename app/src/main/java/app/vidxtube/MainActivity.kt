@@ -544,18 +544,45 @@ private fun VidXtubeApp(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(14.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Surface(shape = MaterialTheme.shapes.extraLarge,
-                                        color = MaterialTheme.colorScheme.surfaceVariant) {
-                                        Text((video.channelName ?: "V").take(1).uppercase(),
-                                            Modifier.padding(12.dp), style = MaterialTheme.typography.titleMedium)
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(video.channelName ?: "Unknown channel",
-                                            style = MaterialTheme.typography.titleSmall)
-                                        Text("Video creator", style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 1.dp
+                                ) {
+                                    Row(
+                                        Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(
+                                            shape = MaterialTheme.shapes.extraLarge,
+                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Text((video.channelName ?: "V").take(1).uppercase(),
+                                                Modifier.padding(14.dp), style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Text(video.channelName ?: "Unknown channel",
+                                                style = MaterialTheme.typography.titleMedium)
+                                            Text("Creator", style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        if (video.channelId != null) {
+                                            FilledTonalButton(onClick = {
+                                                scope.launch {
+                                                    runCatching {
+                                                        database.dao().saveSubscription(
+                                                            app.vidxtube.core.database.SubscriptionEntity(
+                                                                video.channelId, video.channelName ?: video.channelId,
+                                                                "https://www.youtube.com/feeds/videos.xml?channel_id=${video.channelId}",
+                                                                null, System.currentTimeMillis()
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            }) { Text("Subscribe") }
+                                        }
                                     }
                                 }
                                 if (streamVariants.isNotEmpty()) {
@@ -655,40 +682,68 @@ private fun VidXtubeApp(
                                         Text("Stop")
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Up next · ${playQueue.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                    if (playQueue.isNotEmpty()) TextButton(onClick = ::playNext) { Text("Play next") }
-                                }
-                                queueMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                playQueue.forEachIndexed { index, queued ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(queued.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                                            Text(queued.channelName ?: "Unknown channel", style = MaterialTheme.typography.bodySmall,
+                                Spacer(Modifier.height(18.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surface
+                                ) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("Up next", style = MaterialTheme.typography.titleMedium)
+                                                Text("${playQueue.size} videos in your queue",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            if (playQueue.isNotEmpty()) {
+                                                TextButton(onClick = ::playNext) { Text("Play next") }
+                                            }
+                                        }
+                                        queueMessage?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            TextButton(enabled = index > 0, onClick = {
-                                                playQueue = playQueue.toMutableList().apply {
-                                                    val moved = removeAt(index)
-                                                    add(index - 1, moved)
+                                        if (playQueue.isEmpty()) {
+                                            Text("Your queue is clear. Add videos from search or recommendations.",
+                                                Modifier.padding(top = 10.dp),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        } else {
+                                            playQueue.forEachIndexed { index, queued ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Thumbnail(queued.thumbnailUrl, Modifier.width(104.dp).clickable { openVideo(queued) })
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(queued.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                                                        Text(queued.channelName ?: "Unknown channel",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    Column(horizontalAlignment = Alignment.End) {
+                                                        TextButton(enabled = index > 0, onClick = {
+                                                            playQueue = playQueue.toMutableList().apply {
+                                                                val moved = removeAt(index); add(index - 1, moved)
+                                                            }
+                                                        }) { Text("↑") }
+                                                        TextButton(enabled = index < playQueue.lastIndex, onClick = {
+                                                            playQueue = playQueue.toMutableList().apply {
+                                                                val moved = removeAt(index); add(index + 1, moved)
+                                                            }
+                                                        }) { Text("↓") }
+                                                        TextButton(onClick = {
+                                                            playQueue = playQueue.filterIndexed { itemIndex, _ -> itemIndex != index }
+                                                        }) { Text("Remove") }
+                                                    }
                                                 }
-                                            }) { Text("↑") }
-                                            TextButton(enabled = index < playQueue.lastIndex, onClick = {
-                                                playQueue = playQueue.toMutableList().apply {
-                                                    val moved = removeAt(index)
-                                                    add(index + 1, moved)
-                                                }
-                                            }) { Text("↓") }
+                                            }
                                         }
-                                        TextButton(onClick = {
-                                            playQueue = playQueue.filterIndexed { itemIndex, _ -> itemIndex != index }
-                                        }) { Text("Remove") }
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(18.dp))
                                 if (relatedVideos.isNotEmpty()) {
                                     Text("Recommended for this video", style = MaterialTheme.typography.titleMedium)
                                     relatedVideos.forEach { suggestion ->
