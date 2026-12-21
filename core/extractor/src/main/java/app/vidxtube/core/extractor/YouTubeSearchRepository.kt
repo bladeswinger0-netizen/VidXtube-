@@ -138,7 +138,7 @@ class YouTubeSearchRepository {
     private fun toVideo(item: StreamInfoItem): Video? {
         val url = item.url.takeIf { it.isNotBlank() } ?: return null
         val videoId = Regex(
-            """(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|shorts/|embed/))([A-Za-z0-9_-]{11})"""
+            """(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([A-Za-z0-9_-]{11})"""
         ).find(url)?.groupValues?.get(1) ?: return null
         val channelId = item.uploaderUrl
             ?.substringAfter("/channel/", "")
