@@ -13,6 +13,7 @@ serialization = "1.9.0"
 newpipe = "v0.27.1"
 ytdlp = "0.18.1"
 junit = "4.13.2"
+robolectric = "4.16.1"
 androidx-test = "1.6.2"
 
 [libraries]
@@ -42,5 +43,6 @@ newpipe = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "n
 ytdlp-library = { module = "io.github.junkfood02.youtubedl-android:library", version.ref = "ytdlp" }
 ytdlp-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", version.ref = "ytdlp" }
 junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
