@@ -8,6 +8,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.security.MessageDigest
 
 data class SponsorSegment(
@@ -99,21 +105,28 @@ class CommunityApi {
 
 /** Pure response parser so the exact-video filter can be regression-tested. */
 internal fun parseSponsorSegments(payload: String, requestedVideoId: String): List<SponsorSegment> {
-    val videos = JSONArray(payload)
+    // kotlinx.serialization is a real JVM implementation; Android's org.json stubs
+    // deliberately throw in local unit tests.
+    val videos = Json.parseToJsonElement(payload).jsonArray
     val output = ArrayList<SponsorSegment>()
-    for (i in 0 until videos.length()) {
-        val entry = videos.optJSONObject(i) ?: continue
-        if (entry.optString("videoID") != requestedVideoId) continue
-        val segments = entry.optJSONArray("segments") ?: continue
-        for (j in 0 until segments.length()) {
-            val item = segments.optJSONObject(j) ?: continue
-            if (item.optString("actionType", "skip") != "skip") continue
-            val range = item.optJSONArray("segment") ?: continue
-            if (range.length() < 2) continue
-            val start = range.optDouble(0, Double.NaN)
-            val end = range.optDouble(1, Double.NaN)
+    for (entry in videos) {
+        val video = entry.jsonObject
+        if (video["videoID"]?.jsonPrimitive?.contentOrNull != requestedVideoId) continue
+        val segments = video["segments"]?.jsonArray ?: continue
+        for (itemElement in segments) {
+            val item = itemElement.jsonObject
+            if (item["actionType"]?.jsonPrimitive?.contentOrNull?.let { it != "skip" } == true) continue
+            val range = item["segment"]?.jsonArray ?: continue
+            if (range.size < 2) continue
+            val start = range[0].jsonPrimitive.doubleOrNull ?: continue
+            val end = range[1].jsonPrimitive.doubleOrNull ?: continue
             if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) continue
-            output += SponsorSegment(start, end, item.optString("category"), item.optString("UUID"))
+            output += SponsorSegment(
+                start,
+                end,
+                item["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                item["UUID"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            )
         }
     }
     return output.sortedBy { it.startSeconds }
