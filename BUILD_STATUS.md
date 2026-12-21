@@ -1,4 +1,4 @@
-# VidXtube consolidated source build status
+# VidxSrot : Peak consolidated source build status
 
 ## Source implementations included
 
@@ -55,3 +55,11 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 - Preserved the current Media3 service/player, NewPipe + yt-dlp extraction architecture, database schema/migrations, app UI and existing Termux build fixes.
 - The 0.2.0-dev proxy, downloads, subscription import/export, replacement UI and replacement playback service were not merged: they require additional product wiring, API compatibility work or would duplicate/replace stronger existing implementations.
 - This integration package has source/static checks only in this environment. Re-run Gradle tests, lint and APK assembly in Termux before installing. Device/network playback behavior remains unverified.
+
+
+## 1.0.0-peak brand update
+
+- Launcher label: `VidxSrot : Peak`.
+- App version: `1.0.0-peak` (version code 3).
+- Application ID intentionally remains `app.vidxtube` to preserve in-place update compatibility.
+- Custom adaptive launcher icon uses the original V/play/orbit/infinity visual identity.

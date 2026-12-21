@@ -1,3 +1,10 @@
+## 1.0.0-peak — VidxSrot : Peak brand and launcher identity — 2026-12-21
+
+- Rebranded the Android launcher as **VidxSrot : Peak**.
+- Added an original gold-and-violet V/play/orbit/infinity launcher mark with adaptive-icon support.
+- Advanced the app version to `1.0.0-peak` (version code 3) while preserving application ID `app.vidxtube` for update compatibility.
+- Updated the media-session fallback title and project documentation to use the new product identity.
+
 ## 0.2.0 Power upgrade integration — 2026-12-21
 - Fixed SponsorBlock hash-prefix response handling by matching the exact video ID and skip action.
 - Added defensive timestamp validation, supported category filtering, DeArrow title marker cleanup and regression tests.

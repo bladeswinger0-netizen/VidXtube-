@@ -1,12 +1,12 @@
-# VidXtube — consolidated Android source project
+# VidxSrot : Peak — consolidated Android source project
 
 **Application ID:** `app.vidxtube`
-**Version:** `0.2.0-dev`
+**Version:** `1.0.0-peak`
 **Minimum Android:** 8.0 (API 26)
 **Target SDK:** 36
 **Language/UI:** Kotlin, Jetpack Compose, Media3
 
-VidXtube is a clean-room Android video client. Morphe is used as a behavioral and UX research reference only. This project does not copy Morphe's proprietary source, modify or redistribute Google's YouTube APK, spoof Google identity, bypass signatures, or promise access to restricted content.
+VidxSrot : Peak is a clean-room Android video client. The application ID remains `app.vidxtube` so this branded upgrade can update existing installations without changing package identity. Morphe is used as a behavioral and UX research reference only. This project does not copy Morphe's proprietary source, modify or redistribute Google's YouTube APK, spoof Google identity, bypass signatures, or promise access to restricted content.
 
 ## Included systems
 

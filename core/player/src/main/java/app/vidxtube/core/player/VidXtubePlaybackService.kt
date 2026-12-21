@@ -100,7 +100,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         val videoUri = intent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
         if (!videoUri.isNullOrBlank()) {
             val audioUri = intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
-            val title = intent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidXtube"
+            val title = intent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
             val artist = intent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
             val artworkUri = intent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
