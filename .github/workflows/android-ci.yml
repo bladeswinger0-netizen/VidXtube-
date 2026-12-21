@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - vidxtube-reconstruction-20261221
+      - vidxtube-peak-player-upgrade-20261221
   pull_request:
     branches:
       - main

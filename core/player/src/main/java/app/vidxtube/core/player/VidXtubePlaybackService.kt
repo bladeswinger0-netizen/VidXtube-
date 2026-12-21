@@ -1,5 +1,6 @@
 package app.vidxtube.core.player
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -56,6 +57,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 "Origin" to "https://www.youtube.com"
             ))
         val exo = ExoPlayer.Builder(this)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
             .build().apply {
                 setAudioAttributes(
@@ -71,7 +73,17 @@ class VidXtubePlaybackService : MediaSessionService() {
                 if (isPlaying) mainHandler.post(sponsorTicker)
             }
         })
-        session = MediaSession.Builder(this, exo).build()
+        val activityIntent = Intent().setClassName(this, "app.vidxtube.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        session = MediaSession.Builder(this, exo)
+            .setSessionActivity(sessionActivity)
+            .build()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -18,6 +18,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.room.Room
 import androidx.room.withTransaction
 import app.vidxtube.core.database.VidXtubeDatabase
@@ -53,6 +56,7 @@ import app.vidxtube.core.database.PlaylistVideoEntity
 import app.vidxtube.core.network.YouTubeRssRepository
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
@@ -81,6 +85,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.roundToInt
 
 
 private fun formatCount(value: Number): String {
@@ -125,6 +130,7 @@ private enum class Destination(val label: String) {
 class MainActivity : ComponentActivity() {
     private var playbackActive = false
     private var pipModeCallback: ((Boolean) -> Unit)? = null
+    private var closePlayerCallback: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,19 +139,30 @@ class MainActivity : ComponentActivity() {
             pipModeCallback = { inPipMode = it }
             VidXtubeApp(
                 inPipMode = inPipMode,
-                onPlaybackActiveChanged = { playbackActive = it }
+                onPlaybackActiveChanged = { playbackActive = it },
+                onPopOut = ::enterPlayerPictureInPicture,
+                onClosePlayerChanged = { closePlayerCallback = it }
             )
         }
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && playbackActive && !isInPictureInPictureMode) {
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational(16, 9))
-                .build()
-            enterPictureInPictureMode(params)
+    /** PiP is deliberately explicit: leaving the app keeps playback in the media service. */
+    private fun enterPlayerPictureInPicture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) return
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(false)
+            builder.setSeamlessResizeEnabled(true)
         }
+        enterPictureInPictureMode(builder.build())
+    }
+
+    override fun onStop() {
+        // Android calls onStop when the user dismisses the PiP window. Match AY+ Srot:
+        // a dismissed pop-out closes playback instead of leaving hidden media running.
+        if (isInPictureInPictureMode && playbackActive) closePlayerCallback?.invoke()
+        super.onStop()
     }
 
     override fun onPictureInPictureModeChanged(
@@ -162,7 +179,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun VidXtubeApp(
     inPipMode: Boolean,
-    onPlaybackActiveChanged: (Boolean) -> Unit
+    onPlaybackActiveChanged: (Boolean) -> Unit,
+    onPopOut: () -> Unit,
+    onClosePlayerChanged: (() -> Unit) -> Unit
 ) {
     var destination by remember { mutableStateOf(Destination.HOME) }
     var searchOpen by remember { mutableStateOf(false) }
@@ -263,6 +282,8 @@ private fun VidXtubeApp(
         resolving = false
         playbackError = null
     }
+
+    SideEffect { onClosePlayerChanged(::closePlayer) }
 
     fun openVideo(video: Video) {
         playbackRequest += 1
@@ -550,7 +571,10 @@ private fun VidXtubeApp(
                                     },
                                     onEnded = ::playNext,
                                     onRetry = { openVideo(video) },
-                                    onCollapse = { playerExpanded = false }
+                                    onCollapse = { playerExpanded = false },
+                                    onPopOut = onPopOut,
+                                    onDismiss = ::closePlayer,
+                                    inPipMode = inPipMode
                                 )
                                 playbackError != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
                                     Text("Playback couldn't start", style = MaterialTheme.typography.titleLarge,
@@ -839,27 +863,13 @@ private fun VidXtubeApp(
                     }
                     if (selectedVideo != null) {
                         val miniVideo = selectedVideo!!
-                        Surface(
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp),
-                            color = scheme.surface,
-                            tonalElevation = 8.dp
-                        ) {
-                            Row(
-                                Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Thumbnail(miniVideo.thumbnailUrl, Modifier.width(92.dp).clickable { playerExpanded = true })
-                                Column(Modifier.weight(1f).clickable { playerExpanded = true }) {
-                                    Text(miniVideo.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                                    Text(if (resolving) "Preparing playback…" else "Now playing · Tap to expand",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                MiniPlayerControls(mediaId = miniVideo.id)
-                                TextButton(onClick = ::closePlayer) { Text("Stop") }
-                            }
-                        }
+                        FloatingMiniPlayer(
+                            mediaId = miniVideo.id,
+                            title = miniVideo.title,
+                            thumbnailUrl = miniVideo.thumbnailUrl,
+                            onExpand = { playerExpanded = true },
+                            onClose = ::closePlayer
+                        )
                     }
                 }
             }
@@ -1060,6 +1070,72 @@ private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: () -> Unit
         )
     }
 
+
+@Composable
+private fun FloatingMiniPlayer(
+    mediaId: String,
+    title: String,
+    thumbnailUrl: String?,
+    onExpand: () -> Unit,
+    onClose: () -> Unit
+) {
+    var dragX by remember(mediaId) { mutableFloatStateOf(0f) }
+    var dragY by remember(mediaId) { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val maxDragX = with(density) { (maxWidth - 208.dp).coerceAtLeast(0.dp).toPx() }
+        val maxDragY = with(density) { (maxHeight - 128.dp).coerceAtLeast(0.dp).toPx() }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(12.dp)
+                .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+                .width(184.dp)
+                .aspectRatio(16f / 9f)
+                .pointerInput(mediaId, maxDragX, maxDragY) {
+                    detectDragGestures { change, amount ->
+                        change.consume()
+                        dragX = (dragX + amount.x).coerceIn(-maxDragX, 0f)
+                        dragY = (dragY + amount.y).coerceIn(-maxDragY, 0f)
+                    }
+                },
+            color = Color.Black,
+            contentColor = Color.White,
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 14.dp
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                Thumbnail(thumbnailUrl, Modifier.fillMaxSize().clickable(onClick = onExpand))
+                Row(
+                    Modifier.align(Alignment.TopEnd)
+                        .background(Color.Black.copy(alpha = 0.68f))
+                ) {
+                    IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MiniPlayerControls(mediaId = mediaId)
+                    Text(
+                        title,
+                        Modifier.weight(1f).clickable(onClick = onExpand),
+                        color = Color.White,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
+    }
+}
+
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun MiniPlayerControls(mediaId: String) {
@@ -1131,7 +1207,10 @@ private fun PlayerSurface(
     onProgress: (Long, Long) -> Unit,
     onEnded: () -> Unit,
     onRetry: () -> Unit,
-    onCollapse: () -> Unit
+    onCollapse: () -> Unit,
+    onPopOut: () -> Unit,
+    onDismiss: () -> Unit,
+    inPipMode: Boolean
 ) {
     val context = LocalContext.current
     var controller by remember(streamUrl, audioUrl) { mutableStateOf<MediaController?>(null) }
@@ -1257,6 +1336,16 @@ private fun PlayerSurface(
             }
         }
 
+        if (!inPipMode) {
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                    .background(Color.Black.copy(alpha = 0.66f), androidx.compose.foundation.shape.CircleShape)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Close player", tint = Color.White)
+            }
+        }
+
         playerError?.let { message ->
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(20.dp),
@@ -1271,11 +1360,12 @@ private fun PlayerSurface(
             }
         }
 
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.78f))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-        ) {
+        if (!inPipMode) {
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.78f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     formatPlayerTime(displayedPosition),
@@ -1311,9 +1401,17 @@ private fun PlayerSurface(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TextButton(onClick = onCollapse) {
-                    Text("MINIMISE", color = Color.White.copy(alpha = 0.82f),
-                        style = MaterialTheme.typography.labelSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onCollapse) {
+                        Text("MINIMISE", color = Color.White.copy(alpha = 0.82f),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (!inPipMode) {
+                        TextButton(onClick = onPopOut) {
+                            Text("POP OUT", color = Color(0xFFE7B66B),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
@@ -1403,6 +1501,7 @@ private fun PlayerSurface(
                         }
                     }
                 }
+            }
             }
         }
         if (activeController == null && connectionError == null) {
