@@ -77,6 +77,7 @@ import app.vidxtube.core.extractor.YouTubeSearchRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.StreamVariant
+import app.vidxtube.core.model.StreamVariantSelector
 import app.vidxtube.core.model.Video
 import app.vidxtube.feature.home.*
 import kotlinx.coroutines.CancellationException
@@ -202,6 +203,7 @@ private fun VidXtubeApp(
     var resumePositionMs by remember { mutableLongStateOf(0L) }
     var streamVariants by remember { mutableStateOf<List<StreamVariant>>(emptyList()) }
     var selectedStreamIndex by remember { mutableIntStateOf(0) }
+    var preferredStreamHeight by remember { mutableStateOf<Int?>(null) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var playlistMenuExpanded by remember { mutableStateOf(false) }
     var channelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
@@ -287,7 +289,10 @@ private fun VidXtubeApp(
     SideEffect { onClosePlayerChanged(::closePlayer) }
 
     fun openVideo(video: Video, requestedResumePositionMs: Long? = null, isAutomaticRefresh: Boolean = false) {
-        if (!isAutomaticRefresh) autoRefreshAttemptedVideoId = null
+        if (!isAutomaticRefresh) {
+            autoRefreshAttemptedVideoId = null
+            preferredStreamHeight = null
+        }
         playbackRequest += 1
         val requestId = playbackRequest
         selectedVideo = video
@@ -369,12 +374,13 @@ private fun VidXtubeApp(
                             streamVariants = outcome.streams.filter {
                                 !it.isAudioOnly && it.url.isNotBlank()
                             }
-                            selectedStreamIndex = 0
-                            val playable = streamVariants.firstOrNull()?.url
+                            selectedStreamIndex = StreamVariantSelector.selectIndex(streamVariants, preferredStreamHeight)
+                            val selectedStream = streamVariants.getOrNull(selectedStreamIndex)
+                            val playable = selectedStream?.url
                             streamUrl = playable
-                            streamAudioUrl = streamVariants.firstOrNull()?.audioUrl
-                            streamHeaders = streamVariants.firstOrNull()?.httpHeaders.orEmpty()
-                            streamAudioHeaders = streamVariants.firstOrNull()?.audioHeaders.orEmpty()
+                            streamAudioUrl = selectedStream?.audioUrl
+                            streamHeaders = selectedStream?.httpHeaders.orEmpty()
+                            streamAudioHeaders = selectedStream?.audioHeaders.orEmpty()
                             if (playable == null) {
                                 playbackError = "The extractor returned no playable video stream."
                             }
@@ -684,6 +690,7 @@ private fun VidXtubeApp(
                                                     onClick = {
                                                         resumePositionMs = currentPlaybackPositionMs.coerceAtLeast(0L)
                                                         selectedStreamIndex = index
+                                                        preferredStreamHeight = variant.height?.takeIf { it > 0 }
                                                         streamUrl = variant.url
                                                         streamAudioUrl = variant.audioUrl
                                                         streamHeaders = variant.httpHeaders
