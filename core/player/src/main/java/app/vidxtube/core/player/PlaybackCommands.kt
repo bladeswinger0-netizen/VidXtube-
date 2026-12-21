@@ -9,6 +9,8 @@ import app.vidxtube.core.model.CaptionTrack
 object PlaybackCommands {
     const val ACTION_STOP_AND_DISMISS = "app.vidxtube.action.STOP_AND_DISMISS"
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
+    const val ACTION_PIP_PLAY_PAUSE = "app.vidxtube.action.PIP_PLAY_PAUSE"
+    const val ACTION_PIP_STOP = "app.vidxtube.action.PIP_STOP"
     const val EXTRA_SPONSOR_SEGMENTS = "sponsor_segments"
     const val EXTRA_MEDIA_URI = "media_uri"
     const val EXTRA_AUDIO_URI = "audio_uri"
