@@ -90,7 +90,7 @@ class YouTubeSearchRepository {
                 .mapNotNull(::toPlaylistSummary)
                 .distinctBy { it.id }
                 .toList(),
-            continuation = page.nextPage.toContinuation()
+            continuation = page.nextPage.toContinuation().takeUnless { continuation != null && it == continuation }
         )
     }
 
