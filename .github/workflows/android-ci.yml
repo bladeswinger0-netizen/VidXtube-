@@ -3,6 +3,7 @@ name: VidXtube Android CI
 on:
   push:
     branches:
+      - main
       - vidxtube-reconstruction-20261221
   pull_request:
     branches:
@@ -18,9 +19,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build, test and lint Android app
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
 
     steps:
       - name: Checkout source
@@ -32,8 +33,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # packages: '' stops the action from running `sdkmanager tools`,
-      # a package that no longer exists (the cause of the earlier failure).
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -53,16 +52,38 @@ jobs:
       - name: Unit tests
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
+      - name: Android lint
+        run: gradle lintDebug --no-daemon --stacktrace
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
-        if: always()
+      - name: Verify debug APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: VidXtube-debug-build
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Build unsigned release APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verify unsigned release APK
+        run: |
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidXtube-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
 
       - name: Upload build reports
         if: always()
