@@ -535,7 +535,9 @@ private fun VidXtubeApp(
 
         // Continue the active YouTube result/playlist page before falling back
         // to the independent manual queue. Keep the visible ordering intact.
-        if (selectedPlaylist != null && playlistPage?.continuation != null && !playlistLoadingMore) {
+        if (selectedPlaylist != null &&
+            playlistPage?.videos?.any { it.id == selectedVideo?.id } == true &&
+            playlistPage?.continuation != null && !playlistLoadingMore) {
             val current = playlistPage ?: return
             val continuation = current.continuation ?: return
             playlistLoadingMore = true
@@ -547,6 +549,7 @@ private fun VidXtubeApp(
                     autoplayItems = combined
                     autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
                     val nextVideo = combined.getOrNull(autoplayIndex + 1)
+                        .takeIf { autoplayIndex >= 0 }
                     if (nextVideo != null) {
                         openVideo(nextVideo, autoplayItemsForVideo = combined)
                     } else if (playQueue.isNotEmpty()) {
@@ -563,7 +566,9 @@ private fun VidXtubeApp(
             }
             return
         }
-        if (searchOpen && activeSearchQuery.isNotBlank() && searchContinuation != null && !loadingMoreSearch) {
+        if (searchOpen && activeSearchQuery.isNotBlank() &&
+            results.any { it.id == selectedVideo?.id } &&
+            searchContinuation != null && !loadingMoreSearch) {
             val continuation = searchContinuation ?: return
             loadingMoreSearch = true
             scope.launch {
@@ -575,6 +580,7 @@ private fun VidXtubeApp(
                     autoplayItems = combined
                     autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
                     val nextVideo = combined.getOrNull(autoplayIndex + 1)
+                        .takeIf { autoplayIndex >= 0 }
                     if (nextVideo != null) {
                         openVideo(nextVideo, autoplayItemsForVideo = combined)
                     } else if (playQueue.isNotEmpty()) {
