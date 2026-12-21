@@ -72,7 +72,6 @@ import com.google.common.util.concurrent.ListenableFuture
 import app.vidxtube.core.player.PlaybackCommands
 import app.vidxtube.core.player.StreamErrorClassifier
 import app.vidxtube.core.player.VidXtubePlaybackService
-import kotlinx.coroutines.flow.first
 import app.vidxtube.core.community.CommunityApi
 import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
@@ -262,9 +261,6 @@ private fun VidXtubeApp(
     var channelFeedLoading by remember { mutableStateOf(false) }
     var playQueue by remember { mutableStateOf<List<Video>>(emptyList()) }
     var autoplayEnabled by remember { mutableStateOf(true) }
-    LaunchedEffect(context) {
-        autoplayEnabled = runCatching { PlaybackPreferences.autoplayEnabled(context).first() }.getOrDefault(true)
-    }
     var autoplayItems by remember { mutableStateOf<List<Video>>(emptyList()) }
     var autoplayIndex by remember { mutableIntStateOf(-1) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
@@ -1037,10 +1033,7 @@ private fun VidXtubeApp(
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text("Autoplay", style = MaterialTheme.typography.labelMedium)
-                                                Switch(checked = autoplayEnabled, onCheckedChange = { enabled ->
-                                                    autoplayEnabled = enabled
-                                                    scope.launch { runCatching { PlaybackPreferences.setAutoplayEnabled(context, enabled) } }
-                                                })
+                                                Switch(checked = autoplayEnabled, onCheckedChange = { autoplayEnabled = it })
                                             }
                                             if (playQueue.isNotEmpty()) {
                                                 TextButton(onClick = ::playNext) { Text("Play next") }
@@ -1183,8 +1176,8 @@ private fun VidXtubeApp(
                             when (destination) {
                                 Destination.HOME -> HomeScreen { topic -> query = topic; searchOpen = true }
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
-                                Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database, ::openVideo)
-                                Destination.LIBRARY -> LibraryScreen(database, ::openVideo)
+                                Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
+                                Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
                             }
                         }
                     }

@@ -174,7 +174,7 @@ fun ExploreScreen(onSearch: (String) -> Unit) {
 }
 
 @Composable
-fun SubscriptionsScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
+fun SubscriptionsScreen(database: VidXtubeDatabase, onVideo: (Video, List<Video>) -> Unit) {
     val scope = rememberCoroutineScope()
     val dao = remember(database) { database.dao() }
     val subscriptions by dao.observeSubscriptions().collectAsState(initial = emptyList())
@@ -280,13 +280,14 @@ fun SubscriptionsScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
             item { Text("Refresh feeds to load recent public uploads.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             val channelNames = subscriptions.associate { it.channelId to it.channelName }
+            val orderedFeed = feed.map { row ->
+                Video(row.videoId, row.title, row.channelId, channelNames[row.channelId],
+                    row.thumbnailUrl, null, row.publishedAt, null, row.videoUrl)
+            }
             items(feed, key = { "feed:${it.videoId}" }) { item ->
                 Column(Modifier.fillMaxWidth().clickable {
-                    onVideo(
-                        Video(item.videoId, item.title, item.channelId,
-                            channelNames[item.channelId], item.thumbnailUrl, null,
-                            item.publishedAt, null, item.videoUrl)
-                    )
+                    val selected = orderedFeed.firstOrNull { it.id == item.videoId } ?: return@clickable
+                    onVideo(selected, orderedFeed)
                 }.padding(vertical = 8.dp)) {
                     Text(item.title, style = MaterialTheme.typography.titleSmall)
                     Text(channelNames[item.channelId] ?: item.channelId,
@@ -300,7 +301,7 @@ fun SubscriptionsScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
 }
 
 @Composable
-fun LibraryScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
+fun LibraryScreen(database: VidXtubeDatabase, onVideo: (Video, List<Video>) -> Unit) {
     val dao = remember(database) { database.dao() }
     val scope = rememberCoroutineScope()
     val history by dao.observeHistory().collectAsState(initial = emptyList())
@@ -330,8 +331,10 @@ fun LibraryScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
                 LazyColumn(Modifier.weight(1f)) {
                     items(saved, key = { it.videoId }) { item ->
                         Row(Modifier.fillMaxWidth().clickable {
-                            onVideo(Video(item.videoId, item.title, null, null, null, null,
-                                url = item.videoUrl))
+                            val ordered = saved.map { row ->
+                                Video(row.videoId, row.title, null, null, null, null, url = row.videoUrl)
+                            }
+                            ordered.firstOrNull { it.id == item.videoId }?.let { onVideo(it, ordered) }
                         }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(item.title, style = MaterialTheme.typography.titleSmall)
@@ -349,8 +352,11 @@ fun LibraryScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
                 LazyColumn(Modifier.weight(1f)) {
                     items(history, key = { it.videoId }) { item ->
                         Column(Modifier.fillMaxWidth().clickable {
-                            onVideo(Video(item.videoId, item.title, null, item.channelName,
-                                item.thumbnailUrl, item.durationMs?.div(1000L), url = "https://www.youtube.com/watch?v=${item.videoId}"))
+                            val ordered = history.map { row ->
+                                Video(row.videoId, row.title, null, row.channelName, row.thumbnailUrl,
+                                    row.durationMs?.div(1000L), url = "https://www.youtube.com/watch?v=${row.videoId}")
+                            }
+                            ordered.firstOrNull { it.id == item.videoId }?.let { onVideo(it, ordered) }
                         }.padding(vertical = 8.dp)) {
                             Text(item.title, style = MaterialTheme.typography.titleSmall)
                             Text("${item.channelName ?: "Unknown channel"} · Resume at ${formatResume(item.resumePositionMs)}",
@@ -405,9 +411,13 @@ fun LibraryScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
                     LazyColumn(Modifier.weight(1f)) {
                         items(playlistVideos, key = { it.videoId }) { item ->
                             Row(Modifier.fillMaxWidth().clickable {
-                                onVideo(Video(item.videoId, item.title, null, item.channelName,
-                                    item.thumbnailUrl, item.durationSeconds,
-                                    url = item.videoUrl.ifBlank { "https://www.youtube.com/watch?v=${item.videoId}" }))
+                                val ordered = playlistVideos.map { row ->
+                                    Video(row.videoId, row.title, null, row.channelName, row.thumbnailUrl,
+                                        row.durationSeconds, url = row.videoUrl.ifBlank {
+                                            "https://www.youtube.com/watch?v=${row.videoId}"
+                                        })
+                                }
+                                ordered.firstOrNull { it.id == item.videoId }?.let { onVideo(it, ordered) }
                             }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.title.ifBlank { item.videoId }, style = MaterialTheme.typography.titleSmall)
