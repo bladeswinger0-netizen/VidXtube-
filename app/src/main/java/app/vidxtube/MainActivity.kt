@@ -568,14 +568,15 @@ private fun VidXtubeApp(
                                             Text("Creator", style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        if (video.channelId != null) {
+                                        val creatorChannelId = video.channelId
+                                        if (creatorChannelId != null) {
                                             FilledTonalButton(onClick = {
                                                 scope.launch {
                                                     runCatching {
                                                         database.dao().saveSubscription(
                                                             app.vidxtube.core.database.SubscriptionEntity(
-                                                                video.channelId, video.channelName ?: video.channelId,
-                                                                "https://www.youtube.com/feeds/videos.xml?channel_id=${video.channelId}",
+                                                                creatorChannelId, video.channelName ?: creatorChannelId,
+                                                                "https://www.youtube.com/feeds/videos.xml?channel_id=${creatorChannelId}",
                                                                 null, System.currentTimeMillis()
                                                             )
                                                         )
