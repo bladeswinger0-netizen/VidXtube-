@@ -50,7 +50,7 @@ class CommunityApi {
                 .build()
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "VidXtube/0.2.0 (Android)")
+                .header("User-Agent", "VidxSrot/1.0.0 (Android)")
                 .build()
             HttpClientProvider.client.newCall(request).execute().use { response ->
                 if (response.code == 404) return@use emptyList()
@@ -67,7 +67,7 @@ class CommunityApi {
                 .addQueryParameter("videoId", videoId)
                 .build()
             val request = Request.Builder().url(url)
-                .header("User-Agent", "VidXtube/0.2.0 (Android)").build()
+                .header("User-Agent", "VidxSrot/1.0.0 (Android)").build()
             HttpClientProvider.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
                 JSONObject(response.body?.string().orEmpty()).optLong("dislikes").takeIf { it > 0L }
@@ -81,7 +81,7 @@ class CommunityApi {
             val url = "https://sponsor.ajay.app/api/branding".toHttpUrl().newBuilder()
                 .addQueryParameter("videoID", videoId).build()
             val request = Request.Builder().url(url)
-                .header("User-Agent", "VidXtube/0.2.0 (Android)").build()
+                .header("User-Agent", "VidxSrot/1.0.0 (Android)").build()
             HttpClientProvider.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
                 val candidate = JSONObject(response.body?.string().orEmpty())
