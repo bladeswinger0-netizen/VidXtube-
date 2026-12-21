@@ -468,17 +468,17 @@ private fun VidXtubeApp(
     }
 
     val scheme = darkColorScheme(
-        primary = Color(0xFFFF5A52),
-        onPrimary = Color(0xFF160807),
-        secondary = Color(0xFFE7B66B),
-        onSecondary = Color(0xFF21170A),
-        background = Color(0xFF090A0D),
-        surface = Color(0xFF111318),
-        surfaceVariant = Color(0xFF1B1E25),
-        onSurface = Color(0xFFF3F3F5),
-        onSurfaceVariant = Color(0xFFA5A8B1),
-        outline = Color(0xFF383C46),
-        outlineVariant = Color(0xFF292D36)
+        primary = Color(0xFFFFC65A),
+        onPrimary = Color(0xFF211304),
+        secondary = Color(0xFFB66BFF),
+        onSecondary = Color(0xFF1B0928),
+        background = Color(0xFF080411),
+        surface = Color(0xFF100B1C),
+        surfaceVariant = Color(0xFF1D1530),
+        onSurface = Color(0xFFF7F1FF),
+        onSurfaceVariant = Color(0xFFB6A9C8),
+        outline = Color(0xFF4B3865),
+        outlineVariant = Color(0xFF30223F)
     )
 
     MaterialTheme(colorScheme = scheme) {
@@ -488,7 +488,7 @@ private fun VidXtubeApp(
                 if (!inPipMode) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else if (searchOpen) "Search" else "VIDXTUBE",
+                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
                                 Text("WATCH WITHOUT THE NOISE",
@@ -1051,7 +1051,7 @@ private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Box(contentAlignment = Alignment.Center) { Text("VIDXTUBE", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Box(contentAlignment = Alignment.Center) { Text("VIDXSROT : PEAK", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
