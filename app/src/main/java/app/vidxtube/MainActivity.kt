@@ -546,9 +546,12 @@ private fun VidXtubeApp(
                     playlistPage = current.copy(videos = combined, continuation = nextPage.continuation)
                     autoplayItems = combined
                     autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
-                    combined.getOrNull(autoplayIndex + 1)?.let {
-                        openVideo(it, autoplayItemsForVideo = combined)
-                    } ?: if (playQueue.isNotEmpty()) playNext()
+                    val nextVideo = combined.getOrNull(autoplayIndex + 1)
+                    if (nextVideo != null) {
+                        openVideo(nextVideo, autoplayItemsForVideo = combined)
+                    } else if (playQueue.isNotEmpty()) {
+                        playNext()
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
@@ -571,9 +574,12 @@ private fun VidXtubeApp(
                     searchContinuation = nextPage.continuation
                     autoplayItems = combined
                     autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
-                    combined.getOrNull(autoplayIndex + 1)?.let {
-                        openVideo(it, autoplayItemsForVideo = combined)
-                    } ?: if (playQueue.isNotEmpty()) playNext()
+                    val nextVideo = combined.getOrNull(autoplayIndex + 1)
+                    if (nextVideo != null) {
+                        openVideo(nextVideo, autoplayItemsForVideo = combined)
+                    } else if (playQueue.isNotEmpty()) {
+                        playNext()
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
