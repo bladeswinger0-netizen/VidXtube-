@@ -57,7 +57,7 @@ class YouTubeSearchRepository {
                 .mapNotNull(::toVideo)
                 .distinctBy { it.id }
                 .toList(),
-            continuation = page.nextPage.toContinuation()
+            continuation = page.nextPage.toContinuation().takeUnless { continuation != null && it == continuation }
         )
     }
 
@@ -131,7 +131,7 @@ class YouTubeSearchRepository {
         )
         YouTubePlaylistVideoPage(
             videos = page.items.mapNotNull(::toVideo).distinctBy { it.id },
-            continuation = page.nextPage.toContinuation()
+            continuation = page.nextPage.toContinuation().takeUnless { it == continuation }
         )
     }
 
