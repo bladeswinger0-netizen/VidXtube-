@@ -408,10 +408,17 @@ private fun VidXtubeApp(
     }
 
     val scheme = darkColorScheme(
-        primary = Color(0xFFFF4545),
-        background = Color(0xFF08090B),
-        surface = Color(0xFF14161A),
-        surfaceVariant = Color(0xFF202329)
+        primary = Color(0xFFFF5A52),
+        onPrimary = Color(0xFF160807),
+        secondary = Color(0xFFE7B66B),
+        onSecondary = Color(0xFF21170A),
+        background = Color(0xFF090A0D),
+        surface = Color(0xFF111318),
+        surfaceVariant = Color(0xFF1B1E25),
+        onSurface = Color(0xFFF3F3F5),
+        onSurfaceVariant = Color(0xFFA5A8B1),
+        outline = Color(0xFF383C46),
+        outlineVariant = Color(0xFF292D36)
     )
 
     MaterialTheme(colorScheme = scheme) {
@@ -419,7 +426,17 @@ private fun VidXtubeApp(
             containerColor = scheme.background,
             topBar = {
                 if (!inPipMode) TopAppBar(
-                    title = { Text(if (selectedVideo != null && playerExpanded) "Now playing" else if (searchOpen) "Search VidXtube" else "VidXtube") },
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else if (searchOpen) "Search" else "VIDXTUBE",
+                                style = MaterialTheme.typography.titleLarge)
+                            if (selectedVideo == null || !playerExpanded) {
+                                Text("WATCH WITHOUT THE NOISE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
                     navigationIcon = {
                         if (selectedVideo != null && playerExpanded) {
                             TextButton(onClick = { playerExpanded = false }) { Text("Minimise") }
@@ -437,12 +454,19 @@ private fun VidXtubeApp(
                             TextButton(onClick = ::closePlayer) { Text("Close") }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = scheme.background,
+                        scrolledContainerColor = scheme.surface
+                    )
                 )
             },
             bottomBar = {
                 if (!inPipMode && (selectedVideo == null || !playerExpanded)) {
-                    NavigationBar(containerColor = scheme.surface) {
+                    NavigationBar(
+                        containerColor = scheme.surface,
+                        contentColor = scheme.onSurface,
+                        tonalElevation = 0.dp
+                    ) {
                         NavigationBarItem(destination == Destination.HOME, { destination = Destination.HOME; searchOpen = false }, { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
                         NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
                         NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
@@ -983,19 +1007,14 @@ private fun MiniPlayerControls(mediaId: String) {
 }
 
 private fun streamLabel(stream: StreamVariant): String = buildString {
-    if (stream.isAudioOnly) append("Audio only")
-    else stream.height?.takeIf { it > 0 }?.let { append("${it}p") } ?: append("Source")
-    stream.bitrate?.takeIf { it > 0 }?.let { append(" · ${it / 1000} kbps") }
-    stream.mimeType?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-    stream.codec?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-    stream.frameRate?.takeIf { it > 0 }?.let { append(" · ${it}fps") }
-    if (stream.requiresAudioMerge) {
-        append(" · DASH")
-        stream.audioBitrate?.takeIf { it > 0 }?.let { append(" + ${it / 1000} kbps audio") }
-        stream.audioCodec?.takeIf { it.isNotBlank() }?.let { append(" · audio $it") }
-    } else if (stream.isAudioOnly) {
-        stream.audioCodec?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-    } else if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) append(" · HLS")
+    if (stream.isAudioOnly) {
+        append("Audio only")
+    } else {
+        stream.height?.takeIf { it > 0 }?.let { append("${it}p") } ?: append("Source")
+        stream.frameRate?.takeIf { it >= 50 }?.let { append(" · ${it} fps") }
+        if (stream.requiresAudioMerge) append(" · Full audio")
+        if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) append(" · Adaptive")
+    }
 }
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
