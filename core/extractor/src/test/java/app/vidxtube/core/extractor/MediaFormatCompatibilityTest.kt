@@ -21,4 +21,19 @@ class MediaFormatCompatibilityTest {
         assertFalse(MediaFormatCompatibility.canMerge("audio/mp4", "audio/mp4"))
         assertFalse(MediaFormatCompatibility.canMerge("video/mp4", "video/mp4"))
     }
+
+    @Test fun acceptsKnownCodecsForTheirContainers() {
+        assertTrue(MediaFormatCompatibility.canMerge("video/mp4", "audio/mp4", "avc1.640028", "mp4a.40.2"))
+        assertTrue(MediaFormatCompatibility.canMerge("video/webm", "audio/webm", "vp09.00.51.08", "opus"))
+    }
+
+    @Test fun rejectsKnownCodecContainerContradictions() {
+        assertFalse(MediaFormatCompatibility.canMerge("video/webm", "audio/webm", "avc1.640028", "opus"))
+        assertFalse(MediaFormatCompatibility.canMerge("video/mp4", "audio/mp4", "avc1.640028", "opus"))
+        assertFalse(MediaFormatCompatibility.canMerge("video/webm", "audio/webm", "vp09.00.51.08", "mp4a.40.2"))
+    }
+
+    @Test fun leavesUnknownCodecLabelsToMedia3() {
+        assertTrue(MediaFormatCompatibility.canMerge("video/mp4", "audio/mp4", "vendor-video", "vendor-audio"))
+    }
 }
