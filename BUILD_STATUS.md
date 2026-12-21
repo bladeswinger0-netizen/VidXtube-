@@ -38,3 +38,14 @@
 - SponsorBlock skip timing and categories, DeArrow/RYD API availability, and related-video extraction depend on upstream services and require testing.
 
 This archive is a consolidated source project, not a signed APK or a build-verified release. Do not mark it production-ready until Android Gradle build, tests, lint and the target-device matrix pass.
+
+
+## 0.2.0 Power upgrade integration (2026-12-21)
+
+- Compared the supplied 0.2.0-dev tree against this working base. The supplied tree is a parallel rewrite and was not overlaid because it removes existing service-owned playback, stream metadata, yt-dlp fallback, Room migrations, queue/history/playlist behavior and established UI flows.
+- Ported the highest-impact isolated correctness fix: SponsorBlock hash-prefix responses are now filtered by the exact requested video ID and skip action before timestamps reach playback.
+- Added category validation, video-ID validation, finite/range validation, stable sorting, and DeArrow title marker cleanup.
+- Added focused SponsorBlock response parser regression tests.
+- Preserved the current Media3 service/player, NewPipe + yt-dlp extraction architecture, database schema/migrations, app UI and existing Termux build fixes.
+- The 0.2.0-dev proxy, downloads, subscription import/export, replacement UI and replacement playback service were not merged: they require additional product wiring, API compatibility work or would duplicate/replace stronger existing implementations.
+- This integration package has source/static checks only in this environment. Re-run Gradle tests, lint and APK assembly in Termux before installing. Device/network playback behavior remains unverified.

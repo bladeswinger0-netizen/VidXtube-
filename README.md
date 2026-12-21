@@ -18,10 +18,10 @@ VidXtube is a clean-room Android video client. Morphe is used as a behavioral an
 - Service-owned Media3 ExoPlayer and MediaSession, MediaController UI attachment, background playback and PiP source wiring.
 - Watch page, swipe-down mini-player, queue controls and persisted queue restoration.
 - Room-backed subscriptions, public RSS feed cache, history/resume position, playlists and saved videos.
-- SponsorBlock segment retrieval and service-side automatic segment skipping.
+- SponsorBlock segment retrieval with exact-video filtering of hash-prefix responses, validated skip ranges and service-side automatic segment skipping.
 - DeArrow community title lookup and Return YouTube Dislike count display.
 - Bounded thumbnail memory cache, bounded network timeouts and graceful optional-service failures.
-- Unit-test sources, static source checks, Termux verification script, build notes and dependency/license inventory.
+- Unit-test sources (including SponsorBlock response regression coverage), static source checks, Termux verification script, build notes and dependency/license inventory.
 
 ## Playback architecture
 
@@ -35,7 +35,7 @@ This archive is a complete source-work package for the current scope, **not a ve
 
 YouTube extraction is subject to upstream changes, network/IP restrictions, consent/age/private-content rules and expiring stream URLs. No app can honestly guarantee every video or every resolution. DASH pairing is implemented for the extractor's returned direct resources; adaptive manifest behavior and codec/device compatibility still require real-device testing.
 
-The current watch page offers same-channel RSS uploads as recommendations. It does not claim to reproduce YouTube's private personalized recommendation ranking. Captions and track selection rely on Media3's available tracks and require validation against actual extractor results. Downloads are not implemented.
+The current watch page offers same-channel RSS uploads as recommendations. It does not claim to reproduce YouTube's private personalized recommendation ranking. Captions and track selection rely on Media3's available tracks and require validation against actual extractor results. In-app downloads, subscription import/export, a user-configurable proxy, DeArrow thumbnail replacement and SponsorBlock voting/category UI are not implemented in this integration.
 
 ## Build
 

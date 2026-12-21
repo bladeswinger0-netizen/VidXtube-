@@ -7,7 +7,8 @@
   "targetSdk": 36,
   "archiveType": "complete-source-project",
   "androidBuildVerified": false,
-  "fileCount": 58,
+  "integration": "0.2.0 Power upgrade selective integration",
+  "fileCount": 60,
   "files": [
     {
       "path": ".gitignore",
@@ -16,13 +17,13 @@
     },
     {
       "path": "BUILD_STATUS.md",
-      "bytes": 3580,
-      "sha256": "20754ea18a60b186253f27c9ec3fb918cdc8fd865081d7471cf7b01c9975519a"
+      "bytes": 4907,
+      "sha256": "f6d67792784c46f7d5371280fb277d8e3a98fb05efcbec7241bff4ef48f2a1fb"
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 1125,
-      "sha256": "f42acbdd648354b3f6d27997919fe97d914397dfa70a2c6e23125e180498e565"
+      "bytes": 1533,
+      "sha256": "d9db7b0fac93b25a6f7f5d7d2a99220f705ed7e5aff1bf8a76999af6d7d42365"
     },
     {
       "path": "INSTALL.md",
@@ -41,23 +42,28 @@
     },
     {
       "path": "README.md",
-      "bytes": 5752,
-      "sha256": "f50b6af08f9fbe65f0dbaaa4ce582ddefcc839748a6642c3c90da752cd8d32c8"
+      "bytes": 6022,
+      "sha256": "8f42f1d263d9766c152a7ad90211c1d8661c0c6fac85090f1cd7497f0e84ad52"
+    },
+    {
+      "path": "UPGRADE_0.2.0-INTEGRATION.md",
+      "bytes": 2986,
+      "sha256": "94e62c8fb440bb1519d1a7025e683165bd0f4e6916b34172a3181f8fe9a1fff8"
     },
     {
       "path": "app/build.gradle.kts",
-      "bytes": 1662,
-      "sha256": "9068f8e931904fdc547cce62af223848e2a09febf9a7bea11cff596d7e9bb349"
+      "bytes": 1751,
+      "sha256": "94652bc1d35cade81f1efe11eff351368b4f188c7ba7f7213a1f0f3cb5cc4dd9"
     },
     {
       "path": "app/src/main/AndroidManifest.xml",
-      "bytes": 899,
-      "sha256": "82f5157a31dcbb4ba5340463aed202083d431544089d1d04a8ed43d1b4d1c773"
+      "bytes": 858,
+      "sha256": "d3607a6150b59a9ab608a3f665bad45e0d7a18061dbd0a9f935802ad885e2c18"
     },
     {
       "path": "app/src/main/java/app/vidxtube/MainActivity.kt",
-      "bytes": 57448,
-      "sha256": "4b06a78f64db473f8640db8964033a84bb1aadde015ac35bca4528adf5cb0dcf"
+      "bytes": 58944,
+      "sha256": "9b1f9ea418a31d7cadec16d3d85403828af13c030afdbcc1ce5448295000d18e"
     },
     {
       "path": "build.gradle.kts",
@@ -66,18 +72,23 @@
     },
     {
       "path": "core/community/build.gradle.kts",
-      "bytes": 447,
-      "sha256": "6df1b627956fdae187c0d3bcba4bd75e966252815c026e8db1b6a1e5ca3e4cac"
+      "bytes": 479,
+      "sha256": "8eff4a50f91b31b6c5e881d1362e12640c040a2987b0478356d71306f9394ae6"
     },
     {
       "path": "core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt",
-      "bytes": 4211,
-      "sha256": "e4e47a73d82ecf50e3befb1f10f28ffb419c91ecb76a3c7cc76fc4c4e361f4cc"
+      "bytes": 5771,
+      "sha256": "102d79465e0338b76f7c60c07bd7bf6693c29c11ef5cfbae504c950a74eee553"
+    },
+    {
+      "path": "core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt",
+      "bytes": 1841,
+      "sha256": "380b0fa30112bc18c1bac89c25631d65b421a0fb2528facb048e690aade8cbef"
     },
     {
       "path": "core/database/build.gradle.kts",
-      "bytes": 415,
-      "sha256": "397b359d2f03a6bfd5294ffcd145cfd69e971e5372e7a5c8af8f7e21f9ad7952"
+      "bytes": 404,
+      "sha256": "9ce804468ddf6b415d0bed88865945dec17abce86073a5ebc601e84df6b8455c"
     },
     {
       "path": "core/database/src/main/java/app/vidxtube/core/database/Entities.kt",
@@ -111,8 +122,8 @@
     },
     {
       "path": "core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt",
-      "bytes": 18788,
-      "sha256": "6ca30b4744e9a7185cbf91d2970b1c84c77c1186d68ad3e97b2e412ac0135f7d"
+      "bytes": 18782,
+      "sha256": "a4c6c43adca5f2e417e1805741ff17e155f60446829440b339dfcbd77b133596"
     },
     {
       "path": "core/extractor/src/main/java/app/vidxtube/core/extractor/YouTubeSearchRepository.kt",
@@ -136,8 +147,8 @@
     },
     {
       "path": "core/model/src/test/java/app/vidxtube/core/model/VideoModelsTest.kt",
-      "bytes": 1484,
-      "sha256": "e190394f54d1483dab0a563e04d0511a16a99fbc6be5ab5f6438ce296c7166ca"
+      "bytes": 1482,
+      "sha256": "12a6c45f6dd5dde350573c306a93be9ce3b8da28c48249c865759cfa114e04ac"
     },
     {
       "path": "core/network/build.gradle.kts",
@@ -156,8 +167,8 @@
     },
     {
       "path": "core/player/build.gradle.kts",
-      "bytes": 408,
-      "sha256": "460ab73f6bf7cfa74cff637a20b5cd077f642a3b3c307413dd79e767ef9ba4ef"
+      "bytes": 448,
+      "sha256": "83a96ea92125ca2cf7a110d50c8787ed1fb9b365196e654c450e6ba57d0feae6"
     },
     {
       "path": "core/player/src/main/AndroidManifest.xml",
@@ -166,8 +177,8 @@
     },
     {
       "path": "core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt",
-      "bytes": 2899,
-      "sha256": "830249480c214494d5ef692aa2d2c4d55747e753ed31e4ce8a2e7c75d9a3a3f1"
+      "bytes": 2959,
+      "sha256": "db0e78a79b08c834fd2f129173b2cfd64822e889f4db6f74c9280b304e339e89"
     },
     {
       "path": "core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt",
@@ -181,8 +192,8 @@
     },
     {
       "path": "docs/FEATURE-COVERAGE-MATRIX.md",
-      "bytes": 3775,
-      "sha256": "6f36c995f80ae20c93cdf1db472db4f75626b996d16725f36626863acbfac852"
+      "bytes": 3898,
+      "sha256": "9794a437d47b84df4d9848eccbe72604794b0f7d9bc5c7d336e1ddda93ffd477"
     },
     {
       "path": "docs/MORPHE-STATIC-APK-AUDIT.md",
@@ -221,8 +232,8 @@
     },
     {
       "path": "docs/research/morphe-static/extension-class-inventory.txt",
-      "bytes": 575405,
-      "sha256": "266d8d7e068b6db10912b60175240ef92f04928ebd60fabab852b4d7f5245487"
+      "bytes": 575315,
+      "sha256": "5c9035f40e243ea2122ffb1261fc7da9ba5b0ce976396ec533749ff0fe9b8e88"
     },
     {
       "path": "docs/research/morphe-static/extension-deep-signatures.txt",
@@ -231,13 +242,13 @@
     },
     {
       "path": "docs/research/morphe-static/full-dex-report.txt",
-      "bytes": 3317984,
-      "sha256": "c66150fc5702ef1a6f4ca0e0a9bc2cf487fd12793e3b646b0c71f39b5fede14a"
+      "bytes": 3317409,
+      "sha256": "929164dec2c3d73edcbf02a0add5375a10a2504d0f3916b83362557a6c3796b6"
     },
     {
       "path": "docs/research/morphe-static/manifest-report.txt",
-      "bytes": 107254,
-      "sha256": "6946f2ad4ff9ca399cce2f2597a78b15b9f7d0baa0fcc938cf25b4442d148893"
+      "bytes": 107248,
+      "sha256": "0ef57f5d3c4f86fda62a4376d5370355cec25911ddf3da105247b8df2bb22c7b"
     },
     {
       "path": "feature/home/build.gradle.kts",
@@ -281,8 +292,8 @@
     },
     {
       "path": "scripts/check_source_only.sh",
-      "bytes": 3387,
-      "sha256": "20e04795a795ad0512b8c208fb399b90b6c562f8a976debe16e8b2e52e290627"
+      "bytes": 3599,
+      "sha256": "34e228b1f848cc33dfafbfb5edb5598b18eda86eb0df9003f3140e6c500a7d54"
     },
     {
       "path": "scripts/termux-setup-notes.md",

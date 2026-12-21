@@ -1,3 +1,8 @@
+## 0.2.0 Power upgrade integration — 2026-12-21
+- Fixed SponsorBlock hash-prefix response handling by matching the exact video ID and skip action.
+- Added defensive timestamp validation, supported category filtering, DeArrow title marker cleanup and regression tests.
+- Preserved the established playback, extraction, persistence and UI architecture instead of overlaying the uncompiled parallel rewrite.
+
 # Changelog
 
 ## 0.2.0-dev — consolidated player and watch architecture
