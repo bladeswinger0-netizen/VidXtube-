@@ -4,7 +4,7 @@
       <verify-metadata>false</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
-         <trust group="com.google.android.tools" name="aapt2" version="9.3.1-15703166" reason="Exact Android resource compiler artifact; checksum unavailable from current upstream metadata."/>
+         <trust group="com.android.tools.build" name="aapt2" version="9.3.1-15703166" reason="Exact Android resource compiler artifact; checksum unavailable from current upstream metadata."/>
       </trusted-artifacts>
    </configuration>on>
    <components>
