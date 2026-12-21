@@ -13,7 +13,7 @@ class StreamVariantSelectorTest {
     }
 
     @Test fun prefersNearestLowerResolutionWhenExactIsUnavailable() {
-        val streams = listOf(stream(2160), stream(1440), stream(720))
+        val streams = listOf(stream(2160), stream(900), stream(720))
         assertEquals(1, StreamVariantSelector.selectIndex(streams, 1080))
     }
 
