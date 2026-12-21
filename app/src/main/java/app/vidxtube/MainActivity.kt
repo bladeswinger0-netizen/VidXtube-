@@ -16,6 +16,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1017,6 +1018,15 @@ private fun streamLabel(stream: StreamVariant): String = buildString {
     }
 }
 
+private fun formatPlayerTime(positionMs: Long): String {
+    val total = (positionMs.coerceAtLeast(0L) / 1000L)
+    val hours = total / 3600L
+    val minutes = (total % 3600L) / 60L
+    val seconds = total % 60L
+    return if (hours > 0L) String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    else String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
+}
+
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun PlayerSurface(
@@ -1037,15 +1047,18 @@ private fun PlayerSurface(
     val context = LocalContext.current
     var controller by remember(streamUrl, audioUrl) { mutableStateOf<MediaController?>(null) }
     var connectionError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
+    var isPlaying by remember(streamUrl, audioUrl) { mutableStateOf(false) }
+    var positionMs by remember(streamUrl, audioUrl) { mutableLongStateOf(startPositionMs) }
+    var durationMs by remember(streamUrl, audioUrl) { mutableLongStateOf(0L) }
+    var scrubPosition by remember(streamUrl, audioUrl) { mutableFloatStateOf(0f) }
+    var scrubbing by remember(streamUrl, audioUrl) { mutableStateOf(false) }
+    var speedMenuExpanded by remember { mutableStateOf(false) }
+    var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
 
     DisposableEffect(streamUrl, audioUrl, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
-        // Playback is owned by MediaSessionService, not by the lifetime of this
-        // Compose surface. Closing/recomposing the watch UI must not kill playback.
         PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri)
-        val token = SessionToken(
-            context.applicationContext,
-            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java)
-        )
+        val token = SessionToken(context.applicationContext,
+            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
         val future: ListenableFuture<MediaController> =
             MediaController.Builder(context.applicationContext, token).buildAsync()
         future.addListener({
@@ -1059,59 +1072,178 @@ private fun PlayerSurface(
         }, java.util.concurrent.Executor { command ->
             Handler(Looper.getMainLooper()).post(command)
         })
-        onDispose {
-            // Releasing a controller future disconnects the UI controller. It does
-            // not release the service-owned player or stop background playback.
-            MediaController.releaseFuture(future)
-        }
+        onDispose { MediaController.releaseFuture(future) }
     }
 
     val activeController = controller
+    DisposableEffect(activeController) {
+        val listener = activeController?.let { active ->
+            object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onPlaybackStateChanged(state: Int) {
+                    durationMs = active.duration.takeIf { it > 0L } ?: 0L
+                }
+                override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+                    playbackSpeed = playbackParameters.speed
+                }
+            }.also { active.addListener(it) }
+        }
+        if (activeController != null) {
+            isPlaying = activeController.isPlaying
+            playbackSpeed = activeController.playbackParameters.speed
+        }
+        onDispose { if (listener != null) activeController?.removeListener(listener) }
+    }
+
     LaunchedEffect(activeController, mediaId) {
         val active = activeController ?: return@LaunchedEffect
         while (true) {
-            delay(5_000L)
-            if (active.currentMediaItem?.mediaId == mediaId) {
-                onProgress(active.currentPosition, active.duration.takeIf { it > 0L } ?: 0L)
-            }
+            val current = active.currentPosition.coerceAtLeast(0L)
+            val total = active.duration.takeIf { it > 0L } ?: 0L
+            positionMs = current
+            durationMs = total
+            if (!scrubbing) onProgress(current, total)
+            delay(500L)
         }
     }
+
     var endedHandled by remember(streamUrl, audioUrl) { mutableStateOf(false) }
     DisposableEffect(activeController, onEnded) {
         val listener = if (activeController == null) null else object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED && !endedHandled) {
                     endedHandled = true
-                    onProgress(activeController?.currentPosition ?: 0L, activeController?.duration?.takeIf { it > 0L } ?: 0L)
+                    onProgress(activeController.currentPosition,
+                        activeController.duration.takeIf { it > 0L } ?: 0L)
                     onEnded()
                 }
             }
         }
         if (listener != null) activeController?.addListener(listener)
-        onDispose {
-            if (listener != null) activeController?.removeListener(listener)
-        }
+        onDispose { if (listener != null) activeController?.removeListener(listener) }
     }
-    if (activeController == null) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).collapseOnDownSwipe(mediaId, onCollapse),
-            contentAlignment = Alignment.Center
-        ) {
-            if (connectionError == null) CircularProgressIndicator()
-            else Text(connectionError!!, color = MaterialTheme.colorScheme.error)
+
+    val total = durationMs.coerceAtLeast(0L)
+    val displayedPosition = if (scrubbing) scrubPosition.toLong() else positionMs
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            .background(Color.Black)
+            .collapseOnDownSwipe(mediaId, onCollapse)
+    ) {
+        if (activeController != null) {
+            AndroidView(
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        player = activeController
+                        useController = false
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        setKeepContentOnPlayerReset(true)
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                update = { view -> if (view.player !== activeController) view.player = activeController },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (connectionError == null) CircularProgressIndicator()
+                else Text(connectionError!!, color = MaterialTheme.colorScheme.error)
+            }
         }
-    } else {
-        AndroidView(
-            factory = { viewContext ->
-                PlayerView(viewContext).apply {
-                    player = activeController
-                    useController = true
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    setKeepContentOnPlayerReset(true)
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.78f))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    formatPlayerTime(displayedPosition),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Slider(
+                    value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
+                    onValueChange = { value ->
+                        scrubbing = true
+                        scrubPosition = value * total.toFloat()
+                    },
+                    onValueChangeFinished = {
+                        if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
+                        scrubbing = false
+                    },
+                    enabled = activeController != null && total > 0L,
+                    modifier = Modifier.weight(1f).height(30.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFFFF625A),
+                        activeTrackColor = Color(0xFFFF625A),
+                        inactiveTrackColor = Color.White.copy(alpha = 0.28f)
+                    )
+                )
+                Text(
+                    formatPlayerTime(total),
+                    color = Color.White.copy(alpha = 0.78f),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = onCollapse) {
+                    Text("MINIMISE", color = Color.White.copy(alpha = 0.82f),
+                        style = MaterialTheme.typography.labelSmall)
                 }
-            },
-            update = { view -> if (view.player !== activeController) view.player = activeController },
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).collapseOnDownSwipe(mediaId, onCollapse)
-        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        enabled = activeController != null,
+                        onClick = { activeController?.seekBack() }
+                    ) { Text("−10s", color = Color.White) }
+                    IconButton(
+                        enabled = activeController != null,
+                        onClick = {
+                            if (activeController?.isPlaying == true) activeController.pause()
+                            else activeController?.play()
+                        }
+                    ) {
+                        Icon(
+                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    TextButton(
+                        enabled = activeController != null,
+                        onClick = { activeController?.seekForward() }
+                    ) { Text("+10s", color = Color.White) }
+                }
+                Box {
+                    TextButton(onClick = { speedMenuExpanded = true }, enabled = activeController != null) {
+                        Text("${String.format(java.util.Locale.US, "%.2f", playbackSpeed).trimEnd('0').trimEnd('.') }×",
+                            color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                    DropdownMenu(
+                        expanded = speedMenuExpanded,
+                        onDismissRequest = { speedMenuExpanded = false }
+                    ) {
+                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { speed ->
+                            DropdownMenuItem(
+                                text = { Text(if (speed == 1f) "Normal" else "${speed}×") },
+                                onClick = {
+                                    activeController?.setPlaybackSpeed(speed)
+                                    playbackSpeed = speed
+                                    speedMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (activeController == null && connectionError == null) {
+            CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
     }
 }
