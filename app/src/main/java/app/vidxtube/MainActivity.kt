@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** PiP is deliberately explicit: leaving the app keeps playback in the media service. */
+    @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     private fun enterPlayerPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) return
         val toggleIntent = PendingIntent.getService(
