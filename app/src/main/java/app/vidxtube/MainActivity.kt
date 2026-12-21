@@ -159,8 +159,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        // Android calls onStop when the user dismisses the PiP window. Match AY+ Srot:
-        // a dismissed pop-out closes playback instead of leaving hidden media running.
+        // A dismissed PiP window closes playback instead of leaving hidden media running.
         if (isInPictureInPictureMode && playbackActive) closePlayerCallback?.invoke()
         super.onStop()
     }
