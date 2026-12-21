@@ -48,3 +48,9 @@ PipePipeExtractor's inspected release line is `v5.7.1`; its current Gradle build
 6. Validate real YouTube playback on a physical device before exposing SABR as an enabled delivery mode.
 
 Until those steps are complete, the existing progressive/HLS playback remains the supported path and SABR remains an engineering target, not a shipped feature.
+
+## Implementation progress
+
+The isolated `:core:sabr` Android library module is now registered. Its first protocol component is `UmpPartReader`, a bounded UMP envelope decoder with compact-integer framing, truncation checks, maximum part size and part-count limits. Unit fixtures cover all compact-integer width boundaries, multiple parts, binary payload preservation, truncation and configured resource limits.
+
+This is a protocol foundation only. It does not yet parse SABR protobuf payloads, establish an HTTP session, generate PoTokens, fetch media segments or provide a Media3 source. Normal playback is not routed through this module.
