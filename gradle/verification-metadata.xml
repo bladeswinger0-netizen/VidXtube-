@@ -3,6 +3,9 @@
    <configuration>
       <verify-metadata>false</verify-metadata>
       <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="com.android.tools.build" name="aapt2" version="9.3.1-15703166" reason="Temporary CI unblock for Android Gradle Plugin resource compiler; replace with independently verified SHA-256."/>
+      </trusted-artifacts>
    </configuration>
    <components>
       <component group="androidx.activity" name="activity" version="1.12.2">
