@@ -44,6 +44,25 @@ class CommunityApiTest {
     }
 
     @Test
+    fun sponsorResponseSkipsMalformedRecordsAndRequiresExplicitSkipAction() {
+        val payload = """
+            [
+              {"videoID":"wanted1","segments":[
+                {"segment":[1.0,4.0],"category":"sponsor"},
+                {"segment":[{"bad":true},8.0],"category":"sponsor","actionType":"skip"},
+                {"segment":[5.0,9.0],"category":"sponsor","actionType":"skip"}
+              ]},
+              {"videoID":{"unexpected":"object"},"segments":[]}
+            ]
+        """.trimIndent()
+
+        val result = parseSponsorSegments(payload, "wanted1")
+
+        assertEquals(1, result.size)
+        assertEquals(5.0, result.single().startSeconds, 0.0)
+    }
+
+    @Test
     fun deArrowRemovesFormattingMarkerAndRejectsBlankTitle() {
         assertEquals("A Better Title", cleanDeArrowTitle(">A Better Title"))
         assertNull(cleanDeArrowTitle("   "))

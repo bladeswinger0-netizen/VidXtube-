@@ -7,10 +7,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import org.json.JSONArray
@@ -112,22 +112,21 @@ internal fun parseSponsorSegments(payload: String, requestedVideoId: String): Li
     val output = ArrayList<SponsorSegment>()
     for (entry in videos) {
         val video = entry as? JsonObject ?: continue
-        if (video["videoID"]?.jsonPrimitive?.contentOrNull != requestedVideoId) continue
+        val returnedVideoId = (video["videoID"] as? JsonPrimitive)?.contentOrNull
+        if (returnedVideoId != requestedVideoId) continue
         val segments = video["segments"] as? JsonArray ?: continue
         for (segmentElement in segments) {
             val item = segmentElement as? JsonObject ?: continue
-            if (item["actionType"]?.jsonPrimitive?.contentOrNull?.let { it != "skip" } == true) continue
+            val action = (item["actionType"] as? JsonPrimitive)?.contentOrNull
+            if (action != "skip") continue
             val range = item["segment"] as? JsonArray ?: continue
             if (range.size < 2) continue
-            val start = range[0].jsonPrimitive.doubleOrNull ?: continue
-            val end = range[1].jsonPrimitive.doubleOrNull ?: continue
+            val start = (range.getOrNull(0) as? JsonPrimitive)?.doubleOrNull ?: continue
+            val end = (range.getOrNull(1) as? JsonPrimitive)?.doubleOrNull ?: continue
             if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) continue
-            output += SponsorSegment(
-                start,
-                end,
-                item["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                item["UUID"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            )
+            val category = (item["category"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            val uuid = (item["UUID"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            output += SponsorSegment(start, end, category, uuid)
         }
     }
     return output.sortedBy { it.startSeconds }

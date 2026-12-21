@@ -232,11 +232,16 @@ fun SubscriptionsScreen(database: VidXtubeDatabase, onVideo: (Video) -> Unit) {
                             subscriptions.forEach { subscription ->
                                 val result = rss.latestForChannel(subscription.channelId)
                                 result.onSuccess { videos ->
-                                    dao.cacheFeed(videos.map { video ->
-                                        FeedItemEntity(video.id, subscription.channelId, video.title,
-                                            video.thumbnailUrl, video.publishedAtEpochMs, video.url)
-                                    })
-                                    updated += videos.size
+                                    runCatching {
+                                        dao.cacheFeed(videos.map { video ->
+                                            FeedItemEntity(video.id, subscription.channelId, video.title,
+                                                video.thumbnailUrl, video.publishedAtEpochMs, video.url)
+                                        })
+                                    }.onSuccess {
+                                        updated += videos.size
+                                    }.onFailure {
+                                        failures += "${subscription.channelName}: ${it.message ?: "cache unavailable"}"
+                                    }
                                 }.onFailure { failures += "${subscription.channelName}: ${it.message ?: "feed unavailable"}" }
                             }
                             message = if (failures.isEmpty()) "Updated $updated videos from your channels."

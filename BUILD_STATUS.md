@@ -29,15 +29,21 @@
 - Kotlin parser scan of project sources found no syntax/parse diagnostics, but it could not type-check Android/Compose/Room/Media3/NewPipe APIs because those dependencies and Android SDK were not on the compiler classpath. This is **not** a Gradle build.
 - Archive integrity will be checked after final ZIP creation.
 
-## Not verified here
+## Latest verified CI baseline
 
-- No Android SDK or Gradle executable is available in this workspace. Android Gradle compilation, Gradle unit tests, lint, APK assembly, installation and device playback have **not** been verified.
+- Commit `edec3dc63aff03180e46fbfc98108cad431ba116` passed GitHub Actions on 2026-12-21.
+- Unit tests, Android lint, debug APK assembly, unsigned release APK assembly, APK existence checks and artifact uploads all passed.
+- The release artifact is unsigned. CI success does not establish device playback or production readiness.
+
+## Remaining verification
+
 - The yt-dlp reflection adapter depends on the exact resolved 0.18.1 wrapper API and packaged native/QuickJS runtime. It must be exercised on the target device; it reports fallback failure if the runtime/API is incompatible.
 - NewPipe/yt-dlp URL viability, paired DASH synchronization, seeking, codec compatibility, subtitle loading, HLS playback and URL expiry/recovery require network/device validation.
 - Background playback, notification controls, task removal, PiP, Room migrations and process-death queue restoration require device testing.
 - SponsorBlock skip timing and categories, DeArrow/RYD API availability, and related-video extraction depend on upstream services and require testing.
+- Dependency metadata verification is currently disabled in `gradle/verification-metadata.xml`; artifact checksums remain configured, but metadata verification should be restored only after complete trusted metadata is generated and independently checked.
 
-This archive is a consolidated source project, not a signed APK or a build-verified release. Do not mark it production-ready until Android Gradle build, tests, lint and the target-device matrix pass.
+This archive is a consolidated source project, not a signed APK or a device-verified release. Do not mark it production-ready until the target-device matrix and release security gates pass.
 
 
 ## 0.2.0 Power upgrade integration (2026-12-21)

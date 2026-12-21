@@ -192,6 +192,8 @@ private fun VidXtubeApp(
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
     var playbackRequest by remember { mutableIntStateOf(0) }
+    var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
+    var subscriptionMessage by remember { mutableStateOf<String?>(null) }
     var deArrowTitle by remember { mutableStateOf<String?>(null) }
     var returnDislikeCount by remember { mutableStateOf<Long?>(null) }
     var communityStatus by remember { mutableStateOf("Loading community enhancements…") }
@@ -209,6 +211,8 @@ private fun VidXtubeApp(
     val channelFeedRepository = remember { YouTubeRssRepository() }
     val communityApi = remember { CommunityApi() }
     val playlists by database.dao().observePlaylists().collectAsState(initial = emptyList())
+    val subscriptions by database.dao().observeSubscriptions().collectAsState(initial = emptyList())
+    val subscribedChannelIds = remember(subscriptions) { subscriptions.map { it.channelId }.toSet() }
     // Only register providers that are genuinely implemented. A placeholder
     // fallback must never overwrite the useful primary-provider failure.
     val extractionRepository = remember { VideoExtractionRepository(NewPipeProvider(), YtDlpFallbackProvider(context.applicationContext)) }
@@ -255,6 +259,7 @@ private fun VidXtubeApp(
         streamAudioHeaders = emptyMap()
         captionTracks = emptyList()
         resumePositionMs = 0L
+        currentPlaybackPositionMs = 0L
         resolving = false
         playbackError = null
     }
@@ -268,6 +273,8 @@ private fun VidXtubeApp(
         communityStatus = "Loading community enhancements…"
         PlaybackCommands.updateSponsorSegments(context.applicationContext, emptyList())
         resumePositionMs = 0L
+        currentPlaybackPositionMs = 0L
+        subscriptionMessage = null
         playerExpanded = true
         scope.launch {
             val sponsorResult = communityApi.sponsorSegments(video.id)
@@ -378,10 +385,40 @@ private fun VidXtubeApp(
         }
     }
 
-    fun playNext() {
-        val next = playQueue.firstOrNull() ?: return
-        playQueue = playQueue.drop(1)
+    fun playQueuedAt(index: Int) {
+        val next = playQueue.getOrNull(index) ?: return
+        playQueue = playQueue.filterIndexed { itemIndex, _ -> itemIndex != index }
         openVideo(next)
+    }
+
+    fun playNext() = playQueuedAt(0)
+
+    fun toggleSubscription(video: Video) {
+        val channelId = video.channelId ?: return
+        val isSubscribed = channelId in subscribedChannelIds
+        scope.launch {
+            runCatching {
+                if (isSubscribed) {
+                    database.dao().removeSubscription(channelId)
+                    database.dao().removeChannelFeed(channelId)
+                } else {
+                    database.dao().saveSubscription(
+                        app.vidxtube.core.database.SubscriptionEntity(
+                            channelId,
+                            video.channelName ?: channelId,
+                            "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId",
+                            null,
+                            System.currentTimeMillis()
+                        )
+                    )
+                }
+            }.onSuccess {
+                subscriptionMessage = if (isSubscribed) "Channel removed from subscriptions."
+                    else "Channel added to subscriptions."
+            }.onFailure {
+                subscriptionMessage = it.localizedMessage ?: "Subscription could not be updated."
+            }
+        }
     }
 
     BackHandler(enabled = selectedVideo != null) {
@@ -502,6 +539,7 @@ private fun VidXtubeApp(
                                     artist = video.channelName,
                                     artworkUri = video.thumbnailUrl,
                                     onProgress = { position, duration ->
+                                        currentPlaybackPositionMs = position.coerceAtLeast(0L)
                                         scope.launch {
                                             runCatching { database.dao().recordHistory(WatchHistoryEntity(
                                                 videoId = video.id, title = video.title, channelName = video.channelName,
@@ -511,6 +549,7 @@ private fun VidXtubeApp(
                                         }
                                     },
                                     onEnded = ::playNext,
+                                    onRetry = { openVideo(video) },
                                     onCollapse = { playerExpanded = false }
                                 )
                                 playbackError != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
@@ -570,21 +609,23 @@ private fun VidXtubeApp(
                                         }
                                         val creatorChannelId = video.channelId
                                         if (creatorChannelId != null) {
-                                            FilledTonalButton(onClick = {
-                                                scope.launch {
-                                                    runCatching {
-                                                        database.dao().saveSubscription(
-                                                            app.vidxtube.core.database.SubscriptionEntity(
-                                                                creatorChannelId, video.channelName ?: creatorChannelId,
-                                                                "https://www.youtube.com/feeds/videos.xml?channel_id=${creatorChannelId}",
-                                                                null, System.currentTimeMillis()
-                                                            )
-                                                        )
-                                                    }
+                                            val isSubscribed = creatorChannelId in subscribedChannelIds
+                                            if (isSubscribed) {
+                                                OutlinedButton(onClick = { toggleSubscription(video) }) {
+                                                    Text("Subscribed")
                                                 }
-                                            }) { Text("Subscribe") }
+                                            } else {
+                                                FilledTonalButton(onClick = { toggleSubscription(video) }) {
+                                                    Text("Subscribe")
+                                                }
+                                            }
                                         }
                                     }
+                                }
+                                subscriptionMessage?.let {
+                                    Text(it, Modifier.padding(top = 6.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (streamVariants.isNotEmpty()) {
                                     Spacer(Modifier.height(8.dp))
@@ -608,6 +649,7 @@ private fun VidXtubeApp(
                                                         }
                                                     },
                                                     onClick = {
+                                                        resumePositionMs = currentPlaybackPositionMs.coerceAtLeast(0L)
                                                         selectedStreamIndex = index
                                                         streamUrl = variant.url
                                                         streamAudioUrl = variant.audioUrl
@@ -661,24 +703,6 @@ private fun VidXtubeApp(
                                             }
                                         }
                                     }
-                                    OutlinedButton(
-                                        enabled = video.channelId != null,
-                                        onClick = {
-                                            video.channelId?.let { channelId ->
-                                                scope.launch {
-                                                    runCatching {
-                                                        database.dao().saveSubscription(
-                                                            app.vidxtube.core.database.SubscriptionEntity(
-                                                                channelId, video.channelName ?: channelId,
-                                                                "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId",
-                                                                null, System.currentTimeMillis()
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }, modifier = Modifier.weight(1f)
-                                    ) { Text("Subscribe") }
                                     OutlinedButton(onClick = ::closePlayer, modifier = Modifier.weight(1f)) {
                                         Text("Stop")
                                     }
@@ -717,8 +741,8 @@ private fun VidXtubeApp(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    Thumbnail(queued.thumbnailUrl, Modifier.width(104.dp).clickable { openVideo(queued) })
-                                                    Column(Modifier.weight(1f)) {
+                                                    Thumbnail(queued.thumbnailUrl, Modifier.width(104.dp).clickable { playQueuedAt(index) })
+                                                    Column(Modifier.weight(1f).clickable { playQueuedAt(index) }) {
                                                         Text(queued.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                                                         Text(queued.channelName ?: "Unknown channel",
                                                             style = MaterialTheme.typography.bodySmall,
@@ -1106,6 +1130,7 @@ private fun PlayerSurface(
     artworkUri: String?,
     onProgress: (Long, Long) -> Unit,
     onEnded: () -> Unit,
+    onRetry: () -> Unit,
     onCollapse: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1116,6 +1141,7 @@ private fun PlayerSurface(
     var durationMs by remember(streamUrl, audioUrl) { mutableLongStateOf(0L) }
     var scrubPosition by remember(streamUrl, audioUrl) { mutableFloatStateOf(0f) }
     var scrubbing by remember(streamUrl, audioUrl) { mutableStateOf(false) }
+    var playerError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var captionMenuExpanded by remember { mutableStateOf(false) }
     var selectedCaptionLanguage by remember(streamUrl, audioUrl, captions) {
@@ -1157,6 +1183,10 @@ private fun PlayerSurface(
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
                 override fun onPlaybackStateChanged(state: Int) {
                     durationMs = active.duration.takeIf { it > 0L } ?: 0L
+                    if (state == Player.STATE_READY) playerError = null
+                }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    playerError = error.message?.takeIf { it.isNotBlank() } ?: "The stream stopped unexpectedly."
                 }
                 override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
                     playbackSpeed = playbackParameters.speed
@@ -1224,6 +1254,20 @@ private fun PlayerSurface(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (connectionError == null) CircularProgressIndicator()
                 else Text(connectionError!!, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        playerError?.let { message ->
+            Surface(
+                modifier = Modifier.align(Alignment.Center).padding(20.dp),
+                color = Color(0xE51A1C22),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Playback interrupted", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.82f))
+                    Button(onClick = onRetry) { Text("Retry stream") }
+                }
             }
         }
 

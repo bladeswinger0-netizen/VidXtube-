@@ -16,7 +16,9 @@ VidXtube is a clean-room Android video client. Morphe is used as a behavioral an
 - NewPipe caption tracks are attached as Media3 subtitle configurations, exposing the native subtitle selector when the selected stream provides compatible VTT/SRT/TTML tracks.
 - Optional yt-dlp Android fallback adapter using the bundled `youtubedl-android` runtime. It requests public format metadata and does not add cookies or attempt access-control circumvention.
 - Service-owned Media3 ExoPlayer and MediaSession, MediaController UI attachment, background playback and PiP source wiring.
-- Watch page, swipe-down mini-player, queue controls and persisted queue restoration.
+- Watch page, swipe-down mini-player, queue controls, persisted queue restoration and queue-item play/removal.
+- Live creator subscription state with subscribe/unsubscribe actions and isolated per-channel feed refresh failures.
+- Playback-error retry surface and playback-position preservation when switching quality.
 - Room-backed subscriptions, public RSS feed cache, history/resume position, playlists and saved videos.
 - SponsorBlock segment retrieval with exact-video filtering of hash-prefix responses, validated skip ranges and service-side automatic segment skipping.
 - DeArrow community title lookup and Return YouTube Dislike count display.
@@ -29,9 +31,11 @@ VidXtube is a clean-room Android video client. Morphe is used as a behavioral an
 
 `VideoExtractionRepository` calls the primary provider first and invokes yt-dlp only for failures classified as eligible for an alternate extractor. Explicitly unavailable, private, removed, age-restricted and members-only errors are not blindly retried. The yt-dlp adapter is isolated with reflection to tolerate wrapper API variations; its actual runtime API, QuickJS/native ABI availability and output format must be verified on device. It is not an anti-bot or access-control bypass.
 
-## Important limitations
+## Build verification and remaining limitations
 
-This archive is a complete source-work package for the current scope, **not a verified release APK**. Android Gradle compilation, unit-test execution, lint, APK assembly and physical-device playback have not been run in this packaging environment because it has no Android SDK or Gradle executable. Source-level checks are not a substitute for those gates.
+The GitHub Actions workflow runs Android unit tests, lint, debug APK assembly and unsigned release APK assembly, and uploads those APKs plus a consolidated source archive. A green CI run confirms those automated checks for the exact commit; it does not confirm physical-device playback, YouTube stream availability or production readiness.
+
+Physical-device validation is still required for NewPipe/yt-dlp extraction, DASH synchronization and seeking, HLS, codec compatibility, stream expiry recovery, background playback, notification controls, PiP, subtitles and Room migration/process-death behavior.
 
 YouTube extraction is subject to upstream changes, network/IP restrictions, consent/age/private-content rules and expiring stream URLs. No app can honestly guarantee every video or every resolution. DASH pairing is implemented for the extractor's returned direct resources; adaptive manifest behavior and codec/device compatibility still require real-device testing.
 

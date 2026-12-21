@@ -21,11 +21,12 @@
 - [x] Morphe static APK audit and VidXtube reconstruction/gap report
 
 ## Still required before a functional beta or release
-- [ ] Resolve all Gradle dependencies in the actual Termux/Android SDK environment
-- [ ] Run `gradle test :app:assembleDebug :app:lintDebug`
+- [x] Resolve dependencies and pass Android Gradle CI on GitHub Actions (2026-12-21)
+- [x] Run unit tests, Android lint, debug APK assembly and unsigned release APK assembly in CI
+- [ ] Re-run the verified CI build in the user's Termux/Android SDK environment if a local build is required
 - [ ] Verify NewPipe `StreamInfo` API behavior and actual DASH URLs on device
 - [ ] Verify yt-dlp 0.18.1 runtime initialization, QuickJS/native ABI, format metadata and stream headers on target ARM64 device
-- [ ] Test merged DASH audio/video synchronization, seeking, quality switching, codecs and expired URL recovery
+- [ ] Test merged DASH audio/video synchronization, seeking, quality switching, codecs and expired URL recovery on the target device
 - [ ] Test background playback, notification controls, audio focus, task removal and PiP lifecycle
 - [ ] Test Room migrations from real v1/v2 databases and process-death queue restoration
 - [ ] Verify SponsorBlock segment timing, category preferences, seek-back behavior and no false skips
@@ -35,6 +36,7 @@
 - [ ] Implement full channel pages, channel search, broader discovery/trending and feed paging
 - [ ] Consider casting, Shorts-specific controls, gesture overlays and thumbnail storyboard scrubbing
 - [ ] Run network/device matrix on supported Android versions and ARM ABIs
+- [ ] Restore Gradle dependency metadata verification after generating and reviewing complete trusted metadata/checksums
 - [ ] Complete dependency/SBOM, native-license and GPL compliance audit
 
 ## Explicit non-claims
