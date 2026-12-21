@@ -2,9 +2,12 @@
 package app.vidxtube
 
 import android.app.PictureInPictureParams
+import android.app.PendingIntent
+import android.app.RemoteAction
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.content.ComponentName
 import android.os.Handler
@@ -151,8 +154,30 @@ class MainActivity : ComponentActivity() {
     /** PiP is deliberately explicit: leaving the app keeps playback in the media service. */
     private fun enterPlayerPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) return
+        val toggleIntent = PendingIntent.getService(
+            this, 41,
+            android.content.Intent(this, VidXtubePlaybackService::class.java)
+                .setAction(PlaybackCommands.ACTION_PIP_PLAY_PAUSE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = PendingIntent.getService(
+            this, 42,
+            android.content.Intent(this, VidXtubePlaybackService::class.java)
+                .setAction(PlaybackCommands.ACTION_PIP_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(Rational(16, 9))
+            .setActions(listOf(
+                RemoteAction(
+                    Icon.createWithResource(this, android.R.drawable.ic_media_play),
+                    "Play / pause", "Toggle video playback", toggleIntent
+                ),
+                RemoteAction(
+                    Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
+                    "Stop", "Stop playback", stopIntent
+                )
+            ))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(false)
             builder.setSeamlessResizeEnabled(true)
@@ -161,8 +186,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        // A dismissed PiP window closes playback instead of leaving hidden media running.
-        if (isInPictureInPictureMode && playbackActive) closePlayerCallback?.invoke()
+        // Backgrounding or a PiP transition must never kill the active media session.
+        // Only an actual finishing activity dismisses playback; the PiP Stop action is explicit.
+        if (isFinishing && playbackActive) closePlayerCallback?.invoke()
         super.onStop()
     }
 
