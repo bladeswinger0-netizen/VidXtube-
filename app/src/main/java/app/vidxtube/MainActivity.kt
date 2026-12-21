@@ -1,3 +1,4 @@
+
 package app.vidxtube
 
 import android.app.PictureInPictureParams
@@ -79,6 +80,42 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
+
+private fun formatCount(value: Number): String {
+    val count = value.toLong().coerceAtLeast(0L)
+    return when {
+        count < 1_000L -> count.toString()
+        count < 1_000_000L -> {
+            val scaled = count / 1_000.0
+            if (count < 10_000L) String.format(java.util.Locale.US, "%.1fK", scaled)
+            else String.format(java.util.Locale.US, "%.0fK", scaled)
+        }
+        count < 1_000_000_000L -> {
+            val scaled = count / 1_000_000.0
+            if (count < 10_000_000L) String.format(java.util.Locale.US, "%.1fM", scaled)
+            else String.format(java.util.Locale.US, "%.0fM", scaled)
+        }
+        else -> {
+            val scaled = count / 1_000_000_000.0
+            if (count < 10_000_000_000L) String.format(java.util.Locale.US, "%.1fB", scaled)
+            else String.format(java.util.Locale.US, "%.0fB", scaled)
+        }
+    }
+}
+
+private fun formatDuration(value: Number): String {
+    val totalSeconds = value.toLong().coerceAtLeast(0L)
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+
+    return if (hours > 0L) {
+        String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
+    }
+}
+
 private enum class Destination(val label: String) {
     HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library")
 }
@@ -119,6 +156,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun VidXtubeApp(
     inPipMode: Boolean,
@@ -909,6 +947,7 @@ private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: () -> Unit
         )
     }
 
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun MiniPlayerControls(mediaId: String) {
     val context = LocalContext.current
@@ -959,7 +998,7 @@ private fun streamLabel(stream: StreamVariant): String = buildString {
     } else if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) append(" · HLS")
 }
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun PlayerSurface(
     streamUrl: String,

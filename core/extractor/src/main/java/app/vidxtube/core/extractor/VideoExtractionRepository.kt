@@ -149,7 +149,7 @@ class NewPipeProvider : ExtractionProvider {
                     viewCount = info.viewCount.takeIf { it >= 0L },
                     url = info.url
                 )
-                val related = info.relatedItems.items.asSequence()
+                val related = info.relatedItems.asSequence()
                     .filterIsInstance<StreamInfoItem>()
                     .mapNotNull { item ->
                         val relatedUrl = item.url.takeIf { it.startsWith("http") } ?: return@mapNotNull null

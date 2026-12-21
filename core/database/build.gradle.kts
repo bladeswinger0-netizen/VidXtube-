@@ -3,4 +3,4 @@ android { namespace = "app.vidxtube.core.database"; compileSdk = 37; compileSdkM
     defaultConfig { minSdk = 26 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
-dependencies { implementation(libs.room.runtime); implementation(libs.room.ktx); ksp(libs.room.compiler) }
+dependencies { api(libs.room.runtime); implementation(libs.room.ktx); ksp(libs.room.compiler) }

@@ -2,8 +2,10 @@ package app.vidxtube.core.player
 
 import android.content.Context
 import android.content.Intent
+import androidx.media3.common.util.UnstableApi
 import app.vidxtube.core.model.CaptionTrack
 
+@UnstableApi
 object PlaybackCommands {
     const val ACTION_STOP_AND_DISMISS = "app.vidxtube.action.STOP_AND_DISMISS"
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
