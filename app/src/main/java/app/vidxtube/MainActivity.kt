@@ -1095,14 +1095,15 @@ private fun PlayerSurface(
         onDispose { if (listener != null) activeController?.removeListener(listener) }
     }
 
-    LaunchedEffect(activeController, mediaId) {
+    LaunchedEffect(activeController, mediaId, scrubbing) {
         val active = activeController ?: return@LaunchedEffect
+        var progressSaveTicks = 0
         while (true) {
             val current = active.currentPosition.coerceAtLeast(0L)
             val total = active.duration.takeIf { it > 0L } ?: 0L
             positionMs = current
             durationMs = total
-            if (!scrubbing) onProgress(current, total)
+            if (!scrubbing && progressSaveTicks++ % 10 == 0) onProgress(current, total)
             delay(500L)
         }
     }
@@ -1198,7 +1199,7 @@ private fun PlayerSurface(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
                         enabled = activeController != null,
-                        onClick = { activeController?.seekBack() }
+                        onClick = { activeController?.seekTo((activeController.currentPosition - 10_000L).coerceAtLeast(0L)) }
                     ) { Text("−10s", color = Color.White) }
                     IconButton(
                         enabled = activeController != null,
@@ -1216,7 +1217,7 @@ private fun PlayerSurface(
                     }
                     TextButton(
                         enabled = activeController != null,
-                        onClick = { activeController?.seekForward() }
+                        onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) }
                     ) { Text("+10s", color = Color.White) }
                 }
                 Box {
