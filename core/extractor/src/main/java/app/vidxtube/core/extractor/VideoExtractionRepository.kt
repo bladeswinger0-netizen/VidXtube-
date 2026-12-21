@@ -105,7 +105,8 @@ class NewPipeProvider : ExtractionProvider {
                         val matchingAudio = info.audioStreams.asSequence()
                             .filter { it.isUrl && it.content.isNotBlank() }
                             .filter { MediaFormatCompatibility.canMerge(
-                                stream.format?.mimeType, it.format?.mimeType
+                                stream.format?.mimeType, it.format?.mimeType,
+                                stream.codec, it.codec
                             ) }
                             .maxByOrNull { it.averageBitrate }
                         if (matchingAudio != null) {
