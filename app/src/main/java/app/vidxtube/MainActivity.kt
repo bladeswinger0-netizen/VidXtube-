@@ -218,6 +218,7 @@ private fun VidXtubeApp(
     var error by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
+    var attachToExistingSession by remember { mutableStateOf(false) }
     var playerExpanded by remember { mutableStateOf(true) }
     var resolving by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
@@ -273,6 +274,40 @@ private fun VidXtubeApp(
     LaunchedEffect(inPipMode) {
         if (inPipMode) playerExpanded = true
     }
+    DisposableEffect(context) {
+        val token = SessionToken(
+            context.applicationContext,
+            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java)
+        )
+        val future = MediaController.Builder(context.applicationContext, token).buildAsync()
+        future.addListener({
+            runCatching {
+                val existing = future.get()
+                val item = existing.currentMediaItem
+                val uri = item?.localConfiguration?.uri?.toString()
+                val mediaId = item?.mediaId
+                if (!uri.isNullOrBlank() && !mediaId.isNullOrBlank() &&
+                    selectedVideo == null && streamUrl == null) {
+                    val metadata = item.mediaMetadata
+                    val title = metadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Now playing"
+                    val channel = metadata.artist?.toString()?.takeIf { it.isNotBlank() }
+                    val artwork = metadata.artworkUri?.toString()
+                    selectedVideo = Video(
+                        mediaId, title, null, channel, artwork, null,
+                        url = "https://www.youtube.com/watch?v=$mediaId"
+                    )
+                    streamUrl = uri
+                    streamAudioUrl = null
+                    playerExpanded = false
+                    attachToExistingSession = true
+                }
+            }
+        }, java.util.concurrent.Executor { command ->
+            Handler(Looper.getMainLooper()).post(command)
+        })
+        onDispose { MediaController.releaseFuture(future) }
+    }
+
     LaunchedEffect(database) {
         val stored = runCatching { database.dao().getPlaybackQueue() }.getOrDefault(emptyList())
         playQueue = stored.map { item ->
@@ -298,6 +333,7 @@ private fun VidXtubeApp(
         playbackRequest += 1
         PlaybackCommands.stopAndDismiss(context)
         selectedVideo = null
+        attachToExistingSession = false
         playerExpanded = true
         playQueue = emptyList()
         queueMessage = null
@@ -322,6 +358,7 @@ private fun VidXtubeApp(
         playbackRequest += 1
         val requestId = playbackRequest
         selectedVideo = video
+        attachToExistingSession = false
         deArrowTitle = null
         returnDislikeCount = null
         communityStatus = "Loading community enhancements…"
@@ -594,6 +631,7 @@ private fun VidXtubeApp(
                                     captions = captionTracks,
                                     artist = video.channelName,
                                     artworkUri = video.thumbnailUrl,
+                                    startPlayback = !attachToExistingSession,
                                     onProgress = { position, duration ->
                                         currentPlaybackPositionMs = position.coerceAtLeast(0L)
                                         scope.launch {
@@ -1246,6 +1284,7 @@ private fun PlayerSurface(
     captions: List<CaptionTrack>,
     artist: String?,
     artworkUri: String?,
+    startPlayback: Boolean,
     onProgress: (Long, Long) -> Unit,
     onEnded: () -> Unit,
     onRetry: () -> Unit,
@@ -1272,7 +1311,9 @@ private fun PlayerSurface(
     var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
 
     DisposableEffect(streamUrl, audioUrl, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
-        PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri)
+        if (startPlayback) {
+            PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri)
+        }
         val token = SessionToken(context.applicationContext,
             ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
         val future: ListenableFuture<MediaController> =
