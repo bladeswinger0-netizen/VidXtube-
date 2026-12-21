@@ -2,6 +2,7 @@ package app.vidxtube.core.player
 
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.DataSpec
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,6 +29,6 @@ class StreamErrorClassifierTest {
 
     private fun responseCode(code: Int): HttpDataSource.InvalidResponseCodeException =
         HttpDataSource.InvalidResponseCodeException(
-            code, "HTTP $code", null, emptyMap(), null, byteArrayOf()
+            code, "HTTP $code", null, emptyMap(), DataSpec.Builder().setUri("https://youtube.com/watch?v=abcdefghijk").build(), byteArrayOf()
         )
 }
