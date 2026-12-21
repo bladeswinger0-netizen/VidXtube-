@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -557,12 +558,12 @@ private fun VidXtubeApp(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                if (streamVariants.size > 1) {
+                                if (streamVariants.isNotEmpty()) {
                                     Spacer(Modifier.height(8.dp))
                                     Box {
                                         OutlinedButton(onClick = { qualityMenuExpanded = true }) {
                                             val current = streamVariants.getOrNull(selectedStreamIndex)
-                                            Text("Quality · ${current?.let(::streamLabel) ?: "Source"}")
+                                            Text("Video quality · ${current?.let(::streamLabel) ?: "Source"}")
                                         }
                                         DropdownMenu(
                                             expanded = qualityMenuExpanded,
@@ -570,7 +571,14 @@ private fun VidXtubeApp(
                                         ) {
                                             streamVariants.forEachIndexed { index, variant ->
                                                 DropdownMenuItem(
-                                                    text = { Text(streamLabel(variant)) },
+                                                    text = {
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Text(streamLabel(variant), Modifier.weight(1f))
+                                                            if (index == selectedStreamIndex) {
+                                                                Text("✓", color = MaterialTheme.colorScheme.primary)
+                                                            }
+                                                        }
+                                                    },
                                                     onClick = {
                                                         selectedStreamIndex = index
                                                         streamUrl = variant.url
@@ -1053,6 +1061,10 @@ private fun PlayerSurface(
     var scrubPosition by remember(streamUrl, audioUrl) { mutableFloatStateOf(0f) }
     var scrubbing by remember(streamUrl, audioUrl) { mutableStateOf(false) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
+    var captionMenuExpanded by remember { mutableStateOf(false) }
+    var selectedCaptionLanguage by remember(streamUrl, audioUrl, captions) {
+        mutableStateOf(captions.firstOrNull()?.languageTag)
+    }
     var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
 
     DisposableEffect(streamUrl, audioUrl, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
@@ -1076,6 +1088,13 @@ private fun PlayerSurface(
     }
 
     val activeController = controller
+    LaunchedEffect(activeController, selectedCaptionLanguage, captions) {
+        val active = activeController ?: return@LaunchedEffect
+        val builder = active.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, selectedCaptionLanguage == null)
+        selectedCaptionLanguage?.let(builder::setPreferredTextLanguage)
+        active.trackSelectionParameters = builder.build()
+    }
     DisposableEffect(activeController) {
         val listener = activeController?.let { active ->
             object : Player.Listener {
@@ -1219,6 +1238,49 @@ private fun PlayerSurface(
                         enabled = activeController != null,
                         onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) }
                     ) { Text("+10s", color = Color.White) }
+                }
+                if (captions.isNotEmpty()) {
+                    Box {
+                        TextButton(
+                            onClick = { captionMenuExpanded = true },
+                            enabled = activeController != null
+                        ) {
+                            Text(
+                                if (selectedCaptionLanguage == null) "CC Off" else "CC",
+                                color = if (selectedCaptionLanguage == null) Color.White.copy(alpha = 0.68f) else Color(0xFFFFB5AE),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = captionMenuExpanded,
+                            onDismissRequest = { captionMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Subtitles off") },
+                                onClick = {
+                                    selectedCaptionLanguage = null
+                                    captionMenuExpanded = false
+                                }
+                            )
+                            captions.distinctBy { it.languageTag to it.label }.forEach { track ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(track.label.ifBlank { track.languageTag })
+                                            if (track.autoGenerated) {
+                                                Text("Auto-generated", style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedCaptionLanguage = track.languageTag
+                                        captionMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
                 Box {
                     TextButton(onClick = { speedMenuExpanded = true }, enabled = activeController != null) {
