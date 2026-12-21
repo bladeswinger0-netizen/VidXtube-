@@ -79,3 +79,33 @@ These changes are not verified until CI passes and runtime extraction is exercis
 - Keep user searches and watch history local unless a clearly explained, user-approved feature requires otherwise.
 - Never log signed stream URLs, cookies, visitor/session secrets or PoTokens.
 - Do not add view-count ranking or inferred user-interest tracking as a hidden default.
+
+
+## Additional downloader research supplied on 2026-12-22
+
+| Repository / topic | Findings | Decision |
+|---|---|---|
+| [shohan-001/youtube-downloader](https://github.com/shohan-001/youtube-downloader) | MIT-licensed Python application built around yt-dlp; supports MP4/MP3 selection, format choices, playlists, selective items and VPS use. The project is not an Android/Kotlin library and its README's desktop/server setup is not directly portable. | Use only as a feature/UX reference for format metadata, playlist selection, progress and failure states. Do not add its Python runtime or a remote VPS dependency to the Android app. |
+| [audio-downloader-from-youtube topic](https://github.com/topics/audio-downloader-from-youtube) | GitHub topic index, not a library. Its current results include Python/Flask yt-dlp applications and small HTML tools; the tag alone does not establish quality, compatibility or licensing. | Discovery source only; evaluate each repository independently. |
+| [downloader-for-youtube topic](https://github.com/topics/downloader-for-youtube) | GitHub topic index spanning Kotlin, Python, Dart, C#, and other implementations. Results include multi-site downloaders and unrelated desktop tools. | Discovery source only; no topic-level code integration. |
+| [deniscerri/ytdlnis](https://github.com/deniscerri/ytdlnis) | Actively maintained Kotlin Android downloader using yt-dlp; GPL-3.0; repository activity observed through 2026-12-21. It is a full application with its own UI, persistence, task management and download lifecycle—not a small extraction dependency. | High-value Android reference for download task UX, format selection, progress, queueing, retries and Android background work. Do not transplant its app wholesale or replace VidxSrot's Media3 player. Any source reuse requires file-level provenance and GPL notices. |
+| [cuongpm/youtube-dl-android](https://github.com/cuongpm/youtube-dl-android) | Older MIT-licensed Kotlin Android downloader using youtube-dl, MVVM, Room-era persistence and an offline player. | Historical architecture reference only; the yt-dlp wrapper already in VidxSrot is the more relevant extraction foundation. |
+| [shohan-001/universal-video-downloader](https://github.com/shohan-001/universal-video-downloader) | Python/Eel desktop tool using yt-dlp and FFmpeg for many websites, playlist downloads and audio conversion. It is not the same repository as shohan-001/youtube-downloader. | No runtime integration: multi-site scope, Python/Eel desktop assumptions and FFmpeg packaging do not fit the YouTube-only Android client. |
+
+## Cross-project conclusions from the new batch
+
+- The strongest native Android downloader reference is YTDLnis, but it is a separate GPL-3.0 application rather than a drop-in library. We should study its download-task lifecycle and format UX without importing its app structure.
+- The supplied shohan downloader and the Python InnerTube projects are useful for product requirements and parser/test design, not direct Kotlin dependencies.
+- The stale Kotlin Ktor extractor is GPL-3.0 and last pushed in 2023; it duplicates the role of the current NewPipe + yt-dlp extraction stack and is not a sound second provider.
+- InnerTubeX remains the strongest Kotlin-native candidate for a deeper search/browse/SABR evaluation. Its documented API covers continuation-bearing search and playlist pages as well as stream extraction, but its GPL-3.0 license, Kotlin Multiplatform targets, HTTP stack, player/token dependencies and API stability must be checked against this project's exact build before adoption.
+- Download support, if enabled as a VidxSrot feature, must be a separately scoped, user-visible module with explicit format/size selection, cancellable tasks, bounded concurrency, storage permissions, integrity checks and clear failure states. It must not be conflated with background playback or stream caching. Only download content the user is authorized to save, and do not bypass YouTube access restrictions.
+
+## Search and playlist engineering implications
+
+The currently pinned NewPipeExtractor v0.27.1 already defines separate YouTube filters for videos, channels and playlists. The native implementation currently requests video-only and playlist-only pages. Channel search is therefore a concrete missing first-party discovery path, not a reason to embed a Python scraper or pay for a hosted scraper API.
+
+The ytscrape and tubescrape projects reinforce several implementation requirements that should be ported as original Kotlin logic: typed result variants, explicit opaque continuation state, sequential page requests, stable de-duplication, bounded pagination, cancellation propagation, retry only for transient failures, and tests for empty/repeated continuation pages. A lazy all-pages iterator is not appropriate for the Android UI; page-at-a-time loading keeps memory and network work bounded.
+
+## Download feature boundary
+
+No downloader code has been added by this audit. Existing yt-dlp support is currently an extraction fallback used to play streams; it is not a complete download manager. A download manager requires a separate product decision and separate verification, including storage destination, notifications, resumability, partial-file cleanup, format/container compatibility, and permission/error UX. It must not be advertised as available until those paths are implemented and tested.
