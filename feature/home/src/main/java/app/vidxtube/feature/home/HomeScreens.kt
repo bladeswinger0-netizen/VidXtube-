@@ -26,67 +26,145 @@ private val discoveryTopics = listOf(
 
 @Composable
 fun HomeScreen(onSearch: (String) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        Text("Discover", style = MaterialTheme.typography.headlineLarge)
-        Text("Find videos, creators and topics.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onSearch("") },
-            color = MaterialTheme.colorScheme.surface,
-            shape = MaterialTheme.shapes.large,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Search, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(12.dp))
-                Text("Search videos on YouTube", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("VIDXTUBE", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("Your screen.\nYour world.", style = MaterialTheme.typography.headlineLarge)
+                }
+                Surface(shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text("V", Modifier.padding(horizontal = 17.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
-        Text("Explore topics", style = MaterialTheme.typography.titleLarge)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(discoveryTopics) { topic ->
-                SuggestionChip(onClick = { onSearch(topic) }, label = { Text(topic) })
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { onSearch("") },
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(Modifier.padding(horizontal = 18.dp, vertical = 17.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Search anything", style = MaterialTheme.typography.titleMedium)
+                        Text("Videos, creators, music and more",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("⌕", style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        HorizontalDivider()
-        Column(
-            Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Your next favourite video starts here",
-                style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            Text("Choose a topic above or search for anything. Your results will appear in a clean watch feed.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(14.dp))
-            Button(onClick = { onSearch("") }) { Text("Search videos") }
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("DISCOVER", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("Go beyond the usual.",
+                        style = MaterialTheme.typography.headlineSmall)
+                    Text("Find the channels, ideas and sounds worth your time.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = { onSearch("") }) {
+                        Text("Explore videos")
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Explore your interests", style = MaterialTheme.typography.titleLarge)
+                Text("Pick a direction. We'll find the videos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    items(discoveryTopics) { topic ->
+                        SuggestionChip(onClick = { onSearch(topic) }, label = { Text(topic) })
+                    }
+                }
+            }
+        }
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("A quieter kind of video experience",
+                        style = MaterialTheme.typography.titleMedium)
+                    Text("No noisy dashboard. Your search, subscriptions, saved videos and playback queue stay close at hand.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
 
 @Composable
 fun ExploreScreen(onSearch: (String) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text("Explore", style = MaterialTheme.typography.headlineLarge)
-        Text("Browse by interest", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        discoveryTopics.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("Explore", style = MaterialTheme.typography.headlineLarge)
+            Text("A world of things worth watching.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { onSearch("") },
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Search videos and creators",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item { Text("Browse by mood", style = MaterialTheme.typography.titleLarge) }
+        items(discoveryTopics.chunked(2)) { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { topic ->
-                    ElevatedCard(
-                        modifier = Modifier.weight(1f).clickable { onSearch(topic) }
+                    Surface(
+                        modifier = Modifier.weight(1f).heightIn(min = 84.dp)
+                            .clickable { onSearch(topic) },
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
-                        Text(topic, Modifier.padding(horizontal = 16.dp, vertical = 22.dp),
-                            style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.Center) {
+                            Text(topic, style = MaterialTheme.typography.titleMedium)
+                            Text("Explore videos", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
