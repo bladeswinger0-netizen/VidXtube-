@@ -67,6 +67,7 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
 import com.google.common.util.concurrent.ListenableFuture
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.StreamErrorClassifier
 import app.vidxtube.core.player.VidXtubePlaybackService
 import app.vidxtube.core.community.CommunityApi
 import app.vidxtube.core.extractor.NewPipeProvider
@@ -211,6 +212,7 @@ private fun VidXtubeApp(
     var queueLoaded by remember { mutableStateOf(false) }
     var playbackRequest by remember { mutableIntStateOf(0) }
     var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
+    var autoRefreshAttemptedVideoId by remember { mutableStateOf<String?>(null) }
     var subscriptionMessage by remember { mutableStateOf<String?>(null) }
     var deArrowTitle by remember { mutableStateOf<String?>(null) }
     var returnDislikeCount by remember { mutableStateOf<Long?>(null) }
@@ -284,7 +286,8 @@ private fun VidXtubeApp(
 
     SideEffect { onClosePlayerChanged(::closePlayer) }
 
-    fun openVideo(video: Video) {
+    fun openVideo(video: Video, requestedResumePositionMs: Long? = null, isAutomaticRefresh: Boolean = false) {
+        if (!isAutomaticRefresh) autoRefreshAttemptedVideoId = null
         playbackRequest += 1
         val requestId = playbackRequest
         selectedVideo = video
@@ -292,8 +295,8 @@ private fun VidXtubeApp(
         returnDislikeCount = null
         communityStatus = "Loading community enhancements…"
         PlaybackCommands.updateSponsorSegments(context.applicationContext, emptyList())
-        resumePositionMs = 0L
-        currentPlaybackPositionMs = 0L
+        resumePositionMs = requestedResumePositionMs?.coerceAtLeast(0L) ?: 0L
+        currentPlaybackPositionMs = resumePositionMs
         subscriptionMessage = null
         playerExpanded = true
         scope.launch {
@@ -346,7 +349,8 @@ private fun VidXtubeApp(
             try {
                 val previous = runCatching { database.dao().getHistoryItem(video.id) }.getOrNull()
                 if (requestId == playbackRequest) {
-                    resumePositionMs = previous?.resumePositionMs?.coerceAtLeast(0L) ?: 0L
+                    resumePositionMs = requestedResumePositionMs?.coerceAtLeast(0L)
+                        ?: previous?.resumePositionMs?.coerceAtLeast(0L) ?: 0L
                     runCatching {
                         database.dao().recordHistory(WatchHistoryEntity(
                             videoId = video.id, title = video.title, channelName = video.channelName,
@@ -570,6 +574,12 @@ private fun VidXtubeApp(
                                     },
                                     onEnded = ::playNext,
                                     onRetry = { openVideo(video) },
+                                    onRecoverableStreamError = { position ->
+                                        if (autoRefreshAttemptedVideoId != video.id) {
+                                            autoRefreshAttemptedVideoId = video.id
+                                            openVideo(video, position, isAutomaticRefresh = true)
+                                        }
+                                    },
                                     onCollapse = { playerExpanded = false },
                                     onPopOut = onPopOut,
                                     onDismiss = ::closePlayer,
@@ -1206,6 +1216,7 @@ private fun PlayerSurface(
     onProgress: (Long, Long) -> Unit,
     onEnded: () -> Unit,
     onRetry: () -> Unit,
+    onRecoverableStreamError: (Long) -> Unit,
     onCollapse: () -> Unit,
     onPopOut: () -> Unit,
     onDismiss: () -> Unit,
@@ -1264,7 +1275,11 @@ private fun PlayerSurface(
                     if (state == Player.STATE_READY) playerError = null
                 }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    playerError = error.message?.takeIf { it.isNotBlank() } ?: "The stream stopped unexpectedly."
+                    if (StreamErrorClassifier.isRefreshable(error)) {
+                        onRecoverableStreamError(active.currentPosition.coerceAtLeast(0L))
+                    } else {
+                        playerError = error.message?.takeIf { it.isNotBlank() } ?: "The stream stopped unexpectedly."
+                    }
                 }
                 override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
                     playbackSpeed = playbackParameters.speed
