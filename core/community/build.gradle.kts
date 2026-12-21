@@ -3,4 +3,4 @@ android { namespace = "app.vidxtube.core.community"; compileSdk = 37; compileSdk
     defaultConfig { minSdk = 26 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
-dependencies { implementation(project(":core:network")); implementation(libs.okhttp); implementation(libs.serialization.json); implementation(libs.coroutines.android) }
+dependencies { implementation(project(":core:network")); implementation(libs.okhttp); implementation(libs.serialization.json); implementation(libs.coroutines.android); testImplementation(libs.junit) }

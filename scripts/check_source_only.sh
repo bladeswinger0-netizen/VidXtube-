@@ -46,7 +46,7 @@ assert_contains "$EXTRACT" 'info.videoOnlyStreams'
 assert_contains "$EXTRACT" 'info.audioStreams'
 assert_contains "$EXTRACT" 'info.subtitles'
 assert_contains "$PLAYER" 'setSubtitleConfigurations'
-assert_contains "$EXTRACT" 'info.relatedItems.items'
+assert_contains "$EXTRACT" 'info.relatedItems.asSequence()'
 assert_contains "$EXTRACT" 'class YtDlpFallbackProvider'
 assert_contains "$EXTRACT" 'getInfo'
 assert_contains "$EXTRACT" '--no-playlist'
@@ -55,6 +55,9 @@ assert_contains "$DB" 'MIGRATION_2_3'
 assert_contains "$COMM" 'sponsorSegments'
 assert_contains "$COMM" 'deArrowTitle'
 assert_contains "$COMM" 'returnDislike'
+assert_contains "$COMM" 'entry.optString("videoID") != requestedVideoId'
+assert_contains "$COMM" 'parseSponsorSegments'
+test -s core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt
 
 # Ensure old API-1 database installations have a migration path and no destructive fallback.
 if grep -RIn 'fallbackToDestructiveMigration' app core --include='*.kt'; then

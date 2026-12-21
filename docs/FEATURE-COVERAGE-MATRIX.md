@@ -16,7 +16,7 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 | Playback speed | Media3 native controller settings | Basic platform UI only; custom speed presets/gestures not implemented |
 | Hold/swipe gesture controller | No equivalent custom overlay yet | Not implemented |
 | Captions | NewPipe VTT/SRT/TTML subtitle configurations exposed to Media3 native selector | Basic source integration; styling/bilingual/transcript export not implemented |
-| SponsorBlock auto skip | Segment fetch, category query and service-owned skip ticker | Partial; category preferences, voting, submit UI, timeline markers and tests not implemented |
+| SponsorBlock auto skip | Hash-prefix response is filtered by exact video ID; skip-action and range validation; configurable category argument; service-owned skip ticker | Core matching bug fixed and parser regression tests added; category UI, voting, submit UI and timeline markers remain unimplemented |
 | DeArrow title | DeArrow title API lookup on watch page | Partial; thumbnail replacement, quality handling, retry/backoff and voting not implemented |
 | Return YouTube Dislike | Dislike count lookup/display | Partial; voting and like-ratio UI not implemented |
 | Related videos | NewPipe related items mapped to watch-page recommendations | Implemented in source; upstream availability varies |
