@@ -1,0 +1,1287 @@
+
+### Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;
+FIELDS:
+  F BADGE_ALPHA_WITHOUT_CONTROLS
+  J KEEP_LOCK_AFTER_VIDEO_CHANGE_MS
+  I LAUNCHER_FEWEST_SLOTS
+  Ljava/util/List; LAUNCHER_SLOTS
+  J LOCK_FLASH_MS
+  F SLOWEST_SPEED
+  J UNLOCK_AFTER_LAUNCHER_MS
+  J UNLOCK_FLASH_MS
+  Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; instance
+  Ljava/lang/Object; backBlocker
+  Z badgePressed
+  Z fingerDown
+  J fingerDownTime
+  I fingerId
+  F fingerX
+  F fingerY
+  Z flashIsUnlock
+  F flashSpeed
+  J flashUntil
+  Lapp/morphe/extension/youtube/holdgesture/HoldGesture; gesture
+  Lapp/morphe/extension/shared/ui/WindowTouchInterceptor; interceptor
+  J keepLockUntil
+  [Lapp/morphe/extension/youtube/holdgesture/LauncherAction; launcherActions
+  Lapp/morphe/extension/youtube/holdgesture/RadialLayout; launcherLayout
+  Ljava/lang/ref/WeakReference; launcherRef
+  I launcherSelected
+  Z lockArmed
+  F lockedSpeed
+  Z observersRegistered
+  Ljava/lang/ref/WeakReference; overlayRef
+  Z ownsTouch
+  F pressX
+  F pressY
+  Z screenLocked
+  F speedBeforeHold
+  F speedBeforeLock
+  Ljava/lang/Runnable; tickGesture
+  Z toldAboutPressToSwipe
+  Z unlockPressed
+  Ljava/lang/ref/WeakReference; windowRef
+METHODS:
+  $r8$lambda$-fY_bF7h-4jKZyvVYXZ0plDq-Ow ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/youtube/holdgesture/HoldGestureOverlayView; )-> V
+  $r8$lambda$09yqoPfqCbQgeYEHQBGe50NrZF0 (  )-> Ljava/lang/String;
+  $r8$lambda$1L81IOsk7rOgFHvC2hGE8GAgoz4 ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,F,Z )-> Ljava/lang/String;
+  $r8$lambda$1wcTw0NAvLa20vrPrkOoD7_N_Qk ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; )-> V
+  $r8$lambda$5RTYPMtRI7gAXroS7-MJ4irVHE4 ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/youtube/shared/PlayerControlsVisibility; )-> V
+  $r8$lambda$9ZMEiqNL2P96trAv5WQ2rHHbPmo ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; )-> V
+  $r8$lambda$9eigaGODmYlDGW-5WLWCeABf8VA ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; )-> Ljava/lang/String;
+  $r8$lambda$9oRgyDJrrJ_JLRSsEJ8fGgy3vcM ( Lapp/morphe/extension/youtube/holdgesture/HoldGesture$Outcome;,F )-> Ljava/lang/String;
+  $r8$lambda$9vj-P_L_6MLqk4QIPfHjuZBNlYI (  )-> Ljava/lang/String;
+  $r8$lambda$A_YLuTV_JH_0wrbalHosT0JHrjA ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,I )-> Ljava/lang/String;
+  $r8$lambda$Bkl3cQuZ4P7x68yfp3J0OjOEt_g (  )-> Ljava/lang/String;
+  $r8$lambda$JpA4exiyAxup25LO9A68DMxvwyA ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; )-> V
+  $r8$lambda$NyttWnMKn3eLwfTHTuKrW8ypyTo ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; )-> V
+  $r8$lambda$PQl6m1W1CsKv-b_JvyIoV_03a_0 ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Ljava/lang/Float; )-> V
+  $r8$lambda$QueKbNTD83-ytd5XRgWrVOFHAKM (  )-> Ljava/lang/String;
+  $r8$lambda$RGoDgtViIQaE1-LjyvsxNpbIAhY ( F )-> Ljava/lang/String;
+  $r8$lambda$WfUB10xCTtIfWklOp8bTD1_B04o ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; )-> Ljava/lang/String;
+  $r8$lambda$X1ZxHj_8cVCFG5rg7Ab3K8MtfRo ( F )-> Ljava/lang/String;
+  $r8$lambda$Yg2CC78e0UnMmccgaehksNM_ig0 ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/shared/ui/WindowTouchInterceptor;,Landroid/view/KeyEvent; )-> Z
+  $r8$lambda$_sKz2I3MxlWzkO43y1xMfdCNkXA ( Lapp/morphe/extension/youtube/holdgesture/LauncherAction; )-> Ljava/lang/String;
+  $r8$lambda$j5X7BlpEwt1bl2DOgFbB9g-qwzk ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Ljava/lang/String; )-> V
+  $r8$lambda$j9k4tS6IyOCtaQ7CMVmoQEAlCfk ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/youtube/holdgesture/HoldGestureOverlayView; )-> Ljava/lang/String;
+  $r8$lambda$kox9zNkqEp-x8Oy1A2GsZ6XbDRQ ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController; )-> V
+  $r8$lambda$mrzaQYY_YIecym8C7zRkPQV3ngU ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  $r8$lambda$mtrwolXqx5HyWg5kNxE-xZRT6x4 (  )-> Ljava/lang/String;
+  $r8$lambda$o2Ci0RBRHMwjGcQ3JhmE2umXFHU ( Lapp/morphe/extension/youtube/holdgesture/HoldGesture$Adjust;,I )-> Ljava/lang/String;
+  $r8$lambda$qISLRRF1aGSeE2SdcZpO74PluTk ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Ljava/lang/Float; )-> V
+  $r8$lambda$qtvADtLa20kD0t0FoKzj-0vgjXA ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/shared/ui/WindowTouchInterceptor;,Landroid/view/MotionEvent; )-> Z
+  $r8$lambda$u1MisqHyGFJGoCa7c2YIN25SokU (  )-> Ljava/lang/String;
+  $r8$lambda$vz19C0l3n7A8Pdvxx4nZx8bWlEI ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  $r8$lambda$wcbZffgMwQuCWjdh8LV2Hd8h4Y8 (  )-> Ljava/lang/String;
+  $r8$lambda$xjezQFMEk_IdxjOFHwYE3WYX_uI (  )-> Ljava/lang/String;
+  $r8$lambda$xzo9tdltFiTBrsifQeIj-r4eb8Q ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureController;,Lapp/morphe/extension/youtube/holdgesture/LauncherAction; )-> V
+  <clinit> (  )-> V
+  <init> (  )-> V
+  applySpeed ( F )-> V
+  attach ( Landroid/view/ViewGroup; )-> V
+  begin (  )-> Z
+  blockBack ( Landroid/app/Activity; )-> V
+  cancelTouchForApp (  )-> V
+  confirmHaptic (  )-> I
+  density (  )-> F
+  flash ( Z,F,J )-> V
+  handleLockedTouch ( Landroid/view/MotionEvent; )-> V
+  handleTouch ( Landroid/view/MotionEvent; )-> Z
+  haptic ( I )-> V
+  hasSwipeAction (  )-> Z
+  initialize ( Landroid/view/ViewGroup; )-> V
+  isOnBadge (  )-> Z
+  isOnUnlock (  )-> Z
+  isPressToSwipeOn (  )-> Z
+  lambda$attach$3 ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  lambda$attach$4 ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  lambda$attach$5 ( Lapp/morphe/extension/youtube/shared/PlayerControlsVisibility; )-> V
+  lambda$attach$6 ( Ljava/lang/Float; )-> V
+  lambda$attach$7 ( Ljava/lang/Float; )-> V
+  lambda$attach$8 ( Ljava/lang/String; )-> V
+  lambda$begin$10 ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureOverlayView; )-> Ljava/lang/String;
+  lambda$begin$11 ( F,Z )-> Ljava/lang/String;
+  lambda$lockScreen$21 ( Lapp/morphe/extension/youtube/holdgesture/HoldGestureOverlayView; )-> V
+  lambda$onFinished$17 ( Lapp/morphe/extension/youtube/holdgesture/LauncherAction; )-> V
+  lambda$onLauncherMoved$14 (  )-> Ljava/lang/String;
+  lambda$onLauncherMoved$15 ( I )-> Ljava/lang/String;
+  lambda$videoChanged$25 (  )-> Ljava/lang/String;
+  launcherActions (  )-> [Lapp/morphe/extension/youtube/holdgesture/LauncherAction;
+  lock ( F )-> V
+  onBackWhileLocked (  )-> V
+  onTapAndHold (  )-> Z
+  onWindowKeyEvent ( Lapp/morphe/extension/shared/ui/WindowTouchInterceptor;,Landroid/view/KeyEvent; )-> Z
+  onWindowTouchEvent ( Lapp/morphe/extension/shared/ui/WindowTouchInterceptor;,Landroid/view/MotionEvent; )-> Z
+  playbackSpeedChanged ( F )-> V
+  playerTypeChanged ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  pressToSwipeUsesLongPress (  )-> Z
+  releaseBack (  )-> V
+  runLauncherAction ( Lapp/morphe/extension/youtube/holdgesture/LauncherAction; )-> V
+  tellAboutPressToSwipe (  )-> V
+  tickGesture (  )-> V
+  unlock (  )-> V
+  unlockScreen (  )-> V
+  updateBadge (  )-> V
+  videoChanged (  )-> V
+  flashShutter (  )-> V
+  lockScreen (  )-> V
+  onAdjustChanged ( Lapp/morphe/extension/youtube/holdgesture/HoldGesture$Adjust;,I )-> V
+  onFinished ( Lapp/morphe/extension/youtube/holdgesture/HoldGesture$Outcome;,F )-> V
+  onLauncherMoved ( F,F )-> V
+  onLockProgress ( F,Z )-> V
+  onNeutralMoved (  )-> V
+  onSpeedChanged ( F,Z )-> V
+  onStateChanged ( Lapp/morphe/extension/youtube/holdgesture/HoldGesture$State;,Lapp/morphe/extension/youtube/holdgesture/HoldGesture$State; )-> V
+  playerView (  )-> Landroid/view/View;
+
+### Lapp/morphe/extension/youtube/patches/FeedThumbnailScrubPatch;
+FIELDS:
+  I BOTTOM_SCRIM_END_COLOR
+  I BOTTOM_SCRIM_HEIGHT_DP
+  I CANCELLED_PROGRESS_COLOR
+  I CANCEL_VEIL_COLOR
+  F CHAPTER_GAP_INSET_DP
+  I CHAPTER_TEXT_COLOR
+  I CLIPPED_IMAGE_WIDTH_TOLERANCE_DP
+  I DURATION_BOTTOM_MARGIN_DP
+  Z ENABLED
+  Lapp/morphe/extension/shared/StringRef; FALLBACK_RELEASE_TO_CANCEL
+  I INSET_CORNER_RADIUS_DP
+  J MAXIMIZE_SEEK_DRIFT_TOLERANCE_MS
+  J MAXIMIZE_SEEK_RETRY_FIRST_DELAY_MS
+  J MAXIMIZE_SEEK_RETRY_SECOND_DELAY_MS
+  F MAX_PILL_FONT_SCALE
+  I MIN_THUMBNAIL_HEIGHT_DP
+  I MIN_THUMBNAIL_WIDTH_DP
+  I PILL_BG_COLOR
+  I PILL_BORDER_COLOR
+  I PILL_HEIGHT_DP
+  I PILL_HORIZONTAL_PADDING_DP
+  I PILL_ICON_GAP_DP
+  I PILL_ICON_SIZE_DP
+  I PILL_MIN_CHAPTER_WIDTH_DP
+  I PILL_SIDE_MARGIN_DP
+  F PILL_TEXT_SP
+  I PILL_TOP_MARGIN_DP
+  I PILL_TRACK_MIN_GAP_DP
+  I PRIMARY_TEXT_COLOR
+  I PROGRESS_RED_COLOR
+  I SECONDARY_TEXT_COLOR
+  I SIDE_CORNER_RADIUS_DP
+  F THUMB_RADIUS_DP
+  F THUMB_RING_STROKE_DP
+  I TOP_SCRIM_HEIGHT_DP
+  I TOP_SCRIM_START_COLOR
+  F TRACK_ACTIVE_CHAPTER_HEIGHT_DP
+  I TRACK_BG_COLOR
+  I TRACK_BOTTOM_MARGIN_DP
+  F TRACK_HEIGHT_DP
+  I TRACK_HORIZONTAL_MARGIN_DP
+  Ljava/lang/String; YOUTUBE_SEEK_UNDO_STRING_KEY
+  I activeChapterIndex
+  Ljava/util/List; activeChapters
+  I activeCornerRadiusPx
+  F activeDownY
+  I activeDurationSeconds
+  F activeFraction
+  Z activeInCancelZone
+  Lapp/morphe/extension/youtube/patches/FeedThumbnailStoryboard$StoryboardLevel; activeLevel
+  Lapp/morphe/extension/youtube/patches/FeedThumbnailScrubPatch$ScrubOverlayDrawable; activeOverlay
+  Z activeScrubbing
+  I activeSelectedSeconds
+  Ljava/util/concurrent/atomic/AtomicInteger; activeSessionId
+  Landroid/graphics/Rect; activeThumbnailRect
+  Ljava/lang/String; activeVideoId
+  Landroid/graphics/BitmapRegionDecoder; cachedDecoderA
+  Landroid/graphics/BitmapRegionDecoder; cachedDecoderB
+  Ljava/lang/String; cachedDecoderUrlA
+  Ljava/lang/String; cachedDecoderUrlB
+  Ljava/lang/ref/WeakReference; cardHostRef
+  Ljava/util/concurrent/ExecutorService; decodeExecutor
+  Ljava/util/concurrent/atomic/AtomicBoolean; decodeWorkerRunning
+  Landroid/graphics/Bitmap; displayedBitmap
+  I lastRequestedFrameIndex
+  Ljava/lang/String; lastRequestedSheetUrl
+  Ljava/util/concurrent/atomic/AtomicReference; pendingDecodeRequest
+  Z replaceDecoderA
+  Landroid/view/View$OnAttachStateChangeListener; rootDetachListener
+  Ljava/lang/ref/WeakReference; rootHostRef
+METHODS:
+  $r8$lambda$-tlGixAbCq4CEVjKQaRkqd53V-Y (  )-> Ljava/lang/String;
+  $r8$lambda$12zUlmMEsGbzps9ernd0Lxhbero ( I,Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/FeedThumbnailStoryboard$SpecResult; )-> V
+  $r8$lambda$1WBN0duZzRx204ZDJ5ZXSdDNonE ( Ljava/io/IOException; )-> Ljava/lang/String;
+  $r8$lambda$3FBxlBWWLlLcrkEeDnvfHtZ-U5U ( Ljava/lang/String;,I )-> V
+  $r8$lambda$5Q8-MMJtN7iVLsKECFnkHbkibyo ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$5Rp1koPAVfV1YOMEehXwua1oQeM ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$Ah5hbOMqZ5CPQjcHStKSQqop-H4 ( I,Ljava/lang/String;,Z )-> V
+  $r8$lambda$Bj0ubP9b72m2h_oGR6WJJyj1ETY (  )-> Ljava/lang/String;
+  $r8$lambda$CXG-_S64-w9A6XrzQQEz2b4FcYw ( I,Landroid/graphics/Bitmap; )-> V
+  $r8$lambda$LHlQSoSuA69uEN56Fnxj1XmY8Zs (  )-> Ljava/lang/String;
+  $r8$lambda$My3CCSYdxidrnHFTTpkWhUrWSOk ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$S1mCA8vf_qy97V7UHyH0zqN-MOU (  )-> Ljava/lang/String;
+  $r8$lambda$UOD2uRZ4OQOrw5DfRZfhq_SQSgU ( Ljava/lang/String;,J )-> V
+  $r8$lambda$YFNv0pQVIK-KyJiGe-loUQm_40M (  )-> Ljava/lang/String;
+  $r8$lambda$gDvTRbQyGm0wL381E6CW2Ca_t3U ( Ljava/lang/String;,I,Ljava/lang/String; )-> V
+  $r8$lambda$hNot0E2Bcp2nYell9y7v2eC1yOY ( Ljava/lang/Runnable; )-> Ljava/lang/Thread;
+  $r8$lambda$o1Utv8pyLyaNkuKQPSLF0fPl_-I ( Ljava/lang/String; )-> V
+  $r8$lambda$wNK7VPT_itt22k9dlZQg0GsE79g (  )-> V
+  $r8$lambda$znrJTUGa5ux7lyOAkcw8B7TRE-Y (  )-> Ljava/lang/String;
+  -$$Nest$sfgetrootHostRef (  )-> Ljava/lang/ref/WeakReference;
+  -$$Nest$smgetReleaseToCancelText (  )-> Ljava/lang/String;
+  <clinit> (  )-> V
+  <init> (  )-> V
+  applyTouchPosition ( Lcom/facebook/litho/ComponentHost;,I,F,F )-> V
+  buildWatchUrl ( Ljava/lang/String;,I )-> Ljava/lang/String;
+  canArmPreparedHost ( Lcom/facebook/litho/ComponentHost; )-> Z
+  cleanup (  )-> V
+  decodeFrameOffUiThread ( Lapp/morphe/extension/youtube/patches/FeedThumbnailStoryboard$FrameLocation;,[B )-> Landroid/graphics/Bitmap;
+  dp ( Landroid/view/View;,F )-> I
+  drainDecodeQueue (  )-> V
+  enqueueDecode ( Lapp/morphe/extension/youtube/patches/FeedThumbnailScrubPatch$DecodeRequest; )-> V
+  ensureSeekAfterMaximize ( Ljava/lang/String;,J,J )-> V
+  findDurationSecondsInThumbnail ( Lcom/facebook/litho/ComponentHost;,Landroid/view/View;,Landroid/graphics/Rect;,Landroid/graphics/Rect; )-> I
+  findInlinePlayingVideoId ( Lcom/facebook/litho/ComponentHost; )-> Ljava/lang/String;
+  finishScrubbing ( F,F )-> V
+  getOrCreateDecoder ( Ljava/lang/String;,[B )-> Landroid/graphics/BitmapRegionDecoder;
+  getReleaseToCancelText (  )-> Ljava/lang/String;
+  hasClippedThumbnailImage ( Landroid/view/ViewGroup;,Landroid/graphics/Rect; )-> Z
+  isInHorizontalShelf ( Landroid/view/View; )-> Z
+  isPatchIncluded (  )-> Z
+  onCardRebound ( Lcom/facebook/litho/ComponentHost;,Ljava/lang/String; )-> V
+  onSpecReady ( I,Lapp/morphe/extension/youtube/patches/FeedThumbnailStoryboard$SpecResult; )-> V
+  openAtTimestamp ( Ljava/lang/String;,I,I )-> V
+  prefetchAdjacentSheetIfNeeded ( Lapp/morphe/extension/youtube/patches/FeedThumbnailStoryboard$StoryboardLevel;,I )-> V
+  prepareTouchDown ( Lcom/facebook/litho/ComponentHost;,F,F,F )-> Z
+  requestFrameAtTime ( I,Lapp/morphe/extension/youtube/patches/FeedThumbnailStoryboard$StoryboardLevel;,J,J )-> V
+  requestSelectedFrame ( I )-> V
+  requestSpecAsync ( I,Ljava/lang/String; )-> V
+  resolveCardVideoId ( Lcom/facebook/litho/ComponentHost; )-> Ljava/lang/String;
+  resolveThumbnail ( Lcom/facebook/litho/ComponentHost;,Lcom/facebook/litho/ComponentHost;,Ljava/lang/String; )-> Lapp/morphe/extension/youtube/patches/FeedThumbnailScrubPatch$ResolvedThumbnail;
+  startScrubbing ( F,F )-> V
+  updateScrubbing ( F,F )-> V
+
+### Lapp/morphe/extension/youtube/patches/MinimalMiniplayerPatch;
+FIELDS:
+  Ljava/lang/String; ACCESSIBILITY_MINIPLAYER_VIEW_STRING
+  I BAR_HEIGHT
+  I BAR_MARGIN
+  Z DOCKED
+  Z ENABLED
+  Z GLASS
+  F GLASS_BLUR_RADIUS
+  I GLASS_CORNER_RADIUS
+  Lapp/morphe/extension/shared/ui/glass/GlassCapsuleDrawable$Host; GLASS_HOST
+  I GLASS_LANDSCAPE_MAX_WIDTH
+  I GLASS_LANDSCAPE_MIN_WIDTH
+  F GLASS_OPACITY_SCALE
+  I GLASS_VIDEO_PADDING
+  Z HIDE_TITLE
+  I MODERN_MINIPLAYER_CLOSE
+  I MODERN_MINIPLAYER_EXPAND
+  I MODERN_MINIPLAYER_OVERLAY_ACTION_BUTTON
+  J MORPH_MILLIS
+  I OVERLAY_BUTTON_COLOR
+  I OVERLAY_DARK_BUTTON_COLOR
+  I OVERLAY_PRIMARY_COLOR
+  I OVERLAY_SCRIM_COLOR
+  I OVERLAY_SECONDARY_COLOR
+  I OVERLAY_TEXT_SHADOW_COLOR
+  I PAUSE_DESCRIPTION
+  F SLIDE_CONTENTS_FADE_START
+  Landroid/graphics/drawable/Drawable; SLIDE_FILL
+  J TICK_MILLIS
+  Landroid/view/ViewOutlineProvider; VIDEO_OUTLINE
+  Z applyingBounds
+  Z backdropFailed
+  Z barAtTop
+  Landroid/graphics/Rect; barBounds
+  Ljava/lang/ref/WeakReference; barContainerRef
+  Z barDrawsOverPlayer
+  Landroid/graphics/drawable/Drawable; barFill
+  I barIndexInParent
+  Z barShapeApplied
+  Z barSlide
+  Landroid/graphics/Rect; barSpan
+  I bottomUiHeight
+  Ljava/lang/ref/WeakReference; boundsControllerRef
+  Ljava/lang/String; channelName
+  Landroid/graphics/Rect; clipBounds
+  F contentAlpha
+  I controlsOriginalHeight
+  I controlsOriginalPaddingBottom
+  I controlsOriginalPaddingTop
+  I controlsOriginalWidth
+  Ljava/lang/ref/WeakReference; controlsRef
+  Z controlsResized
+  Landroid/graphics/Rect; currentBounds
+  Landroid/graphics/Rect; dockedBounds
+  I expandedPlayerHeight
+  Lapp/morphe/extension/shared/ui/glass/GlassBackdrop; glassBackdrop
+  [I glassContainerLocation
+  Ljava/lang/ref/WeakReference; glassContainerRef
+  Landroid/graphics/drawable/Drawable; glassOriginalBackground
+  [I glassPlayerLocation
+  Ljava/lang/ref/WeakReference; glassRef
+  Landroid/view/ViewTreeObserver$OnScrollChangedListener; glassScrollListener
+  Ljava/lang/ref/WeakReference; glassScrollObserverRef
+  Landroid/graphics/Rect; lastBounds
+  Landroid/graphics/Rect; lastGlassBounds
+  F lastGlassCornerRadius
+  Lapp/morphe/extension/youtube/shared/PlayerType; lastPlayerType
+  I lastWindowBottom
+  Landroid/graphics/Rect; liftedBounds
+  Z listenersInstalled
+  Ljava/lang/ref/WeakReference; modernActionButtonRef
+  Ljava/lang/ref/WeakReference; modernCloseButtonRef
+  Ljava/lang/ref/WeakReference; modernExpandButtonRef
+  Landroid/animation/ValueAnimator; morphAnimator
+  Landroid/graphics/Rect; morphCurrent
+  F morphFadeFrom
+  Landroid/graphics/Rect; morphFrom
+  Landroid/graphics/Rect; morphTo
+  Z morphing
+  Landroid/view/View$OnLayoutChangeListener; navigationBarLayoutListener
+  Ljava/lang/ref/WeakReference; navigationBarRef
+  [I navigationCapsuleSpan
+  Landroid/graphics/drawable/Drawable; originalBarBackground
+  Landroid/graphics/Rect; originalBounds
+  Ljava/lang/ref/WeakReference; otherWatchPlayerRef
+  Ljava/lang/ref/WeakReference; playPauseRef
+  Z playerClipToOutline
+  Landroid/view/ViewOutlineProvider; playerOutline
+  Z playing
+  Z recordingBackdrop
+  Landroid/graphics/Rect; restingBounds
+  Z restoreBadgeShown
+  Ljava/lang/ref/WeakReference; roundedPlayerRef
+  [I seekbarLocation
+  Ljava/lang/String; shownTitle
+  Ljava/lang/ref/WeakReference; skipAdRef
+  Landroid/graphics/Rect; slideClipBounds
+  Z slideClipped
+  F slideContentAlpha
+  Z slideContentShown
+  F slideControlsAlpha
+  F slideVideoCornerRadius
+  Ljava/lang/ref/WeakReference; subtitleRef
+  Z ticking
+  Ljava/lang/ref/WeakReference; titleRef
+  I videoFormatHeight
+  I videoFormatWidth
+  Landroid/graphics/Rect; videoOutlineBounds
+  F videoOutlineRadius
+  Ljava/lang/String; videoTitle
+  Ljava/util/List; viewsBehind
+  Landroid/view/View$OnLayoutChangeListener; watchPlayerLayoutListener
+  Ljava/lang/ref/WeakReference; watchPlayerRef
+  Landroid/view/ViewTreeObserver$OnGlobalLayoutListener; windowLayoutListener
+  [I windowLocation
+  Ljava/lang/ref/WeakReference; windowObserverRef
+METHODS:
+  $r8$lambda$0kq9_ogHv3d0cDyBr92suFEDbR0 ( Landroid/view/View; )-> V
+  $r8$lambda$1B0Ha6MD_C7RriMQvwS408hPN6o (  )-> Ljava/lang/String;
+  $r8$lambda$3BsP2kwpxdjhWJf9wYzNs1LCwUY ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$AJJKkrd22TZL_SnrMKtHCILwaTg (  )-> V
+  $r8$lambda$AphIIMjDh2fiFOH20ltGRX2zI_Q ( Landroid/view/View; )-> V
+  $r8$lambda$B5GYEPwCAliGoTO_gjIEBgoDz0s (  )-> V
+  $r8$lambda$Bq6z7pkVkPH9qRsdK5gvcU1awH8 (  )-> Ljava/lang/String;
+  $r8$lambda$Cem93rpIyRwumIQ3FqOjTz95kNo ( Landroid/view/View; )-> V
+  $r8$lambda$Dt98IdZqJ6xVYB2usugqLYOYFMg ( Landroid/view/View;,I,I,I,I,I,I,I,I )-> V
+  $r8$lambda$EZu6LZTl--o55HfNX51aTYCOhys (  )-> Ljava/lang/String;
+  $r8$lambda$FPSvqT9h1MxXVr6BoXOHaPIkwLk (  )-> Ljava/lang/String;
+  $r8$lambda$FcKPVPGSXzI_OOLNtDAll3zLMBY (  )-> V
+  $r8$lambda$HfMbl9CUenm3TPsFu54eaakvb1Y ( Z,Landroid/animation/ValueAnimator; )-> V
+  $r8$lambda$I0HiKd5qSt-YmMukTqL-tZRJzeU (  )-> Ljava/lang/String;
+  $r8$lambda$NVIpf9atJCmbbtO63LeGaVcGYNg (  )-> Ljava/lang/String;
+  $r8$lambda$O6WkzRLRCndDyp-c3AKPprOD8Ls ( Landroid/view/View;,I,I,I,I,I,I,I,I )-> V
+  $r8$lambda$TQrikVMTQh_XqMuqiFmF5f0ofrw (  )-> V
+  $r8$lambda$_VXU39N-oFgdHtJNhtxia6AZ5rE (  )-> V
+  $r8$lambda$aSzkeKMRBX3mk_6ysF2aaSRVykg ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$esvHlocW3n4y96QaZRTNgYjqsTs (  )-> V
+  $r8$lambda$iSFunojuz0QkTtMbFlTmshtUGJc (  )-> Ljava/lang/String;
+  $r8$lambda$iqNoo7ujqmkHPXkMvEGZgJLQF7Q ( Lapp/morphe/extension/youtube/shared/PlayerType;,Z )-> V
+  $r8$lambda$lPIvgilLkNEBK_p9ya2sJFUiMKE (  )-> Ljava/lang/String;
+  $r8$lambda$ny9xayf6I9V6tb_JPRdhtLqV7Wc (  )-> Ljava/lang/String;
+  $r8$lambda$oqRzcHa2GgQFDD_TTCEDkka-xXY (  )-> Ljava/lang/String;
+  $r8$lambda$pVeAya-HvhlfSK-4aQK1mNx36XA (  )-> Ljava/lang/String;
+  $r8$lambda$qEAV3juwFB_wukiKGoJ02TvZkYw (  )-> Ljava/lang/String;
+  $r8$lambda$slYPhO1b18fYYjWboe3SrDwW29k ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$snW4tNdUPJWvpV145gbUM_N7mzU (  )-> Ljava/lang/String;
+  $r8$lambda$uFWphu3wtgsmsrBRzPGD_ycBGrQ ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  $r8$lambda$vv_HrFRwI-795NAwTz322WwpUtc (  )-> V
+  $r8$lambda$yaW3ZJaATEBQwQS9QXXwBXWbwl0 ( Landroid/view/View;,Landroid/view/MotionEvent; )-> Z
+  -$$Nest$sfgetGLASS_BLUR_RADIUS (  )-> F
+  -$$Nest$sfgetbackdropFailed (  )-> Z
+  -$$Nest$sfgetbarAtTop (  )-> Z
+  -$$Nest$sfgetbarBounds (  )-> Landroid/graphics/Rect;
+  -$$Nest$sfgetbarContainerRef (  )-> Ljava/lang/ref/WeakReference;
+  -$$Nest$sfgetbarFill (  )-> Landroid/graphics/drawable/Drawable;
+  -$$Nest$sfgetbarShapeApplied (  )-> Z
+  -$$Nest$sfgetboundsControllerRef (  )-> Ljava/lang/ref/WeakReference;
+  -$$Nest$sfgetcurrentBounds (  )-> Landroid/graphics/Rect;
+  -$$Nest$sfgetglassBackdrop (  )-> Lapp/morphe/extension/shared/ui/glass/GlassBackdrop;
+  -$$Nest$sfgetglassContainerLocation (  )-> [I
+  -$$Nest$sfgetglassContainerRef (  )-> Ljava/lang/ref/WeakReference;
+  -$$Nest$sfgetglassPlayerLocation (  )-> [I
+  -$$Nest$sfgetlastBounds (  )-> Landroid/graphics/Rect;
+  -$$Nest$sfgetmorphFrom (  )-> Landroid/graphics/Rect;
+  -$$Nest$sfgetmorphTo (  )-> Landroid/graphics/Rect;
+  -$$Nest$sfgetmorphing (  )-> Z
+  -$$Nest$sfgetrecordingBackdrop (  )-> Z
+  -$$Nest$sfgetvideoOutlineBounds (  )-> Landroid/graphics/Rect;
+  -$$Nest$sfgetvideoOutlineRadius (  )-> F
+  -$$Nest$sfgetviewsBehind (  )-> Ljava/util/List;
+  -$$Nest$sfgetwatchPlayerRef (  )-> Ljava/lang/ref/WeakReference;
+  -$$Nest$sfputbackdropFailed ( Z )-> V
+  -$$Nest$sfputbarAtTop ( Z )-> V
+  -$$Nest$sfputglassBackdrop ( Lapp/morphe/extension/shared/ui/glass/GlassBackdrop; )-> V
+  -$$Nest$sfputmorphAnimator ( Landroid/animation/ValueAnimator; )-> V
+  -$$Nest$sfputmorphFadeFrom ( F )-> V
+  -$$Nest$sfputmorphing ( Z )-> V
+  -$$Nest$sfputrecordingBackdrop ( Z )-> V
+  -$$Nest$smbarBoundsFor ( Landroid/graphics/Rect;,Z )-> V
+  -$$Nest$smcloseBar (  )-> V
+  -$$Nest$smcollectViewsBehind ( Landroid/view/View; )-> V
+  -$$Nest$smglassCornerRadius ( F )-> F
+  -$$Nest$smisPlayerMinimized (  )-> Z
+  -$$Nest$smkeepTouchFromParent ( Landroid/view/View; )-> V
+  -$$Nest$smrunMorph ( Z,Ljava/lang/Runnable; )-> V
+  -$$Nest$smslideCornerFraction (  )-> F
+  -$$Nest$smupdateVideoClip (  )-> V
+  -$$Nest$smwatchPlayer (  )-> Landroid/view/View;
+  <clinit> (  )-> V
+  <init> (  )-> V
+  aboveWindowBottom ( Landroid/graphics/Rect;,Landroid/view/View; )-> Landroid/graphics/Rect;
+  applyVideoRect ( Landroid/graphics/Rect; )-> V
+  barBoundsFor ( Landroid/graphics/Rect;,Z )-> V
+  barPlayerLayout (  )-> Landroid/view/View;
+  cancelMorph (  )-> V
+  clickModernButton ( Ljava/lang/ref/WeakReference;,Ljava/lang/String; )-> Z
+  clipSeekbar ( Landroid/view/View;,Landroid/graphics/Canvas; )-> V
+  closeBar (  )-> V
+  collectViewsBehind ( Landroid/view/View; )-> V
+  findInWindow ( Ljava/lang/String; )-> Landroid/view/View;
+  fitLandscapeWidth ( Landroid/view/View; )-> V
+  getDrawable ( Landroid/view/View;,Ljava/lang/String;,Ljava/lang/String; )-> Landroid/graphics/drawable/Drawable;
+  getLegacyControlsVisibility ( I )-> I
+  getMinimalBarBounds ( Landroid/graphics/Rect; )-> Landroid/graphics/Rect;
+  getMiniplayerBounds ( I,I,I,I )-> Landroid/graphics/Rect;
+  getRestingBounds ( Landroid/graphics/Rect; )-> Landroid/graphics/Rect;
+  glassCornerRadius ( F )-> F
+  glassFor ( Landroid/view/View; )-> Lapp/morphe/extension/shared/ui/glass/GlassCapsuleDrawable;
+  hasGlassGeometryChanged ( Landroid/view/View; )-> Z
+  holdTouch ( Landroid/view/View; )-> V
+  holds ( Landroid/view/View;,Landroid/view/View; )-> Z
+  inBarMode (  )-> Z
+  interpolate ( I,I,F )-> I
+  isGlass (  )-> Z
+  isPlayerMinimized (  )-> Z
+  keepTouchFromParent ( Landroid/view/View; )-> V
+  listenToWindowLayout ( Landroid/view/View; )-> V
+  onWatchLayoutChildrenOrdered (  )-> V
+  otherPlayerLayout (  )-> Landroid/view/View;
+  reapplyBarBounds (  )-> V
+  refreshContents (  )-> V
+  refreshPlaybackButton (  )-> V
+  resetSlideControls ( Landroid/view/ViewGroup; )-> V
+  roundVideo ( Landroid/view/View;,Landroid/graphics/Rect;,F )-> V
+  runMorph ( Z,Ljava/lang/Runnable; )-> V
+  setBottomUiHeight ( I )-> V
+  setBounds ( Lapp/morphe/extension/youtube/patches/MinimalMiniplayerPatch$MiniplayerBoundsController;,Landroid/graphics/Rect; )-> V
+  setBoundsController ( Lapp/morphe/extension/youtube/patches/MinimalMiniplayerPatch$MiniplayerBoundsController; )-> V
+  setContentAlpha ( F )-> V
+  setIcon ( Landroid/widget/ImageView;,Ljava/lang/String;,Ljava/lang/String;,Ljava/lang/String; )-> V
+  setIconColor ( Landroid/widget/ImageView; )-> V
+  setLegacyControls ( Landroid/view/ViewGroup; )-> V
+  setModernOverlayButton ( Landroid/view/View; )-> V
+  setOverlayTextColor ( Landroid/widget/TextView;,I )-> V
+  setPlaybackIcon ( I )-> V
+  setSlideAlpha ( Landroid/view/View;,Landroid/view/ViewGroup; )-> V
+  setText ( Landroid/widget/TextView;,Ljava/lang/String; )-> Z
+  setVideoAspectRatio ( Ljava/lang/String;,Ljava/util/List; )-> Ljava/util/List;
+  showBarContainer ( Landroid/view/View;,Z )-> Z
+  showControls ( Z )-> V
+  slideCornerFraction (  )-> F
+  slideVideoPadding ( I,I )-> I
+  startAfterVideo ( Landroid/view/View; )-> V
+  startTicking ( Z )-> V
+  styleButton ( Landroid/view/View; )-> V
+  tick (  )-> V
+  updateBarSpan (  )-> V
+  updateGlass (  )-> V
+  updatePlayPauseIcon ( Z )-> V
+  updateSlide ( Landroid/view/View; )-> V
+  updateSlideContent ( Landroid/view/View;,Z )-> V
+  updateText (  )-> V
+  updateVideoClip (  )-> V
+  videoPadding ( I )-> I
+  videoWidthFor ( I )-> I
+  watchPlayer (  )-> Landroid/view/View;
+  windowBottomFor ( Landroid/view/View; )-> I
+
+### Lapp/morphe/extension/youtube/patches/MiniplayerPatch;
+FIELDS:
+  I CORNER_BOTTOM_LEFT
+  I CORNER_BOTTOM_RIGHT
+  I CORNER_TOP_LEFT
+  I CORNER_TOP_RIGHT
+  Lapp/morphe/extension/youtube/patches/MiniplayerPatch$MiniplayerType; CURRENT_TYPE
+  Z DISABLE_MOVING_ON_SCROLL
+  Z DOUBLE_TAP_ACTION_ENABLED
+  Z DRAG_AND_DROP_ENABLED
+  F FLING_PROJECTION_SECONDS
+  Z HIDE_OVERLAY_BUTTONS_ENABLED
+  Z MINIMAL_BAR_SELECTED
+  Ljava/util/Map; MINIMAL_PLAYER_DRAWABLES
+  Z MINIPLAYER_HORIZONTAL_DRAG_ENABLED
+  Z MINIPLAYER_ROUNDED_CORNERS_ENABLED
+  I MINIPLAYER_SIZE
+  I MODERN_OVERLAY_ACTION_BUTTON_ID
+  I OPACITY_LEVEL
+  Z SNAP_TO_SIDES_ENABLED
+  F flingVelocityX
+  F flingVelocityY
+  Lapp/morphe/extension/youtube/patches/MiniplayerPatch$MiniplayerCorners; lastCorners
+  I miniplayerOffscreenState
+  Z offScreenMiniplayerButtonPressed
+METHODS:
+  $r8$lambda$038EfMjBu3BznVoToFQ1KOz3448 (  )-> Ljava/lang/String;
+  $r8$lambda$3t9XKVd65bWsns5tJGruSfEKgWw (  )-> Ljava/lang/String;
+  $r8$lambda$BpYbooSccdiNQWOMc3wFxiW2Y4Y (  )-> Ljava/lang/String;
+  $r8$lambda$LGRtji6p5hVSpcc2kovWAXscXrk ( Z,Z )-> Ljava/lang/String;
+  $r8$lambda$R1AUJYLpLZaf7sl8wprB37JH7vI (  )-> Ljava/lang/String;
+  $r8$lambda$Y5Ix_O7jzubpiJWEhVl-EVzilnw ( I,I )-> Ljava/lang/String;
+  $r8$lambda$dHw5h4QhFwmV3Q6RYMW8Ym8SwzM ( Z,Z )-> Ljava/lang/String;
+  $r8$lambda$lH3NvUyzvY84mNknfQHAM0yDhY4 (  )-> Ljava/lang/String;
+  $r8$lambda$lwYyPUgb1HHhtF325S8pMAS7N5o (  )-> Ljava/lang/String;
+  $r8$lambda$sHSuLRHHzjFMhl-QDMLCGASRKIU (  )-> V
+  $r8$lambda$twWnq3RLI8lhBgeFFFRTM2omHww ( Ljava/lang/Integer;,I )-> Ljava/lang/String;
+  $r8$lambda$vON7mS24oGlsPvdHnkkCtPBR3AM ( Landroid/view/View; )-> Ljava/lang/String;
+  -$$Nest$smisDraggableMiniplayer (  )-> Z
+  <clinit> (  )-> V
+  <init> (  )-> V
+  adjustMiniplayerOpacity ( Landroid/view/View; )-> V
+  allowBoldIcons ( Z )-> Z
+  bindRestoredMiniplayerOverlay ( Landroid/view/View; )-> V
+  blockOffscreenMiniplayerHorizontalReposition ( Landroid/graphics/Rect;,Landroid/graphics/Rect; )-> Landroid/graphics/Rect;
+  clearFlingVelocity (  )-> V
+  disableResumingStartupMiniPlayer (  )-> Z
+  enableOffScreenMiniplayerButtonPressed ( Landroid/view/MotionEvent; )-> V
+  fixMinimalMiniplayerFullscreenButtonTint ( Landroid/view/View; )-> V
+  getCurrentMiniplayerType (  )-> Lapp/morphe/extension/youtube/patches/MiniplayerPatch$MiniplayerType;
+  getHorizontalDrag (  )-> Z
+  getHorizontalDrag ( Z )-> Z
+  getLegacyTabletMiniplayerOverride ( Z )-> Z
+  getListOrientation ( Landroid/view/View; )-> I
+  getListRebuildPending ( Landroid/view/View;,Z,I )-> Z
+  getMaximizeAnimation (  )-> Z
+  getMaximizeAnimation ( Z )-> Z
+  getMiniplayerDefaultSize ( I )-> I
+  getMiniplayerDoubleTapAction ( Z )-> Z
+  getMiniplayerDragAndDrop ( I )-> Z
+  getMiniplayerDragAndDrop ( Z )-> Z
+  getMiniplayerOnCloseHandler ( Z )-> Z
+  getModernFeatureFlagsActiveOverride ( Z )-> Z
+  getModernMiniplayerOverride ( Z )-> Z
+  getModernMiniplayerOverrideType ( I )-> I
+  getRoundedCorners (  )-> Z
+  getRoundedCorners ( Z )-> Z
+  hideMiniplayerActionButton ( Landroid/view/View; )-> V
+  hideMiniplayerExpandClose ( Landroid/view/View; )-> V
+  isDraggableMiniplayer (  )-> Z
+  keepPosition ( Lapp/morphe/extension/youtube/patches/MiniplayerPatch$MiniplayerCornerController;,Landroid/graphics/Rect;,Z )-> V
+  keepPositionOnBottomBarChange ( Lapp/morphe/extension/youtube/patches/MiniplayerPatch$MiniplayerCornerController;,Landroid/graphics/Rect; )-> V
+  keepPositionOnLayout ( Lapp/morphe/extension/youtube/patches/MiniplayerPatch$MiniplayerCornerController;,Landroid/graphics/Rect; )-> V
+  overrideMiniplayerActionButtonDrawable ( Landroid/widget/ImageView;,I )-> V
+  pausePlaybackWithHorizontalDrag (  )-> Z
+  roundedCornersEnabled (  )-> Z
+  setFlingVelocity ( F,F )-> V
+  showRestoredMiniplayerActionButton (  )-> Z
+  snapToSide ( Lapp/morphe/extension/youtube/patches/MiniplayerPatch$MiniplayerCornerController;,Landroid/graphics/Rect; )-> V
+
+### Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch;
+FIELDS:
+  J DEARROW_BRANDING_TIMEOUT_MILLISECONDS
+  J DEARROW_FAILURE_API_BACKOFF_MILLISECONDS
+  J DEARROW_THUMBNAIL_RETRY_MILLISECONDS
+  Ljava/lang/String; ORIGINAL_THUMBNAIL_MARKER
+  Ljava/lang/Runnable; REMOUNT_LIST_VIEWS
+  Ljava/lang/String; deArrowAPIURLPrefix
+  Landroid/net/Uri; dearrowAPIURI
+  Ljava/util/Map; thumbnailViewLoads
+  J timeToResumeDeArrowAPICalls
+  Ljava/util/Map; unavailableThumbnailRetryTimes
+  Ljava/util/Set; untrackedThumbnailVideoIds
+METHODS:
+  $r8$lambda$0eVljDZxjNQQeAuHbHxyPALq8pk ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$0uoyvh_zW0E5-5b7Ra10U5VG07Y (  )-> Ljava/lang/String;
+  $r8$lambda$5-xIxEvF_CA5B9INoaDu8IJfqKA ( I )-> Ljava/lang/String;
+  $r8$lambda$5XfaguVipdyooe9XGiIkXROs7ok ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$6XxvBy6yWYWvZUqLAx5BiAuKp50 (  )-> Ljava/lang/String;
+  $r8$lambda$6nbHMV6AHasxRMcscqGlMNyIzH0 ( Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$DecodedThumbnailURL; )-> Ljava/lang/String;
+  $r8$lambda$9ubxS5DY1YS6e1Cq_oorRyk4NR4 ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$Ax7hXgVnqYNgYVb_mc5tb0pjoWU ( Ljava/io/IOException; )-> Ljava/lang/String;
+  $r8$lambda$KNyAXcbcPP1Dxy1aDWqcN0elaV4 (  )-> Ljava/lang/String;
+  $r8$lambda$RV8Dapt7rykhw08QRnwGlYzbTzs (  )-> Ljava/lang/String;
+  $r8$lambda$RYdOaS-Hh7VjzB_ICQHAkkEdyn0 ( Ljava/util/Map; )-> V
+  $r8$lambda$UTZf-RDObonYhWRpAujB35zbKLA (  )-> Ljava/lang/String;
+  $r8$lambda$VDZgL_lvzHuGbuA3tbeI8Zx0Af4 ( Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$DecodedThumbnailURL; )-> Ljava/lang/String;
+  $r8$lambda$_n_VGLZbFmjoLobiymEsf0_zvFQ (  )-> Ljava/lang/String;
+  $r8$lambda$aaHKZEq2jWGFXOnVS7lc65ysRl8 (  )-> Ljava/lang/String;
+  $r8$lambda$cv4ygefSZ9K1GbAT3bryqiIYQyk ( Ljava/lang/String; )-> Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$UnavailableQualities;
+  $r8$lambda$moeOQdrp1ofe0tH49wS1SH6P7z0 ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$vrmWujNIRSeyKiQg1gSngub5gPg (  )-> Ljava/lang/String;
+  $r8$lambda$xCeG8NCKgPA8SUj7tbgImA_D9Zo ( Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$DecodedThumbnailURL; )-> Ljava/lang/String;
+  <clinit> (  )-> V
+  <init> (  )-> V
+  buildDeArrowThumbnailURL ( Ljava/lang/String;,Ljava/lang/Double;,Ljava/lang/String; )-> Ljava/lang/String;
+  buildYouTubeVideoStillURL ( Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$DecodedThumbnailURL;,Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$ThumbnailQuality; )-> Ljava/lang/String;
+  canUseDeArrowAPI (  )-> Z
+  cleansUpTitles (  )-> Z
+  getImageModel ( Ljava/lang/Object; )-> Ljava/lang/Object;
+  getSearchResultThumbnailURL ( Ljava/lang/String; )-> Ljava/lang/String;
+  getSubmittedThumbnailURL ( Ljava/lang/String;,D )-> Ljava/lang/String;
+  handleCronetFailure ( Lorg/chromium/net/UrlRequest;,Lorg/chromium/net/UrlResponseInfo;,Ljava/io/IOException; )-> V
+  handleCronetSuccess ( Lorg/chromium/net/UrlRequest;,Lorg/chromium/net/UrlResponseInfo; )-> V
+  handleDeArrowError ( Ljava/lang/String;,I )-> V
+  isPatchIncluded (  )-> Z
+  isSelectedOriginalThumbnail ( Ljava/lang/String; )-> Z
+  isStillCaptureAvailable ( Ljava/lang/String; )-> Z
+  isThumbnailUnavailable ( Ljava/lang/String; )-> Z
+  loadThumbnailAgain ( Ljava/lang/String;,Z )-> V
+  onImageLoadStarted ( Landroid/view/View;,Ljava/lang/Object;,Ljava/lang/Object; )-> V
+  overrideImageURL ( Ljava/lang/String; )-> Ljava/lang/String;
+  replaceImageURL ( Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$ThumbnailOption; )-> Ljava/lang/String;
+  replacesThumbnailForCurrentNavigation ( Ljava/lang/String; )-> Z
+  replacesThumbnailsAnywhere (  )-> Z
+  restartThumbnailRequests ( Ljava/util/Map; )-> V
+  setThumbnailUnavailable ( Ljava/lang/String; )-> Ljava/lang/String;
+  settingForCurrentNavigation ( Lapp/morphe/extension/shared/settings/Setting;,Lapp/morphe/extension/shared/settings/Setting;,Lapp/morphe/extension/shared/settings/Setting;,Lapp/morphe/extension/shared/settings/Setting;,Lapp/morphe/extension/shared/settings/Setting; )-> Ljava/lang/Object;
+  showsDeArrowThumbnail ( Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$ThumbnailOption;,Ljava/lang/String; )-> Z
+  thumbnailOptionForCurrentNavigation (  )-> Lapp/morphe/extension/youtube/patches/dearrow/DeArrowPatch$ThumbnailOption;
+  urlIsDeArrow ( Ljava/lang/String; )-> Z
+  useDeArrowTitlesForCurrentNavigation (  )-> Z
+  validateSettings (  )-> Landroid/net/Uri;
+
+### Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch;
+FIELDS:
+  J EXPANDED_PLAY_TIMEOUT_MS
+  Landroid/app/Application$ActivityLifecycleCallbacks; LIFECYCLE
+  Ljava/lang/String; RESTORE_CONTEXT
+  J SAVE_INTERVAL_MS
+  J STARTUP_POLL_MS
+  J STARTUP_TIMEOUT_MS
+  Ljava/lang/ref/WeakReference; accountProvider
+  Ljava/lang/ref/WeakReference; captions
+  Z checkingStartup
+  Ljava/lang/String; dismissedVideo
+  Z initialized
+  Z keepMiniplayerControls
+  J lastSaveTime
+  Ljava/lang/ref/WeakReference; mediaSession
+  Z miniplayerTouchReleased
+  Ljava/lang/ref/WeakReference; owner
+  Ljava/lang/ref/WeakReference; playlist
+  Ljava/lang/String; restoredShort
+  Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoredWatch; restoredWatch
+  Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoreRequest; restoring
+  Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; restoringCaptions
+  Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; saved
+  J startupDeadline
+  Ljava/lang/String; startupWaitReason
+  Landroid/util/AtomicFile; storage
+  Ljava/lang/ref/WeakReference; watchPlayerView
+METHODS:
+  $r8$lambda$-XodIjDJRy8KgoMk0rQkwQz_JAA ( Ljava/lang/String; )-> V
+  $r8$lambda$2C_ScJH-ySic8tswBKVTAUWOx5s (  )-> Ljava/lang/String;
+  $r8$lambda$3zqhD14Zj1UivRPPQItmCWcirX0 ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  $r8$lambda$6RsTxOBSpIyl1JJkaR8RT3t8W1I (  )-> Ljava/lang/String;
+  $r8$lambda$86XjmZYNx2uKFbUGp6zhfXpe6rY ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> Ljava/lang/String;
+  $r8$lambda$FxtGz6_iwXa0DqkTqyO9_98TDM4 (  )-> Ljava/lang/String;
+  $r8$lambda$I0JdzCQYIgwLuqXRmrWFephbVnM (  )-> Ljava/lang/String;
+  $r8$lambda$IZRQ5pTJ9zVT8foouUzYVL00HIo (  )-> Ljava/lang/String;
+  $r8$lambda$IjyXLz6gMzQxfFE2i00v4DOowN8 (  )-> Ljava/lang/String;
+  $r8$lambda$Kh7HX0E-IgAnd9GAGVenGT0uwiY (  )-> Z
+  $r8$lambda$Lt3ArNDKFinuATS-IWqOpst9sfo (  )-> Ljava/lang/String;
+  $r8$lambda$N2MMKM3WkdMm70sNKsWUS-bQJGo ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; )-> Ljava/lang/String;
+  $r8$lambda$O7Omlm2i2sR9MmNvcjeth3OJwhU ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoredWatch;,Ljava/lang/String; )-> V
+  $r8$lambda$QbKsNbxQ-YFq2oID6Fmr6MzXtP8 ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; )-> Ljava/lang/String;
+  $r8$lambda$S-SjRtJG7opJpKAejlNHajN84vY (  )-> Ljava/lang/String;
+  $r8$lambda$SvV2eupZEWk60yrNmNa3Du_QQPY ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  $r8$lambda$TscXzgQv0gHZ7D_Vt5DP3xl-YS8 (  )-> V
+  $r8$lambda$VHZUgWZZtesLD9zU_s3Rm2FwZ9o (  )-> Ljava/lang/String;
+  $r8$lambda$ZmWSREB_ghrjyfUTFdSrQQzwTnY ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoredWatch;,J )-> V
+  $r8$lambda$_vr4CaDLQQgfWpzt2rFKWFXxxgU (  )-> Ljava/lang/String;
+  $r8$lambda$eXfX7HCNHJ8xLDDz79GIg6HWPJw (  )-> Ljava/lang/String;
+  $r8$lambda$fKS68oEs8C3XAb6qB4gJZ4N_3LQ (  )-> Ljava/lang/String;
+  $r8$lambda$fsrAPEuOjninH4Q-Cz7cHq4QtR4 ( Landroid/app/Activity;,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoreRequest; )-> V
+  $r8$lambda$ig4YEnfNjyzlB6oiroRineo2X6o (  )-> Ljava/lang/String;
+  $r8$lambda$k_R4pdI3bs9bMmC0VirI_auDf4k ( Ljava/lang/String;,J )-> Ljava/lang/String;
+  $r8$lambda$lkcSWlnDuVoZ5cggoDnDSJ_Fr0s ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$mTJwje6H1Jhn9IazhHZKegL2GKk (  )-> Ljava/lang/String;
+  $r8$lambda$mgvH1Y6iDhFtIPhYBr95TneQnVY (  )-> Ljava/lang/String;
+  $r8$lambda$pp7-Y4Hcme9rHQSk93xiOw9iKHk ( Landroid/app/Activity; )-> V
+  $r8$lambda$q8aTr1zVCHbJOXQr1hz8u3ZXlTI (  )-> Ljava/lang/String;
+  $r8$lambda$r9Tnvs_hHdUurUqJxBF256RtpHs (  )-> Ljava/lang/String;
+  $r8$lambda$sfI2gFrVl3kOV0FufCbc3l2GcoI (  )-> Ljava/lang/String;
+  $r8$lambda$uuxzroJpVFD9lsbg6-E1BN5s4D8 (  )-> Ljava/lang/String;
+  $r8$lambda$viOWPb-OGdboE9dpiqSB5mAMZXQ (  )-> Ljava/lang/String;
+  $r8$lambda$yZ3wxij5zelXdCFDUwwYaD1PEKo ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoredWatch; )-> V
+  -$$Nest$sfgetcheckingStartup (  )-> Z
+  -$$Nest$sfgetowner (  )-> Ljava/lang/ref/WeakReference;
+  -$$Nest$sfgetstartupDeadline (  )-> J
+  -$$Nest$sfputstartupDeadline ( J )-> V
+  -$$Nest$smcancelStartup (  )-> V
+  -$$Nest$smrestoreIfReady ( Landroid/app/Activity; )-> V
+  -$$Nest$smsave ( Z )-> V
+  <clinit> (  )-> V
+  <init> (  )-> V
+  applyRestoredWatch ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$Descriptor;,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoreRequest; )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$Descriptor;
+  attachAccount ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$AccountProvider; )-> V
+  attachCaptions ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$CaptionSource; )-> V
+  attachMediaSession ( Landroid/media/session/MediaSession; )-> V
+  attachPlaylist ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$PlaylistReader; )-> V
+  beginRestore (  )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoreRequest;
+  canRestore ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; )-> Z
+  cancelStartup (  )-> V
+  cancelStartup ( Z )-> V
+  captureQueue ( Ljava/lang/String;,Ljava/lang/String; )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$CapturedQueue;
+  clearRestoredWatch (  )-> V
+  currentAccount (  )-> Ljava/lang/String;
+  describeSession ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; )-> Ljava/lang/String;
+  dispatchSavedWatch ( Lapp/morphe/extension/youtube/patches/CommandRouterPatch$CommandRouter;,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoreRequest; )-> V
+  enabled (  )-> Z
+  initialize ( Landroid/app/Activity;,Landroid/os/Bundle; )-> V
+  initializeActivity ( Landroid/app/Activity;,Landroid/os/Bundle; )-> V
+  isPatchIncluded (  )-> Z
+  isShortAwaitingPlay (  )-> Z
+  observeMiniplayerTouch ( Landroid/view/MotionEvent; )-> V
+  observeWatchPlayer ( Landroid/view/View; )-> V
+  observedWatchPlayer (  )-> Landroid/view/View;
+  onMiniplayerDismissed (  )-> V
+  onMiniplayerTouchDismissed (  )-> V
+  onPlayerStatus ( Ljava/lang/Enum; )-> V
+  onRegularWatchCommand ( Ljava/lang/Object; )-> V
+  onVideoChanged ( Ljava/lang/String; )-> V
+  ownsMiniplayerControls ( Landroid/view/View; )-> Z
+  playExpandedVideo ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoredWatch;,J )-> V
+  playerTypeChanged ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  prepareShortsDescriptor ( Ljava/lang/Object;,Ljava/util/Map; )-> V
+  prepareWatchDescriptor ( Ljava/lang/Object;,Ljava/util/Map; )-> Ljava/lang/Object;
+  read (  )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot;
+  restoreCaptionPreference ( Z,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$CaptionSource; )-> Z
+  restoreCaptionPreference ( Z,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$CaptionSource;,Ljava/util/function/BooleanSupplier; )-> Z
+  restoreIfReady ( Landroid/app/Activity; )-> V
+  restoredMiniplayerDecor (  )-> Landroid/view/View;
+  restoredWatchAwaitingPlayback (  )-> Z
+  restoredWatchStartedPlaying ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoredWatch; )-> V
+  save ( Z )-> V
+  showMiniplayerPlaybackControls ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> Z
+  showRestoredMiniplayer ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> Z
+  showRestoredSessionFor ( Ljava/lang/String; )-> Z
+  start ( Landroid/app/Activity;,Lapp/morphe/extension/youtube/patches/CommandRouterPatch$CommandRouter;,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$RestoreRequest; )-> V
+  startupPlayer ( Lapp/morphe/extension/youtube/shared/PlayerType;,Z,Landroid/os/IBinder;,Landroid/os/IBinder; )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionPatch$StartupPlayer;
+  suppressNativeResume (  )-> Z
+  update ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; )-> V
+  usesShortsPlayer ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot; )-> Z
+  videoTimeChanged ( J )-> V
+
+### Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot;
+FIELDS:
+  I MAX_QUEUE_ITEMS
+  I VERSION
+  Ljava/lang/String; account
+  Ljava/lang/Boolean; captionsEnabled
+  Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Kind; kind
+  Ljava/lang/String; playlistId
+  J positionMilliseconds
+  Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue; queue
+  Z usesKeptQueue
+  Ljava/lang/String; videoId
+METHODS:
+  $record$equals ( Ljava/lang/Object; )-> Z
+  $record$getFieldsAsObjects (  )-> [Ljava/lang/Object;
+  <init> ( Ljava/lang/String;,Ljava/lang/String;,J,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Kind;,Ljava/lang/String;,Z,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue; )-> V
+  <init> ( Ljava/lang/String;,Ljava/lang/String;,J,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Kind;,Ljava/lang/String;,Z,Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue;,Ljava/lang/Boolean; )-> V
+  fromJson ( Ljava/lang/String; )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot;
+  account (  )-> Ljava/lang/String;
+  captionsEnabled (  )-> Ljava/lang/Boolean;
+  equals ( Ljava/lang/Object; )-> Z
+  hadCaptionsEnabled (  )-> Z
+  hashCode (  )-> I
+  kind (  )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Kind;
+  playlistId (  )-> Ljava/lang/String;
+  positionMilliseconds (  )-> J
+  queue (  )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue;
+  queueForRestore (  )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue;
+  queueWhilePanelUnavailable ( Ljava/lang/String;,Z )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue;
+  toJson (  )-> Ljava/lang/String;
+  toString (  )-> Ljava/lang/String;
+  usesKeptQueue (  )-> Z
+  videoId (  )-> Ljava/lang/String;
+
+### Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch;
+FIELDS:
+  I ACCESSIBLE_UNDO_DURATION_MILLISECONDS
+  Lapp/morphe/extension/shared/ByteTrieSearch; CARD_COMPONENTS
+  Ljava/lang/String; ENDPOINT_TAG_KEY
+  Ljava/lang/String; MIX_PLAYLIST_ID_PREFIX
+  I NAVIGATION_TIMEOUT_MILLISECONDS
+  Landroid/content/SharedPreferences$OnSharedPreferenceChangeListener; QUEUE_SETTING_LISTENER
+  Ljava/lang/String; SAVE_VIDEO_IDS_ARGUMENT
+  Ljava/lang/String; SENDER_VIEW_KEY
+  I UNDO_DURATION_MILLISECONDS
+  Ljava/lang/ref/WeakReference; controllerRef
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$ConvertedPlaylist; convertedPlaylist
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$DragSession; dragSession
+  Ljava/util/Map; metadataCache
+  Ljava/lang/ref/WeakReference; nativePlaybackRef
+  Ljava/util/Set; notificationControls
+  Z observingPlayer
+  Ljava/lang/Object; originalModel
+  Ljava/util/Map; originalTitleWidths
+  Ljava/util/Set; pendingMetadata
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MixChoice; pendingMixAddition
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MixChoice; pendingMixChoice
+  Lapp/morphe/extension/youtube/patches/queue/QueueStart; pendingQueueStart
+  I pendingQueueStartInlinePlaybackBlockId
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingReload; pendingReload
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$RowSelection; pendingSelection
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingUndo; pendingUndo
+  Ljava/util/Set; playerControls
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistAddition; playlistAddition
+  Ljava/util/concurrent/Future; playlistAdditionRequest
+  Ljava/lang/ref/WeakReference; playlistLoadingView
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistNavigation; playlistNavigation
+  Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistOperation; playlistOperation
+  Ljava/util/concurrent/Future; playlistRequest
+  Ljava/lang/Object; playlistRequestToken
+  Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Entry; playlistWindowEntry
+  Ljava/lang/Object; publishedModel
+  Z publishing
+  Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; queue
+  Ljava/util/Map; ratingActions
+  I readWatchNextResponseIndex
+  [Ljava/lang/ref/WeakReference; readWatchNextResponses
+  Ljava/util/Set; repeatHeaders
+  Z selectionNeedsPublishing
+  Ljava/lang/ref/WeakReference; shortsControllerRef
+  Lapp/morphe/extension/youtube/patches/queue/QueueShortsSession; shortsSession
+METHODS:
+  $r8$lambda$-3QWeq7z95jmFiD0Q210l3RM5YI (  )-> Ljava/lang/String;
+  $r8$lambda$0BVozfT2YLTo3IwS3j7GYux-cl8 ( Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Ljava/lang/Object; )-> Ljava/lang/Object;
+  $r8$lambda$0NV9f8VgjDDw3UOA2GLvagBsB4A (  )-> Ljava/lang/String;
+  $r8$lambda$1TO-3MMaqIvn4VXg6LoKC8pYkwc ( Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lcom/google/protobuf/MessageLite;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistConversion;,Ljava/lang/Runnable; )-> Ljava/lang/Object;
+  $r8$lambda$1rgSCWn5DVcCatdrXubSZe3fgWQ ( Z,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Z,Ljava/lang/String;,Ljava/util/Map;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistAddition; )-> Ljava/lang/Object;
+  $r8$lambda$2XxAz0ganjooK8I36TM5T29H_A4 (  )-> Ljava/lang/String;
+  $r8$lambda$2bwETqGAujdtBGleXmqSqGUqVLk (  )-> Ljava/lang/String;
+  $r8$lambda$3AY00ahCOlVkR3FKETzhv1U-HlM (  )-> Ljava/lang/String;
+  $r8$lambda$3B9KLWjDbrcUmdm8IATx9uH6DRI ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback; )-> V
+  $r8$lambda$3QrLIhuaWRBbS2DuHiRVk09vJ64 (  )-> Ljava/lang/String;
+  $r8$lambda$3WOoeMsXtN7tzlkBfgGQQjkwfi4 ( [B )-> V
+  $r8$lambda$3yTVtCLU4H1HKgz3-gvMeDQy1jc (  )-> Ljava/lang/String;
+  $r8$lambda$4Fro-QmZzJPEfnjJttbOtp-CqwM (  )-> Ljava/lang/String;
+  $r8$lambda$5GH5n_4gRcX_LooMmqnXEV44lRE ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingReload; )-> V
+  $r8$lambda$5_cCPkVGcs7fVlrFxiGMlgmlWHQ (  )-> Ljava/lang/String;
+  $r8$lambda$5i_LX4XTUsY_h1TeGq4ZYrqlTQ8 ( Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistOperation; )-> Ljava/lang/Object;
+  $r8$lambda$5tgNZjiD237vbOU68dcrjbp8Szg (  )-> Ljava/lang/String;
+  $r8$lambda$746mkoCg676zRgdcrmpCEcT_6o4 ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MixChoice; )-> V
+  $r8$lambda$8EA_NNAuJjxOFoMNZywnZNtTGSA (  )-> Ljava/lang/String;
+  $r8$lambda$8GG40gODfaj5pgYojrdEZPKksRc ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingUndo; )-> V
+  $r8$lambda$8HI08XW8-e5OFaXO4oNqxhYENZ0 ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Entry;,Ljava/lang/String;,Ljava/util/Locale;,Ljava/lang/String; )-> V
+  $r8$lambda$8qae22m9dr7D9r3NiP7hS6__cjg (  )-> Ljava/lang/String;
+  $r8$lambda$95EbYSfTJFudH0_RSYgoxIMK2Gk ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistNavigation;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistNavigator;,Ljava/lang/Object; )-> V
+  $r8$lambda$95s-EY5gxY4cjCXsXOLyeehxXy0 (  )-> V
+  $r8$lambda$9D-uO-GjkRqT7JuQIGMAE6VTHpg ( Lapp/morphe/extension/youtube/patches/queue/VideoMetadata;,Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/queue/VideoMetadata; )-> Lapp/morphe/extension/youtube/patches/queue/VideoMetadata;
+  $r8$lambda$9G5vecq_fEuP2xw1CwiQHSTdWb8 (  )-> Ljava/lang/String;
+  $r8$lambda$A-knYkyQ267aEi7daZ-Mu0EbY8o (  )-> Ljava/lang/String;
+  $r8$lambda$A3oNhxiKEEdbOxktFVQ6WA48I0o ( Ljava/lang/String;,Z )-> V
+  $r8$lambda$A8UWNr91s9r47Y5sJR2ylVo-Yus ( Z,Ljava/lang/String;,Ljava/util/Map;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Ljava/lang/Object;,Ljava/lang/String; )-> Ljava/lang/Object;
+  $r8$lambda$AbRjnIjvZv93AotBUQ_Yyj5oixk (  )-> Ljava/lang/String;
+  $r8$lambda$AkMUrpU5VVk6oZYWKZSQX6aMZTE (  )-> Ljava/lang/String;
+  $r8$lambda$CQpiX6F1afhZszXVgppmzBv8OTs (  )-> Ljava/lang/String;
+  $r8$lambda$D4igDYr-qfrY42ahbVJSV01p_WU (  )-> Ljava/lang/String;
+  $r8$lambda$D6bagnvuROJ04oN2gujREFb91vc (  )-> Ljava/lang/String;
+  $r8$lambda$F7LNg-XA1GfEJF3G9ErE7gvkyrs ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$DragSession; )-> V
+  $r8$lambda$FLP9388Kpa7U6lgGt5ywKz_TwDg ( Z,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController; )-> V
+  $r8$lambda$FYt4JHYLYW0Xb2yJAmqSDrX4vdM ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingUndo; )-> V
+  $r8$lambda$GHjLV8UiHBPz89u5799_1cH5Xmo (  )-> Ljava/lang/String;
+  $r8$lambda$GLa1LAYxkaWC11MQvLelWTq6IpA ( Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Entry; )-> Z
+  $r8$lambda$Gf3isjCxM9PmHPptvFB6ET0ubHQ (  )-> Ljava/lang/String;
+  $r8$lambda$GlBCmAVMY94B6ekHqoNnBpeaEqg (  )-> Ljava/lang/String;
+  $r8$lambda$H2jAVNA_aNupv7Atu4N9Q6bHDbs ( Ljava/lang/String; )-> V
+  $r8$lambda$HadOsHj3Jcwl3VnY8u0pC6YogP8 (  )-> Ljava/lang/String;
+  $r8$lambda$HoFKfJxb_P0tR044I1JfAWDmo7M (  )-> Ljava/lang/String;
+  $r8$lambda$I17PE7y0xbhPywgeTpPhxf7tGF0 (  )-> Ljava/lang/String;
+  $r8$lambda$IJ3TiYQMX_QCDFfeWBSeKuJeRB8 ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NotificationControls; )-> V
+  $r8$lambda$IeJhaIvHWqEzr70mtsEXsD4P6cU (  )-> Ljava/lang/String;
+  $r8$lambda$JyPMs640opfrTfjwoWRXiZG4azM ( Landroid/content/SharedPreferences;,Ljava/lang/String; )-> V
+  $r8$lambda$K6oTfIVtm1bBbOMiKNqNwnx0sxI (  )-> Ljava/lang/String;
+  $r8$lambda$KM9jHEOub1Xct3OIGVPNy5vOzj0 (  )-> Ljava/lang/String;
+  $r8$lambda$KenCvC7P3DnOUM0mgY2uP6lVjDs (  )-> V
+  $r8$lambda$Mb6qeF2uWkfOfIi7Dn7H6h_9UGE ( Ljava/lang/String;,Ljava/lang/String;,Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/queue/VideoMetadata; )-> Lapp/morphe/extension/youtube/patches/queue/VideoMetadata;
+  $r8$lambda$MsiC6ClS_F1cTCOID3_XFTGcswU (  )-> Ljava/lang/String;
+  $r8$lambda$N5B_x6ncCoF2OsIsCO9eLWeImic ( Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Entry; )-> Z
+  $r8$lambda$Nh9vwGp-z9-2V-spt4gb2hYYkmg (  )-> Ljava/lang/String;
+  $r8$lambda$OANOz0u9BUiRz4J4zf0QINgP1Sg ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistOperation;,Ljava/util/List; )-> V
+  $r8$lambda$OJJ08i6qq4cITLGVYon4E0W9egs ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$DragSession;,I,I,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$ReorderItems; )-> V
+  $r8$lambda$Q25AVfQOull9vsu1ZfdcmGsMsag (  )-> Ljava/lang/String;
+  $r8$lambda$QnXiyNr-rZDCgsVTbWlCuqbQ11E (  )-> Ljava/lang/String;
+  $r8$lambda$R3NkYpsewVGMUbCeSmZPqQL-anE ( Ljava/lang/String;,Z,Ljava/lang/String; )-> V
+  $r8$lambda$RB8FI3aYZgO-BOXRZQfwyXZfCPM (  )-> Ljava/lang/String;
+  $r8$lambda$SjcQidaTQlTfA342b1nLBbqYQg4 ( Ljava/lang/String; )-> V
+  $r8$lambda$SxII1Ppfb71iwQ88kMftTBBVJIM ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingReload; )-> V
+  $r8$lambda$To-Ybky39mzzZtCJG7WUKEWXT5k ( Lapp/morphe/extension/youtube/patches/queue/QueueStart; )-> V
+  $r8$lambda$Txh8aO4jIE_oT7CeCzvX2ohtD2o (  )-> Ljava/lang/String;
+  $r8$lambda$UL8-kG2QEYuP9NJAuXgQWiUC8wg ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistTitle; )-> V
+  $r8$lambda$V2omtLdgrkUYE5HpkqozY33rKwU (  )-> Ljava/lang/String;
+  $r8$lambda$XHm03JpeIDvwP58PJhUjMBr2_Cw (  )-> V
+  $r8$lambda$XTyTlrlKVXXnwGY552wBGF_7h4Y ( Ljava/lang/String;,Z )-> V
+  $r8$lambda$YTjbNn3ZO_qtuPS7l_fu7kNXwl8 ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MixChoice;,Ljava/util/List; )-> V
+  $r8$lambda$YZQW7ybNUzmIwC3o13joCZx7AUg ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Result; )-> V
+  $r8$lambda$YmcC1W7A5ZWoarA55VIJuTsgMJs ( Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/queue/VideoMetadata;,Ljava/util/Locale;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Entry; )-> V
+  $r8$lambda$YuX97pS0oxxMbbsVv4iAtsp84vc ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistWindow;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Result; )-> V
+  $r8$lambda$YyGCdALFlGqD37g98wIwffPQPQM (  )-> Ljava/lang/String;
+  $r8$lambda$_NbhpvMNQ6TH3qWvB_A2q0zZfSk (  )-> Ljava/lang/String;
+  $r8$lambda$_fyJCUOgF2HN3H71-2B2ejcAK5Y (  )-> Ljava/lang/String;
+  $r8$lambda$_kJO2lT-_l7YzXaXGxd7gT6NkPM (  )-> Ljava/lang/String;
+  $r8$lambda$aQJCA_z4-YitlfqMxZqEmEddsFs ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlayerControls; )-> V
+  $r8$lambda$a_WzwAjKgqZkGinI0UX2c3js9jU (  )-> Ljava/lang/String;
+  $r8$lambda$abNEX68zFR9mkri_IMGQBZ5m-tc ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$RepeatHeader; )-> V
+  $r8$lambda$awspQm5D6t4ME-JAW8Zg8rxxOUE (  )-> Ljava/lang/String;
+  $r8$lambda$bKZq-eTeXQWcC8o9U_TiddvN_EI (  )-> Ljava/lang/String;
+  $r8$lambda$cmOPM8cnLKdK2B2Cf4uGJoP1TQg ( Lapp/morphe/extension/youtube/patches/queue/VideoMetadata;,Ljava/lang/String;,Lapp/morphe/extension/youtube/patches/queue/VideoMetadata; )-> Lapp/morphe/extension/youtube/patches/queue/VideoMetadata;
+  $r8$lambda$dU21aDDpMEXrkLk7nVl6GhEVBt4 (  )-> Ljava/lang/String;
+  $r8$lambda$dc4onEQrxxN7tflGKZTth3H6qbA (  )-> Ljava/lang/String;
+  $r8$lambda$eTlf9CJn4aUqulh-Y5YSv0dth70 (  )-> Ljava/lang/String;
+  $r8$lambda$eY6o8T0QJFBsndnPM8aZVTgF0O4 (  )-> V
+  $r8$lambda$ee-Ct-pl1AROpm299qZSlkkFKG8 (  )-> Ljava/lang/String;
+  $r8$lambda$eyW4p0DoFweIctQVlf9XeRQb33c ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  $r8$lambda$g-RtU2GnGMjU7qYfjCcH8yhZykM ( Landroid/view/ViewGroup$LayoutParams;,I,Landroid/widget/TextView;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$TitleWidth; )-> Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$TitleWidth;
+  $r8$lambda$hfQts39sVgTpC9brWIjLay36fGI ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Ljava/util/Map;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Ljava/lang/String; )-> V
+  $r8$lambda$ict6k5xDi0gMPO6Mw6qN4arl3_4 ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistConversion;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Ljava/lang/Runnable; )-> V
+  $r8$lambda$jv1PQdr-LD1kq8mtI9Jhvwpum3A ( Ljava/lang/String;,Z )-> V
+  $r8$lambda$kXDeuiUoomKAr1_onXCikTWwEuI ( Ljava/lang/Boolean; )-> V
+  $r8$lambda$l-CDwm0Ly3-_yzdACcPrr1cCZXg (  )-> Ljava/lang/String;
+  $r8$lambda$l8FLf3tk_ntwxE2YU58wLmXFXNs ( Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPage$Anchor;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistWindow; )-> Ljava/lang/Object;
+  $r8$lambda$lWi2TXMsB22HV3yLsxQTjwslm7Q (  )-> Ljava/lang/String;
+  $r8$lambda$ncLigMIFds49VIBoJlWoiNlqXqU (  )-> Ljava/lang/String;
+  $r8$lambda$ny_H3bspxSglbIf2P9JzfTBverg (  )-> Ljava/lang/String;
+  $r8$lambda$oS0VXyl-r7RvetI72QK3e1wL9GI (  )-> Ljava/lang/String;
+  $r8$lambda$ow5OBQQkElo0bPPbS2tyy0ZvM3k (  )-> Ljava/lang/String;
+  $r8$lambda$pgtLhqEcSmymYZtpDRQOYNEIb8Y (  )-> Ljava/lang/String;
+  $r8$lambda$qTbRMXbLmg-fXLIXN_RRfAizQnQ (  )-> Ljava/lang/String;
+  $r8$lambda$qnfWEx3InLOjVYE432HdfkD3xNQ (  )-> Ljava/lang/String;
+  $r8$lambda$rVCSwYnsYmQMxpvXx7_fpgSz0Kk (  )-> Ljava/lang/String;
+  $r8$lambda$rZdV8H9OUTtaceAX_FrothnW3-s (  )-> Ljava/lang/String;
+  $r8$lambda$rjTdfZNT4qJf5hOFOjYYmddz1HE (  )-> V
+  $r8$lambda$sfphNBY8KsKnWJs_otZ7leJ25aA (  )-> Ljava/lang/String;
+  $r8$lambda$tIH8oGsJBXFNusviA1wokGB3-FE (  )-> Ljava/lang/String;
+  $r8$lambda$tIocs1N8wqoBj36kPdWnOvkFTik (  )-> Ljava/lang/String;
+  $r8$lambda$uWZuceeNNBJTYkvXXgWrWSLk9SM (  )-> Ljava/lang/String;
+  $r8$lambda$ueGQ-RaKLgXSVUT3MCkmw0nXChc (  )-> Ljava/lang/String;
+  $r8$lambda$utHTmWX8dx7HABBeVNVCt_w0J6Q ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistAddition;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Ljava/util/Map;,Ljava/util/List;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; )-> V
+  $r8$lambda$wf2ayBgbUIBjIfqH1OkNAi3P7Dw (  )-> Ljava/lang/String;
+  $r8$lambda$wfWsWkdIL1Tk_AV9qc5jTuQWBL0 (  )-> Ljava/lang/String;
+  $r8$lambda$wuCM-_9Cx7i0TRPK_VEqJmQSD54 (  )-> Ljava/lang/String;
+  $r8$lambda$x1usdC1EERHND1LHzXvXdMsF8Yw (  )-> V
+  $r8$lambda$x7uingiJdczQvYH5yqf22xZW4kA ( Ljava/lang/String; )-> V
+  $r8$lambda$xDQg9swXKNeFWTaTy3MXcp5wl4M ( Lapp/morphe/extension/youtube/patches/queue/QueueRatingActions; )-> V
+  $r8$lambda$yPJpeb05M-mStnu7DSFS44IMlYU (  )-> Ljava/lang/String;
+  $r8$lambda$yvqr5lq995pRHdOunz2u-gA_4PA ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$RowSelection; )-> V
+  $r8$lambda$zVBfn72UhvctcaebPget8L_Pqh0 (  )-> Ljava/lang/String;
+  $r8$lambda$zbEpbGSbrUp7X7Cim5OzNmp6yjM (  )-> Ljava/lang/String;
+  $r8$lambda$zmK9owhpM2AsMVIe89JYKEdosWY (  )-> Ljava/lang/String;
+  -$$Nest$sfgetpublishedModel (  )-> Ljava/lang/Object;
+  -$$Nest$sfgetqueue (  )-> Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;
+  <clinit> (  )-> V
+  <init> (  )-> V
+  addPlaylist ( Ljava/lang/String;,Z )-> V
+  addThumbnailVideo ( Ljava/lang/String;,Z )-> V
+  addToQueue ( Ljava/lang/String;,Z )-> V
+  addToQueue ( Ljava/lang/String;,Z,Ljava/lang/String; )-> V
+  attachNativeQueueResponse ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback; )-> V
+  beginUndo ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$ClosedPlayback; )-> Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingUndo;
+  canQueueFlyoutVideo ( Ljava/lang/String; )-> Z
+  canQueuePlaylist (  )-> Z
+  canStartQueue (  )-> Z
+  cancelPlaylistAddition (  )-> V
+  cancelPlaylistRequest (  )-> V
+  captureSessionQueue ( Ljava/lang/String; )-> Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue;
+  clearFeedback ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingUndo; )-> [B
+  clearNativeQueue ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback; )-> Z
+  clearPendingQueueStart (  )-> V
+  completeMetadata (  )-> V
+  completeMixAddition ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MixChoice;,Ljava/util/List; )-> V
+  completePlaylistAddition ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistAddition;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Ljava/util/Map;,Ljava/util/List;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; )-> V
+  completePlaylistConversion ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistConversion;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Ljava/lang/Runnable; )-> V
+  completePlaylistOperation ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistOperation;,Ljava/util/List; )-> V
+  completePlaylistPage ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Result; )-> V
+  completePlaylistStart ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Ljava/util/Map;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Ljava/lang/String; )-> V
+  continuePlaylistNavigation (  )-> V
+  convertPlayingPlaylist ( Ljava/lang/Runnable; )-> V
+  currentQueueCommand ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; )-> [B
+  deferPlaylistNavigation ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistNavigator;,Ljava/lang/Object; )-> Z
+  expectQueueStart ( Lapp/morphe/extension/youtube/patches/queue/QueueStart; )-> V
+  expireUndo ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PendingUndo;,I )-> V
+  finishPlaylist ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistOperation; )-> V
+  getFlyoutQueueAction ( Ljava/lang/String;,Z )-> Ljava/lang/Runnable;
+  getMixTapSender ( Lapp/morphe/extension/shared/innertube/queue/PlaylistQueueRenderer$WatchEndpoint;,Ljava/util/Map; )-> Landroid/view/View;
+  getPlaylistQueueAction ( Ljava/lang/String;,Z )-> Ljava/lang/Runnable;
+  getQueueSaveVideoIds ( Landroid/os/Bundle; )-> Ljava/util/List;
+  hasChangedItems ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; )-> Z
+  hasForeignPlaybackPlaylist (  )-> Z
+  hasPlaylist ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController; )-> Z
+  isInvalidMixChoice ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MixChoice;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback; )-> Z
+  isPatchIncluded (  )-> Z
+  isPlaylistBoundary ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,I,Ljava/lang/Enum;,I )-> Z
+  isQueuePlayback ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback; )-> Z
+  isQueuePlaybackIntent ( Ljava/lang/Enum; )-> Z
+  isQueuePlaying (  )-> Z
+  isQueueSuspended (  )-> Z
+  isUnloadedPlaylistBoundary ( Ljava/lang/Object;,Ljava/lang/Enum; )-> Z
+  loadNextPlaylistPage (  )-> V
+  loadPlayingPlaylist ( Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue$Source;,Lcom/google/protobuf/MessageLite;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistConversion; )-> Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;
+  loadPlaylistWindow (  )-> V
+  nativeQueueNavigationAvailability ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$DirectQueueNavigator;,Ljava/lang/Object; )-> I
+  navigateNative ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$ServiceNavigator;,Z )-> Z
+  notificationNavigationAvailability ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NotificationControls; )-> I
+  onControllerUpdated ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController; )-> V
+  onControllerUpdated ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;,Z )-> V
+  onElementLoaded ( [B )-> [B
+  onNativePlaylistScroll ( Ljava/lang/Object; )-> V
+  onNativeQueueResponse ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback; )-> V
+  onNativeQueueSelection (  )-> V
+  onNextPressed ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlayerControls; )-> Z
+  onNotificationControlsCreated ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NotificationControls; )-> V
+  onNotificationNext ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MediaControls; )-> Z
+  onNotificationPlaybackChanged ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NotificationControls; )-> V
+  onNotificationPrevious ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$MediaControls; )-> Z
+  onPlaybackContextChanged (  )-> V
+  onPlaybackTransition ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController; )-> V
+  onPlayerControlsCreated ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlayerControls; )-> V
+  onPlaylistTitleBound ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistTitle; )-> V
+  onPreviousPressed ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlayerControls; )-> Z
+  onQueueMenuCommand ( Lcom/google/protobuf/MessageLite;,Ljava/util/Map; )-> Lcom/google/protobuf/MessageLite;
+  onQueueMixTap ( Lcom/google/protobuf/MessageLite;,Ljava/util/Map; )-> Z
+  onQueuePlayerClosing (  )-> V
+  onQueueSaveArguments ( Lcom/google/protobuf/MessageLite;,Landroid/os/Bundle; )-> V
+  onQueueShuffle ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$RepeatHeader; )-> Z
+  onQueueUndoCommand ( Lcom/google/protobuf/MessageLite; )-> Z
+  onReorderEnded ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$ReorderItems;,I,I )-> V
+  onReorderHolderUnbound ( Ljava/lang/Object; )-> V
+  onReorderStarted ( Ljava/lang/Object;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$ReorderItems;,I )-> V
+  onRepeatHeaderBound ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$RepeatHeader; )-> V
+  onRowClicked ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$RowClick; )-> V
+  onRowMenuOpened ( Ljava/util/Map; )-> V
+  onSwipeBackgroundChanged ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$RowClick;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$SwipeBackground; )-> V
+  onUserLeaveHint (  )-> V
+  onVideoChanged ( Ljava/lang/String; )-> V
+  onWatchNextResponse ( Lcom/google/protobuf/MessageLite; )-> V
+  openOverlayQueue (  )-> V
+  ownedNavigator ( Ljava/lang/Object; )-> Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;
+  ownsFullscreenPlaylist (  )-> Z
+  ownsNativePlayback ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$ServiceNavigator; )-> Z
+  playbackFor ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController; )-> Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback;
+  playerControlAvailability ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlayerControls;,Z,Z )-> Z
+  playingPlaylistController (  )-> Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;
+  playlistMenu ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; )-> Lapp/morphe/extension/shared/innertube/queue/PlaylistQueueRenderer$Menu;
+  prepareQueueStartContext ( Lcom/google/protobuf/MessageLite;,Ljava/util/Map; )-> Ljava/util/Map;
+  prepareQueueVideoCommand ( Lcom/google/protobuf/MessageLite;,Ljava/util/Map; )-> Lcom/google/protobuf/MessageLite;
+  prepareSessionQueue ( Lapp/morphe/extension/youtube/patches/playback/PlaybackSessionSnapshot$Queue;,J )-> Z
+  prepareVideoReload ( Ljava/lang/String; )-> Ljava/lang/Runnable;
+  publish ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,Z )-> Z
+  queueCurrentVideo (  )-> V
+  queueUndoDuration ( Ljava/lang/String; )-> I
+  readyController (  )-> Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;
+  reconcilePlaybackContext (  )-> V
+  refreshNotificationControls (  )-> V
+  refreshOwnedPanel ( Ljava/lang/String; )-> V
+  refreshPlayerControls ( Ljava/lang/Object; )-> V
+  refreshRepeatHeaders (  )-> V
+  releaseNativeQueue (  )-> V
+  releasePanel (  )-> V
+  remainingPlaylistPages ( Lapp/morphe/extension/youtube/patches/queue/PlaylistPages$Source;,Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; )-> Ljava/util/List;
+  rememberChannel ( Ljava/lang/String;,Ljava/lang/String;,Ljava/lang/String; )-> V
+  renderer ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue; )-> [B
+  retainCommittedQueueNavigation ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$DirectQueueNavigator;,Ljava/lang/Object; )-> Z
+  returningController (  )-> Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;
+  rowMenu ( Lapp/morphe/extension/youtube/patches/queue/PlaylistQueue;,I )-> Lapp/morphe/extension/shared/innertube/queue/PlaylistQueueRenderer$Menu;
+  serviceMenuItem ( Ljava/lang/String;,Lapp/morphe/extension/shared/innertube/IconOuterClass$YTIconType;,Lapp/morphe/extension/shared/innertube/queue/PlaylistQueueRenderer$NavigationEndpoint; )-> Lapp/morphe/extension/shared/innertube/queue/PlaylistQueueRenderer$MenuItem;
+  serviceOwnsQueue (  )-> Z
+  shouldIgnorePlaylistModel ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController;,Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistModel; )-> Z
+  shouldIgnorePlaylistResponse ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$NativePlayback;,Lcom/google/protobuf/MessageLite; )-> Z
+  showClosedQueueFeedback (  )-> V
+  showPendingReloadFeedback (  )-> V
+  startPlaylistQueue ( Ljava/lang/String; )-> V
+  startQueue ( Lapp/morphe/extension/youtube/patches/queue/QueueStart; )-> V
+  syncNativeSelection ( Ljava/lang/String; )-> V
+  tryStartQueue (  )-> V
+  undoQueueEdit ( Ljava/lang/String; )-> V
+  updateController ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController; )-> V
+  updatePlaybackContext (  )-> V
+  updatePlaylistLoading (  )-> V
+  updateShortsSession ( Lapp/morphe/extension/youtube/patches/queue/NativePlaylistQueuePatch$PlaylistController; )-> Z
+  updateVideo ( Ljava/lang/String; )-> V
+  waitingForNativeSelection ( Ljava/lang/String; )-> Z
+
+### Lapp/morphe/extension/youtube/sponsorblock/SponsorBlockUtils;
+FIELDS:
+  I CATEGORIES_MAX_HEIGHT_PERCENT
+  I LOCKED_COLOR
+  Ljava/lang/String; MANUAL_EDIT_TIME_TEXT_HINT
+  Ljava/util/regex/Pattern; manualEditTimePattern
+  J newSponsorSegmentEndMillis
+  Z newSponsorSegmentPreviewed
+  J newSponsorSegmentStartMillis
+  Ljava/text/NumberFormat; statsNumberFormatter
+  Ljava/lang/String; videoSeekedToStartId
+METHODS:
+  $r8$lambda$3oXQt2p9bvNuZftNK4oKkOhC8ww ( Landroid/widget/EditText;,Z )-> V
+  $r8$lambda$5cBpLlh4q3T7OAOa14rakPmFdJU ( Lapp/morphe/extension/shared/sponsorblock/objects/SponsorChapter; )-> V
+  $r8$lambda$5q0iBecLp8kxS1UJOSgCG2BlQIo (  )-> Ljava/lang/String;
+  $r8$lambda$A8g3r9gRutfb4FshnxTElHoyYmU ( Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment;,Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment$SegmentVote; )-> V
+  $r8$lambda$CrFuTIbSMf-qyMekdfdmWSR9rgE ( Lapp/morphe/extension/shared/sponsorblock/objects/SegmentCategory; )-> V
+  $r8$lambda$DYyMajsMbqoVzT0uPWxMIMysH7s ( Lapp/morphe/extension/shared/ui/SheetBottomDialog$SlideDialog; )-> V
+  $r8$lambda$Kplv2O5dzyH2b74H79fVgGEJjSk (  )-> Ljava/lang/String;
+  $r8$lambda$N2YvgI_tJe5N4Du5cYcBOB4HhQo ( Lapp/morphe/extension/shared/ui/SheetBottomDialog$SlideDialog;,Landroid/content/Context;,Ljava/lang/String;,Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment; )-> V
+  $r8$lambda$Wttq3hEyga1HUGPQoUeYQHmVX3s (  )-> Ljava/lang/String;
+  $r8$lambda$Z1n2gYDWRaxxg6pEbtIbvmZAkzQ ( Ljava/lang/String; )-> Ljava/lang/String;
+  $r8$lambda$Z5pgjf2P12FExyN-XS1x52AZSc8 ( Lapp/morphe/extension/shared/ui/SheetBottomDialog$SlideDialog;,Ljava/util/function/Consumer;,Lapp/morphe/extension/shared/ui/ChoiceGroup; )-> V
+  $r8$lambda$atXMJL71A2DbJ5F_vU_EhJGjJjg ( Ljava/lang/String; )-> V
+  $r8$lambda$bXv8JrAoPachkY2C9G3S5RRc3R8 (  )-> Ljava/lang/String;
+  $r8$lambda$bilewmx8SoP5yMenceRDnYtR4hY (  )-> Ljava/lang/String;
+  $r8$lambda$by1BOE1n9epeUTUkZGKRn8rzvfs (  )-> V
+  $r8$lambda$gKnuNskiQ_VTyRn_N1mYDyeQjJ8 ( Lapp/morphe/extension/shared/ui/SheetBottomDialog$SlideDialog;,Ljava/util/function/Consumer;,Z )-> V
+  $r8$lambda$hm7pvbTac4Q7YPIS16bGD_nspMk (  )-> Ljava/lang/String;
+  $r8$lambda$irpmHgcvupaHV8oek3JzWq09KwM (  )-> Ljava/lang/String;
+  $r8$lambda$kK2EKc5ZQuFaPcejCJzVI3CFgbI ( Lapp/morphe/extension/youtube/shared/VideoState; )-> V
+  $r8$lambda$lDo_XqBLoXrE-J2juqbBOnQ4QiA ( Z,Lapp/morphe/extension/shared/ui/ChoiceGroup;,Landroid/widget/Button;,Lapp/morphe/extension/shared/sponsorblock/objects/SegmentCategory; )-> V
+  $r8$lambda$lncdg7Aqu2fJdvVry54VHCr6TpI (  )-> Ljava/lang/String;
+  $r8$lambda$u40twXYvRQY5vRsWMFO1gNgJabg (  )-> Ljava/lang/String;
+  $r8$lambda$vr3KTSu9sIK3FOY4WRc0nafR9AU ( Lapp/morphe/extension/shared/sponsorblock/objects/SponsorChapter;,Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment$SegmentVote; )-> V
+  $r8$lambda$wDVJSBQ-GlUIBgBLhbqUp5mfhgo ( Ljava/lang/String;,Lapp/morphe/extension/shared/sponsorblock/objects/SegmentCategory;,Lapp/morphe/extension/shared/sponsorblock/requests/SBRequester$SegmentSubmitAction;,J,J,J )-> V
+  $r8$lambda$z8Pzl76lMrdie9MW4GuC6yakju0 ( Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment;,Lapp/morphe/extension/shared/sponsorblock/objects/SegmentCategory; )-> V
+  <clinit> (  )-> V
+  <init> (  )-> V
+  clearUnsubmittedSegmentTimes (  )-> V
+  createVoteRow ( Landroid/content/Context;,Lapp/morphe/extension/shared/ui/SheetBottomDialog$SlideDialog;,Ljava/lang/CharSequence;,Ljava/lang/String;,I,Z,Ljava/util/function/Consumer; )-> Landroid/widget/LinearLayout;
+  drawNewSegment ( Landroid/graphics/Canvas;,F )-> V
+  formatSegmentTime ( J )-> Ljava/lang/String;
+  formatTimeRange ( J,J )-> Ljava/lang/String;
+  getNewSegmentTimeText ( Z )-> Ljava/lang/String;
+  getNewSegmentVideoTime (  )-> J
+  getNumberOfSkipsString ( I )-> Ljava/lang/String;
+  getTimeSavedString ( J )-> Ljava/lang/String;
+  isNewSegmentPreviewed (  )-> Z
+  onEditTimeClicked ( Z )-> V
+  onMarkTimeClicked ( Z )-> V
+  onPreviewClicked (  )-> V
+  onPublishClicked (  )-> V
+  onVideoSeek ( J )-> V
+  parseSegmentTime ( Ljava/lang/String; )-> J
+  setNewSegmentTime ( Z,J )-> V
+  setNewSponsorSegmentPreviewed (  )-> V
+  showCategorySheet ( Landroid/content/Context;,Ljava/lang/String;,[Lapp/morphe/extension/shared/sponsorblock/objects/SegmentCategory;,Z,Ljava/util/function/Consumer; )-> V
+  showErrorDialog ( Ljava/lang/String; )-> V
+  showSegmentsSheet ( Landroid/content/Context; )-> V
+  submitNewSegment ( Lapp/morphe/extension/shared/sponsorblock/objects/SegmentCategory; )-> V
+
+### Lapp/morphe/extension/youtube/sponsorblock/ui/SponsorBlockViewController;
+FIELDS:
+  I ROUNDED_LAYOUT_MARGIN
+  Ljava/lang/ref/WeakReference; bottomRowRef
+  Z canShowViewElements
+  Ljava/lang/ref/WeakReference; inlineSponsorOverlayRef
+  Landroid/view/ViewTreeObserver$OnGlobalLayoutListener; layoutListener
+  Ljava/lang/ref/WeakReference; newSegmentLayoutRef
+  Z newSegmentLayoutVisible
+  Ljava/lang/ref/WeakReference; seekbarRef
+  Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment; skipHighlight
+  Ljava/lang/ref/WeakReference; skipHighlightButtonRef
+  Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment; skipSegment
+  Ljava/lang/ref/WeakReference; skipSponsorButtonRef
+  Ljava/lang/ref/WeakReference; youtubeOverlaysLayoutRef
+METHODS:
+  $r8$lambda$0QRo58-WbkmLi1o4L6nms59uw80 ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  $r8$lambda$76gPqXa1nIhhDFwtEKaIJ0RopVc (  )-> Ljava/lang/String;
+  $r8$lambda$FgP6BvGxzhp1OgUZnOBzu1w_cMY (  )-> Ljava/lang/String;
+  $r8$lambda$Gx89Zue0zTxebNTdXSTkp5DPNQM (  )-> Ljava/lang/String;
+  $r8$lambda$IQIkZvyPGiY0ukENOYsYJ1NdSGE (  )-> Lapp/morphe/extension/youtube/videoplayer/PlayerControlsVisibility$ButtonVisibility;
+  $r8$lambda$L9U5uzjBpGqHdUcAAcalN7CBxow (  )-> V
+  $r8$lambda$njt3CWBDOey_Mi0bycO5UpzoLn0 (  )-> Ljava/lang/String;
+  $r8$lambda$phmWQYgH3hQAExdJ4ZJW2w3SzRw ( Lapp/morphe/extension/youtube/sponsorblock/ui/SkipSponsorButton;,Landroid/view/View; )-> V
+  -$$Nest$sfgetinlineSponsorOverlayRef (  )-> Ljava/lang/ref/WeakReference;
+  <clinit> (  )-> V
+  <init> (  )-> V
+  getBottomInWindow ( Landroid/view/View; )-> I
+  getBottomRowRaise ( Landroid/view/View; )-> I
+  getOverLaysViewGroupContext (  )-> Landroid/content/Context;
+  hideAll (  )-> V
+  hideNewSegmentLayout (  )-> V
+  hideSkipHighlightButton (  )-> V
+  hideSkipSegmentButton (  )-> V
+  initialize ( Landroid/view/ViewGroup; )-> V
+  isNewSegmentLayoutVisible (  )-> Z
+  playerTypeChanged ( Lapp/morphe/extension/youtube/shared/PlayerType; )-> V
+  raiseAboveBottomRow (  )-> V
+  redrawSeekbar (  )-> V
+  setSeekbar ( Landroid/view/View; )-> V
+  setSkipSegment ( Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment; )-> V
+  setViewVisibility ( Landroid/view/View;,Z )-> V
+  showNewSegmentLayout (  )-> V
+  showSkipHighlightButton ( Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment; )-> V
+  showSkipSegmentButton ( Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment; )-> V
+  updateLayout (  )-> V
+  updateNewSegmentLayout (  )-> V
+  updateSkipButton ( Lapp/morphe/extension/youtube/sponsorblock/ui/SkipSponsorButton;,Lapp/morphe/extension/shared/sponsorblock/objects/SponsorSegment;,Z )-> V
+
+### Lapp/morphe/extension/youtube/swipecontrols/controller/SwipeZonesController;
+FIELDS:
+  I dp20
+  I dp40
+  I dp80
+  Ljava/util/function/Supplier; fallbackScreenRect
+  Landroid/app/Activity; host
+  Lapp/morphe/extension/youtube/swipecontrols/misc/Rectangle; playerRect
+  I sizeAdjustableOverlayId
+METHODS:
+  $r8$lambda$56Hl1uesZy3d187WqLrfGv60khE ( Lapp/morphe/extension/youtube/swipecontrols/controller/SwipeZonesController;,Landroid/view/View;,Landroid/view/View;,I,I,I,I,I,I,I,I )-> V
+  <init> ( Landroid/app/Activity;,Ljava/util/function/Supplier; )-> V
+  lambda$maybeAttachPlayerBoundsListener$0 ( Landroid/view/View;,Landroid/view/View;,I,I,I,I,I,I,I,I )-> V
+  maybeAttachPlayerBoundsListener (  )-> V
+  onPlayerViewLayout ( Landroid/view/View; )-> V
+  getEffectiveSwipeRect (  )-> Lapp/morphe/extension/youtube/swipecontrols/misc/Rectangle;
+  getLeft (  )-> Lapp/morphe/extension/youtube/swipecontrols/misc/Rectangle;
+  getRight (  )-> Lapp/morphe/extension/youtube/swipecontrols/misc/Rectangle;
+  getTop (  )-> Lapp/morphe/extension/youtube/swipecontrols/misc/Rectangle;
+
+### Lapp/morphe/extension/youtube/videoplayer/VideoQualityDialogButton;
+FIELDS:
+  Ljava/lang/CharSequence; currentOverlayText
+  Ljava/lang/ref/WeakReference; overlayTextRef
+METHODS:
+  $r8$lambda$5zTPqccraWzkOKMpWtXu2FrvFcU ( Landroid/view/View; )-> V
+  $r8$lambda$7-EZarheACUzlxLvP_GjIjyKK8E (  )-> Ljava/lang/String;
+  $r8$lambda$FTdPsNedaW8Ao415fg3I8VXxISU (  )-> Ljava/lang/String;
+  $r8$lambda$RYYcwKu810PoF1DM6EVl1o0PBsQ (  )-> Ljava/lang/String;
+  $r8$lambda$TXNUu2cXn7ZziIheIQ6ytIHNBjo (  )-> Ljava/lang/String;
+  $r8$lambda$YcrZzT8_ulgAySWNoSbZVXJnaKY ( [Lapp/morphe/extension/youtube/patches/VideoInformation$VideoQualityInterface;,Lapp/morphe/extension/shared/ui/SheetBottomDialog$SlideDialog;,Landroid/widget/AdapterView;,Landroid/view/View;,I,J )-> V
+  $r8$lambda$ZUYAe6BKjKqT6LXXqBPUdOzkiTc (  )-> Ljava/lang/String;
+  $r8$lambda$ZzgnaSCv7yHyTeuBVRzO3yR-E4o (  )-> Ljava/lang/String;
+  $r8$lambda$boiAqhnziW5dWBQO12efoIRzdDs ( Lapp/morphe/extension/youtube/patches/VideoInformation$VideoQualityInterface; )-> Ljava/lang/String;
+  $r8$lambda$cTguUeBSGEE-FoGbzUv9Ij_E880 ( Lapp/morphe/extension/youtube/patches/VideoInformation$VideoQualityInterface; )-> V
+  $r8$lambda$guIlpGS0TO1mJXw3bpd8RxgkOow ( Landroid/text/SpannableStringBuilder;,Landroid/widget/TextView; )-> V
+  $r8$lambda$j0lBaDwdQ3vLyRUHUjYWKLK0d2A ( Landroid/view/View; )-> Z
+  $r8$lambda$k8ANkrRwSN8FW0FPfoJFra_DMTA (  )-> Ljava/lang/String;
+  $r8$lambda$myG0s8bbqMiVwnpYMgKdu97SiOg ( Landroid/text/SpannableStringBuilder; )-> Ljava/lang/String;
+  $r8$lambda$q6NDEz1lFGoo41HKc8xzucLeqIg (  )-> Ljava/lang/String;
+  $r8$lambda$z9DKwirFx_YYkem-dqOAJjQsXz4 (  )-> Ljava/lang/String;
+  <clinit> (  )-> V
+  <init> (  )-> V
+  getOnClickListener (  )-> Landroid/view/View$OnClickListener;
+  getOnLongClickListener (  )-> Landroid/view/View$OnLongClickListener;
+  initializeButton ( Landroid/view/View; )-> V
+  qualityText ( I )-> Ljava/lang/String;
+  showVideoQualityDialog ( Landroid/content/Context; )-> V
+  updateButtonText ( Lapp/morphe/extension/youtube/patches/VideoInformation$VideoQualityInterface; )-> V
