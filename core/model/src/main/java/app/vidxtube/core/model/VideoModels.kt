@@ -59,3 +59,37 @@ sealed interface ResolveOutcome {
 }
 
 data class ChannelSubscription(val channelId: String, val name: String, val rssUrl: String)
+
+
+/** Opaque YouTube continuation state; never display or log the token. */
+data class SearchContinuation(val url: String, val token: String)
+
+data class YouTubePlaylistSummary(
+    val id: String,
+    val title: String,
+    val channelName: String?,
+    val thumbnailUrl: String?,
+    val videoCount: Long?,
+    val url: String
+)
+
+data class YouTubeSearchPage(
+    val videos: List<Video>,
+    val continuation: SearchContinuation?
+)
+
+data class YouTubePlaylistSearchPage(
+    val playlists: List<YouTubePlaylistSummary>,
+    val continuation: SearchContinuation?
+)
+
+data class YouTubePlaylistPage(
+    val playlist: YouTubePlaylistSummary,
+    val videos: List<Video>,
+    val continuation: SearchContinuation?
+)
+
+data class YouTubePlaylistVideoPage(
+    val videos: List<Video>,
+    val continuation: SearchContinuation?
+)
