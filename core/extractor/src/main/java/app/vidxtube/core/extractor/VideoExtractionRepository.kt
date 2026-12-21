@@ -63,9 +63,7 @@ class NewPipeProvider : ExtractionProvider {
 
     override suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
         try {
-            require(url.startsWith("https://") || url.startsWith("http://")) {
-                "This video does not have a valid watch URL."
-            }
+            YouTubeUrlValidator.requireValid(url)
             NewPipeRuntime.initialize()
             val info = StreamInfo.getInfo(ServiceList.YouTube, url)
             val variants = buildList {
@@ -217,7 +215,7 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
 
     override suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
         try {
-            require(url.startsWith("https://") || url.startsWith("http://")) { "Invalid video URL." }
+            YouTubeUrlValidator.requireValid(url)
             val root = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
             val singleton = root.getMethod("getInstance").invoke(null)
             val init = root.methods.firstOrNull {
