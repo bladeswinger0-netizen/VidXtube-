@@ -82,6 +82,9 @@ import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.StreamVariant
 import app.vidxtube.core.model.StreamVariantSelector
 import app.vidxtube.core.model.Video
+import app.vidxtube.core.model.SearchContinuation
+import app.vidxtube.core.model.YouTubePlaylistPage
+import app.vidxtube.core.model.YouTubePlaylistSummary
 import app.vidxtube.feature.home.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -215,6 +218,16 @@ private fun VidXtubeApp(
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
+    var searchContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var playlistSearchContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var loadingMoreSearch by remember { mutableStateOf(false) }
+    var loadingMorePlaylistSearch by remember { mutableStateOf(false) }
+    var selectedPlaylist by remember { mutableStateOf<YouTubePlaylistSummary?>(null) }
+    var playlistPage by remember { mutableStateOf<YouTubePlaylistPage?>(null) }
+    var playlistLoading by remember { mutableStateOf(false) }
+    var playlistLoadingMore by remember { mutableStateOf(false) }
+    var playlistError by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
@@ -515,8 +528,14 @@ private fun VidXtubeApp(
         }
     }
 
-    BackHandler(enabled = selectedVideo != null) {
-        if (playerExpanded) playerExpanded = false else closePlayer()
+    BackHandler(enabled = selectedVideo != null || selectedPlaylist != null) {
+        if (selectedVideo != null) {
+            if (playerExpanded) playerExpanded = false else closePlayer()
+        } else {
+            selectedPlaylist = null
+            playlistPage = null
+            playlistError = null
+        }
     }
 
     fun submitSearch() {
@@ -526,16 +545,98 @@ private fun VidXtubeApp(
         loading = true
         error = null
         results = emptyList()
+        playlistResults = emptyList()
+        searchContinuation = null
+        playlistSearchContinuation = null
+        selectedPlaylist = null
+        playlistPage = null
         hasSearched = true
         scope.launch {
             try {
-                results = searchRepository.search(cleanQuery)
+                val videoPage = searchRepository.searchVideos(cleanQuery)
+                results = videoPage.videos
+                searchContinuation = videoPage.continuation
+                runCatching { searchRepository.searchPlaylists(cleanQuery) }
+                    .onSuccess { page ->
+                        playlistResults = page.playlists
+                        playlistSearchContinuation = page.continuation
+                    }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
                 error = exception.message?.takeIf { it.isNotBlank() } ?: "Search failed. Please try again."
             } finally {
                 loading = false
+            }
+        }
+    }
+
+    fun loadMoreSearch() {
+        val continuation = searchContinuation ?: return
+        if (loadingMoreSearch) return
+        loadingMoreSearch = true
+        scope.launch {
+            try {
+                val page = searchRepository.searchVideos(query, continuation)
+                results = (results + page.videos).distinctBy { it.id }
+                searchContinuation = page.continuation
+            } finally {
+                loadingMoreSearch = false
+            }
+        }
+    }
+
+    fun loadMorePlaylistSearch() {
+        val continuation = playlistSearchContinuation ?: return
+        if (loadingMorePlaylistSearch) return
+        loadingMorePlaylistSearch = true
+        scope.launch {
+            try {
+                val page = searchRepository.searchPlaylists(query, continuation)
+                playlistResults = (playlistResults + page.playlists).distinctBy { it.id }
+                playlistSearchContinuation = page.continuation
+            } finally {
+                loadingMorePlaylistSearch = false
+            }
+        }
+    }
+
+    fun openPlaylist(playlist: YouTubePlaylistSummary) {
+        selectedPlaylist = playlist
+        playlistPage = null
+        playlistError = null
+        playlistLoading = true
+        scope.launch {
+            try {
+                playlistPage = searchRepository.loadPlaylist(playlist.url)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                playlistError = exception.message ?: "Playlist could not be loaded."
+            } finally {
+                playlistLoading = false
+            }
+        }
+    }
+
+    fun loadMorePlaylist() {
+        val current = playlistPage ?: return
+        val continuation = current.continuation ?: return
+        if (playlistLoadingMore) return
+        playlistLoadingMore = true
+        scope.launch {
+            try {
+                val next = searchRepository.loadMorePlaylist(current.playlist.url, continuation)
+                playlistPage = current.copy(
+                    videos = (current.videos + next.videos).distinctBy { it.id },
+                    continuation = next.continuation
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                playlistError = exception.message ?: "More playlist videos could not be loaded."
+            } finally {
+                playlistLoadingMore = false
             }
         }
     }
@@ -561,7 +662,7 @@ private fun VidXtubeApp(
                 if (!inPipMode) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else selectedPlaylist?.title ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
                                 Text("WATCH WITHOUT THE NOISE",
@@ -580,7 +681,7 @@ private fun VidXtubeApp(
                             IconButton(onClick = {
                                 searchOpen = !searchOpen
                                 if (!searchOpen) {
-                                    query = ""; results = emptyList(); error = null; hasSearched = false
+                                    query = ""; results = emptyList(); playlistResults = emptyList(); selectedPlaylist = null; playlistPage = null; error = null; hasSearched = false
                                 }
                             }) { Icon(Icons.Default.Search, contentDescription = "Search videos") }
                         } else {
@@ -926,11 +1027,32 @@ private fun VidXtubeApp(
                     }
                 }
                 else -> Box(Modifier.fillMaxSize().padding(padding)) {
-                    if (searchOpen) {
+                    if (searchOpen && selectedPlaylist != null) {
+                        PlaylistContent(
+                            Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
+                            selectedPlaylist!!,
+                            playlistPage?.videos.orEmpty(),
+                            playlistLoading,
+                            playlistLoadingMore,
+                            playlistPage?.continuation != null,
+                            playlistError,
+                            onBack = {
+                                selectedPlaylist = null
+                                playlistPage = null
+                                playlistError = null
+                            },
+                            onVideoClick = ::openVideo,
+                            onQueueClick = ::enqueueVideo,
+                            onLoadMore = ::loadMorePlaylist
+                        )
+                    } else if (searchOpen) {
                         SearchContent(
                             Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
-                            query, { query = it }, ::submitSearch, loading, results, error, hasSearched,
-                            playQueue.size, queueMessage, ::openVideo, ::enqueueVideo
+                            query, { query = it }, ::submitSearch, loading, results, playlistResults,
+                            error, hasSearched, playQueue.size, queueMessage,
+                            ::openVideo, ::enqueueVideo, ::openPlaylist,
+                            searchContinuation != null, loadingMoreSearch, ::loadMoreSearch,
+                            playlistSearchContinuation != null, loadingMorePlaylistSearch, ::loadMorePlaylistSearch
                         )
                     } else {
                         Column(Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp)) {
@@ -966,20 +1088,28 @@ private fun SearchContent(
     onSearch: () -> Unit,
     loading: Boolean,
     results: List<Video>,
+    playlists: List<YouTubePlaylistSummary>,
     error: String?,
     hasSearched: Boolean,
     queueCount: Int,
     queueMessage: String?,
     onVideoClick: (Video) -> Unit,
-    onQueueClick: (Video) -> Unit
+    onQueueClick: (Video) -> Unit,
+    onPlaylistClick: (YouTubePlaylistSummary) -> Unit,
+    canLoadMoreVideos: Boolean,
+    loadingMoreVideos: Boolean,
+    onLoadMoreVideos: () -> Unit,
+    canLoadMorePlaylists: Boolean,
+    loadingMorePlaylists: Boolean,
+    onLoadMorePlaylists: () -> Unit
 ) {
     Column(modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search videos") },
-            placeholder = { Text("Search YouTube") },
+            label = { Text("Search YouTube") },
+            placeholder = { Text("Videos, channels and playlists") },
             singleLine = true,
             enabled = !loading,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -992,7 +1122,7 @@ private fun SearchContent(
         )
         if (query.isNotBlank() && !hasSearched && !loading) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf("$query song", "$query official video", "$query lyrics").distinct().forEach { suggestion ->
+                listOf("$query official", "$query latest", "$query playlist").distinct().forEach { suggestion ->
                     TextButton(onClick = { onQueryChange(suggestion) }, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Search, contentDescription = null)
@@ -1024,21 +1154,131 @@ private fun SearchContent(
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onSearch, enabled = query.isNotBlank()) { Text("Try again") }
             }
-            results.isNotEmpty() -> {
-                Text("${results.size} results", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
+            results.isNotEmpty() || playlists.isNotEmpty() -> {
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    items(results, key = { it.id }) {
-                        video -> SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                    if (playlists.isNotEmpty()) {
+                        item { Text("PLAYLISTS · ${playlists.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        items(playlists, key = { "playlist:${it.id}" }) { playlist ->
+                            PlaylistSearchCard(playlist) { onPlaylistClick(playlist) }
+                        }
+                        if (canLoadMorePlaylists) {
+                            item {
+                                OutlinedButton(onClick = onLoadMorePlaylists, enabled = !loadingMorePlaylists, modifier = Modifier.fillMaxWidth()) {
+                                    if (loadingMorePlaylists) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("More playlists")
+                                }
+                            }
+                        }
+                    }
+                    if (results.isNotEmpty()) {
+                        item { Text("VIDEOS · ${results.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        items(results, key = { "video:${it.id}" }) { video ->
+                            SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                        }
+                        if (canLoadMoreVideos) {
+                            item {
+                                OutlinedButton(onClick = onLoadMoreVideos, enabled = !loadingMoreVideos, modifier = Modifier.fillMaxWidth()) {
+                                    if (loadingMoreVideos) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("Load more videos")
+                                }
+                            }
+                        }
                     }
                 }
             }
             hasSearched -> {
-                Text("No videos found", style = MaterialTheme.typography.titleMedium)
+                Text("No results found", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text("Try a different search phrase.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            else -> Text("Find videos, creators and topics.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Text("Find videos, creators and playlists.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PlaylistSearchCard(playlist: YouTubePlaylistSummary, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.width(112.dp).height(72.dp)) {
+                Thumbnail(url = playlist.thumbnailUrl)
+                Surface(
+                    Modifier.align(Alignment.BottomEnd).padding(4.dp),
+                    color = Color.Black.copy(alpha = 0.82f),
+                    shape = MaterialTheme.shapes.extraSmall
+                ) {
+                    Text("PLAYLIST", Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                        color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(playlist.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                Text(
+                    listOfNotNull(playlist.channelName, playlist.videoCount?.let { "$it videos" }).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistContent(
+    modifier: Modifier,
+    playlist: YouTubePlaylistSummary,
+    videos: List<Video>,
+    loading: Boolean,
+    loadingMore: Boolean,
+    canLoadMore: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onVideoClick: (Video) -> Unit,
+    onQueueClick: (Video) -> Unit,
+    onLoadMore: () -> Unit
+) {
+    Column(modifier.padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("Back to search") }
+            Spacer(Modifier.weight(1f))
+            Text(playlist.videoCount?.let { "$it videos" } ?: "Playlist",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(playlist.title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+        playlist.channelName?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(10.dp))
+        when {
+            loading -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            error != null && videos.isEmpty() -> Text(error, color = MaterialTheme.colorScheme.error)
+            videos.isEmpty() -> Text("This playlist has no available videos.")
+            else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                items(videos, key = { it.id }) { video ->
+                    SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                }
+                if (canLoadMore) {
+                    item {
+                        OutlinedButton(onClick = onLoadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                            if (loadingMore) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("Load more videos")
+                        }
+                    }
+                }
+                if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
+            }
         }
     }
 }
