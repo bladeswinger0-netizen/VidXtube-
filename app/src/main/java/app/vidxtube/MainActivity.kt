@@ -2161,26 +2161,46 @@ private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
         value = url?.let { ThumbnailMemoryCache.get(it) }
         if (value == null && !url.isNullOrBlank() &&
             (url.startsWith("https://") || url.startsWith("http://"))) {
-            val loaded = withContext(Dispatchers.IO) {
-                var connection: HttpURLConnection? = null
-                try {
-                    connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 8000
-                        readTimeout = 10000
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "VidXtube/0.1 Android")
-                        setRequestProperty("Referer", "https://www.youtube.com/")
-                    }
-                    if (connection.responseCode !in 200..299) null
-                    else if (connection.contentLengthLong > 6L * 1024L * 1024L) null
-                    else connection.inputStream.use { BitmapFactory.decodeStream(it) }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    connection?.disconnect()
+            val candidates = buildList {
+                // Extractor thumbnails often arrive as hqdefault/mqdefault. Prefer
+                // YouTube's larger standard variants, while retaining the source as
+                // a fallback because maxresdefault is not published for every video.
+                val videoId = if (url.contains("ytimg.com")) {
+                    Regex("/vi(?:_webp)?/([^/?]+)/").find(url)?.groupValues?.getOrNull(1)
+                } else null
+                if (!videoId.isNullOrBlank()) {
+                    add("https://i.ytimg.com/vi/$videoId/maxresdefault.jpg")
+                    add("https://i.ytimg.com/vi/$videoId/sddefault.jpg")
+                    add("https://i.ytimg.com/vi/$videoId/hqdefault.jpg")
+                    add("https://i.ytimg.com/vi/$videoId/mqdefault.jpg")
+                    add("https://i.ytimg.com/vi/$videoId/default.jpg")
                 }
+                add(url)
+            }.distinct()
+            val loaded = withContext(Dispatchers.IO) {
+                for (candidate in candidates) {
+                    var connection: HttpURLConnection? = null
+                    val decoded = try {
+                        connection = (URL(candidate).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 5000
+                            readTimeout = 7000
+                            instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "VidXtube/0.1 Android")
+                            setRequestProperty("Referer", "https://www.youtube.com/")
+                        }
+                        if (connection.responseCode !in 200..299 ||
+                            connection.contentLengthLong > 6L * 1024L * 1024L) null
+                        else connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        connection?.disconnect()
+                    }
+                    if (decoded != null) return@withContext decoded
+                }
+                null
             }
             if (loaded != null) {
                 ThumbnailMemoryCache.put(url, loaded)
