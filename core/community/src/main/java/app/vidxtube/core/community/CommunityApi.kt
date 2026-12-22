@@ -24,6 +24,21 @@ data class SponsorSegment(
     val uuid: String = ""
 )
 
+data class ReturnDislikeStats(
+    val likes: Long,
+    val dislikes: Long,
+    val rating: Double?
+) {
+    val likeRatioPercent: Double?
+        get() = (likes + dislikes).takeIf { it > 0L }?.let { likes * 100.0 / it }
+}
+
+data class DeArrowBranding(
+    val title: String?,
+    val thumbnailTimestampSeconds: Double?,
+    val thumbnailIsOriginal: Boolean
+)
+
 object SponsorCategories {
     val all = listOf("sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "music_offtopic")
     val defaults = setOf("sponsor", "selfpromo", "interaction", "intro", "outro")
@@ -60,22 +75,25 @@ class CommunityApi {
         }
     }
 
-    suspend fun returnDislike(videoId: String): Result<Long?> = withContext(Dispatchers.IO) {
+    suspend fun returnDislikeStats(videoId: String): Result<ReturnDislikeStats?> = withContext(Dispatchers.IO) {
         safeResult {
             require(videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))) { "Invalid video ID" }
             val url = "https://returnyoutubedislikeapi.com/votes".toHttpUrl().newBuilder()
-                .addQueryParameter("videoId", videoId)
-                .build()
+                .addQueryParameter("videoId", videoId).build()
             val request = Request.Builder().url(url)
                 .header("User-Agent", "VidxSrot/1.0.0 (Android)").build()
             HttpClientProvider.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                JSONObject(response.body?.string().orEmpty()).optLong("dislikes").takeIf { it > 0L }
+                val json = JSONObject(response.body?.string().orEmpty())
+                val likes = json.optLong("likes", -1L)
+                val dislikes = json.optLong("dislikes", -1L)
+                if (likes < 0L || dislikes < 0L || json.optBoolean("deleted", false)) null
+                else ReturnDislikeStats(likes, dislikes, json.optDouble("rating").takeIf { it.isFinite() })
             }
         }
     }
 
-    suspend fun deArrowTitle(videoId: String): Result<String?> = withContext(Dispatchers.IO) {
+    suspend fun deArrowBranding(videoId: String): Result<DeArrowBranding?> = withContext(Dispatchers.IO) {
         safeResult {
             require(videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))) { "Invalid video ID" }
             val url = "https://sponsor.ajay.app/api/branding".toHttpUrl().newBuilder()
@@ -84,12 +102,28 @@ class CommunityApi {
                 .header("User-Agent", "VidxSrot/1.0.0 (Android)").build()
             HttpClientProvider.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                val candidate = JSONObject(response.body?.string().orEmpty())
-                    .optJSONArray("titles")?.optJSONObject(0) ?: return@use null
-                if (candidate.optBoolean("original", false)) return@use null
-                cleanDeArrowTitle(candidate.optString("title"))
+                val json = JSONObject(response.body?.string().orEmpty())
+                val title = json.optJSONArray("titles")?.optJSONObject(0)?.let { item ->
+                    if (item.optBoolean("original", false) || (!item.optBoolean("locked", false) && item.optInt("votes", -1) < 0)) null
+                    else cleanDeArrowTitle(item.optString("title"))
+                }
+                val thumbnail = json.optJSONArray("thumbnails")?.optJSONObject(0)
+                val timestamp = thumbnail?.optDouble("timestamp")?.takeIf {
+                    it.isFinite() && it >= 0.0 && !thumbnail.optBoolean("original", false) &&
+                        (thumbnail.optBoolean("locked", false) || thumbnail.optInt("votes", -1) >= 0)
+                }
+                DeArrowBranding(title, timestamp, thumbnail?.optBoolean("original", false) ?: true)
             }
         }
+    }
+
+    fun deArrowThumbnailUrl(videoId: String, timestampSeconds: Double): String? {
+        if (!videoId.matches(Regex("[A-Za-z0-9_-]{6,20}")) ||
+            !timestampSeconds.isFinite() || timestampSeconds < 0.0) return null
+        return "https://dearrow-thumb.ajay.app/api/v1/getThumbnail".toHttpUrl().newBuilder()
+            .addQueryParameter("videoID", videoId)
+            .addQueryParameter("time", timestampSeconds.toString())
+            .build().toString()
     }
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
