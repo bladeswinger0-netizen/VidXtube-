@@ -130,11 +130,22 @@ class NewPipeProvider : ExtractionProvider {
             }.distinctBy { Triple(it.height, it.url, it.audioUrl) }
                 .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
 
+            val dash = info.dashMpdUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             val hls = info.hlsUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            // Keep the HLS master playlist as the first choice so Media3 can
-            // adapt rendition/bitrate to changing network conditions. Fixed
-            // progressive and paired DASH qualities remain available below it.
+            // Preserve the manifest URLs as adaptive sources. Media3 selects
+            // the DASH/HLS representations at runtime; fixed renditions remain
+            // available as explicit quality fallbacks in the quality menu.
             val streams = buildList {
+                if (dash != null) {
+                    add(StreamVariant(
+                        url = dash,
+                        mimeType = "application/dash+xml",
+                        height = null,
+                        bitrate = null,
+                        isAudioOnly = false,
+                        deliveryType = DeliveryType.DASH
+                    ))
+                }
                 if (hls != null) {
                     add(StreamVariant(
                         url = hls,
