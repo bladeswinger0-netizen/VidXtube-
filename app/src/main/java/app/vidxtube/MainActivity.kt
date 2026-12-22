@@ -2054,6 +2054,7 @@ private fun PlayerSurface(
     var subtitleHighContrast by remember(mediaId) { mutableStateOf(true) }
     var subtitleView by remember(streamUrl, audioUrl) { mutableStateOf<SubtitleView?>(null) }
     val savedCaptionLanguage by PlaybackPreferences.captionLanguage(context).collectAsState(initial = "")
+    val savedPlaybackSpeed by PlaybackPreferences.playbackSpeed(context).collectAsState(initial = 1f)
     val captionScope = rememberCoroutineScope()
     var selectedCaptionLanguage by remember(streamUrl, audioUrl, captions, savedCaptionLanguage) {
         mutableStateOf(
@@ -2103,6 +2104,10 @@ private fun PlayerSurface(
     }
 
     val activeController = controller
+    LaunchedEffect(activeController, savedPlaybackSpeed) {
+        val active = activeController ?: return@LaunchedEffect
+        if (active.playbackParameters.speed != savedPlaybackSpeed) active.setPlaybackSpeed(savedPlaybackSpeed)
+    }
     LaunchedEffect(activeController, selectedCaptionLanguage, captions) {
         val active = activeController ?: return@LaunchedEffect
         val builder = active.trackSelectionParameters.buildUpon()
@@ -2472,6 +2477,7 @@ private fun PlayerSurface(
                                 onClick = {
                                     activeController?.setPlaybackSpeed(speed)
                                     playbackSpeed = speed
+                                    captionScope.launch { PlaybackPreferences.setPlaybackSpeed(context, speed) }
                                     speedMenuExpanded = false
                                 }
                             )
