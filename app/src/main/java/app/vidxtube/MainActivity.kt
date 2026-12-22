@@ -1347,7 +1347,6 @@ private fun VidXtubeApp(
                                             }
                                         }
                                     }
-                                }
                                 Text(communityStatus, style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (captionTracks.isNotEmpty()) {
