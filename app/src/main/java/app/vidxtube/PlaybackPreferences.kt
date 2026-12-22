@@ -18,6 +18,8 @@ object PlaybackPreferences {
     private val captionLanguageKey = stringPreferencesKey("caption_language")
     private val preferredVideoHeightKey = intPreferencesKey("preferred_video_height")
     private val playbackSpeedKey = floatPreferencesKey("playback_speed")
+    private val subtitleTextScaleKey = floatPreferencesKey("subtitle_text_scale")
+    private val subtitleHighContrastKey = booleanPreferencesKey("subtitle_high_contrast")
 
     fun autoplayEnabled(context: Context): Flow<Boolean> =
         context.vidxSettings.data.map { preferences -> preferences[autoplayNextKey] ?: true }
@@ -42,6 +44,20 @@ object PlaybackPreferences {
     suspend fun setPlaybackSpeed(context: Context, speed: Float) {
         val safeSpeed = speed.takeIf { it in 0.5f..2f } ?: 1f
         context.vidxSettings.edit { preferences -> preferences[playbackSpeedKey] = safeSpeed }
+    }
+
+    fun subtitleTextScale(context: Context): Flow<Float> =
+        context.vidxSettings.data.map { preferences -> preferences[subtitleTextScaleKey]?.coerceIn(0.035f, 0.085f) ?: 0.0533f }
+
+    suspend fun setSubtitleTextScale(context: Context, scale: Float) {
+        context.vidxSettings.edit { preferences -> preferences[subtitleTextScaleKey] = scale.coerceIn(0.035f, 0.085f) }
+    }
+
+    fun subtitleHighContrast(context: Context): Flow<Boolean> =
+        context.vidxSettings.data.map { preferences -> preferences[subtitleHighContrastKey] ?: true }
+
+    suspend fun setSubtitleHighContrast(context: Context, enabled: Boolean) {
+        context.vidxSettings.edit { preferences -> preferences[subtitleHighContrastKey] = enabled }
     }
 
     fun captionLanguage(context: Context): Flow<String> =
