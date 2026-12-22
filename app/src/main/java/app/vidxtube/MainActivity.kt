@@ -1399,7 +1399,7 @@ private fun VidXtubeApp(
                                 app.vidxtube.feature.watch.WatchChannelHeader(
                                     channel = video.channelName ?: "Unknown channel",
                                     isSubscribed = creatorChannelId?.let { it in subscribedChannelIds },
-                                    onOpenChannel = { if (creatorChannelId != null) openChannel(video) },
+                                    onOpenChannel = { creatorChannelId?.let { id -> openChannel(YouTubeChannelSummary(id, video.channelName ?: "Unknown channel", null, "https://www.youtube.com/channel/$id")) } },
                                     onToggleSubscription = { if (creatorChannelId != null) toggleSubscription(video) }
                                 )
                                 subscriptionMessage?.let {
