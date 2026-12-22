@@ -650,7 +650,7 @@ private fun VidXtubeApp(
             scope.launch {
                 try {
                     var combined = results.distinctBy(Video::id)
-                    var continuation = continuationAtEnd
+                    var continuation: SearchContinuation? = continuationAtEnd
                     var nextVideo: Video? = null
                     var pagesFetched = 0
                     while (pagesFetched < 10 && continuation != null && nextVideo == null) {
