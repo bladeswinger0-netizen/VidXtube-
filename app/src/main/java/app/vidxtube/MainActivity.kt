@@ -83,6 +83,7 @@ import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
 import app.vidxtube.core.extractor.YouTubeSearchRepository
+import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.StreamChapter
@@ -342,6 +343,8 @@ private fun VidXtubeApp(
     var returnDislikeStats by remember { mutableStateOf<ReturnDislikeStats?>(null) }
     var deArrowThumbnailUrl by remember { mutableStateOf<String?>(null) }
     var communityStatus by remember { mutableStateOf("Loading community enhancements…") }
+    var transcriptLoading by remember { mutableStateOf(false) }
+    var transcriptStatus by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val autoplayEnabled by PlaybackPreferences.autoplayEnabled(context).collectAsState(initial = true)
@@ -359,6 +362,7 @@ private fun VidXtubeApp(
     val searchRepository = remember { YouTubeSearchRepository() }
     val channelFeedRepository = remember { YouTubeRssRepository() }
     val communityApi = remember { CommunityApi() }
+    val transcriptRepository = remember { CaptionTranscriptRepository() }
     val playlists by database.dao().observePlaylists().collectAsState(initial = emptyList())
     val subscriptions by database.dao().observeSubscriptions().collectAsState(initial = emptyList())
     val subscribedChannelIds = remember(subscriptions) { subscriptions.map { it.channelId }.toSet() }
@@ -1230,6 +1234,43 @@ private fun VidXtubeApp(
                                 }
                                 Text(communityStatus, style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (captionTracks.isNotEmpty()) {
+                                    OutlinedButton(
+                                        enabled = !transcriptLoading,
+                                        onClick = {
+                                            val track = captionTracks.first()
+                                            scope.launch {
+                                                transcriptLoading = true
+                                                transcriptStatus = null
+                                                try {
+                                                    transcriptRepository.load(track).onSuccess { transcript ->
+                                                        if (transcript.isBlank()) {
+                                                            transcriptStatus = "This caption track contains no readable transcript."
+                                                        } else {
+                                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                                                as android.content.ClipboardManager
+                                                            clipboard.setPrimaryClip(
+                                                                android.content.ClipData.newPlainText("YouTube transcript", transcript)
+                                                            )
+                                                            transcriptStatus = "Copied ${track.label.ifBlank { track.languageTag }} transcript to clipboard."
+                                                        }
+                                                    }.onFailure { error ->
+                                                        transcriptStatus = error.message ?: "Transcript could not be exported."
+                                                    }
+                                                } finally {
+                                                    transcriptLoading = false
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        if (transcriptLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        else Text("Copy transcript")
+                                    }
+                                    transcriptStatus?.let {
+                                        Text(it, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                                 Spacer(Modifier.height(6.dp))
                                 val metadata = buildList {
                                     video.viewCount?.takeIf { it >= 0 }?.let { add("${formatCount(it)} views") }
