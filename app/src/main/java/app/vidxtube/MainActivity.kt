@@ -1986,12 +1986,13 @@ private fun ScrubThumbnailPreview(storyboard: StoryboardPreview, positionMs: Lon
             }
         }
     }
-    val bitmap = remember(sheet, bounds) {
-        if (sheet == null || bounds == null || bounds.left < 0 || bounds.top < 0 ||
-            bounds.right > sheet.width || bounds.bottom > sheet.height ||
+    val loadedSheet = sheet
+    val bitmap = remember(loadedSheet, bounds) {
+        if (loadedSheet == null || bounds == null || bounds.left < 0 || bounds.top < 0 ||
+            bounds.right > loadedSheet.width || bounds.bottom > loadedSheet.height ||
             bounds.right <= bounds.left || bounds.bottom <= bounds.top) null
         else runCatching {
-            Bitmap.createBitmap(sheet, bounds.left, bounds.top,
+            Bitmap.createBitmap(loadedSheet, bounds.left, bounds.top,
                 bounds.right - bounds.left, bounds.bottom - bounds.top)
         }.getOrNull()
     }
