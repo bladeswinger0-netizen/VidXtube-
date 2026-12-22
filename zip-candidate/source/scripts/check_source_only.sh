@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+required=(
+  settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
+  app/src/main/java/app/vidxtube/MainActivity.kt
+  core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
+  core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
+  core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
+  core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
+  core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
+  core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
+  core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt
+)
+for file in "${required[@]}"; do
+  test -s "$file" || { echo "FAIL: missing or empty $file"; exit 1; }
+done
+
+assert_contains() {
+  grep -Fq -- "$2" "$1" || { echo "FAIL: expected '$2' in $1"; exit 1; }
+}
+APP=app/src/main/java/app/vidxtube/MainActivity.kt
+PLAYER=core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
+EXTRACT=core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
+DB=core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
+COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
+
+assert_contains "$APP" 'MediaController.Builder'
+assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
+assert_contains "$APP" 'PlaybackCommands.play'
+assert_contains "$APP" 'enterPictureInPictureMode'
+assert_contains "$APP" 'collapseOnDownSwipe'
+assert_contains "$APP" 'database.dao().getHistoryItem(video.id)'
+assert_contains "$APP" 'QueueItemEntity'
+assert_contains "$PLAYER" 'MediaSession.Builder'
+assert_contains "$PLAYER" 'MergingMediaSource'
+assert_contains "$PLAYER" 'sponsorTicker'
+assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
+assert_contains "$APP" 'MiniPlayerControls(mediaId'
+assert_contains "$APP" 'Recommended for this video'
+assert_contains "$APP" 'captionTracks'
+assert_contains "$APP" 'PlaylistVideoEntity'
+assert_contains "$EXTRACT" 'info.videoOnlyStreams'
+assert_contains "$EXTRACT" 'info.audioStreams'
+assert_contains "$EXTRACT" 'info.subtitles'
+assert_contains "$PLAYER" 'setSubtitleConfigurations'
+assert_contains "$EXTRACT" 'info.relatedItems.asSequence()'
+assert_contains "$EXTRACT" 'class YtDlpFallbackProvider'
+assert_contains "$EXTRACT" 'getInfo'
+assert_contains "$EXTRACT" '--no-playlist'
+assert_contains "$DB" 'MIGRATION_1_2'
+assert_contains "$DB" 'MIGRATION_2_3'
+assert_contains "$COMM" 'sponsorSegments'
+assert_contains "$COMM" 'deArrowTitle'
+assert_contains "$COMM" 'returnDislike'
+assert_contains "$COMM" 'entry.optString("videoID") != requestedVideoId'
+assert_contains "$COMM" 'parseSponsorSegments'
+test -s core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt
+
+# Ensure old API-1 database installations have a migration path and no destructive fallback.
+if grep -RIn 'fallbackToDestructiveMigration' app core --include='*.kt'; then
+  echo 'FAIL: destructive Room migration fallback is not allowed'; exit 1
+fi
+
+# Obvious embedded credentials/private keys are not acceptable in source archives.
+if grep -RInE 'AIza[0-9A-Za-z_-]{30,}|BEGIN PRIVATE KEY|BEGIN RSA PRIVATE KEY' \
+  --exclude-dir=.gradle --exclude-dir=build --exclude='*.md' --exclude='check_source_only.sh' --exclude='check_project.sh' .; then
+  echo 'FAIL: possible embedded credential found'; exit 1
+fi
+
+echo 'PASS: source structure and required integrations are present'

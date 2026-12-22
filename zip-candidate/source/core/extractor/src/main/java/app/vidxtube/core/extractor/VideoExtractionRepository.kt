@@ -1,0 +1,326 @@
+package app.vidxtube.core.extractor
+
+import app.vidxtube.core.model.DeliveryType
+import app.vidxtube.core.model.CaptionTrack
+import app.vidxtube.core.model.ResolveOutcome
+import app.vidxtube.core.model.StreamVariant
+import app.vidxtube.core.model.Video
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.Locale
+import android.content.Context
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+
+interface ExtractionProvider {
+    val id: String
+    suspend fun resolve(url: String): ResolveOutcome
+}
+
+class VideoExtractionRepository(
+    private val primary: ExtractionProvider,
+    private val fallback: ExtractionProvider? = null
+) {
+    suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
+        val first = try { primary.resolve(url) } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            ResolveOutcome.Failed(error.message ?: error.javaClass.simpleName, error is IOException)
+        }
+        when (first) {
+            is ResolveOutcome.Resolved -> first
+            is ResolveOutcome.Failed -> {
+                val secondary = fallback
+                if (first.retryable && secondary != null) {
+                    try {
+                        when (val second = secondary.resolve(url)) {
+                            is ResolveOutcome.Resolved -> second
+                            is ResolveOutcome.Failed -> ResolveOutcome.Failed(
+                                "${first.message}\nFallback (${secondary.id}): ${second.message}",
+                                second.retryable
+                            )
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        ResolveOutcome.Failed(
+                            "${first.message}\nFallback (${secondary.id}): ${error.message ?: error.javaClass.simpleName}",
+                            error is IOException
+                        )
+                    }
+                } else first
+            }
+        }
+    }
+}
+
+/** NewPipe-backed resolver with progressive, HLS and paired DASH renditions. */
+class NewPipeProvider : ExtractionProvider {
+    override val id: String = "newpipe"
+
+    override suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
+        try {
+            require(url.startsWith("https://") || url.startsWith("http://")) {
+                "This video does not have a valid watch URL."
+            }
+            NewPipeRuntime.initialize()
+            val info = StreamInfo.getInfo(ServiceList.YouTube, url)
+            val variants = buildList {
+                info.videoStreams.asSequence()
+                    .filter { !it.isVideoOnly && it.isUrl && it.content.isNotBlank() }
+                    .forEach { stream ->
+                        add(StreamVariant(
+                            url = stream.content,
+                            mimeType = stream.format?.mimeType,
+                            height = stream.height.takeIf { it > 0 },
+                            bitrate = stream.bitrate.takeIf { it > 0 }?.toLong(),
+                            isAudioOnly = false,
+                            deliveryType = DeliveryType.PROGRESSIVE,
+                            codec = stream.codec,
+                            frameRate = stream.fps.takeIf { it > 0 },
+                            width = stream.width.takeIf { it > 0 }
+                        ))
+                    }
+
+                info.audioStreams.asSequence()
+                    .filter { it.isUrl && it.content.isNotBlank() }
+                    .forEach { stream ->
+                        add(StreamVariant(
+                            url = stream.content,
+                            mimeType = stream.format?.mimeType,
+                            height = null,
+                            bitrate = stream.averageBitrate.takeIf { it > 0 }?.toLong(),
+                            isAudioOnly = true,
+                            deliveryType = DeliveryType.PROGRESSIVE,
+                            audioCodec = stream.codec
+                        ))
+                    }
+
+                // DASH video-only resources are not playable alone. Pair every
+                // video rendition with the best available audio resource.
+                val bestAudio = info.audioStreams
+                    .asSequence()
+                    .filter { it.isUrl && it.content.isNotBlank() }
+                    .maxByOrNull { it.averageBitrate }
+                if (bestAudio != null) {
+                    info.videoOnlyStreams.asSequence()
+                        .filter { it.isUrl && it.content.isNotBlank() }
+                        .forEach { stream ->
+                            add(StreamVariant(
+                                url = stream.content,
+                                mimeType = stream.format?.mimeType,
+                                height = stream.height.takeIf { it > 0 },
+                                bitrate = stream.bitrate.takeIf { it > 0 }?.toLong(),
+                                isAudioOnly = false,
+                                audioUrl = bestAudio.content,
+                                audioMimeType = bestAudio.format?.mimeType,
+                                audioBitrate = bestAudio.averageBitrate.takeIf { it > 0 }?.toLong(),
+                                deliveryType = DeliveryType.DASH_MERGED,
+                                codec = stream.codec,
+                                audioCodec = bestAudio.codec,
+                                frameRate = stream.fps.takeIf { it > 0 },
+                                width = stream.width.takeIf { it > 0 }
+                            ))
+                        }
+                }
+            }.distinctBy { Triple(it.height, it.url, it.audioUrl) }
+                .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
+
+            val hls = info.hlsUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            val streams = if (variants.isNotEmpty()) variants else if (hls != null) {
+                listOf(StreamVariant(hls, "application/x-mpegURL", null, null, false, deliveryType = DeliveryType.HLS))
+            } else emptyList()
+
+            if (streams.isEmpty()) {
+                ResolveOutcome.Failed("No compatible progressive, DASH or HLS stream was returned by the extractor.", false)
+            } else {
+                val video = Video(
+                    id = info.id,
+                    title = info.name,
+                    channelId = info.uploaderUrl?.substringAfter("/channel/", "")
+                        ?.substringBefore("/")?.takeIf { it.matches(Regex("UC[A-Za-z0-9_-]{20,}")) },
+                    channelName = info.uploaderName,
+                    thumbnailUrl = info.thumbnails.firstOrNull()?.url,
+                    durationSeconds = info.duration.takeIf { it >= 0L },
+                    publishedAtEpochMs = info.uploadDate?.instant?.toEpochMilli(),
+                    viewCount = info.viewCount.takeIf { it >= 0L },
+                    url = info.url
+                )
+                val related = info.relatedItems.asSequence()
+                    .filterIsInstance<StreamInfoItem>()
+                    .mapNotNull { item ->
+                        val relatedUrl = item.url.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+                        val relatedId = Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|shorts/|embed/))([A-Za-z0-9_-]{11})")
+                            .find(relatedUrl)?.groupValues?.get(1) ?: relatedUrl
+                        val relatedChannelId = item.uploaderUrl?.substringAfter("/channel/", "")
+                            ?.substringBefore("/")?.takeIf { it.matches(Regex("UC[A-Za-z0-9_-]{20,}")) }
+                        Video(
+                            id = relatedId, title = item.name, channelId = relatedChannelId,
+                            channelName = item.uploaderName.takeIf { it.isNotBlank() },
+                            thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+                            durationSeconds = item.duration.takeIf { it >= 0L },
+                            publishedAtEpochMs = item.uploadDate?.instant?.toEpochMilli(),
+                            viewCount = item.viewCount.takeIf { it >= 0L }, url = relatedUrl
+                        )
+                    }.distinctBy { it.id }.take(24).toList()
+                val captions = info.subtitles.asSequence()
+                    .filter { it.isUrl && it.content.isNotBlank() }
+                    .mapNotNull { subtitle ->
+                        val mime = subtitle.format?.mimeType ?: when (subtitle.extension.lowercase(Locale.ROOT)) {
+                            "vtt" -> "text/vtt"
+                            "srt" -> "application/x-subrip"
+                            "ttml", "xml" -> "application/ttml+xml"
+                            else -> null
+                        } ?: return@mapNotNull null
+                        if (mime !in setOf("text/vtt", "application/x-subrip", "application/ttml+xml")) return@mapNotNull null
+                        CaptionTrack(
+                            url = subtitle.content, mimeType = mime,
+                            languageTag = subtitle.languageTag,
+                            label = subtitle.displayLanguageName + if (subtitle.isAutoGenerated) " (auto)" else "",
+                            autoGenerated = subtitle.isAutoGenerated
+                        )
+                    }.distinctBy { it.languageTag to it.mimeType }.take(40).toList()
+                ResolveOutcome.Resolved(video, streams, id, related, captions)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val message = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+            ResolveOutcome.Failed(message, isFallbackEligible(error))
+        }
+    }
+
+    private fun isFallbackEligible(error: Throwable): Boolean {
+        val message = (error.message ?: "").lowercase(Locale.ROOT)
+        // Alternate extractor can help with transient transport and extractor
+        // compatibility failures. Do not retry content that is explicitly gone,
+        // private, or unavailable.
+        if (listOf("private video", "video unavailable", "has been removed", "age-restricted", "members-only")
+                .any(message::contains)) return false
+        return error is IOException || listOf(
+            "timeout", "temporarily unavailable", "connection reset", "connection refused",
+            "sign in to confirm", "not a bot", "bot", "extract", "parsing", "unsupported"
+        ).any(message::contains)
+    }
+}
+
+/**
+ * yt-dlp Android adapter. Reflection isolates the app from wrapper API changes
+ * while using its documented getInfo(YoutubeDLRequest) path. It does not add
+ * cookies, spoof identity, or attempt to bypass access restrictions.
+ */
+class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
+    override val id: String = "yt-dlp"
+
+    override suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
+        try {
+            require(url.startsWith("https://") || url.startsWith("http://")) { "Invalid video URL." }
+            val root = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
+            val singleton = root.getMethod("getInstance").invoke(null)
+            val init = root.methods.firstOrNull {
+                it.name == "init" && it.parameterTypes.size == 1 &&
+                    it.parameterTypes[0].isAssignableFrom(context.applicationContext.javaClass)
+            } ?: throw IllegalStateException("yt-dlp Android runtime has no supported init(Context) method")
+            init.invoke(singleton, context.applicationContext)
+
+            val requestClass = Class.forName("com.yausername.youtubedl_android.YoutubeDLRequest")
+            val request = requestClass.getConstructor(String::class.java).newInstance(url)
+            val addOption = requestClass.getMethod("addOption", String::class.java)
+            listOf("--no-warnings", "--no-playlist").forEach { addOption.invoke(request, it) }
+            val getInfo = root.getMethod("getInfo", requestClass)
+            val info = getInfo.invoke(singleton, request)
+                ?: throw IllegalStateException("yt-dlp returned no video information")
+
+            fun property(target: Any, name: String): Any? = target.javaClass.methods
+                .firstOrNull { it.name == "get$name" && it.parameterTypes.isEmpty() }
+                ?.invoke(target)
+            fun string(target: Any, name: String): String? = property(target, name)?.toString()?.takeIf { it.isNotBlank() && it != "null" }
+            fun number(target: Any, name: String): Long = (property(target, name) as? Number)?.toLong()
+                ?: property(target, name)?.toString()?.toLongOrNull() ?: 0L
+            fun headers(target: Any): Map<String, String> {
+                val raw = property(target, "HttpHeaders") as? Map<*, *> ?: return emptyMap()
+                return raw.entries.mapNotNull { (key, value) ->
+                    val k = key?.toString()?.takeIf { it.isNotBlank() && it.length <= 128 } ?: return@mapNotNull null
+                    val v = value?.toString()?.takeIf { it.isNotBlank() && it.length <= 4096 } ?: return@mapNotNull null
+                    k to v
+                }.toMap()
+            }
+            fun mime(ext: String?, isVideo: Boolean): String? = when (ext?.lowercase(Locale.ROOT)) {
+                "mp4", "m4v" -> if (isVideo) "video/mp4" else "audio/mp4"
+                "webm" -> if (isVideo) "video/webm" else "audio/webm"
+                "m4a" -> "audio/mp4"
+                "opus", "ogg" -> "audio/ogg"
+                "mp3" -> "audio/mpeg"
+                else -> null
+            }
+
+            val rawFormats = property(info, "Formats") as? Iterable<*> ?: emptyList<Any>()
+            data class F(
+                val url: String, val height: Int, val bitrate: Long, val mime: String?,
+                val video: Boolean, val audio: Boolean, val headers: Map<String, String>,
+                val videoCodec: String?, val audioCodec: String?, val fps: Int, val width: Int
+            )
+            val parsed = rawFormats.mapNotNull { raw ->
+                val item = raw ?: return@mapNotNull null
+                val mediaUrl = string(item, "Url")?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+                val vcodec = string(item, "Vcodec") ?: "none"
+                val acodec = string(item, "Acodec") ?: "none"
+                val hasVideo = vcodec != "none"
+                val hasAudio = acodec != "none"
+                F(mediaUrl, number(item, "Height").toInt().coerceAtLeast(0),
+                    (number(item, "Tbr").takeIf { it > 0 } ?: number(item, "Abr")) * 1000L,
+                    mime(string(item, "Ext"), hasVideo), hasVideo, hasAudio, headers(item),
+                    vcodec.takeIf { hasVideo }, acodec.takeIf { hasAudio },
+                    number(item, "Fps").toInt().coerceAtLeast(0), number(item, "Width").toInt().coerceAtLeast(0))
+            }
+            val streams = buildList {
+                parsed.filter { !it.video && it.audio }.forEach { format ->
+                    add(StreamVariant(format.url, format.mime, null, format.bitrate, true,
+                        deliveryType = DeliveryType.PROGRESSIVE, codec = format.videoCodec,
+                        audioCodec = format.audioCodec, frameRate = format.fps.takeIf { it > 0 },
+                        width = format.width.takeIf { it > 0 }, httpHeaders = format.headers))
+                }
+                parsed.filter { it.video && it.audio }.forEach { format ->
+                    add(StreamVariant(format.url, format.mime, format.height, format.bitrate, false,
+                        deliveryType = DeliveryType.PROGRESSIVE, httpHeaders = format.headers))
+                }
+                val bestAudio = parsed.filter { !it.video && it.audio }.maxByOrNull { it.bitrate }
+                if (bestAudio != null) parsed.filter { it.video && !it.audio }.forEach { video ->
+                    add(StreamVariant(video.url, video.mime, video.height, video.bitrate, false,
+                        audioUrl = bestAudio.url, audioMimeType = bestAudio.mime,
+                        audioBitrate = bestAudio.bitrate, deliveryType = DeliveryType.DASH_MERGED,
+                        codec = video.videoCodec, audioCodec = bestAudio.audioCodec,
+                        frameRate = video.fps.takeIf { it > 0 }, width = video.width.takeIf { it > 0 },
+                        httpHeaders = video.headers, audioHeaders = bestAudio.headers))
+                }
+            }.distinctBy { it.url to it.audioUrl }
+                .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
+            if (streams.isEmpty()) return@withContext ResolveOutcome.Failed("yt-dlp returned no compatible direct media formats.", false)
+
+            val uploadDate = string(info, "UploadDate")?.let { date ->
+                runCatching { java.time.LocalDate.parse(date, java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                    .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull()
+            }
+            val video = Video(
+                id = string(info, "Id") ?: url,
+                title = string(info, "Title") ?: "Untitled video",
+                channelId = string(info, "ChannelId") ?: string(info, "UploaderId"),
+                channelName = string(info, "Channel") ?: string(info, "Uploader"),
+                thumbnailUrl = string(info, "Thumbnail")?.takeIf { it.startsWith("http") },
+                durationSeconds = number(info, "Duration").takeIf { it > 0L },
+                publishedAtEpochMs = uploadDate,
+                viewCount = number(info, "ViewCount").takeIf { it > 0L },
+                url = string(info, "WebpageUrl")?.takeIf { it.startsWith("http") } ?: url
+            )
+            ResolveOutcome.Resolved(video, streams, id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val rootCause = error.cause ?: error
+            ResolveOutcome.Failed("yt-dlp fallback: ${rootCause.message ?: rootCause.javaClass.simpleName}", false)
+        }
+    }
+}

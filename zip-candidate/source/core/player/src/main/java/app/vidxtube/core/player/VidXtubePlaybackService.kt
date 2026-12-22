@@ -1,0 +1,208 @@
+package app.vidxtube.core.player
+
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.net.Uri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+
+/** One long-lived player/session owner. UI surfaces only attach a MediaController. */
+@UnstableApi
+class VidXtubePlaybackService : MediaSessionService() {
+    private var player: ExoPlayer? = null
+    private var session: MediaSession? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
+    private val skippedSegments = mutableSetOf<Int>()
+    private val sponsorTicker = object : Runnable {
+        override fun run() {
+            val active = player
+            if (active != null && active.isPlaying && sponsorSegments.isNotEmpty()) {
+                val position = active.currentPosition
+                sponsorSegments.forEachIndexed { index, segment ->
+                    val (start, end) = segment
+                    if (position < start - 2_000L) skippedSegments.remove(index)
+                    if (index !in skippedSegments && position >= start && position < end) {
+                        skippedSegments.add(index)
+                        active.seekTo(end)
+                    }
+                }
+            }
+            if (player?.isPlaying == true) mainHandler.postDelayed(this, 400L)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(mapOf(
+                "Referer" to "https://www.youtube.com/",
+                "Origin" to "https://www.youtube.com"
+            ))
+        val exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(30_000, 90_000, 1_000, 2_000)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build()
+            )
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true
+                )
+                setHandleAudioBecomingNoisy(true)
+            }
+        player = exo
+        exo.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                mainHandler.removeCallbacks(sponsorTicker)
+                if (isPlaying) mainHandler.post(sponsorTicker)
+            }
+        })
+        session = MediaSession.Builder(this, exo).build()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        if (intent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS) {
+            stopAndRelease()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
+            sponsorSegments = parseSegments(intent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
+            skippedSegments.clear()
+            return START_NOT_STICKY
+        }
+        val videoUri = intent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
+        if (!videoUri.isNullOrBlank()) {
+            val audioUri = intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
+            val title = intent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
+            val artist = intent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
+            val artworkUri = intent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            val mediaId = intent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
+            val activePlayer = player ?: return START_NOT_STICKY
+            val requestedPosition = intent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
+            val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
+                activePlayer.currentPosition
+            } else requestedPosition
+            val metadataBuilder = MediaMetadata.Builder().setTitle(title)
+            artist?.let(metadataBuilder::setArtist)
+            artworkUri?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
+            val metadata = metadataBuilder.build()
+            val captions = parseCaptions(intent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+            val videoItem = MediaItem.Builder().setMediaId(mediaId).setUri(videoUri)
+                .setMediaMetadata(metadata).setSubtitleConfigurations(captions).build()
+            val videoHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+            val audioHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+            val videoFactory = httpFactory(videoHeaders)
+            if (audioUri == null) {
+                val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
+                activePlayer.setMediaSource(source, resumePosition)
+            } else {
+                val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(audioUri).build()
+                val videoSource = ProgressiveMediaSource.Factory(videoFactory).createMediaSource(videoItem)
+                val audioSource = ProgressiveMediaSource.Factory(httpFactory(audioHeaders)).createMediaSource(audioItem)
+                activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
+            }
+            activePlayer.prepare()
+            activePlayer.playWhenReady = true
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val active = player
+        if (active?.playWhenReady == true && active.playbackState != androidx.media3.common.Player.STATE_IDLE) {
+            // Keep the media session alive when the user removes the task while
+            // audio/video playback is active.
+            return
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
+    private fun httpFactory(headers: Map<String, String> = emptyMap()): DefaultHttpDataSource.Factory =
+        DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(mapOf(
+                "Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com"
+            ) + headers)
+
+    private fun parseCaptions(encoded: String?): List<MediaItem.SubtitleConfiguration> = runCatching {
+        val array = org.json.JSONArray(encoded.orEmpty())
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val url = item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?: return@mapNotNull null
+            val mime = item.optString("mime")
+            if (mime !in setOf(MimeTypes.TEXT_VTT, MimeTypes.APPLICATION_SUBRIP, MimeTypes.APPLICATION_TTML)) return@mapNotNull null
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+                .setMimeType(mime)
+                .setLanguage(item.optString("language").takeIf { it.isNotBlank() })
+                .setLabel(item.optString("label").takeIf { it.isNotBlank() })
+                .setSelectionFlags(if (item.optBoolean("auto")) 0 else C.SELECTION_FLAG_AUTOSELECT)
+                .build()
+        }
+    }.getOrDefault(emptyList())
+
+    private fun parseHeaders(encoded: String?): Map<String, String> = runCatching {
+        val json = org.json.JSONObject(encoded.orEmpty())
+        buildMap {
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = json.optString(key)
+                if (key.isNotBlank() && value.isNotBlank() && key.length <= 128 && value.length <= 4096) put(key, value)
+            }
+        }
+    }.getOrDefault(emptyMap())
+
+    private fun parseSegments(encoded: String): List<Pair<Long, Long>> = encoded.split(';').mapNotNull { item ->
+        val values = item.split(',')
+        if (values.size != 2) return@mapNotNull null
+        val start = values[0].toDoubleOrNull() ?: return@mapNotNull null
+        val end = values[1].toDoubleOrNull() ?: return@mapNotNull null
+        if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) return@mapNotNull null
+        (start * 1000.0).toLong() to (end * 1000.0).toLong()
+    }.sortedBy { it.first }
+
+    private fun stopAndRelease() {
+        mainHandler.removeCallbacks(sponsorTicker)
+        sponsorSegments = emptyList()
+        skippedSegments.clear()
+        player?.run { playWhenReady = false; stop(); clearMediaItems() }
+        session?.release(); session = null
+        player?.release(); player = null
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        stopAndRelease()
+        super.onDestroy()
+    }
+}

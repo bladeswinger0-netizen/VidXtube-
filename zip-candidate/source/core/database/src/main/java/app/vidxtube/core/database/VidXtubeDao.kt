@@ -1,0 +1,85 @@
+package app.vidxtube.core.database
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface VidXtubeDao {
+    @Query("SELECT * FROM subscriptions ORDER BY channelName COLLATE NOCASE")
+    fun observeSubscriptions(): Flow<List<SubscriptionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSubscription(item: SubscriptionEntity)
+
+    @Query("DELETE FROM subscriptions WHERE channelId = :channelId")
+    suspend fun removeSubscription(channelId: String)
+
+    @Query("DELETE FROM feed_items WHERE channelId = :channelId")
+    suspend fun removeChannelFeed(channelId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun cacheFeed(items: List<FeedItemEntity>)
+
+    @Query("SELECT * FROM feed_items ORDER BY publishedAt DESC LIMIT :limit")
+    fun observeFeed(limit: Int = 100): Flow<List<FeedItemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun recordHistory(item: WatchHistoryEntity)
+
+    @Query("SELECT * FROM watch_history ORDER BY watchedAt DESC LIMIT :limit")
+    fun observeHistory(limit: Int = 100): Flow<List<WatchHistoryEntity>>
+
+    @Query("SELECT * FROM watch_history WHERE videoId = :videoId LIMIT 1")
+    suspend fun getHistoryItem(videoId: String): WatchHistoryEntity?
+
+    @Query("DELETE FROM watch_history")
+    suspend fun clearHistory()
+
+    @Query("DELETE FROM watch_history WHERE videoId = :videoId")
+    suspend fun deleteHistoryItem(videoId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun createPlaylist(item: PlaylistEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addToPlaylist(item: PlaylistVideoEntity)
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist_videos WHERE playlistId = :playlistId ORDER BY sortOrder ASC")
+    fun observePlaylistVideos(playlistId: String): Flow<List<PlaylistVideoEntity>>
+
+    @Query("SELECT COUNT(*) FROM playlist_videos WHERE playlistId = :playlistId")
+    suspend fun playlistVideoCount(playlistId: String): Int
+
+    @Query("DELETE FROM playlist_videos WHERE playlistId = :playlistId AND videoId = :videoId")
+    suspend fun removePlaylistVideo(playlistId: String, videoId: String)
+
+    @Query("DELETE FROM playlist_videos WHERE playlistId = :playlistId")
+    suspend fun clearPlaylistVideos(playlistId: String)
+
+    @Query("DELETE FROM playlists WHERE playlistId = :playlistId")
+    suspend fun removePlaylist(playlistId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveVideo(item: SavedVideoEntity)
+
+    @Query("DELETE FROM saved_videos WHERE videoId = :videoId")
+    suspend fun removeSavedVideo(videoId: String)
+
+    @Query("SELECT * FROM saved_videos ORDER BY savedAt DESC")
+    fun observeSavedVideos(): Flow<List<SavedVideoEntity>>
+
+    @Query("SELECT * FROM playback_queue ORDER BY queueOrder ASC")
+    suspend fun getPlaybackQueue(): List<QueueItemEntity>
+
+    @Query("DELETE FROM playback_queue")
+    suspend fun clearPlaybackQueue()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun savePlaybackQueue(items: List<QueueItemEntity>)
+}

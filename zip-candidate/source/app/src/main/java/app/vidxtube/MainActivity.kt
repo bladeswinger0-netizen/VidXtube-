@@ -1,0 +1,1240 @@
+
+package app.vidxtube
+
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Bundle
+import android.content.ComponentName
+import android.os.Handler
+import android.os.Looper
+import android.os.Build
+import android.util.Rational
+import android.util.LruCache
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.room.Room
+import androidx.room.withTransaction
+import app.vidxtube.core.database.VidXtubeDatabase
+import app.vidxtube.core.database.WatchHistoryEntity
+import app.vidxtube.core.database.SavedVideoEntity
+import app.vidxtube.core.database.FeedItemEntity
+import app.vidxtube.core.database.QueueItemEntity
+import app.vidxtube.core.database.PlaylistEntity
+import app.vidxtube.core.database.PlaylistVideoEntity
+import app.vidxtube.core.network.YouTubeRssRepository
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.media3.ui.PlayerView
+import com.google.common.util.concurrent.ListenableFuture
+import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.VidXtubePlaybackService
+import app.vidxtube.core.community.CommunityApi
+import app.vidxtube.core.extractor.NewPipeProvider
+import app.vidxtube.core.extractor.VideoExtractionRepository
+import app.vidxtube.core.extractor.YtDlpFallbackProvider
+import app.vidxtube.core.extractor.YouTubeSearchRepository
+import app.vidxtube.core.model.ResolveOutcome
+import app.vidxtube.core.model.CaptionTrack
+import app.vidxtube.core.model.StreamVariant
+import app.vidxtube.core.model.Video
+import app.vidxtube.feature.home.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+
+private fun formatCount(value: Number): String {
+    val count = value.toLong().coerceAtLeast(0L)
+    return when {
+        count < 1_000L -> count.toString()
+        count < 1_000_000L -> {
+            val scaled = count / 1_000.0
+            if (count < 10_000L) String.format(java.util.Locale.US, "%.1fK", scaled)
+            else String.format(java.util.Locale.US, "%.0fK", scaled)
+        }
+        count < 1_000_000_000L -> {
+            val scaled = count / 1_000_000.0
+            if (count < 10_000_000L) String.format(java.util.Locale.US, "%.1fM", scaled)
+            else String.format(java.util.Locale.US, "%.0fM", scaled)
+        }
+        else -> {
+            val scaled = count / 1_000_000_000.0
+            if (count < 10_000_000_000L) String.format(java.util.Locale.US, "%.1fB", scaled)
+            else String.format(java.util.Locale.US, "%.0fB", scaled)
+        }
+    }
+}
+
+private fun formatDuration(value: Number): String {
+    val totalSeconds = value.toLong().coerceAtLeast(0L)
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+
+    return if (hours > 0L) {
+        String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
+    }
+}
+
+private enum class Destination(val label: String) {
+    HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library")
+}
+
+class MainActivity : ComponentActivity() {
+    private var playbackActive = false
+    private var pipModeCallback: ((Boolean) -> Unit)? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            var inPipMode by remember { mutableStateOf(false) }
+            pipModeCallback = { inPipMode = it }
+            VidXtubeApp(
+                inPipMode = inPipMode,
+                onPlaybackActiveChanged = { playbackActive = it }
+            )
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && playbackActive && !isInPictureInPictureMode) {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+                .build()
+            enterPictureInPictureMode(params)
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipModeCallback?.invoke(isInPictureInPictureMode)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@Composable
+private fun VidXtubeApp(
+    inPipMode: Boolean,
+    onPlaybackActiveChanged: (Boolean) -> Unit
+) {
+    var destination by remember { mutableStateOf(Destination.HOME) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var hasSearched by remember { mutableStateOf(false) }
+    var selectedVideo by remember { mutableStateOf<Video?>(null) }
+    var playerExpanded by remember { mutableStateOf(true) }
+    var resolving by remember { mutableStateOf(false) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+    var streamUrl by remember { mutableStateOf<String?>(null) }
+    var streamAudioUrl by remember { mutableStateOf<String?>(null) }
+    var streamHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var streamAudioHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var captionTracks by remember { mutableStateOf<List<CaptionTrack>>(emptyList()) }
+    var resumePositionMs by remember { mutableLongStateOf(0L) }
+    var streamVariants by remember { mutableStateOf<List<StreamVariant>>(emptyList()) }
+    var selectedStreamIndex by remember { mutableIntStateOf(0) }
+    var qualityMenuExpanded by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
+    var recoveryVideoId by remember { mutableStateOf<String?>(null) }
+    var recoveryCount by remember { mutableIntStateOf(0) }
+    var playlistMenuExpanded by remember { mutableStateOf(false) }
+    var channelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var relatedVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var channelFeedLoading by remember { mutableStateOf(false) }
+    var playQueue by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var queueMessage by remember { mutableStateOf<String?>(null) }
+    var queueLoaded by remember { mutableStateOf(false) }
+    var playbackRequest by remember { mutableIntStateOf(0) }
+    var deArrowTitle by remember { mutableStateOf<String?>(null) }
+    var returnDislikeCount by remember { mutableStateOf<Long?>(null) }
+    var communityStatus by remember { mutableStateOf("Loading community enhancements…") }
+
+    val context = LocalContext.current
+    val database = remember(context) {
+        Room.databaseBuilder(
+            context.applicationContext,
+            VidXtubeDatabase::class.java,
+            "vidxtube-local.db"
+        ).addMigrations(VidXtubeDatabase.MIGRATION_1_2, VidXtubeDatabase.MIGRATION_2_3).build()
+    }
+
+    val searchRepository = remember { YouTubeSearchRepository() }
+    val channelFeedRepository = remember { YouTubeRssRepository() }
+    val communityApi = remember { CommunityApi() }
+    val playlists by database.dao().observePlaylists().collectAsState(initial = emptyList())
+    // Only register providers that are genuinely implemented. A placeholder
+    // fallback must never overwrite the useful primary-provider failure.
+    val extractionRepository = remember { VideoExtractionRepository(NewPipeProvider(), YtDlpFallbackProvider(context.applicationContext)) }
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+
+    SideEffect {
+        onPlaybackActiveChanged(selectedVideo != null && streamUrl != null)
+    }
+    LaunchedEffect(inPipMode) {
+        if (inPipMode) playerExpanded = true
+    }
+    LaunchedEffect(database) {
+        val stored = runCatching { database.dao().getPlaybackQueue() }.getOrDefault(emptyList())
+        playQueue = stored.map { item ->
+            Video(item.videoId, item.title, item.channelId, item.channelName, item.thumbnailUrl,
+                item.durationSeconds, url = item.videoUrl)
+        }
+        queueLoaded = true
+    }
+    LaunchedEffect(playQueue, queueLoaded) {
+        if (queueLoaded) runCatching {
+            database.withTransaction {
+                database.dao().clearPlaybackQueue()
+                database.dao().savePlaybackQueue(playQueue.mapIndexed { index, item ->
+                    QueueItemEntity(item.id, item.title, item.channelId, item.channelName,
+                        item.thumbnailUrl, item.durationSeconds, item.url, index)
+                })
+            }
+        }
+    }
+
+    fun closePlayer() {
+        // Invalidate any in-flight extraction so a late result cannot reopen playback.
+        playbackRequest += 1
+        PlaybackCommands.stopAndDismiss(context)
+        selectedVideo = null
+        playerExpanded = true
+        playQueue = emptyList()
+        queueMessage = null
+        streamUrl = null
+        streamAudioUrl = null
+        streamHeaders = emptyMap()
+        streamAudioHeaders = emptyMap()
+        captionTracks = emptyList()
+        resumePositionMs = 0L
+        resolving = false
+        playbackError = null
+    }
+
+    fun openVideo(video: Video) {
+        playbackRequest += 1
+        val requestId = playbackRequest
+        selectedVideo = video
+        deArrowTitle = null
+        returnDislikeCount = null
+        communityStatus = "Loading community enhancements…"
+        PlaybackCommands.updateSponsorSegments(context.applicationContext, emptyList())
+        resumePositionMs = 0L
+        playerExpanded = true
+        scope.launch {
+            val sponsorResult = communityApi.sponsorSegments(video.id)
+            sponsorResult.onSuccess { segments ->
+                if (requestId == playbackRequest) PlaybackCommands.updateSponsorSegments(
+                    context.applicationContext,
+                    segments.map { it.startSeconds to it.endSeconds }
+                )
+            }
+            val titleResult = communityApi.deArrowTitle(video.id)
+            if (requestId == playbackRequest) titleResult.onSuccess { deArrowTitle = it }
+            val dislikeResult = communityApi.returnDislike(video.id)
+            if (requestId == playbackRequest) {
+                dislikeResult.onSuccess { returnDislikeCount = it }
+                communityStatus = if (sponsorResult.isSuccess || titleResult.isSuccess || dislikeResult.isSuccess) {
+                    "Community enhancements checked"
+                } else "Community services unavailable; playback continues normally"
+            }
+        }
+        channelVideos = emptyList()
+        relatedVideos = emptyList()
+        channelFeedLoading = video.channelId != null
+        video.channelId?.let { channelId ->
+            scope.launch {
+                val result = channelFeedRepository.latestForChannel(channelId)
+                result.onSuccess { videos ->
+                    channelVideos = videos.filterNot { it.id == video.id }.take(12)
+                    runCatching {
+                        database.dao().cacheFeed(videos.map { item ->
+                            FeedItemEntity(item.id, channelId, item.title, item.thumbnailUrl,
+                                item.publishedAtEpochMs, item.url)
+                        })
+                    }
+                }
+                channelFeedLoading = false
+            }
+        }
+        streamUrl = null
+        streamAudioUrl = null
+        streamHeaders = emptyMap()
+        streamAudioHeaders = emptyMap()
+        captionTracks = emptyList()
+        streamVariants = emptyList()
+        selectedStreamIndex = 0
+        qualityMenuExpanded = false
+        playbackError = null
+        resolving = true
+        scope.launch {
+            try {
+                val previous = runCatching { database.dao().getHistoryItem(video.id) }.getOrNull()
+                if (requestId == playbackRequest) {
+                    resumePositionMs = previous?.resumePositionMs?.coerceAtLeast(0L) ?: 0L
+                    runCatching {
+                        database.dao().recordHistory(WatchHistoryEntity(
+                            videoId = video.id, title = video.title, channelName = video.channelName,
+                            thumbnailUrl = video.thumbnailUrl, resumePositionMs = resumePositionMs,
+                            durationMs = video.durationSeconds?.takeIf { it >= 0L }?.times(1000L),
+                            watchedAt = System.currentTimeMillis()
+                        ))
+                    }
+                }
+                when (val outcome = extractionRepository.resolve(video.url)) {
+                    is ResolveOutcome.Resolved -> {
+                        if (requestId == playbackRequest) {
+                            selectedVideo = outcome.video
+                            relatedVideos = outcome.relatedVideos.filterNot { it.id == video.id }.take(24)
+                            captionTracks = outcome.captions
+                            streamVariants = outcome.streams.filter {
+                                !it.isAudioOnly && it.url.isNotBlank()
+                            }
+                            selectedStreamIndex = 0
+                            val playable = streamVariants.firstOrNull()?.url
+                            streamUrl = playable
+                            streamAudioUrl = streamVariants.firstOrNull()?.audioUrl
+                            streamHeaders = streamVariants.firstOrNull()?.httpHeaders.orEmpty()
+                            streamAudioHeaders = streamVariants.firstOrNull()?.audioHeaders.orEmpty()
+                            if (playable == null) {
+                                playbackError = "The extractor returned no playable video stream."
+                            }
+                        }
+                    }
+                    is ResolveOutcome.Failed -> {
+                        if (requestId == playbackRequest) playbackError = outcome.message
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                if (requestId == playbackRequest) {
+                    playbackError = exception.localizedMessage
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "Video extraction failed unexpectedly."
+                }
+            } finally {
+                if (requestId == playbackRequest) resolving = false
+            }
+        }
+    }
+
+    fun enqueueVideo(video: Video) {
+        if (selectedVideo?.id == video.id || playQueue.any { it.id == video.id }) {
+            queueMessage = "That video is already playing or queued."
+        } else if (playQueue.size >= 50) {
+            queueMessage = "Queue limit reached (50 videos)."
+        } else {
+            playQueue = playQueue + video
+            queueMessage = "Added to queue."
+        }
+    }
+
+    fun playNext() {
+        val next = playQueue.firstOrNull() ?: return
+        playQueue = playQueue.drop(1)
+        openVideo(next)
+    }
+
+    BackHandler(enabled = selectedVideo != null) {
+        if (playerExpanded) playerExpanded = false else closePlayer()
+    }
+
+    fun submitSearch() {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isEmpty() || loading) return
+        focusManager.clearFocus()
+        loading = true
+        error = null
+        results = emptyList()
+        hasSearched = true
+        scope.launch {
+            try {
+                results = searchRepository.search(cleanQuery)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.message?.takeIf { it.isNotBlank() } ?: "Search failed. Please try again."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val scheme = darkColorScheme(
+        primary = Color(0xFFFF4545),
+        background = Color(0xFF08090B),
+        surface = Color(0xFF14161A),
+        surfaceVariant = Color(0xFF202329)
+    )
+
+    MaterialTheme(colorScheme = scheme) {
+        Scaffold(
+            containerColor = scheme.background,
+            topBar = {
+                if (!inPipMode && !(selectedVideo != null && playerExpanded)) TopAppBar(
+                    title = { Text(if (selectedVideo != null && playerExpanded) "Now playing" else if (searchOpen) "Search VidxSrot" else "VidxSrot : Peak") },
+                    navigationIcon = {
+                        if (selectedVideo != null && playerExpanded) {
+                            TextButton(onClick = { playerExpanded = false }) { Text("Minimise") }
+                        }
+                    },
+                    actions = {
+                        if (selectedVideo == null || !playerExpanded) {
+                            IconButton(onClick = {
+                                searchOpen = !searchOpen
+                                if (!searchOpen) {
+                                    query = ""; results = emptyList(); error = null; hasSearched = false
+                                }
+                            }) { Icon(Icons.Default.Search, contentDescription = "Search videos") }
+                        } else {
+                            TextButton(onClick = ::closePlayer) { Text("Close") }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background)
+                )
+            },
+            bottomBar = {
+                if (!inPipMode && (selectedVideo == null || !playerExpanded)) {
+                    NavigationBar(containerColor = scheme.surface) {
+                        NavigationBarItem(destination == Destination.HOME, { destination = Destination.HOME; searchOpen = false }, { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
+                        NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
+                        NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
+                        NavigationBarItem(destination == Destination.LIBRARY, { destination = Destination.LIBRARY; searchOpen = false }, { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Library") })
+                    }
+                }
+            }
+        ) { padding ->
+            when {
+                selectedVideo != null && playerExpanded -> {
+                    val video = selectedVideo!!
+                    LazyColumn(
+                        Modifier.fillMaxSize().padding(padding),
+                        contentPadding = PaddingValues(bottom = 28.dp)
+                    ) {
+                        item {
+                            Box(Modifier.fillMaxWidth().statusBarsPadding()) {
+                            Column(Modifier.fillMaxWidth()) {
+                            when {
+                                resolving -> {
+                                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator()
+                                    }
+                                    Text("Loading video…", Modifier.padding(16.dp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                streamUrl != null -> PlayerSurface(
+                                    streamUrl = streamUrl!!, audioUrl = streamAudioUrl, title = video.title, mediaId = video.id,
+                                    startPositionMs = resumePositionMs,
+                                    videoHeaders = streamHeaders,
+                                    audioHeaders = streamAudioHeaders,
+                                    captions = captionTracks,
+                                    artist = video.channelName,
+                                    artworkUri = video.thumbnailUrl,
+                                    onProgress = { position, duration ->
+                                        scope.launch {
+                                            runCatching { database.dao().recordHistory(WatchHistoryEntity(
+                                                videoId = video.id, title = video.title, channelName = video.channelName,
+                                                thumbnailUrl = video.thumbnailUrl, resumePositionMs = position.coerceAtLeast(0L),
+                                                durationMs = duration.takeIf { it > 0L }, watchedAt = System.currentTimeMillis()
+                                            )) }
+                                        }
+                                    },
+                                    onEnded = ::playNext,
+                                    onStreamFailure = {
+                                        if (recoveryVideoId != video.id) { recoveryVideoId = video.id; recoveryCount = 0 }
+                                        if (recoveryCount < 3) {
+                                            recoveryCount += 1
+                                            openVideo(video) // re-extract fresh signed URLs and resume from saved position
+                                        } else {
+                                            playbackError = "The stream kept failing after 3 automatic refreshes. Check your connection and try again."
+                                        }
+                                    },
+                                    onCollapse = { playerExpanded = false }
+                                )
+                                playbackError != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                                    Text("Playback couldn't start", style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.error)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(playbackError!!)
+                                    Spacer(Modifier.height(12.dp))
+                                    Button(onClick = { openVideo(video) }) { Text("Try again") }
+                                }
+                            }
+                            }
+                            if (!inPipMode) Row(Modifier.align(Alignment.TopStart).padding(4.dp)) {
+                                IconButton(onClick = { playerExpanded = false }) {
+                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Minimise player", tint = Color.White)
+                                }
+                            }
+                            if (!inPipMode) Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                                IconButton(onClick = ::closePlayer) {
+                                    Icon(Icons.Default.Close, contentDescription = "Close player", tint = Color.White)
+                                }
+                            }
+                            }
+                            if (!inPipMode) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                                Text(deArrowTitle ?: video.title, style = MaterialTheme.typography.titleLarge)
+                                if (deArrowTitle != null && deArrowTitle != video.title) {
+                                    Text("DeArrow community title", style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                returnDislikeCount?.let { dislikes ->
+                                    Text("${formatCount(dislikes)} dislikes · Return YouTube Dislike",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(communityStatus, style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(6.dp))
+                                val metadata = buildList {
+                                    video.viewCount?.takeIf { it >= 0 }?.let { add("${formatCount(it)} views") }
+                                    video.durationSeconds?.takeIf { it >= 0 }?.let { add(formatDuration(it)) }
+                                }
+                                if (metadata.isNotEmpty()) Text(metadata.joinToString(" • "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(14.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Surface(shape = MaterialTheme.shapes.extraLarge,
+                                        color = MaterialTheme.colorScheme.surfaceVariant) {
+                                        Text((video.channelName ?: "V").take(1).uppercase(),
+                                            Modifier.padding(12.dp), style = MaterialTheme.typography.titleMedium)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(video.channelName ?: "Unknown channel",
+                                            style = MaterialTheme.typography.titleSmall)
+                                        Text("Video creator", style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (streamVariants.size > 1) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Box {
+                                        OutlinedButton(onClick = { qualityMenuExpanded = true }) {
+                                            val current = streamVariants.getOrNull(selectedStreamIndex)
+                                            Text("Quality · ${current?.let(::shortQualityLabel) ?: "Auto"}", maxLines = 1, softWrap = false)
+                                        }
+                                        DropdownMenu(
+                                            expanded = qualityMenuExpanded,
+                                            onDismissRequest = { qualityMenuExpanded = false }
+                                        ) {
+                                            streamVariants.forEachIndexed { index, variant ->
+                                                DropdownMenuItem(
+                                                    text = { Text(streamLabel(variant)) },
+                                                    onClick = {
+                                                        selectedStreamIndex = index
+                                                        streamUrl = variant.url
+                                                        streamAudioUrl = variant.audioUrl
+                                                        streamHeaders = variant.httpHeaders
+                                                        streamAudioHeaders = variant.audioHeaders
+                                                        qualityMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                TextButton(onClick = { showStats = !showStats }) {
+                                    Text(if (showStats) "Hide stats for nerds" else "Stats for nerds", maxLines = 1, softWrap = false)
+                                }
+                                if (showStats) streamVariants.getOrNull(selectedStreamIndex)?.let { active ->
+                                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                        Text(streamLabel(active), Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                runCatching {
+                                                    database.dao().saveVideo(
+                                                        SavedVideoEntity(video.id, video.title, video.url, System.currentTimeMillis())
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Save", maxLines = 1, softWrap = false) }
+                                    Box {
+                                        OutlinedButton(onClick = { playlistMenuExpanded = true }) {
+                                            Text("Playlist", maxLines = 1, softWrap = false)
+                                        }
+                                        DropdownMenu(expanded = playlistMenuExpanded, onDismissRequest = { playlistMenuExpanded = false }) {
+                                            if (playlists.isEmpty()) {
+                                                DropdownMenuItem(text = { Text("Create Watch Later") }, onClick = {
+                                                    playlistMenuExpanded = false
+                                                    scope.launch {
+                                                        val id = java.util.UUID.randomUUID().toString()
+                                                        database.dao().createPlaylist(PlaylistEntity(id, "Watch Later", System.currentTimeMillis()))
+                                                        database.dao().addToPlaylist(PlaylistVideoEntity(id, video.id, 0,
+                                                            video.title, video.url, video.thumbnailUrl, video.channelName, video.durationSeconds))
+                                                    }
+                                                })
+                                            } else playlists.forEach { playlist ->
+                                                DropdownMenuItem(text = { Text(playlist.title) }, onClick = {
+                                                    playlistMenuExpanded = false
+                                                    scope.launch {
+                                                        val order = database.dao().playlistVideoCount(playlist.playlistId)
+                                                        database.dao().addToPlaylist(PlaylistVideoEntity(playlist.playlistId,
+                                                            video.id, order, video.title, video.url, video.thumbnailUrl,
+                                                            video.channelName, video.durationSeconds))
+                                                    }
+                                                })
+                                            }
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        enabled = video.channelId != null,
+                                        onClick = {
+                                            video.channelId?.let { channelId ->
+                                                scope.launch {
+                                                    runCatching {
+                                                        database.dao().saveSubscription(
+                                                            app.vidxtube.core.database.SubscriptionEntity(
+                                                                channelId, video.channelName ?: channelId,
+                                                                "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId",
+                                                                null, System.currentTimeMillis()
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Subscribe", maxLines = 1, softWrap = false) }
+                                    OutlinedButton(onClick = ::closePlayer, modifier = Modifier) {
+                                        Text("Stop", maxLines = 1, softWrap = false)
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Up next · ${playQueue.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                    if (playQueue.isNotEmpty()) TextButton(onClick = ::playNext) { Text("Play next") }
+                                }
+                                queueMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                playQueue.forEachIndexed { index, queued ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(queued.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                                            Text(queued.channelName ?: "Unknown channel", style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            TextButton(enabled = index > 0, onClick = {
+                                                playQueue = playQueue.toMutableList().apply {
+                                                    val moved = removeAt(index)
+                                                    add(index - 1, moved)
+                                                }
+                                            }) { Text("↑") }
+                                            TextButton(enabled = index < playQueue.lastIndex, onClick = {
+                                                playQueue = playQueue.toMutableList().apply {
+                                                    val moved = removeAt(index)
+                                                    add(index + 1, moved)
+                                                }
+                                            }) { Text("↓") }
+                                        }
+                                        TextButton(onClick = {
+                                            playQueue = playQueue.filterIndexed { itemIndex, _ -> itemIndex != index }
+                                        }) { Text("Remove") }
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                if (relatedVideos.isNotEmpty()) {
+                                    Text("Recommended for this video", style = MaterialTheme.typography.titleMedium)
+                                    relatedVideos.forEach { suggestion ->
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { openVideo(suggestion) })
+                                            Column(Modifier.weight(1f).clickable { openVideo(suggestion) }) {
+                                                Text(suggestion.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                                Text(suggestion.channelName ?: "Recommended video",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                TextButton(onClick = { enqueueVideo(suggestion) }) { Text("Add to queue") }
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("More from this channel", style = MaterialTheme.typography.titleMedium)
+                                when {
+                                    channelFeedLoading -> Text("Loading recent uploads…",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    channelVideos.isNotEmpty() -> channelVideos.forEach { suggestion ->
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { openVideo(suggestion) })
+                                            Column(Modifier.weight(1f).clickable { openVideo(suggestion) }) {
+                                                Text(suggestion.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                                Text(suggestion.channelName ?: video.channelName ?: "Channel upload",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                TextButton(onClick = { enqueueVideo(suggestion) }) { Text("Add to queue") }
+                                            }
+                                        }
+                                    }
+                                    video.channelId == null -> Text("This result did not include a public channel ID, so channel suggestions are unavailable.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    else -> Text("No recent public uploads were returned by this channel's RSS feed.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> Box(Modifier.fillMaxSize().padding(padding)) {
+                    if (searchOpen) {
+                        SearchContent(
+                            Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
+                            query, { query = it }, ::submitSearch, loading, results, error, hasSearched,
+                            playQueue.size, queueMessage, ::openVideo, ::enqueueVideo
+                        )
+                    } else {
+                        Column(Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp)) {
+                            when (destination) {
+                                Destination.HOME -> HomeScreen(database, ::openVideo, thumbnail = { url, mod -> Thumbnail(url, mod) }) { topic -> query = topic; searchOpen = true }
+                                Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
+                                Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database, ::openVideo)
+                                Destination.LIBRARY -> LibraryScreen(database, ::openVideo)
+                            }
+                        }
+                    }
+                    if (selectedVideo != null) {
+                        val miniVideo = selectedVideo!!
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp),
+                            color = scheme.surface,
+                            tonalElevation = 8.dp
+                        ) {
+                            Row(
+                                Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Thumbnail(miniVideo.thumbnailUrl, Modifier.width(92.dp).clickable { playerExpanded = true })
+                                Column(Modifier.weight(1f).clickable { playerExpanded = true }) {
+                                    Text(miniVideo.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                    Text(if (resolving) "Preparing playback…" else "Now playing · Tap to expand",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                MiniPlayerControls(mediaId = miniVideo.id)
+                                TextButton(onClick = ::closePlayer) { Text("Stop") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchContent(
+    modifier: Modifier,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    loading: Boolean,
+    results: List<Video>,
+    error: String?,
+    hasSearched: Boolean,
+    queueCount: Int,
+    queueMessage: String?,
+    onVideoClick: (Video) -> Unit,
+    onQueueClick: (Video) -> Unit
+) {
+    Column(modifier.padding(horizontal = 16.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Search videos") },
+            placeholder = { Text("Search YouTube") },
+            singleLine = true,
+            enabled = !loading,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            trailingIcon = {
+                IconButton(onClick = onSearch, enabled = query.isNotBlank() && !loading) {
+                    Icon(Icons.Default.Search, contentDescription = "Submit search")
+                }
+            }
+        )
+        if (query.isNotBlank() && !hasSearched && !loading) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOf("$query song", "$query official video", "$query lyrics").distinct().forEach { suggestion ->
+                    TextButton(onClick = { onQueryChange(suggestion) }, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Search, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(suggestion)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (queueCount > 0 || queueMessage != null) {
+            Text("Queue · $queueCount${queueMessage?.let { " — $it" } ?: ""}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when {
+            loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(12.dp))
+                    Text("Searching YouTube…")
+                }
+            }
+            error != null -> {
+                Text("Search couldn't be completed", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(6.dp))
+                Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onSearch, enabled = query.isNotBlank()) { Text("Try again") }
+            }
+            results.isNotEmpty() -> {
+                Text("${results.size} results", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    items(results, key = { it.id }) {
+                        video -> SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                    }
+                }
+            }
+            hasSearched -> {
+                Text("No videos found", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text("Try a different search phrase.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            else -> Text("Find videos, creators and topics.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SearchResultCard(video: Video, onClick: () -> Unit, onQueue: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(Modifier.width(144.dp)) {
+                Thumbnail(url = video.thumbnailUrl)
+                video.durationSeconds?.takeIf { it > 0 }?.let {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp),
+                        color = Color.Black.copy(alpha = 0.82f),
+                        shape = MaterialTheme.shapes.extraSmall
+                    ) {
+                        Text(formatDuration(it), modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                            color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(video.title, style = MaterialTheme.typography.titleSmall, maxLines = 3)
+                Text(video.channelName ?: "Unknown channel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                val details = buildList {
+                    video.viewCount?.takeIf { it >= 0 }?.let { add("${formatCount(it)} views") }
+                    video.durationSeconds?.takeIf { it >= 0 }?.let { add(formatDuration(it)) }
+                }
+                if (details.isNotEmpty()) Text(details.distinct().joinToString(" • "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onQueue) { Text("Add to queue") }
+            }
+        }
+    }
+}
+
+private object ThumbnailMemoryCache : LruCache<String, Bitmap>(16 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+}
+
+@Composable
+private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = url) {
+        value = url?.let { ThumbnailMemoryCache.get(it) }
+        if (value == null && !url.isNullOrBlank() &&
+            (url.startsWith("https://") || url.startsWith("http://"))) {
+            val loaded = withContext(Dispatchers.IO) {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000
+                        readTimeout = 10000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "VidxSrot-Peak/1.0 Android")
+                        setRequestProperty("Referer", "https://www.youtube.com/")
+                    }
+                    if (connection.responseCode !in 200..299) null
+                    else if (connection.contentLengthLong > 6L * 1024L * 1024L) null
+                    else connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+            if (loaded != null) {
+                ThumbnailMemoryCache.put(url, loaded)
+                value = loaded
+            }
+        }
+    }
+    Box(
+        modifier.fillMaxWidth().aspectRatio(16f / 9f),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(bitmap!!.asImageBitmap(), contentDescription = "Video thumbnail",
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Box(contentAlignment = Alignment.Center) { Text("VIDXSROT", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+}
+
+private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: () -> Unit): Modifier =
+    pointerInput(mediaId) {
+        var dragDistance = 0f
+        detectVerticalDragGestures(
+            onVerticalDrag = { _, amount -> dragDistance += amount },
+            onDragEnd = {
+                if (dragDistance > 90f) onCollapse()
+                dragDistance = 0f
+            },
+            onDragCancel = { dragDistance = 0f }
+        )
+    }
+
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@Composable
+private fun MiniPlayerControls(mediaId: String) {
+    val context = LocalContext.current
+    var controller by remember(mediaId) { mutableStateOf<MediaController?>(null) }
+    var isPlaying by remember(mediaId) { mutableStateOf(false) }
+    DisposableEffect(mediaId) {
+        val token = SessionToken(context.applicationContext,
+            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
+        val future = MediaController.Builder(context.applicationContext, token).buildAsync()
+        future.addListener({
+            runCatching { controller = future.get() }
+        }, java.util.concurrent.Executor { command -> Handler(Looper.getMainLooper()).post(command) })
+        onDispose { MediaController.releaseFuture(future) }
+    }
+    val active = controller
+    DisposableEffect(active) {
+        val listener = active?.let { player ->
+            object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            }.also {
+                isPlaying = player.isPlaying
+                player.addListener(it)
+            }
+        }
+        onDispose { if (listener != null) active?.removeListener(listener) }
+    }
+    IconButton(enabled = active != null, onClick = {
+        if (active?.isPlaying == true) active.pause() else active?.play()
+    }) {
+        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            contentDescription = if (isPlaying) "Pause" else "Play")
+    }
+}
+
+private fun shortQualityLabel(stream: StreamVariant): String =
+    if (stream.isAudioOnly) "Audio only"
+    else buildString {
+        append(stream.height?.takeIf { it > 0 }?.let { "${it}p" } ?: "Auto")
+        stream.frameRate?.takeIf { it > 30 }?.let { append(it.toInt()) }
+    }
+
+private fun streamLabel(stream: StreamVariant): String = buildString {
+    if (stream.isAudioOnly) append("Audio only")
+    else stream.height?.takeIf { it > 0 }?.let { append("${it}p") } ?: append("Source")
+    stream.bitrate?.takeIf { it > 0 }?.let { append(" · ${it / 1000} kbps") }
+    stream.mimeType?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+    stream.codec?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+    stream.frameRate?.takeIf { it > 0 }?.let { append(" · ${it}fps") }
+    if (stream.requiresAudioMerge) {
+        append(" · DASH")
+        stream.audioBitrate?.takeIf { it > 0 }?.let { append(" + ${it / 1000} kbps audio") }
+        stream.audioCodec?.takeIf { it.isNotBlank() }?.let { append(" · audio $it") }
+    } else if (stream.isAudioOnly) {
+        stream.audioCodec?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+    } else if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) append(" · HLS")
+}
+
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@Composable
+private fun PlayerSurface(
+    streamUrl: String,
+    audioUrl: String?,
+    title: String,
+    mediaId: String,
+    startPositionMs: Long,
+    videoHeaders: Map<String, String>,
+    audioHeaders: Map<String, String>,
+    captions: List<CaptionTrack>,
+    artist: String?,
+    artworkUri: String?,
+    onProgress: (Long, Long) -> Unit,
+    onEnded: () -> Unit,
+    onStreamFailure: () -> Unit,
+    onCollapse: () -> Unit
+) {
+    val context = LocalContext.current
+    var indicator by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(indicator) { if (indicator != null) { delay(900L); indicator = null } }
+    var controller by remember(streamUrl, audioUrl) { mutableStateOf<MediaController?>(null) }
+    var connectionError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
+
+    DisposableEffect(streamUrl, audioUrl, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
+        // Playback is owned by MediaSessionService, not by the lifetime of this
+        // Compose surface. Closing/recomposing the watch UI must not kill playback.
+        PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri)
+        val token = SessionToken(
+            context.applicationContext,
+            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java)
+        )
+        val future: ListenableFuture<MediaController> =
+            MediaController.Builder(context.applicationContext, token).buildAsync()
+        future.addListener({
+            try {
+                controller = future.get()
+            } catch (error: Exception) {
+                connectionError = error.cause?.localizedMessage
+                    ?: error.localizedMessage
+                    ?: "Could not connect to the playback service."
+            }
+        }, java.util.concurrent.Executor { command ->
+            Handler(Looper.getMainLooper()).post(command)
+        })
+        onDispose {
+            // Releasing a controller future disconnects the UI controller. It does
+            // not release the service-owned player or stop background playback.
+            MediaController.releaseFuture(future)
+        }
+    }
+
+    val activeController = controller
+    LaunchedEffect(activeController, mediaId) {
+        val active = activeController ?: return@LaunchedEffect
+        while (true) {
+            delay(5_000L)
+            if (active.currentMediaItem?.mediaId == mediaId) {
+                onProgress(active.currentPosition, active.duration.takeIf { it > 0L } ?: 0L)
+            }
+        }
+    }
+    var endedHandled by remember(streamUrl, audioUrl) { mutableStateOf(false) }
+    DisposableEffect(activeController, onEnded) {
+        val listener = if (activeController == null) null else object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED && !endedHandled) {
+                    endedHandled = true
+                    onProgress(activeController?.currentPosition ?: 0L, activeController?.duration?.takeIf { it > 0L } ?: 0L)
+                    onEnded()
+                }
+            }
+        }
+        if (listener != null) activeController?.addListener(listener)
+        onDispose {
+            if (listener != null) activeController?.removeListener(listener)
+        }
+    }
+    DisposableEffect(activeController, onStreamFailure) {
+        val errorListener = if (activeController == null) null else object : Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // Expired signed URLs (HTTP 403/410) and dropped connections land here.
+                val recoverable = error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                    error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                if (recoverable) {
+                    onProgress(activeController?.currentPosition ?: 0L, activeController?.duration?.takeIf { it > 0L } ?: 0L)
+                    onStreamFailure()
+                }
+            }
+        }
+        if (errorListener != null) activeController?.addListener(errorListener)
+        onDispose { if (errorListener != null) activeController?.removeListener(errorListener) }
+    }
+    if (activeController == null) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).collapseOnDownSwipe(mediaId, onCollapse),
+            contentAlignment = Alignment.Center
+        ) {
+            if (connectionError == null) CircularProgressIndicator()
+            else Text(connectionError!!, color = MaterialTheme.colorScheme.error)
+        }
+    } else {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).collapseOnDownSwipe(mediaId, onCollapse)) {
+        AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    player = activeController
+                    attachPlayerGestures(this, activeController) { indicator = it }
+                    useController = true
+                    controllerShowTimeoutMs = 3_000
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    setKeepContentOnPlayerReset(true)
+                }
+            },
+            update = { view -> if (view.player !== activeController) view.player = activeController },
+            modifier = Modifier.fillMaxSize()
+        )
+        indicator?.let { label ->
+            Surface(
+                modifier = Modifier.align(Alignment.Center),
+                color = Color.Black.copy(alpha = 0.7f),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Text(label, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White,
+                    style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+            }
+        }
+        }
+    }
+}
+
+/**
+ * Gestures on the video: double-tap left/right half = seek -10s/+10s,
+ * vertical drag on the left third = brightness, on the right third = volume.
+ * Single taps still reach PlayerView so the controller toggles as before.
+ */
+@android.annotation.SuppressLint("ClickableViewAccessibility")
+private fun attachPlayerGestures(view: PlayerView, controller: MediaController, onIndicator: (String) -> Unit) {
+    var volumeAccumulator = 0f
+    val detector = android.view.GestureDetector(view.context, object : android.view.GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: android.view.MotionEvent): Boolean {
+            volumeAccumulator = 0f
+            return false
+        }
+
+        override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+            val width = view.width
+            if (width <= 0) return false
+            val duration = controller.duration.takeIf { it > 0L }
+            val target = if (e.x < width / 2f) controller.currentPosition - 10_000L
+            else controller.currentPosition + 10_000L
+            controller.seekTo(target.coerceIn(0L, duration ?: Long.MAX_VALUE))
+            onIndicator(if (e.x < width / 2f) "-10s" else "+10s")
+            return true
+        }
+
+        override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+            val start = e1 ?: return false
+            val width = view.width
+            val height = view.height
+            if (width <= 0 || height <= 0 || kotlin.math.abs(distanceY) < kotlin.math.abs(distanceX)) return false
+            val change = distanceY / height // positive when dragging upwards
+            if (start.x < width * 0.3f) {
+                var ctx: android.content.Context? = view.context
+                while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) ctx = ctx.baseContext
+                val window = (ctx as? android.app.Activity)?.window ?: return false
+                val params = window.attributes
+                val current = if (params.screenBrightness < 0f) 0.5f else params.screenBrightness
+                params.screenBrightness = (current + change).coerceIn(0.02f, 1f)
+                window.attributes = params
+                onIndicator("Brightness ${(params.screenBrightness * 100).toInt()}%")
+                return true
+            }
+            if (start.x > width * 0.7f) {
+                val audio = view.context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                    ?: return false
+                val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                volumeAccumulator += change * max
+                val steps = volumeAccumulator.toInt()
+                if (steps != 0) {
+                    volumeAccumulator -= steps
+                    val now = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                    audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (now + steps).coerceIn(0, max), 0)
+                }
+                onIndicator("Volume ${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max.coerceAtLeast(1)}%")
+                return true
+            }
+            return false
+        }
+    })
+    view.setOnTouchListener { _, event -> detector.onTouchEvent(event) }
+}
