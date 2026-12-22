@@ -114,19 +114,19 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
             return START_NOT_STICKY
         }
-        if (intent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
+        if (commandIntent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
             sponsorSegments = parseSegments(commandIntent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
             skippedSegments.clear()
             return START_NOT_STICKY
         }
         val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
         if (!videoUri.isNullOrBlank()) {
-            val audioUri = intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
-            val title = intent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
-            val artist = intent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
-            val artworkUri = intent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
+            val audioUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
+            val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
+            val artist = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
+            val artworkUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            val mediaId = intent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
+            val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
             val activePlayer = player ?: return START_NOT_STICKY
             saveCheckpointRecipe(commandIntent)
             val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
@@ -141,17 +141,17 @@ class VidXtubePlaybackService : MediaSessionService() {
             // or the extractor's per-resource request headers.
             val sessionExtras = android.os.Bundle().apply {
                 putString(PlaybackCommands.EXTRA_AUDIO_URI, audioUri)
-                putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, intent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
-                putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
-                putString(PlaybackCommands.EXTRA_CAPTIONS, intent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+                putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+                putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+                putString(PlaybackCommands.EXTRA_CAPTIONS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
             }
             metadataBuilder.setExtras(sessionExtras)
             val metadata = metadataBuilder.build()
-            val captions = parseCaptions(intent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+            val captions = parseCaptions(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
             val videoItem = MediaItem.Builder().setMediaId(mediaId).setUri(videoUri)
                 .setMediaMetadata(metadata).setSubtitleConfigurations(captions).build()
-            val videoHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
-            val audioHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+            val videoHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+            val audioHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
             val videoFactory = httpFactory(videoHeaders)
             if (audioUri == null) {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
