@@ -22,6 +22,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -2272,7 +2273,22 @@ private fun PlayerSurface(
                         }
                     }
                 }
-                Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {},
+                        enabled = activeController != null,
+                        modifier = Modifier.pointerInput(activeController, playbackSpeed) {
+                            detectTapGestures(onPress = {
+                                val previousSpeed = activeController?.playbackParameters?.speed ?: playbackSpeed
+                                activeController?.setPlaybackSpeed(2f)
+                                tryAwaitRelease()
+                                activeController?.setPlaybackSpeed(previousSpeed)
+                            })
+                        }
+                    ) {
+                        Text("Hold 2×", color = Color(0xFFFFB5AE), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Box {
                     TextButton(onClick = { speedMenuExpanded = true }, enabled = activeController != null) {
                         Text("${String.format(java.util.Locale.US, "%.2f", playbackSpeed).trimEnd('0').trimEnd('.') }×",
                             color = Color.White, style = MaterialTheme.typography.labelLarge)
@@ -2291,6 +2307,7 @@ private fun PlayerSurface(
                                 }
                             )
                         }
+                    }
                     }
                 }
             }
