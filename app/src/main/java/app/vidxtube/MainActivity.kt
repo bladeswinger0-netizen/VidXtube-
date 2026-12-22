@@ -1030,16 +1030,20 @@ private fun VidXtubeApp(
                                             openVideo(video, position, isAutomaticRefresh = true)
                                             true
                                         } else {
-                                            val currentHeight = streamVariants.getOrNull(selectedStreamIndex)?.height
-                                            val lowerHeight = currentHeight?.let { height ->
-                                                streamVariants.mapNotNull { it.height }
-                                                    .filter { it in 1 until height }
-                                                    .maxOrNull()
-                                            }
-                                            if (autoRefreshAttemptCount < 2 && lowerHeight != null) {
+                                            val fallbackIndex = StreamVariantSelector.fallbackIndex(
+                                                streamVariants, selectedStreamIndex
+                                            )
+                                            val fallback = fallbackIndex?.let(streamVariants::getOrNull)
+                                            if (autoRefreshAttemptCount < 3 && fallbackIndex != null && fallback != null) {
                                                 autoRefreshAttemptCount += 1
-                                                preferredStreamHeight = lowerHeight
-                                                openVideo(video, position, isAutomaticRefresh = true)
+                                                selectedStreamIndex = fallbackIndex
+                                                preferredStreamHeight = fallback.height?.takeIf { it > 0 }
+                                                resumePositionMs = position.coerceAtLeast(0L)
+                                                streamUrl = fallback.url
+                                                streamMimeType = fallback.mimeType
+                                                streamAudioUrl = fallback.audioUrl
+                                                streamHeaders = fallback.httpHeaders
+                                                streamAudioHeaders = fallback.audioHeaders
                                                 true
                                             } else false
                                         }
