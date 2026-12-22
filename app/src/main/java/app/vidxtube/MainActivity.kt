@@ -2295,7 +2295,7 @@ private fun PlayerSurface(
                     if (scrubbing && storyboard != null) Box(Modifier.align(Alignment.TopCenter)) {
                         ScrubThumbnailPreview(storyboard, scrubPosition.toLong().coerceAtLeast(0L), mediaId)
                     }
-                })
+                }
                 Text(
                     formatPlayerTime(total),
                     color = Color.White.copy(alpha = 0.78f),
