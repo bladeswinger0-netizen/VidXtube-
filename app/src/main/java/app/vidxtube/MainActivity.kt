@@ -1969,8 +1969,16 @@ private fun PlayerSurface(
     var playerError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var captionMenuExpanded by remember { mutableStateOf(false) }
-    var selectedCaptionLanguage by remember(streamUrl, audioUrl, captions) {
-        mutableStateOf(captions.firstOrNull()?.languageTag)
+    val savedCaptionLanguage by PlaybackPreferences.captionLanguage(context).collectAsState(initial = "")
+    val captionScope = rememberCoroutineScope()
+    var selectedCaptionLanguage by remember(streamUrl, audioUrl, captions, savedCaptionLanguage) {
+        mutableStateOf(
+            when {
+                savedCaptionLanguage == "off" -> null
+                savedCaptionLanguage.isNotBlank() && captions.any { it.languageTag == savedCaptionLanguage } -> savedCaptionLanguage
+                else -> captions.firstOrNull()?.languageTag
+            }
+        )
     }
     var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
     var seekIndicator by remember(mediaId) { mutableStateOf<String?>(null) }
@@ -2254,6 +2262,7 @@ private fun PlayerSurface(
                                 text = { Text("Subtitles off") },
                                 onClick = {
                                     selectedCaptionLanguage = null
+                                    captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, null) }
                                     captionMenuExpanded = false
                                 }
                             )
@@ -2270,6 +2279,7 @@ private fun PlayerSurface(
                                     },
                                     onClick = {
                                         selectedCaptionLanguage = track.languageTag
+                                        captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, track.languageTag) }
                                         captionMenuExpanded = false
                                     }
                                 )
