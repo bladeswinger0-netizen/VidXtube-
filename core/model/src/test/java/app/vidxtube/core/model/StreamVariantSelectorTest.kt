@@ -1,6 +1,7 @@
 package app.vidxtube.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StreamVariantSelectorTest {
@@ -93,5 +94,34 @@ class StreamVariantSelectorTest {
 
     @Test fun emptyStreamsHaveNoSelection() {
         assertEquals(-1, StreamVariantSelector.selectIndex(emptyList(), 1080))
+    }
+}
+
+class StoryboardPreviewGeometryTest {
+    private fun storyboard() = StoryboardPreview(
+        urls = listOf("https://example.invalid/sheet-0.jpg", "https://example.invalid/sheet-1.jpg"),
+        frameWidth = 160, frameHeight = 90, totalCount = 9,
+        durationPerFrameMs = 5_000, framesPerPageX = 3, framesPerPageY = 2
+    )
+
+    @Test fun selectsFrameAndCropCoordinates() {
+        val bounds = storyboard().frameBoundsAt(20_000)!!
+        assertEquals(0, bounds.sheetIndex)
+        assertEquals(160, bounds.left)
+        assertEquals(90, bounds.top)
+        assertEquals(320, bounds.right)
+        assertEquals(180, bounds.bottom)
+    }
+
+    @Test fun advancesToNextSheetAndClampsPositions() {
+        assertEquals(1, storyboard().frameBoundsAt(30_000)!!.sheetIndex)
+        assertEquals(storyboard().frameBoundsAt(0), storyboard().frameBoundsAt(-5_000))
+        assertEquals(storyboard().frameBoundsAt(45_000), storyboard().frameBoundsAt(99_000))
+    }
+
+    @Test fun rejectsInvalidMetadataAndMissingSheets() {
+        assertNull(storyboard().copy(frameWidth = 0).frameBoundsAt(0))
+        assertNull(storyboard().copy(urls = emptyList()).frameBoundsAt(0))
+        assertNull(storyboard().copy(totalCount = 99).frameBoundsAt(45_000))
     }
 }
