@@ -67,4 +67,32 @@ class CommunityApiTest {
         assertEquals("A Better Title", cleanDeArrowTitle(">A Better Title"))
         assertNull(cleanDeArrowTitle("   "))
     }
+    @Test
+    fun returnDislikeStatsComputesLikeRatioWithoutLosingRawCounts() {
+        val stats = ReturnDislikeStats(likes = 75, dislikes = 25, rating = 3.0)
+        assertEquals(75.0, stats.likeRatioPercent!!, 0.001)
+        assertEquals(75L, stats.likes)
+        assertEquals(25L, stats.dislikes)
+    }
+
+    @Test
+    fun deArrowThumbnailUrlUsesVideoAndTimestampAndRejectsInvalidInput() {
+        val api = CommunityApi()
+        val url = api.deArrowThumbnailUrl("abcdefghijk", 42.5)
+        assertEquals(
+            "https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=abcdefghijk&time=42.5",
+            url
+        )
+        assertNull(api.deArrowThumbnailUrl("bad", 42.5))
+        assertNull(api.deArrowThumbnailUrl("abcdefghijk", Double.NaN))
+    }
+
+    @Test
+    fun sponsorCategoriesExposeExpectedSupportedSet() {
+        assertEquals(
+            setOf("sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "music_offtopic"),
+            SponsorCategories.all.toSet()
+        )
+    }
+
 }
