@@ -93,6 +93,16 @@ jobs:
           test -s app/build/outputs/apk/release/app-release-unsigned.apk
           sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
 
+      - name: Capture release runtime dependency graph
+        run: gradle :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --console=plain > VidxSrot-Peak-release-dependencies.txt
+
+      - name: Upload release dependency graph
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-release-dependency-graph
+          path: VidxSrot-Peak-release-dependencies.txt
+          if-no-files-found: error
+
       - name: Upload unsigned release APK
         uses: actions/upload-artifact@v4
         with:
