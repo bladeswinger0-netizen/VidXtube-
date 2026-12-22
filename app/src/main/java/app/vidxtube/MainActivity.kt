@@ -316,6 +316,7 @@ private fun VidXtubeApp(
     var playbackRequest by remember { mutableIntStateOf(0) }
     var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
     var autoRefreshAttemptedVideoId by remember { mutableStateOf<String?>(null) }
+    var autoRefreshAttemptCount by remember { mutableIntStateOf(0) }
     var subscriptionMessage by remember { mutableStateOf<String?>(null) }
     var deArrowTitle by remember { mutableStateOf<String?>(null) }
     var returnDislikeCount by remember { mutableStateOf<Long?>(null) }
@@ -448,6 +449,7 @@ private fun VidXtubeApp(
         }
         if (!isAutomaticRefresh) {
             autoRefreshAttemptedVideoId = null
+            autoRefreshAttemptCount = 0
             preferredStreamHeight = null
         }
         playbackRequest += 1
@@ -1010,7 +1012,22 @@ private fun VidXtubeApp(
                                     onRecoverableStreamError = { position ->
                                         if (autoRefreshAttemptedVideoId != video.id) {
                                             autoRefreshAttemptedVideoId = video.id
+                                            autoRefreshAttemptCount = 1
                                             openVideo(video, position, isAutomaticRefresh = true)
+                                            true
+                                        } else {
+                                            val currentHeight = streamVariants.getOrNull(selectedStreamIndex)?.height
+                                            val lowerHeight = currentHeight?.let { height ->
+                                                streamVariants.mapNotNull { it.height }
+                                                    .filter { it in 1 until height }
+                                                    .maxOrNull()
+                                            }
+                                            if (autoRefreshAttemptCount < 2 && lowerHeight != null) {
+                                                autoRefreshAttemptCount += 1
+                                                preferredStreamHeight = lowerHeight
+                                                openVideo(video, position, isAutomaticRefresh = true)
+                                                true
+                                            } else false
                                         }
                                     },
                                     onCollapse = { playerExpanded = false },
@@ -1903,7 +1920,7 @@ private fun PlayerSurface(
     onProgress: (Long, Long) -> Unit,
     onEnded: () -> Unit,
     onRetry: () -> Unit,
-    onRecoverableStreamError: (Long) -> Unit,
+    onRecoverableStreamError: (Long) -> Boolean,
     onCollapse: () -> Unit,
     onPopOut: () -> Unit,
     onDismiss: () -> Unit,
@@ -1965,10 +1982,11 @@ private fun PlayerSurface(
                     if (state == Player.STATE_READY) playerError = null
                 }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (StreamErrorClassifier.isRecoverable(error)) {
+                    val recovered = StreamErrorClassifier.isRecoverable(error) &&
                         onRecoverableStreamError(active.currentPosition.coerceAtLeast(0L))
-                    } else {
-                        playerError = error.message?.takeIf { it.isNotBlank() } ?: "The stream stopped unexpectedly."
+                    if (!recovered) {
+                        playerError = error.message?.takeIf { it.isNotBlank() }
+                            ?: "Playback recovery failed. Try again or select a lower video quality."
                     }
                 }
                 override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
