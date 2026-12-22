@@ -86,6 +86,7 @@ import app.vidxtube.core.model.StreamChapter
 import app.vidxtube.core.model.StoryboardPreview
 import app.vidxtube.core.model.StreamVariant
 import app.vidxtube.core.model.StreamVariantSelector
+import app.vidxtube.core.model.ResumePositionPolicy
 import app.vidxtube.core.model.Video
 import app.vidxtube.core.model.SearchContinuation
 import app.vidxtube.core.model.YouTubePlaylistPage
@@ -528,7 +529,10 @@ private fun VidXtubeApp(
                 val previous = runCatching { database.dao().getHistoryItem(video.id) }.getOrNull()
                 if (requestId == playbackRequest) {
                     resumePositionMs = requestedResumePositionMs?.coerceAtLeast(0L)
-                        ?: previous?.resumePositionMs?.coerceAtLeast(0L) ?: 0L
+                        ?: ResumePositionPolicy.fromHistory(
+                            previous?.resumePositionMs ?: 0L,
+                            previous?.durationMs ?: video.durationSeconds?.takeIf { it > 0L }?.times(1000L)
+                        )
                     runCatching {
                         database.dao().recordHistory(WatchHistoryEntity(
                             videoId = video.id, title = video.title, channelName = video.channelName,
