@@ -2,6 +2,7 @@ package app.vidxtube
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
@@ -14,12 +15,23 @@ private val Context.vidxSettings by preferencesDataStore(name = "vidxsrot_settin
 object PlaybackPreferences {
     private val autoplayNextKey = booleanPreferencesKey("autoplay_next")
     private val captionLanguageKey = stringPreferencesKey("caption_language")
+    private val preferredVideoHeightKey = intPreferencesKey("preferred_video_height")
 
     fun autoplayEnabled(context: Context): Flow<Boolean> =
         context.vidxSettings.data.map { preferences -> preferences[autoplayNextKey] ?: true }
 
     suspend fun setAutoplayEnabled(context: Context, enabled: Boolean) {
         context.vidxSettings.edit { preferences -> preferences[autoplayNextKey] = enabled }
+    }
+
+    fun preferredVideoHeight(context: Context): Flow<Int?> =
+        context.vidxSettings.data.map { preferences -> preferences[preferredVideoHeightKey]?.takeIf { it > 0 } }
+
+    suspend fun setPreferredVideoHeight(context: Context, height: Int?) {
+        context.vidxSettings.edit { preferences ->
+            if (height == null || height <= 0) preferences.remove(preferredVideoHeightKey)
+            else preferences[preferredVideoHeightKey] = height
+        }
     }
 
     fun captionLanguage(context: Context): Flow<String> =
