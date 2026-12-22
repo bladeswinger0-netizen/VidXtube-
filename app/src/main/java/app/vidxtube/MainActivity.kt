@@ -69,6 +69,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
+import androidx.media3.ui.CaptionStyleCompat
 import com.google.common.util.concurrent.ListenableFuture
 import app.vidxtube.core.player.PlaybackCommands
 import app.vidxtube.core.player.StreamErrorClassifier
@@ -1969,6 +1971,9 @@ private fun PlayerSurface(
     var playerError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var captionMenuExpanded by remember { mutableStateOf(false) }
+    var subtitleTextScale by remember(mediaId) { mutableFloatStateOf(0.0533f) }
+    var subtitleHighContrast by remember(mediaId) { mutableStateOf(true) }
+    var subtitleView by remember(streamUrl, audioUrl) { mutableStateOf<SubtitleView?>(null) }
     val savedCaptionLanguage by PlaybackPreferences.captionLanguage(context).collectAsState(initial = "")
     val captionScope = rememberCoroutineScope()
     var selectedCaptionLanguage by remember(streamUrl, audioUrl, captions, savedCaptionLanguage) {
@@ -2003,6 +2008,19 @@ private fun PlayerSurface(
             Handler(Looper.getMainLooper()).post(command)
         })
         onDispose { MediaController.releaseFuture(future) }
+    }
+
+    LaunchedEffect(subtitleView, subtitleTextScale, subtitleHighContrast) {
+        val view = subtitleView ?: return@LaunchedEffect
+        view.setFractionalTextSize(subtitleTextScale)
+        view.setStyle(if (subtitleHighContrast) CaptionStyleCompat(
+            android.graphics.Color.WHITE,
+            android.graphics.Color.argb(220, 0, 0, 0),
+            android.graphics.Color.TRANSPARENT,
+            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+            android.graphics.Color.BLACK,
+            android.graphics.Typeface.DEFAULT_BOLD
+        ) else CaptionStyleCompat.DEFAULT)
     }
 
     val activeController = controller
@@ -2087,6 +2105,7 @@ private fun PlayerSurface(
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        subtitleView = this.subtitleView
                         val seekDetector = android.view.GestureDetector(
                             viewContext,
                             object : android.view.GestureDetector.SimpleOnGestureListener() {
@@ -2263,6 +2282,35 @@ private fun PlayerSurface(
                             expanded = captionMenuExpanded,
                             onDismissRequest = { captionMenuExpanded = false }
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("Text smaller") },
+                                onClick = {
+                                    subtitleTextScale = (subtitleTextScale - 0.006f).coerceAtLeast(0.035f)
+                                    captionMenuExpanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Text larger") },
+                                onClick = {
+                                    subtitleTextScale = (subtitleTextScale + 0.006f).coerceAtMost(0.085f)
+                                    captionMenuExpanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (subtitleHighContrast) "High contrast: On" else "High contrast: Off") },
+                                onClick = {
+                                    subtitleHighContrast = !subtitleHighContrast
+                                    captionMenuExpanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Reset subtitle appearance") },
+                                onClick = {
+                                    subtitleTextScale = 0.0533f
+                                    subtitleHighContrast = true
+                                    captionMenuExpanded = false
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Subtitles off") },
                                 onClick = {
