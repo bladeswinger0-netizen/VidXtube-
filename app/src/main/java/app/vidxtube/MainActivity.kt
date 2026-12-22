@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
 
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     private fun pictureInPictureParams(): PictureInPictureParams {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) {
             return PictureInPictureParams.Builder().build()
         }
         val toggleIntent = PendingIntent.getService(
