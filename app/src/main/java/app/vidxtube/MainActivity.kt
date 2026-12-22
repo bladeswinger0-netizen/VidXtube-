@@ -2050,8 +2050,10 @@ private fun PlayerSurface(
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var captionMenuExpanded by remember { mutableStateOf(false) }
     var chapterMenuExpanded by remember { mutableStateOf(false) }
-    var subtitleTextScale by remember(mediaId) { mutableFloatStateOf(0.0533f) }
-    var subtitleHighContrast by remember(mediaId) { mutableStateOf(true) }
+    val savedSubtitleTextScale by PlaybackPreferences.subtitleTextScale(context).collectAsState(initial = 0.0533f)
+    val savedSubtitleHighContrast by PlaybackPreferences.subtitleHighContrast(context).collectAsState(initial = true)
+    var subtitleTextScale by remember(mediaId, savedSubtitleTextScale) { mutableFloatStateOf(savedSubtitleTextScale) }
+    var subtitleHighContrast by remember(mediaId, savedSubtitleHighContrast) { mutableStateOf(savedSubtitleHighContrast) }
     var subtitleView by remember(streamUrl, audioUrl) { mutableStateOf<SubtitleView?>(null) }
     val savedCaptionLanguage by PlaybackPreferences.captionLanguage(context).collectAsState(initial = "")
     val savedPlaybackSpeed by PlaybackPreferences.playbackSpeed(context).collectAsState(initial = 1f)
@@ -2393,6 +2395,7 @@ private fun PlayerSurface(
                                 text = { Text("Text smaller") },
                                 onClick = {
                                     subtitleTextScale = (subtitleTextScale - 0.006f).coerceAtLeast(0.035f)
+                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
                                     captionMenuExpanded = false
                                 }
                             )
@@ -2400,6 +2403,7 @@ private fun PlayerSurface(
                                 text = { Text("Text larger") },
                                 onClick = {
                                     subtitleTextScale = (subtitleTextScale + 0.006f).coerceAtMost(0.085f)
+                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
                                     captionMenuExpanded = false
                                 }
                             )
@@ -2407,6 +2411,7 @@ private fun PlayerSurface(
                                 text = { Text(if (subtitleHighContrast) "High contrast: On" else "High contrast: Off") },
                                 onClick = {
                                     subtitleHighContrast = !subtitleHighContrast
+                                    captionScope.launch { PlaybackPreferences.setSubtitleHighContrast(context, subtitleHighContrast) }
                                     captionMenuExpanded = false
                                 }
                             )
@@ -2415,6 +2420,10 @@ private fun PlayerSurface(
                                 onClick = {
                                     subtitleTextScale = 0.0533f
                                     subtitleHighContrast = true
+                                    captionScope.launch {
+                                        PlaybackPreferences.setSubtitleTextScale(context, 0.0533f)
+                                        PlaybackPreferences.setSubtitleHighContrast(context, true)
+                                    }
                                     captionMenuExpanded = false
                                 }
                             )
