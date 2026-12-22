@@ -2198,7 +2198,11 @@ private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
                     } finally {
                         connection?.disconnect()
                     }
-                    if (decoded != null) return@withContext decoded
+                    // YouTube may return a tiny placeholder with HTTP 200 when
+                    // maxresdefault is unavailable; continue to the next real variant.
+                    if (decoded != null && decoded.width >= 320 && decoded.height >= 180) {
+                        return@withContext decoded
+                    }
                 }
                 null
             }
