@@ -808,7 +808,12 @@ private fun VidXtubeApp(
         playlistSearchContinuation = null
         channelSearchContinuation = null
         browsingChannel = null
+        browsingChannelProfile = null
+        browsingChannelTab = null
         browsingChannelVideos = emptyList()
+        browsingChannelPlaylists = emptyList()
+        browsingChannelContinuation = null
+        browsingChannelLoadingMore = false
         browsingChannelError = null
         selectedPlaylist = null
         playlistPage = null
@@ -889,6 +894,7 @@ private fun VidXtubeApp(
         browsingChannelVideos = emptyList()
         browsingChannelPlaylists = emptyList()
         browsingChannelContinuation = null
+        browsingChannelLoadingMore = false
         browsingChannelError = null
         browsingChannelLoading = true
         scope.launch {
