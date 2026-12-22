@@ -1965,7 +1965,7 @@ private fun PlayerSurface(
                     if (state == Player.STATE_READY) playerError = null
                 }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (StreamErrorClassifier.isRefreshable(error)) {
+                    if (StreamErrorClassifier.isRecoverable(error)) {
                         onRecoverableStreamError(active.currentPosition.coerceAtLeast(0L))
                     } else {
                         playerError = error.message?.takeIf { it.isNotBlank() } ?: "The stream stopped unexpectedly."
