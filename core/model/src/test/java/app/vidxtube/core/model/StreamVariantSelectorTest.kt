@@ -122,6 +122,7 @@ class StoryboardPreviewGeometryTest {
     @Test fun rejectsInvalidMetadataAndMissingSheets() {
         assertNull(storyboard().copy(frameWidth = 0).frameBoundsAt(0))
         assertNull(storyboard().copy(urls = emptyList()).frameBoundsAt(0))
-        assertNull(storyboard().copy(totalCount = 99).frameBoundsAt(45_000))
+        assertNull(storyboard().copy(totalCount = 0).frameBoundsAt(0))
+        assertNull(storyboard().copy(urls = listOf("https://example.invalid/only.jpg")).frameBoundsAt(30_000))
     }
 }
