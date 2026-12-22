@@ -1819,7 +1819,6 @@ private fun MiniPlayerControls(mediaId: String) {
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
-                    onPlayingChanged(playing)
                 }
             }.also {
                 isPlaying = player.isPlaying
