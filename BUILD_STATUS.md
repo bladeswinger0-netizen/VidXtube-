@@ -41,7 +41,7 @@
 - NewPipe/yt-dlp URL viability, paired DASH synchronization, seeking, codec compatibility, subtitle loading, HLS playback and URL expiry/recovery require network/device validation.
 - Background playback, notification controls, task removal, PiP, Room migrations and process-death queue restoration require device testing.
 - SponsorBlock skip timing and categories, DeArrow/RYD API availability, and related-video extraction depend on upstream services and require testing.
-- Dependency metadata verification is currently disabled in `gradle/verification-metadata.xml`; artifact checksums remain configured, but metadata verification should be restored only after complete trusted metadata is generated and independently checked.
+- Gradle dependency metadata verification is enabled in `gradle/verification-metadata.xml`; SHA-256 checksums are recorded for resolved artifacts. Signature verification remains disabled, and two narrowly scoped trusted-artifact exceptions (Media3 DASH 1.11.1 and the pinned AAPT2 binary) remain documented for artifacts without committed checksums.
 
 This archive is a consolidated source project, not a signed APK or a device-verified release. Do not mark it production-ready until the target-device matrix and release security gates pass.
 
@@ -57,11 +57,18 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 - This integration package has source/static checks only in this environment. Re-run Gradle tests, lint and APK assembly in Termux before installing. Device/network playback behavior remains unverified.
 
 
+## Batches 1–4 — automated status
+
+- Batch 1 playback/session stability and Batch 2 extraction/streaming reliability were completed with passing push and pull-request workflows on their respective exact branch heads.
+- Batch 3 SponsorBlock/DeArrow/Return YouTube Dislike hardening completed with passing push and pull-request workflows.
+- Batch 4 search resilience and channel-profile browsing/subscription updates passed both workflows on commit `0308ade3852b76282fd0214319cb8df192599397` (push run `51134651915`, pull-request run `51134660099`).
+- Batch 5 final hardening is in progress; do not treat this status file as a release approval. Check the latest workflow runs against the final branch head.
+
 ## Batch 4 — Complete app experience
 
 - Added profile-level subscription controls and made channel tab content use a single scrollable feed for mixed playlist/video content.
 - Search now loads video, playlist and channel results independently and reports partial failures without suppressing successful result types.
-- Automated validation is pending for the current branch head; physical-device and live YouTube extraction validation remain separate release gates.
+- Push and pull-request workflows passed on the exact Batch 4 branch head; physical-device and live YouTube extraction validation remain separate release gates.
 
 ## 1.0.0-peak brand update
 
