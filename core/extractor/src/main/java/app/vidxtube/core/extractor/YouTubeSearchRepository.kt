@@ -17,6 +17,7 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.net.URI
@@ -194,8 +195,15 @@ class YouTubeSearchRepository {
 
     private fun toChannelSummary(item: ChannelInfoItem): YouTubeChannelSummary? {
         val url = item.url.takeIf { it.isNotBlank() } ?: return null
+        // Search results can expose canonical channel IDs, legacy /user/ URLs,
+        // or modern @handle URLs. Resolve non-canonical URLs through NewPipe so
+        // downstream RSS subscriptions always receive a real UC… channel ID.
         val channelId = Regex("""(?:youtube\.com/)?channel/(UC[A-Za-z0-9_-]{20,})""")
-            .find(url)?.groupValues?.get(1) ?: return null
+            .find(url)?.groupValues?.get(1)
+            ?: runCatching { ChannelInfo.getInfo(ServiceList.YouTube, url).id }
+                .getOrNull()
+                ?.takeIf { it.matches(Regex("UC[A-Za-z0-9_-]{20,}")) }
+            ?: return null
         return YouTubeChannelSummary(
             id = channelId,
             name = item.name,
