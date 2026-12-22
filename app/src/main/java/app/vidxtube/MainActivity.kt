@@ -307,6 +307,7 @@ private fun VidXtubeApp(
     var playlistError by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var searchNotice by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var attachToExistingSession by remember { mutableStateOf(false) }
@@ -830,6 +831,7 @@ private fun VidXtubeApp(
         focusManager.clearFocus()
         loading = true
         error = null
+        searchNotice = null
         results = emptyList()
         playlistResults = emptyList()
         channelResults = emptyList()
@@ -848,28 +850,52 @@ private fun VidXtubeApp(
         playlistPage = null
         hasSearched = true
         activeSearchQuery = cleanQuery
+
+        suspend fun <T> searchSource(block: suspend () -> T): Result<T> = try {
+            Result.success(block())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
+
         scope.launch {
             try {
-                val videoPage = searchRepository.searchVideos(cleanQuery)
-                results = videoPage.videos
-                searchContinuation = videoPage.continuation
-                val secondary = kotlinx.coroutines.coroutineScope {
-                    val playlistsDeferred = async { runCatching { searchRepository.searchPlaylists(cleanQuery) } }
-                    val channelsDeferred = async { runCatching { searchRepository.searchChannels(cleanQuery) } }
-                    playlistsDeferred.await() to channelsDeferred.await()
+                val (videoResult, playlistResult, channelResult) = kotlinx.coroutines.coroutineScope {
+                    val videos = async { searchSource { searchRepository.searchVideos(cleanQuery) } }
+                    val playlists = async { searchSource { searchRepository.searchPlaylists(cleanQuery) } }
+                    val channels = async { searchSource { searchRepository.searchChannels(cleanQuery) } }
+                    Triple(videos.await(), playlists.await(), channels.await())
                 }
-                secondary.first.onSuccess { page ->
+                videoResult.onSuccess { page ->
+                    results = page.videos
+                    searchContinuation = page.continuation
+                }
+                playlistResult.onSuccess { page ->
                     playlistResults = page.playlists
                     playlistSearchContinuation = page.continuation
                 }
-                secondary.second.onSuccess { page ->
+                channelResult.onSuccess { page ->
                     channelResults = page.channels
                     channelSearchContinuation = page.continuation
                 }
+                val failures = buildList {
+                    if (videoResult.isFailure) add("videos")
+                    if (playlistResult.isFailure) add("playlists")
+                    if (channelResult.isFailure) add("channels")
+                }
+                if (failures.size == 3) {
+                    error = "YouTube search is temporarily unavailable. Please try again."
+                    searchNotice = listOfNotNull(
+                        videoResult.exceptionOrNull()?.message,
+                        playlistResult.exceptionOrNull()?.message,
+                        channelResult.exceptionOrNull()?.message
+                    ).firstOrNull()
+                } else if (failures.isNotEmpty()) {
+                    searchNotice = "Some \${failures.joinToString(", ")} results could not be loaded. Other results are still available."
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (exception: Exception) {
-                error = exception.message?.takeIf { it.isNotBlank() } ?: "Search failed. Please try again."
             } finally {
                 loading = false
             }
@@ -1623,7 +1649,7 @@ private fun VidXtubeApp(
                         SearchContent(
                             Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
                             query, { query = it }, ::submitSearch, loading, results, playlistResults, channelResults,
-                            error, hasSearched, playQueue.size, queueMessage,
+                            error, searchNotice, hasSearched, playQueue.size, queueMessage,
                             { playFromList(it, results) }, ::enqueueVideo, ::openPlaylist, ::openChannel,
                             searchContinuation != null, loadingMoreSearch, ::loadMoreSearch,
                             playlistSearchContinuation != null, loadingMorePlaylistSearch, ::loadMorePlaylistSearch,
@@ -1666,6 +1692,7 @@ private fun SearchContent(
     playlists: List<YouTubePlaylistSummary>,
     channels: List<YouTubeChannelSummary>,
     error: String?,
+    notice: String?,
     hasSearched: Boolean,
     queueCount: Int,
     queueMessage: String?,
@@ -1717,6 +1744,10 @@ private fun SearchContent(
         if (queueCount > 0 || queueMessage != null) {
             Text("Queue · $queueCount${queueMessage?.let { " — $it" } ?: ""}",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        notice?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         when {
