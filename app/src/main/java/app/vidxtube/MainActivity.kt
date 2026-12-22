@@ -790,7 +790,7 @@ private fun VidXtubeApp(
                         app.vidxtube.core.database.SubscriptionEntity(
                             channel.id,
                             channel.name,
-                            "https://www.youtube.com/feeds/videos.xml?channel_id=\${channel.id}",
+                            "https://www.youtube.com/feeds/videos.xml?channel_id=${channel.id}",
                             null,
                             System.currentTimeMillis()
                         )
@@ -1943,13 +1943,13 @@ private fun ChannelBrowseContent(
                 ) {
                     if (playlists.isNotEmpty()) {
                         item { Text("Playlists", style = MaterialTheme.typography.titleMedium) }
-                        items(playlists, key = { "channel-playlist:\${it.id}" }) { playlist ->
+                        items(playlists, key = { "channel-playlist:${it.id}" }) { playlist ->
                             PlaylistSearchCard(playlist) { onPlaylistClick(playlist) }
                         }
                     }
                     if (videos.isNotEmpty()) {
                         item { Text("Videos", style = MaterialTheme.typography.titleMedium) }
-                        items(videos, key = { "channel-video:\${it.id}" }) { video ->
+                        items(videos, key = { "channel-video:${it.id}" }) { video ->
                             SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
                         }
                     }
