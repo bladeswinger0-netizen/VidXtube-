@@ -212,7 +212,7 @@ class NewPipeProvider : ExtractionProvider {
                     }.distinctBy { it.languageTag to it.mimeType }.take(40).toList()
                 val storyboard = info.previewFrames.asSequence()
                     .mapNotNull { frameset ->
-                        val urls = frameset.urls.filter { it.startsWith("https://") || it.startsWith("http://") }
+                        val urls = frameset.urls
                         if (urls.isEmpty() || frameset.frameWidth <= 0 || frameset.frameHeight <= 0 ||
                             frameset.totalCount < 0 || frameset.durationPerFrame <= 0 ||
                             frameset.framesPerPageX <= 0 || frameset.framesPerPageY <= 0) null
