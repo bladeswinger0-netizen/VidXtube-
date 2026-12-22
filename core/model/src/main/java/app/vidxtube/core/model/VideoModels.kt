@@ -39,6 +39,13 @@ data class StreamVariant(
 
 enum class DeliveryType { PROGRESSIVE, HLS, DASH, DASH_MERGED }
 
+data class StreamChapter(
+    val title: String,
+    val startTimeSeconds: Int,
+    val channelName: String? = null,
+    val previewUrl: String? = null
+)
+
 data class CaptionTrack(
     val url: String,
     val mimeType: String,
