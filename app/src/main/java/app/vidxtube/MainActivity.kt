@@ -76,6 +76,8 @@ import app.vidxtube.core.player.PlaybackCommands
 import app.vidxtube.core.player.StreamErrorClassifier
 import app.vidxtube.core.player.VidXtubePlaybackService
 import app.vidxtube.core.community.CommunityApi
+import app.vidxtube.core.community.SponsorCategories
+import app.vidxtube.core.community.ReturnDislikeStats
 import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
@@ -328,11 +330,14 @@ private fun VidXtubeApp(
     var autoRefreshAttemptCount by remember { mutableIntStateOf(0) }
     var subscriptionMessage by remember { mutableStateOf<String?>(null) }
     var deArrowTitle by remember { mutableStateOf<String?>(null) }
-    var returnDislikeCount by remember { mutableStateOf<Long?>(null) }
+    var returnDislikeStats by remember { mutableStateOf<ReturnDislikeStats?>(null) }
+    var deArrowThumbnailUrl by remember { mutableStateOf<String?>(null) }
     var communityStatus by remember { mutableStateOf("Loading community enhancements…") }
 
     val context = LocalContext.current
     val autoplayEnabled by PlaybackPreferences.autoplayEnabled(context).collectAsState(initial = true)
+    val sponsorBlockEnabled by PlaybackPreferences.sponsorBlockEnabled(context).collectAsState(initial = true)
+    val sponsorCategories by PlaybackPreferences.sponsorCategories(context).collectAsState(initial = SponsorCategories.defaults)
     val preferredStreamHeight by PlaybackPreferences.preferredVideoHeight(context).collectAsState(initial = null)
     val database = remember(context) {
         Room.databaseBuilder(
@@ -470,7 +475,8 @@ private fun VidXtubeApp(
         selectedVideo = video
         attachToExistingSession = false
         deArrowTitle = null
-        returnDislikeCount = null
+        returnDislikeStats = null
+        deArrowThumbnailUrl = null
         communityStatus = "Loading community enhancements…"
         PlaybackCommands.updateSponsorSegments(context.applicationContext, emptyList())
         resumePositionMs = requestedResumePositionMs?.coerceAtLeast(0L) ?: 0L
@@ -478,19 +484,25 @@ private fun VidXtubeApp(
         subscriptionMessage = null
         playerExpanded = true
         scope.launch {
-            val sponsorResult = communityApi.sponsorSegments(video.id)
+            val sponsorResult = if (sponsorBlockEnabled) communityApi.sponsorSegments(video.id, sponsorCategories)
+                else Result.success(emptyList())
             sponsorResult.onSuccess { segments ->
                 if (requestId == playbackRequest) PlaybackCommands.updateSponsorSegments(
                     context.applicationContext,
                     segments.map { it.startSeconds to it.endSeconds }
                 )
             }
-            val titleResult = communityApi.deArrowTitle(video.id)
-            if (requestId == playbackRequest) titleResult.onSuccess { deArrowTitle = it }
-            val dislikeResult = communityApi.returnDislike(video.id)
+            val brandingResult = communityApi.deArrowBranding(video.id)
+            if (requestId == playbackRequest) brandingResult.onSuccess { branding ->
+                deArrowTitle = branding?.title
+                deArrowThumbnailUrl = branding?.thumbnailTimestampSeconds?.let {
+                    CommunityApi.deArrowThumbnailUrl(video.id, it)
+                }
+            }
+            val dislikeResult = communityApi.returnDislikeStats(video.id)
             if (requestId == playbackRequest) {
-                dislikeResult.onSuccess { returnDislikeCount = it }
-                communityStatus = if (sponsorResult.isSuccess || titleResult.isSuccess || dislikeResult.isSuccess) {
+                dislikeResult.onSuccess { returnDislikeStats = it }
+                communityStatus = if (sponsorResult.isSuccess || brandingResult.isSuccess || dislikeResult.isSuccess) {
                     "Community enhancements checked"
                 } else "Community services unavailable; playback continues normally"
             }
@@ -1082,15 +1094,55 @@ private fun VidXtubeApp(
                                 }
                             }
                             if (!inPipMode) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                                Thumbnail(deArrowThumbnailUrl ?: video.thumbnailUrl, Modifier.fillMaxWidth())
                                 Text(deArrowTitle ?: video.title, style = MaterialTheme.typography.titleLarge)
                                 if (deArrowTitle != null && deArrowTitle != video.title) {
                                     Text("DeArrow community title", style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                returnDislikeCount?.let { dislikes ->
-                                    Text("${formatCount(dislikes)} dislikes · Return YouTube Dislike",
+                                returnDislikeStats?.let { stats ->
+                                    val ratio = stats.likeRatioPercent?.let { String.format(java.util.Locale.US, "%.1f%% likes", it) }
+                                    Text("${formatCount(stats.likes)} likes · ${formatCount(stats.dislikes)} dislikes" +
+                                        (ratio?.let { " · $it" } ?: "") + " · Return YouTube Dislike",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("SponsorBlock", style = MaterialTheme.typography.titleSmall)
+                                        Text("Automatically skip selected community segments",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Switch(checked = sponsorBlockEnabled, onCheckedChange = { enabled ->
+                                        scope.launch {
+                                            PlaybackPreferences.setSponsorBlockEnabled(context, enabled)
+                                            val segments = if (enabled) communityApi.sponsorSegments(video.id, sponsorCategories).getOrDefault(emptyList())
+                                                else emptyList()
+                                            PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                segments.map { it.startSeconds to it.endSeconds })
+                                        }
+                                    })
+                                }
+                                SponsorCategories.all.forEach { category ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = category in sponsorCategories,
+                                            onCheckedChange = { checked ->
+                                                val updated = if (checked) sponsorCategories + category else sponsorCategories - category
+                                                scope.launch {
+                                                    PlaybackPreferences.setSponsorCategories(context, updated)
+                                                    if (sponsorBlockEnabled) {
+                                                        val segments = communityApi.sponsorSegments(video.id, updated).getOrDefault(emptyList())
+                                                        PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                            segments.map { it.startSeconds to it.endSeconds })
+                                                    }
+                                                }
+                                            }
+                                        )
+                                        Text(category.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                                 Text(communityStatus, style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
