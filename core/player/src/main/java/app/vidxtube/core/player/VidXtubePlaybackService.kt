@@ -141,6 +141,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             // or the extractor's per-resource request headers.
             val sessionExtras = android.os.Bundle().apply {
                 putString(PlaybackCommands.EXTRA_AUDIO_URI, audioUri)
+                putString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE))
                 putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
                 putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
                 putString(PlaybackCommands.EXTRA_CAPTIONS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
@@ -149,6 +150,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             val metadata = metadataBuilder.build()
             val captions = parseCaptions(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
             val videoItem = MediaItem.Builder().setMediaId(mediaId).setUri(videoUri)
+                .apply { commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)?.takeIf(String::isNotBlank)?.let(::setMimeType) }
                 .setMediaMetadata(metadata).setSubtitleConfigurations(captions).build()
             val videoHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
             val audioHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
@@ -176,7 +178,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             .putBoolean("was_playing", true)
         listOf(
             PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
-            PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
+            PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
             PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
             PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
             PlaybackCommands.EXTRA_ARTWORK_URI
@@ -190,7 +192,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         return Intent(this, VidXtubePlaybackService::class.java).apply {
             listOf(
                 PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
-                PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
+                PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
                 PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
                 PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
                 PlaybackCommands.EXTRA_ARTWORK_URI
