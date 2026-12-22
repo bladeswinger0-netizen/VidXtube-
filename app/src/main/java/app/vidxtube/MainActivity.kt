@@ -1924,6 +1924,7 @@ private fun PlayerSurface(
         mutableStateOf(captions.firstOrNull()?.languageTag)
     }
     var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
+    var seekIndicator by remember(mediaId) { mutableStateOf<String?>(null) }
 
     DisposableEffect(streamUrl, audioUrl, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
         if (startPlayback) {
@@ -2028,6 +2029,27 @@ private fun PlayerSurface(
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        val seekDetector = android.view.GestureDetector(
+                            viewContext,
+                            object : android.view.GestureDetector.SimpleOnGestureListener() {
+                                override fun onDown(event: android.view.MotionEvent): Boolean = true
+
+                                override fun onDoubleTap(event: android.view.MotionEvent): Boolean {
+                                    val current = activeController.currentPosition.coerceAtLeast(0L)
+                                    val duration = activeController.duration.takeIf { it > 0L }
+                                    val rewind = event.x < width / 2f
+                                    val target = if (rewind) current - 10_000L else current + 10_000L
+                                    activeController.seekTo(
+                                        target.coerceAtLeast(0L).let { value ->
+                                            if (duration != null) value.coerceAtMost(duration) else value
+                                        }
+                                    )
+                                    seekIndicator = if (rewind) "−10 seconds" else "+10 seconds"
+                                    return true
+                                }
+                            }
+                        )
+                        setOnTouchListener { _, event -> seekDetector.onTouchEvent(event) }
                     }
                 },
                 update = { view -> if (view.player !== activeController) view.player = activeController },
@@ -2037,6 +2059,27 @@ private fun PlayerSurface(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (connectionError == null) CircularProgressIndicator()
                 else Text(connectionError!!, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        LaunchedEffect(seekIndicator) {
+            if (seekIndicator != null) {
+                delay(850L)
+                seekIndicator = null
+            }
+        }
+        seekIndicator?.let { label ->
+            Surface(
+                modifier = Modifier.align(Alignment.Center),
+                color = Color.Black.copy(alpha = 0.72f),
+                shape = MaterialTheme.shapes.extraLarge
+            ) {
+                Text(
+                    label,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
 
