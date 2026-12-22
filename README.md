@@ -13,15 +13,16 @@ VidxSrot : Peak is a clean-room Android video client. The application ID remains
 - Multi-module Android project with Compose Material 3 app shell.
 - NewPipe search and extraction adapter.
 - Progressive stream selection plus paired NewPipe DASH video-only/audio resources, merged in Media3; HLS fallback when no direct rendition is returned; audio-only renditions are selectable from the quality menu.
-- NewPipe caption tracks are attached as Media3 subtitle configurations, exposing the native subtitle selector when the selected stream provides compatible VTT/SRT/TTML tracks.
+- NewPipe VTT/SRT/TTML caption tracks are attached to Media3; persistent caption language, text-size and high-contrast controls are available, and supported tracks can be exported as plain-text transcripts to the clipboard.
 - Optional yt-dlp Android fallback adapter using the bundled `youtubedl-android` runtime. It requests public format metadata and does not add cookies or attempt access-control circumvention.
 - Service-owned Media3 ExoPlayer and MediaSession, MediaController UI attachment, background playback and PiP source wiring.
 - Watch page, swipe-down mini-player, queue controls, persisted queue restoration and queue-item play/removal.
 - Live creator subscription state with subscribe/unsubscribe actions and isolated per-channel feed refresh failures.
 - Playback-error retry surface and playback-position preservation when switching quality.
 - Room-backed subscriptions, public RSS feed cache, history/resume position, playlists and saved videos.
-- SponsorBlock segment retrieval with exact-video filtering of hash-prefix responses, validated skip ranges and service-side automatic segment skipping.
-- DeArrow community title lookup and Return YouTube Dislike count display.
+- Paged YouTube video, playlist and channel search; channel profile pages with extractor-provided Videos, Shorts, Live, Playlists, About and Community tabs, plus RSS fallback.
+- SponsorBlock segment retrieval with exact-video filtering, validated skip ranges, persistent enable/disable and per-category preferences, and service-side automatic skipping.
+- DeArrow community title and timestamp-selected thumbnail support; Return YouTube Dislike likes, dislikes and like-ratio display.
 - Bounded thumbnail memory cache, bounded network timeouts and graceful optional-service failures.
 - Unit-test sources (including SponsorBlock response regression coverage), static source checks, Termux verification script, build notes and dependency/license inventory.
 
@@ -39,7 +40,7 @@ Physical-device validation is still required for NewPipe/yt-dlp extraction, DASH
 
 YouTube extraction is subject to upstream changes, network/IP restrictions, consent/age/private-content rules and expiring stream URLs. No app can honestly guarantee every video or every resolution. DASH pairing is implemented for the extractor's returned direct resources; adaptive manifest behavior and codec/device compatibility still require real-device testing.
 
-The current watch page offers same-channel RSS uploads as recommendations. It does not claim to reproduce YouTube's private personalized recommendation ranking. Captions and track selection rely on Media3's available tracks and require validation against actual extractor results. In-app downloads, subscription import/export, a user-configurable proxy, DeArrow thumbnail replacement and SponsorBlock voting/category UI are not implemented in this integration.
+The current watch page offers same-channel RSS uploads as recommendations. It does not claim to reproduce YouTube's private personalized recommendation ranking. Captions and track selection rely on Media3's available tracks and require validation against actual extractor results. Community integrations are read-only except SponsorBlock automatic skipping and category preferences; SponsorBlock segment voting/submission and DeArrow/RYD voting are not implemented. In-app downloads, subscription import/export, a user-configurable proxy, bilingual simultaneous captions and casting are not implemented.
 
 ## Build
 
@@ -76,9 +77,9 @@ The script checks the generated `app/build/outputs/apk/debug/app-debug.apk` and 
 
 - No account sign-in, OAuth or analytics SDK is included.
 - Watch history, queue, subscriptions, saved items and playlists are stored locally.
-- Public RSS and community enhancement lookups send the relevant channel/video identifiers to their respective public services.
+- Public RSS and community enhancement lookups send the relevant channel/video identifiers to their respective public services. Transcript export fetches only the selected public caption track when the user taps Copy transcript.
 - No raw listening history is uploaded by this application code.
 
 ## Licensing
 
-Review `LICENSES/DEPENDENCIES.md` before distribution. NewPipeExtractor and yt-dlp Android components carry GPL-3.0 obligations; verify all transitive/native licenses, notices and corresponding-source requirements for the exact shipped build.
+Review `LICENSES/DEPENDENCIES.md` before distribution. Gradle now verifies dependency metadata checksums against the committed verification metadata; artifact signature verification remains disabled where upstream signatures are unavailable. NewPipeExtractor and yt-dlp Android components carry GPL-3.0 obligations; verify all transitive/native licenses, notices and corresponding-source requirements for the exact shipped build. The dependency inventory is not yet a complete generated SBOM.
