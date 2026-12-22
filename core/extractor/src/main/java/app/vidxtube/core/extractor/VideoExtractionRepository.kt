@@ -4,6 +4,7 @@ import app.vidxtube.core.model.DeliveryType
 import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.StreamVariant
+import app.vidxtube.core.model.StreamChapter
 import app.vidxtube.core.model.Video
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
