@@ -2276,24 +2276,22 @@ private fun PlayerSurface(
                     color = Color.White,
                     style = MaterialTheme.typography.labelSmall
                 )
-                Slider(
-                    value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
-                    onValueChange = { value ->
-                        scrubbing = true
-                        scrubPosition = value * total.toFloat()
-                    },
-                    onValueChangeFinished = {
-                        if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
-                        scrubbing = false
-                    },
-                    enabled = activeController != null && total > 0L,
-                    modifier = Modifier.weight(1f).height(30.dp),
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color(0xFFFF625A),
-                        activeTrackColor = Color(0xFFFF625A),
-                        inactiveTrackColor = Color.White.copy(alpha = 0.28f)
+                Box(Modifier.weight(1f).height(112.dp)) {
+                    Slider(
+                        value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
+                        onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
+                        onValueChangeFinished = {
+                            if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
+                            scrubbing = false
+                        },
+                        enabled = activeController != null && total > 0L,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp),
+                        colors = SliderDefaults.colors(thumbColor = Color(0xFFFF625A), activeTrackColor = Color(0xFFFF625A), inactiveTrackColor = Color.White.copy(alpha = 0.28f))
                     )
-                )
+                    if (scrubbing && storyboard != null) Box(Modifier.align(Alignment.TopCenter)) {
+                        ScrubThumbnailPreview(storyboard, scrubPosition.toLong().coerceAtLeast(0L), mediaId)
+                    }
+                })
                 Text(
                     formatPlayerTime(total),
                     color = Color.White.copy(alpha = 0.78f),
