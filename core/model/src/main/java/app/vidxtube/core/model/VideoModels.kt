@@ -60,7 +60,8 @@ sealed interface ResolveOutcome {
         val streams: List<StreamVariant>,
         val provider: String,
         val relatedVideos: List<Video> = emptyList(),
-        val captions: List<CaptionTrack> = emptyList()
+        val captions: List<CaptionTrack> = emptyList(),
+        val chapters: List<StreamChapter> = emptyList()
     ) : ResolveOutcome
     data class Failed(val message: String, val retryable: Boolean) : ResolveOutcome
 }
