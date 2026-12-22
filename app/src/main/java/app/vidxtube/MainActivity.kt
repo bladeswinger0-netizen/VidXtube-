@@ -780,7 +780,11 @@ private fun VidXtubeApp(
             }
             browsingChannel != null -> {
                 browsingChannel = null
+                browsingChannelProfile = null
+                browsingChannelTab = null
                 browsingChannelVideos = emptyList()
+                browsingChannelPlaylists = emptyList()
+                browsingChannelContinuation = null
                 browsingChannelError = null
             }
         }
@@ -1057,7 +1061,7 @@ private fun VidXtubeApp(
                         if (selectedVideo != null && playerExpanded) {
                             TextButton(onClick = { playerExpanded = false }) { Text("Minimise") }
                         } else if (browsingChannel != null) {
-                            TextButton(onClick = { browsingChannel = null; browsingChannelVideos = emptyList(); browsingChannelError = null }) { Text("Back") }
+                            TextButton(onClick = { browsingChannel = null; browsingChannelProfile = null; browsingChannelTab = null; browsingChannelVideos = emptyList(); browsingChannelPlaylists = emptyList(); browsingChannelContinuation = null; browsingChannelError = null }) { Text("Back") }
                         }
                     },
                     actions = {
@@ -1511,9 +1515,21 @@ private fun VidXtubeApp(
                         ChannelBrowseContent(
                             Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
                             browsingChannel!!, browsingChannelVideos, browsingChannelLoading, browsingChannelError,
-                            onBack = { browsingChannel = null; browsingChannelVideos = emptyList(); browsingChannelError = null },
+                            profile = browsingChannelProfile,
+                            selectedTab = browsingChannelTab,
+                            playlists = browsingChannelPlaylists,
+                            canLoadMore = browsingChannelContinuation != null,
+                            loadingMore = browsingChannelLoadingMore,
+                            onBack = {
+                                browsingChannel = null; browsingChannelProfile = null; browsingChannelTab = null
+                                browsingChannelVideos = emptyList(); browsingChannelPlaylists = emptyList()
+                                browsingChannelContinuation = null; browsingChannelError = null
+                            },
                             onVideoClick = { playFromList(it, browsingChannelVideos) },
-                            onQueueClick = ::enqueueVideo
+                            onQueueClick = ::enqueueVideo,
+                            onTabSelect = ::selectChannelTab,
+                            onLoadMore = ::loadMoreChannelTab,
+                            onPlaylistClick = ::openPlaylist
                         )
                     } else if (searchOpen) {
                         SearchContent(
