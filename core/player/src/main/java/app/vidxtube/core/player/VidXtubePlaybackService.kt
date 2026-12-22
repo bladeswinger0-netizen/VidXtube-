@@ -150,7 +150,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             val metadata = metadataBuilder.build()
             val captions = parseCaptions(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
             val videoItem = MediaItem.Builder().setMediaId(mediaId).setUri(videoUri)
-                .apply { commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)?.takeIf(String::isNotBlank)?.let(::setMimeType) }
+                .apply { commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }
                 .setMediaMetadata(metadata).setSubtitleConfigurations(captions).build()
             val videoHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
             val audioHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
