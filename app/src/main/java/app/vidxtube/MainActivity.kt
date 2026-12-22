@@ -310,7 +310,6 @@ private fun VidXtubeApp(
     var resumePositionMs by remember { mutableLongStateOf(0L) }
     var streamVariants by remember { mutableStateOf<List<StreamVariant>>(emptyList()) }
     var selectedStreamIndex by remember { mutableIntStateOf(0) }
-    var preferredStreamHeight by remember { mutableStateOf<Int?>(null) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var playlistMenuExpanded by remember { mutableStateOf(false) }
     var channelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
@@ -332,6 +331,7 @@ private fun VidXtubeApp(
 
     val context = LocalContext.current
     val autoplayEnabled by PlaybackPreferences.autoplayEnabled(context).collectAsState(initial = true)
+    val preferredStreamHeight by PlaybackPreferences.preferredVideoHeight(context).collectAsState(initial = null)
     val database = remember(context) {
         Room.databaseBuilder(
             context.applicationContext,
@@ -462,7 +462,6 @@ private fun VidXtubeApp(
         if (!isAutomaticRefresh) {
             autoRefreshAttemptedVideoId = null
             autoRefreshAttemptCount = 0
-            preferredStreamHeight = null
         }
         playbackRequest += 1
         val requestId = playbackRequest
@@ -1051,7 +1050,7 @@ private fun VidXtubeApp(
                                             if (autoRefreshAttemptCount < 3 && fallbackIndex != null && fallback != null) {
                                                 autoRefreshAttemptCount += 1
                                                 selectedStreamIndex = fallbackIndex
-                                                preferredStreamHeight = fallback.height?.takeIf { it > 0 }
+                                                scope.launch { PlaybackPreferences.setPreferredVideoHeight(context, fallback.height) }
                                                 resumePositionMs = position.coerceAtLeast(0L)
                                                 streamUrl = fallback.url
                                                 streamMimeType = fallback.mimeType
@@ -1166,7 +1165,7 @@ private fun VidXtubeApp(
                                                     onClick = {
                                                         resumePositionMs = currentPlaybackPositionMs.coerceAtLeast(0L)
                                                         selectedStreamIndex = index
-                                                        preferredStreamHeight = variant.height?.takeIf { it > 0 }
+                                                        scope.launch { PlaybackPreferences.setPreferredVideoHeight(context, variant.height) }
                                                         streamUrl = variant.url
                                                         streamMimeType = variant.mimeType
                                                         streamAudioUrl = variant.audioUrl
