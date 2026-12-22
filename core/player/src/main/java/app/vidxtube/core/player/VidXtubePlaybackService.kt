@@ -82,8 +82,27 @@ class VidXtubePlaybackService : MediaSessionService() {
         player = exo
         exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Persist pause/play transitions immediately; the periodic ticker
+                // remains a safety net while playback is active.
+                persistCheckpointPosition(isPlaying)
                 mainHandler.removeCallbacks(sponsorTicker)
                 if (isPlaying) mainHandler.post(sponsorTicker)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
+                    // Never resurrect a completed item after the service process
+                    // is reclaimed. Autoplay may immediately install the next item.
+                    mainHandler.removeCallbacks(checkpointTicker)
+                    checkpointPrefs.edit().clear().apply()
+                }
+            }
+
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int
+            ) {
+                if (mediaItem != null) persistCheckpointPosition(player?.playWhenReady ?: false)
             }
         })
         val activityIntent = Intent().setClassName(this, "app.vidxtube.MainActivity")
@@ -170,6 +189,16 @@ class VidXtubePlaybackService : MediaSessionService() {
             mainHandler.post(checkpointTicker)
         }
         return if (player?.currentMediaItem != null) START_STICKY else START_NOT_STICKY
+    }
+
+    private fun persistCheckpointPosition(isPlaying: Boolean) {
+        val active = player ?: return
+        if (active.currentMediaItem == null ||
+            active.playbackState == androidx.media3.common.Player.STATE_ENDED) return
+        checkpointPrefs.edit()
+            .putLong("position_ms", active.currentPosition.coerceAtLeast(0L))
+            .putBoolean("was_playing", isPlaying)
+            .apply()
     }
 
     private fun saveCheckpointRecipe(source: Intent) {
