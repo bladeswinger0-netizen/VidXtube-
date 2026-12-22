@@ -66,16 +66,23 @@ internal fun parseCaptionTranscript(raw: String, mimeType: String): String {
             .replace(Regex("(?is)<(head|styling|layout)[^>]*>.*?</\\1>"), "")
             .replace(Regex("(?is)<[^>]+>"), " ")
     } else {
-        normalized.lineSequence()
-            .filterNot { line ->
+        normalized.lines().let { lines ->
+            lines.filterIndexed { index, line ->
                 val trimmed = line.trim()
-                trimmed.equals("WEBVTT", ignoreCase = true) ||
-                    trimmed.startsWith("NOTE", ignoreCase = true) ||
-                    trimmed.startsWith("STYLE", ignoreCase = true) ||
-                    trimmed.startsWith("REGION", ignoreCase = true) ||
-                    trimmed.matches(Regex("\\d{1,2}:\\d{2}(?::\\d{2})?[.,]\\d{3}\\s+-->.*"))
-            }
-            .joinToString("\n")
+                val isTimestamp = trimmed.matches(Regex("\\d{1,2}:\\d{2}(?::\\d{2})?[.,]\\d{3}\\s+-->.*"))
+                val isCueNumber = trimmed.matches(Regex("\\d+")) &&
+                    lines.getOrNull(index + 1)?.trim()?.matches(
+                        Regex("\\d{1,2}:\\d{2}(?::\\d{2})?[.,]\\d{3}\\s+-->.*")
+                    ) == true
+                !(
+                    trimmed.equals("WEBVTT", ignoreCase = true) ||
+                        trimmed.startsWith("NOTE", ignoreCase = true) ||
+                        trimmed.startsWith("STYLE", ignoreCase = true) ||
+                        trimmed.startsWith("REGION", ignoreCase = true) ||
+                        isTimestamp || isCueNumber
+                    )
+            }.joinToString("\n")
+        }
     }
     return withoutHeaders
         .replace(Regex("<[^>]+>"), "")
@@ -87,7 +94,7 @@ internal fun parseCaptionTranscript(raw: String, mimeType: String): String {
         .replace("&nbsp;", " ")
         .lineSequence()
         .map { it.replace(Regex("\\s+"), " ").trim() }
-        .filter { it.isNotBlank() && !it.matches(Regex("\\d+")) }
+        .filter { it.isNotBlank() }
         .distinctConsecutive()
         .joinToString("\n")
         .trim()
