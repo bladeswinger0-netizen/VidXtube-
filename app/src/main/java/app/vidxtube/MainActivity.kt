@@ -587,6 +587,7 @@ private fun VidXtubeApp(
 
     fun handleVideoEnded() {
         if (!autoplayEnabled) return
+        val currentVideoId = selectedVideo?.id ?: return
         val nextIndex = autoplayIndex + 1
         val nextFromList = autoplayItems.getOrNull(nextIndex)
         if (nextFromList != null) {
@@ -594,33 +595,47 @@ private fun VidXtubeApp(
             return
         }
 
-        // Continue the active YouTube result/playlist page before falling back
-        // to the independent manual queue. Keep the visible ordering intact.
+        // Search and playlist continuations can contain duplicate-only pages.
+        // Walk a bounded number of pages until a genuinely new item is found,
+        // while preserving the original order and avoiding stale async handoffs.
+        val requestAtEnd = playbackRequest
         if (selectedPlaylist != null &&
-            playlistPage?.videos?.any { it.id == selectedVideo?.id } == true &&
+            playlistPage?.videos?.any { it.id == currentVideoId } == true &&
             playlistPage?.continuation != null && !playlistLoadingMore) {
             val current = playlistPage ?: return
-            val continuation = current.continuation ?: return
             playlistLoadingMore = true
             scope.launch {
                 try {
-                    val nextPage = searchRepository.loadMorePlaylist(current.playlist.url, continuation)
-                    val combined = (current.videos + nextPage.videos).distinctBy(Video::id)
-                    playlistPage = current.copy(videos = combined, continuation = nextPage.continuation)
+                    var combined = current.videos.distinctBy(Video::id)
+                    var continuation = current.continuation
+                    var nextVideo: Video? = null
+                    var pagesFetched = 0
+                    while (pagesFetched < 10 && continuation != null && nextVideo == null) {
+                        val page = searchRepository.loadMorePlaylist(current.playlist.url, continuation)
+                        combined = (combined + page.videos).distinctBy(Video::id)
+                        val index = combined.indexOfFirst { it.id == currentVideoId }
+                        nextVideo = combined.getOrNull(index + 1).takeIf { index >= 0 }
+                        continuation = page.continuation
+                        pagesFetched++
+                        if (requestAtEnd != playbackRequest || selectedVideo?.id != currentVideoId) return@launch
+                    }
+                    playlistPage = current.copy(videos = combined, continuation = continuation)
                     autoplayItems = combined
-                    autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
-                    val nextVideo = combined.getOrNull(autoplayIndex + 1)
-                        .takeIf { autoplayIndex >= 0 }
+                    autoplayIndex = combined.indexOfFirst { it.id == currentVideoId }
                     if (nextVideo != null) {
                         openVideo(nextVideo, autoplayItemsForVideo = combined)
                     } else if (playQueue.isNotEmpty()) {
                         playNext()
+                    } else if (continuation != null) {
+                        playbackError = "More playlist items are available; continue playback from the playlist."
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
-                    playbackError = exception.message ?: "The next playlist page could not be loaded."
-                    if (playQueue.isNotEmpty()) playNext()
+                    if (requestAtEnd == playbackRequest && selectedVideo?.id == currentVideoId) {
+                        playbackError = exception.message ?: "The next playlist page could not be loaded."
+                        if (playQueue.isNotEmpty()) playNext()
+                    }
                 } finally {
                     playlistLoadingMore = false
                 }
@@ -628,30 +643,43 @@ private fun VidXtubeApp(
             return
         }
         if (searchOpen && activeSearchQuery.isNotBlank() &&
-            results.any { it.id == selectedVideo?.id } &&
+            results.any { it.id == currentVideoId } &&
             searchContinuation != null && !loadingMoreSearch) {
-            val continuation = searchContinuation ?: return
+            val continuationAtEnd = searchContinuation ?: return
             loadingMoreSearch = true
             scope.launch {
                 try {
-                    val nextPage = searchRepository.searchVideos(activeSearchQuery, continuation)
-                    val combined = (results + nextPage.videos).distinctBy(Video::id)
+                    var combined = results.distinctBy(Video::id)
+                    var continuation = continuationAtEnd
+                    var nextVideo: Video? = null
+                    var pagesFetched = 0
+                    while (pagesFetched < 10 && continuation != null && nextVideo == null) {
+                        val page = searchRepository.searchVideos(activeSearchQuery, continuation)
+                        combined = (combined + page.videos).distinctBy(Video::id)
+                        val index = combined.indexOfFirst { it.id == currentVideoId }
+                        nextVideo = combined.getOrNull(index + 1).takeIf { index >= 0 }
+                        continuation = page.continuation
+                        pagesFetched++
+                        if (requestAtEnd != playbackRequest || selectedVideo?.id != currentVideoId) return@launch
+                    }
                     results = combined
-                    searchContinuation = nextPage.continuation
+                    searchContinuation = continuation
                     autoplayItems = combined
-                    autoplayIndex = combined.indexOfFirst { it.id == selectedVideo?.id }
-                    val nextVideo = combined.getOrNull(autoplayIndex + 1)
-                        .takeIf { autoplayIndex >= 0 }
+                    autoplayIndex = combined.indexOfFirst { it.id == currentVideoId }
                     if (nextVideo != null) {
                         openVideo(nextVideo, autoplayItemsForVideo = combined)
                     } else if (playQueue.isNotEmpty()) {
                         playNext()
+                    } else if (continuation != null) {
+                        playbackError = "More search results are available; continue playback from the results."
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
-                    playbackError = exception.message ?: "More search results could not be loaded."
-                    if (playQueue.isNotEmpty()) playNext()
+                    if (requestAtEnd == playbackRequest && selectedVideo?.id == currentVideoId) {
+                        playbackError = exception.message ?: "More search results could not be loaded."
+                        if (playQueue.isNotEmpty()) playNext()
+                    }
                 } finally {
                     loadingMoreSearch = false
                 }
