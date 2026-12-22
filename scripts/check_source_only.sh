@@ -4,6 +4,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 required=(
+  scripts/apk_inventory.py
   settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
   app/src/main/java/app/vidxtube/MainActivity.kt
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
