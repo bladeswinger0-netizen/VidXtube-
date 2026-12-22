@@ -1222,8 +1222,8 @@ private fun VidXtubeApp(
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { openVideo(suggestion) })
-                                            Column(Modifier.weight(1f).clickable { openVideo(suggestion) }) {
+                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { playFromList(suggestion, relatedVideos) })
+                                            Column(Modifier.weight(1f).clickable { playFromList(suggestion, relatedVideos) }) {
                                                 Text(suggestion.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                                                 Text(suggestion.channelName ?: "Recommended video",
                                                     style = MaterialTheme.typography.bodySmall,
@@ -1244,8 +1244,8 @@ private fun VidXtubeApp(
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { openVideo(suggestion) })
-                                            Column(Modifier.weight(1f).clickable { openVideo(suggestion) }) {
+                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { playFromList(suggestion, channelVideos) })
+                                            Column(Modifier.weight(1f).clickable { playFromList(suggestion, channelVideos) }) {
                                                 Text(suggestion.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                                                 Text(suggestion.channelName ?: video.channelName ?: "Channel upload",
                                                     style = MaterialTheme.typography.bodySmall,
