@@ -171,6 +171,7 @@ private enum class Destination(val label: String) {
 
 class MainActivity : ComponentActivity() {
     private var playbackActive = false
+    private var playbackIsPlaying = false
     private var pipModeCallback: ((Boolean) -> Unit)? = null
     private var closePlayerCallback: (() -> Unit)? = null
 
@@ -182,15 +183,20 @@ class MainActivity : ComponentActivity() {
             VidXtubeApp(
                 inPipMode = inPipMode,
                 onPlaybackActiveChanged = { playbackActive = it },
+                onPlaybackPlayingChanged = { playing ->
+                    playbackIsPlaying = playing
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) {
+                        updatePictureInPictureParams(pictureInPictureParams())
+                    }
+                },
                 onPopOut = ::enterPlayerPictureInPicture,
                 onClosePlayerChanged = { closePlayerCallback = it }
             )
         }
     }
 
-    /** PiP is deliberately explicit: leaving the app keeps playback in the media service. */
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
-    private fun enterPlayerPictureInPicture() {
+    private fun pictureInPictureParams(): PictureInPictureParams {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) return
         val toggleIntent = PendingIntent.getService(
             this, 41,
@@ -204,12 +210,14 @@ class MainActivity : ComponentActivity() {
                 .setAction(PlaybackCommands.ACTION_PIP_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val toggleIcon = if (playbackIsPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+        val toggleLabel = if (playbackIsPlaying) "Pause" else "Play"
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(Rational(16, 9))
             .setActions(listOf(
                 RemoteAction(
-                    Icon.createWithResource(this, android.R.drawable.ic_media_play),
-                    "Play / pause", "Toggle video playback", toggleIntent
+                    Icon.createWithResource(this, toggleIcon),
+                    toggleLabel, "Toggle video playback", toggleIntent
                 ),
                 RemoteAction(
                     Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
@@ -220,7 +228,12 @@ class MainActivity : ComponentActivity() {
             builder.setAutoEnterEnabled(false)
             builder.setSeamlessResizeEnabled(true)
         }
-        enterPictureInPictureMode(builder.build())
+        return builder.build()
+    }
+
+    private fun enterPlayerPictureInPicture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) return
+        enterPictureInPictureMode(pictureInPictureParams())
     }
 
     override fun onStop() {
@@ -245,6 +258,7 @@ class MainActivity : ComponentActivity() {
 private fun VidXtubeApp(
     inPipMode: Boolean,
     onPlaybackActiveChanged: (Boolean) -> Unit,
+    onPlaybackPlayingChanged: (Boolean) -> Unit,
     onPopOut: () -> Unit,
     onClosePlayerChanged: (() -> Unit) -> Unit
 ) {
@@ -950,6 +964,7 @@ private fun VidXtubeApp(
                                     artist = video.channelName,
                                     artworkUri = video.thumbnailUrl,
                                     startPlayback = !attachToExistingSession,
+                                    onPlayingChanged = onPlaybackPlayingChanged,
                                     onProgress = { position, duration ->
                                         currentPlaybackPositionMs = position.coerceAtLeast(0L)
                                         scope.launch {
@@ -1800,7 +1815,10 @@ private fun MiniPlayerControls(mediaId: String) {
     DisposableEffect(active) {
         val listener = active?.let { player ->
             object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    isPlaying = playing
+                    onPlayingChanged(playing)
+                }
             }.also {
                 isPlaying = player.isPlaying
                 player.addListener(it)
@@ -1850,6 +1868,7 @@ private fun PlayerSurface(
     artist: String?,
     artworkUri: String?,
     startPlayback: Boolean,
+    onPlayingChanged: (Boolean) -> Unit,
     onProgress: (Long, Long) -> Unit,
     onEnded: () -> Unit,
     onRetry: () -> Unit,
@@ -1927,6 +1946,7 @@ private fun PlayerSurface(
         }
         if (activeController != null) {
             isPlaying = activeController.isPlaying
+            onPlayingChanged(activeController.isPlaying)
             playbackSpeed = activeController.playbackParameters.speed
         }
         onDispose { if (listener != null) activeController?.removeListener(listener) }
