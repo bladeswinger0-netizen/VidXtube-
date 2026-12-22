@@ -10,9 +10,7 @@
 | Kotlin Coroutines | 1.10.2 | Apache-2.0 |
 | Kotlinx Serialization | 1.9.0 | Apache-2.0 |
 
-This is an initial inventory, not a complete SBOM. Generate and review a dependency report
-after the first successful Gradle resolution. Verify native binary notices and GPL source
-obligations before distributing APKs. Never copy proprietary YouTube assets or source.
+This is an initial inventory, not a complete SBOM. CI retains the resolved releaseRuntimeClasspath dependency graph as a separate artifact for review, but that text report is not an SPDX/CycloneDX SBOM and does not enumerate every packaged native binary or license notice. Generate a complete SBOM from the exact release build and reconcile it with the APK contents before distribution. Verify native binary notices and GPL source obligations. Never copy proprietary YouTube assets or source.
 
 
 ## Distribution and compliance gates
