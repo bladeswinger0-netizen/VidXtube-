@@ -96,6 +96,21 @@ jobs:
           test -s app/build/outputs/apk/release/app-release-unsigned.apk
           sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
 
+      - name: Inventory unsigned release APK
+        run: |
+          AAPT="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          python3 scripts/apk_inventory.py app/build/outputs/apk/release/app-release-unsigned.apk \
+            --aapt "$AAPT" --expected-package app.vidxtube \
+            --output VidxSrot-Peak-apk-inventory.json
+
+      - name: Upload APK inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-apk-inventory
+          path: VidxSrot-Peak-apk-inventory.json
+          if-no-files-found: error
+
       - name: Capture release runtime dependency graph
         run: gradle :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --console=plain > VidxSrot-Peak-release-dependencies.txt
 
