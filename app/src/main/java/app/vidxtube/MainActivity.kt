@@ -892,7 +892,7 @@ private fun VidXtubeApp(
                         channelResult.exceptionOrNull()?.message
                     ).firstOrNull()
                 } else if (failures.isNotEmpty()) {
-                    searchNotice = "Some \${failures.joinToString(", ")} results could not be loaded. Other results are still available."
+                    searchNotice = "Some ${failures.joinToString(", ")} results could not be loaded. Other results are still available."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
