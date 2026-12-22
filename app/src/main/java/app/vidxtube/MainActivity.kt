@@ -2107,7 +2107,12 @@ private fun PlayerSurface(
                                 }
                             }
                         )
-                        setOnTouchListener { _, event -> seekDetector.onTouchEvent(event) }
+                        setOnTouchListener { _, event ->
+                            // Observe double taps without stealing ordinary touch events
+                            // from PlayerView or its accessibility/tap handling.
+                            seekDetector.onTouchEvent(event)
+                            false
+                        }
                     }
                 },
                 update = { view -> if (view.player !== activeController) view.player = activeController },
