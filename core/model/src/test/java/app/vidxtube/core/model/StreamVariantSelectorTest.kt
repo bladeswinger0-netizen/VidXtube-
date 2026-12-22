@@ -41,6 +41,21 @@ class StreamVariantSelectorTest {
         assertEquals(DeliveryType.HLS, streams[StreamVariantSelector.selectIndex(streams, null)].deliveryType)
     }
 
+    @Test fun defaultsToAdaptiveDashWhenAvailable() {
+        val adaptiveDash = StreamVariant(
+            "https://example.invalid/manifest.mpd",
+            "application/dash+xml",
+            null,
+            null,
+            false,
+            deliveryType = DeliveryType.DASH
+        )
+        val streams = listOf(adaptiveDash, stream(2160), stream(1080))
+        val selected = streams[StreamVariantSelector.selectIndex(streams, null)]
+        assertEquals(DeliveryType.DASH, selected.deliveryType)
+        assertEquals("application/dash+xml", selected.mimeType)
+    }
+
     @Test fun emptyStreamsHaveNoSelection() {
         assertEquals(-1, StreamVariantSelector.selectIndex(emptyList(), 1080))
     }
