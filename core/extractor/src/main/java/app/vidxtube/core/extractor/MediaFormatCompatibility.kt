@@ -2,9 +2,8 @@ package app.vidxtube.core.extractor
 
 /**
  * Conservative compatibility checks for separately delivered DASH video/audio resources.
- *
- * MIME container equality is necessary but not sufficient: a mislabeled codec/container
- * combination can still fail when Media3 attempts to merge the two sample streams.
+ * MIME aliases are normalized to their actual container family; unknown containers
+ * are rejected rather than optimistically paired into a source Media3 may not decode.
  */
 internal object MediaFormatCompatibility {
     private val mp4VideoCodecs = setOf("avc1", "avc3", "hev1", "hvc1", "av01")
@@ -18,18 +17,18 @@ internal object MediaFormatCompatibility {
         videoCodec: String? = null,
         audioCodec: String? = null
     ): Boolean {
-        val videoSubtype = mediaSubtype(videoMimeType, "video") ?: return false
-        val audioSubtype = mediaSubtype(audioMimeType, "audio") ?: return false
-        if (videoSubtype != audioSubtype) return false
+        val videoContainer = containerFamily(videoMimeType, "video") ?: return false
+        val audioContainer = containerFamily(audioMimeType, "audio") ?: return false
+        if (videoContainer != audioContainer) return false
 
-        val allowedVideo = when (videoSubtype) {
-            "mp4", "mp4v-es", "quicktime" -> mp4VideoCodecs
-            "webm", "matroska" -> webmVideoCodecs
+        val allowedVideo = when (videoContainer) {
+            "mp4" -> mp4VideoCodecs
+            "webm" -> webmVideoCodecs
             else -> emptySet()
         }
-        val allowedAudio = when (audioSubtype) {
-            "mp4", "mp4a-latm", "quicktime" -> mp4AudioCodecs
-            "webm", "matroska" -> webmAudioCodecs
+        val allowedAudio = when (audioContainer) {
+            "mp4" -> mp4AudioCodecs
+            "webm" -> webmAudioCodecs
             else -> emptySet()
         }
 
@@ -37,17 +36,22 @@ internal object MediaFormatCompatibility {
         // codec/container contradictions are rejected before constructing a merged source.
         val videoFamily = codecFamily(videoCodec)
         val audioFamily = codecFamily(audioCodec)
-        if (videoFamily != null && allowedVideo.isNotEmpty() && videoFamily !in allowedVideo) return false
-        if (audioFamily != null && allowedAudio.isNotEmpty() && audioFamily !in allowedAudio) return false
+        if (videoFamily != null && videoFamily !in allowedVideo) return false
+        if (audioFamily != null && audioFamily !in allowedAudio) return false
         return true
     }
 
-    private fun mediaSubtype(mimeType: String?, expectedMajor: String): String? {
+    private fun containerFamily(mimeType: String?, expectedMajor: String): String? {
         val value = mimeType ?: return null
         val major = value.substringBefore('/').trim().lowercase()
         if (major != expectedMajor) return null
-        return value.substringAfter('/', "").substringBefore(';')
-            .trim().lowercase().takeIf { it.isNotBlank() }
+        val subtype = value.substringAfter('/', "").substringBefore(';').trim().lowercase()
+        return when (subtype) {
+            "mp4", "mp4v-es", "mp4a-latm", "quicktime" -> "mp4"
+            "webm" -> "webm"
+            "matroska", "x-matroska" -> "webm"
+            else -> null
+        }
     }
 
     private fun codecFamily(codec: String?): String? {
