@@ -56,6 +56,41 @@ class StreamVariantSelectorTest {
         assertEquals("application/dash+xml", selected.mimeType)
     }
 
+    @Test fun adaptiveDashFallsBackToHlsBeforeFixedQuality() {
+        val streams = listOf(
+            StreamVariant("https://example.invalid/manifest.mpd", "application/dash+xml", null, null, false, deliveryType = DeliveryType.DASH),
+            StreamVariant("https://example.invalid/master.m3u8", "application/x-mpegURL", null, null, false, deliveryType = DeliveryType.HLS),
+            stream(2160), stream(1080)
+        )
+        assertEquals(1, StreamVariantSelector.fallbackIndex(streams, 0))
+    }
+
+    @Test fun hlsFallsBackToHighestFixedRenditionWhenDashIsUnavailable() {
+        val streams = listOf(
+            StreamVariant("https://example.invalid/master.m3u8", "application/x-mpegURL", null, null, false, deliveryType = DeliveryType.HLS),
+            stream(2160), stream(1080)
+        )
+        assertEquals(1, StreamVariantSelector.fallbackIndex(streams, 0))
+    }
+
+    @Test fun fixedQualityFallsBackToClosestLowerResolution() {
+        val streams = listOf(stream(2160), stream(1080), stream(720), stream(480))
+        assertEquals(2, StreamVariantSelector.fallbackIndex(streams, 1))
+    }
+
+    @Test fun lowestFixedQualityCanFallBackToAdaptiveSource() {
+        val streams = listOf(
+            StreamVariant("https://example.invalid/master.m3u8", "application/x-mpegURL", null, null, false, deliveryType = DeliveryType.HLS),
+            stream(720), stream(480)
+        )
+        assertEquals(0, StreamVariantSelector.fallbackIndex(streams, 2))
+    }
+
+    @Test fun fallbackIsUnavailableForInvalidSelectionOrEmptyList() {
+        assertEquals(null, StreamVariantSelector.fallbackIndex(emptyList(), 0))
+        assertEquals(null, StreamVariantSelector.fallbackIndex(listOf(stream(720)), 2))
+    }
+
     @Test fun emptyStreamsHaveNoSelection() {
         assertEquals(-1, StreamVariantSelector.selectIndex(emptyList(), 1080))
     }
