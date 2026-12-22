@@ -8,7 +8,7 @@ import json
 import re
 import subprocess
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 
@@ -49,7 +49,7 @@ def main() -> int:
             raise SystemExit(f"FAIL: APK ZIP CRC error in {corrupt_member}")
         entries = archive.infolist()
         names = [entry.filename for entry in entries]
-        duplicates = sorted({name for name in names if names.count(name) > 1})
+        duplicates = sorted(name for name, count in Counter(names).items() if count > 1)
         if duplicates:
             raise SystemExit("FAIL: duplicate APK paths: " + ", ".join(duplicates[:20]))
 
