@@ -1242,8 +1242,10 @@ private fun VidXtubeApp(
                                     Button(onClick = { openVideo(video) }) { Text("Try again") }
                                 }
                             }
-                            if (!inPipMode) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-                                Thumbnail(deArrowThumbnailUrl ?: video.thumbnailUrl, Modifier.fillMaxWidth())
+                            if (!inPipMode) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // The live PlayerSurface above is the video image. Do not render
+                                // the same thumbnail again beneath it as a second fake player.
                                 Text(deArrowTitle ?: video.title, style = MaterialTheme.typography.titleLarge)
                                 if (deArrowTitle != null && deArrowTitle != video.title) {
                                     Text("DeArrow community title", style = MaterialTheme.typography.labelSmall,
@@ -1273,24 +1275,44 @@ private fun VidXtubeApp(
                                         }
                                     })
                                 }
-                                SponsorCategories.all.forEach { category ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(
-                                            checked = category in sponsorCategories,
-                                            onCheckedChange = { checked ->
-                                                val updated = if (checked) sponsorCategories + category else sponsorCategories - category
-                                                scope.launch {
-                                                    PlaybackPreferences.setSponsorCategories(context, updated)
-                                                    if (sponsorBlockEnabled) {
-                                                        val segments = communityApi.sponsorSegments(video.id, updated).getOrDefault(emptyList())
-                                                        PlaybackCommands.updateSponsorSegments(context.applicationContext,
-                                                            segments.map { it.startSeconds to it.endSeconds })
+                                SponsorCategories.all.chunked(2).forEach { categoryRow ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        categoryRow.forEach { category ->
+                                            FilterChip(
+                                                modifier = Modifier.weight(1f),
+                                                selected = category in sponsorCategories,
+                                                onClick = {
+                                                    val updated = if (category in sponsorCategories) {
+                                                        sponsorCategories - category
+                                                    } else {
+                                                        sponsorCategories + category
                                                     }
+                                                    scope.launch {
+                                                        PlaybackPreferences.setSponsorCategories(context, updated)
+                                                        if (sponsorBlockEnabled) {
+                                                            val segments = communityApi.sponsorSegments(video.id, updated)
+                                                                .getOrDefault(emptyList())
+                                                            PlaybackCommands.updateSponsorSegments(
+                                                                context.applicationContext,
+                                                                segments.map { it.startSeconds to it.endSeconds }
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                label = {
+                                                    Text(
+                                                        category.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                                        maxLines = 1,
+                                                        style = MaterialTheme.typography.labelMedium
+                                                    )
                                                 }
-                                            }
-                                        )
-                                        Text(category.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                            style = MaterialTheme.typography.bodySmall)
+                                            )
+                                        }
+                                        if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                                 Text(communityStatus, style = MaterialTheme.typography.labelSmall,
@@ -2672,10 +2694,6 @@ private fun PlayerSurface(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onCollapse) {
-                        Text("MINIMISE", color = Color.White.copy(alpha = 0.82f),
-                            style = MaterialTheme.typography.labelSmall)
-                    }
                     if (!inPipMode) {
                         TextButton(onClick = onPopOut) {
                             Text("POP OUT", color = Color(0xFFE7B66B),
