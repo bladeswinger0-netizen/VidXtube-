@@ -131,9 +131,22 @@ class NewPipeProvider : ExtractionProvider {
                 .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
 
             val hls = info.hlsUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            val streams = if (variants.isNotEmpty()) variants else if (hls != null) {
-                listOf(StreamVariant(hls, "application/x-mpegURL", null, null, false, deliveryType = DeliveryType.HLS))
-            } else emptyList()
+            // Keep the HLS master playlist as the first choice so Media3 can
+            // adapt rendition/bitrate to changing network conditions. Fixed
+            // progressive and paired DASH qualities remain available below it.
+            val streams = buildList {
+                if (hls != null) {
+                    add(StreamVariant(
+                        url = hls,
+                        mimeType = "application/x-mpegURL",
+                        height = null,
+                        bitrate = null,
+                        isAudioOnly = false,
+                        deliveryType = DeliveryType.HLS
+                    ))
+                }
+                addAll(variants)
+            }
 
             if (streams.isEmpty()) {
                 ResolveOutcome.Failed("No compatible progressive, DASH or HLS stream was returned by the extractor.", false)
