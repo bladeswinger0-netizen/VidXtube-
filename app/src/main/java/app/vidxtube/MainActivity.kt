@@ -1909,8 +1909,11 @@ private fun streamLabel(stream: StreamVariant): String = buildString {
     if (stream.isAudioOnly) {
         append("Audio only")
     } else {
-        if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) append("Auto · Adaptive")
-        else stream.height?.takeIf { it > 0 }?.let { append("${it}p") } ?: append("Source")
+        when (stream.deliveryType) {
+            app.vidxtube.core.model.DeliveryType.DASH -> append("Auto · DASH Adaptive")
+            app.vidxtube.core.model.DeliveryType.HLS -> append("Auto · HLS Adaptive")
+            else -> stream.height?.takeIf { it > 0 }?.let { append("${it}p") } ?: append("Source")
+        }
         stream.frameRate?.takeIf { it >= 50 }?.let { append(" · ${it} fps") }
         if (stream.requiresAudioMerge) append(" · Full audio")
     }
