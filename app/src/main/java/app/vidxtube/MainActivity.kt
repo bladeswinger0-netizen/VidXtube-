@@ -1678,7 +1678,12 @@ private fun VidXtubeApp(
                     } else {
                         Column(Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp)) {
                             when (destination) {
-                                Destination.HOME -> HomeScreen { topic -> query = topic; searchOpen = true }
+                                Destination.HOME -> HomeScreen(
+                                    database = database,
+                                    onVideo = { video, items -> playFromList(video, items) },
+                                    onSearch = { topic -> query = topic; searchOpen = true },
+                                    onOpenSubscriptions = { destination = Destination.SUBSCRIPTIONS }
+                                )
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
