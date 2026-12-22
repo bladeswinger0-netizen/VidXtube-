@@ -1243,39 +1243,68 @@ private fun VidXtubeApp(
                                 }
                             }
                             if (!inPipMode) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                var sponsorSettingsExpanded by remember(video.id) { mutableStateOf(false) }
                                 // The live PlayerSurface above is the video image. Do not render
                                 // the same thumbnail again beneath it as a second fake player.
-                                Text(deArrowTitle ?: video.title, style = MaterialTheme.typography.titleLarge)
+                                Text(deArrowTitle ?: video.title, style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 3)
                                 if (deArrowTitle != null && deArrowTitle != video.title) {
                                     Text("DeArrow community title", style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                returnDislikeStats?.let { stats ->
-                                    val ratio = stats.likeRatioPercent?.let { String.format(java.util.Locale.US, "%.1f%% likes", it) }
-                                    Text("${formatCount(stats.likes)} likes · ${formatCount(stats.dislikes)} dislikes" +
-                                        (ratio?.let { " · $it" } ?: "") + " · Return YouTube Dislike",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val metadata = buildList {
+                                    video.viewCount?.takeIf { it >= 0 }?.let { add("${formatCount(it)} views") }
+                                    video.durationSeconds?.takeIf { it >= 0 }?.let { add(formatDuration(it)) }
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("SponsorBlock", style = MaterialTheme.typography.titleSmall)
-                                        Text("Automatically skip selected community segments",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (metadata.isNotEmpty()) {
+                                        Text(metadata.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f))
+                                    } else Spacer(Modifier.weight(1f))
+                                    returnDislikeStats?.let { stats ->
+                                        Text(
+                                            "${formatCount(stats.likes)} likes · ${formatCount(stats.dislikes)} dislikes",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    Switch(checked = sponsorBlockEnabled, onCheckedChange = { enabled ->
-                                        scope.launch {
-                                            PlaybackPreferences.setSponsorBlockEnabled(context, enabled)
-                                            val segments = if (enabled) communityApi.sponsorSegments(video.id, sponsorCategories).getOrDefault(emptyList())
-                                                else emptyList()
-                                            PlaybackCommands.updateSponsorSegments(context.applicationContext,
-                                                segments.map { it.startSeconds to it.endSeconds })
-                                        }
-                                    })
                                 }
-                                SponsorCategories.all.chunked(2).forEach { categoryRow ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 1.dp
+                                ) {
+                                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("SponsorBlock", style = MaterialTheme.typography.titleSmall)
+                                                Text("Skip community-marked segments",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            TextButton(onClick = { sponsorSettingsExpanded = !sponsorSettingsExpanded }) {
+                                                Text(if (sponsorSettingsExpanded) "Categories ▲" else "Categories ▼")
+                                            }
+                                            Switch(checked = sponsorBlockEnabled, onCheckedChange = { enabled ->
+                                                scope.launch {
+                                                    PlaybackPreferences.setSponsorBlockEnabled(context, enabled)
+                                                    val segments = if (enabled) communityApi.sponsorSegments(video.id, sponsorCategories).getOrDefault(emptyList())
+                                                        else emptyList()
+                                                    PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                        segments.map { it.startSeconds to it.endSeconds })
+                                                }
+                                            })
+                                        }
+                                        if (sponsorSettingsExpanded) {
+                                            Spacer(Modifier.height(4.dp))
+                                            SponsorCategories.all.chunked(2).forEach { categoryRow ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1313,6 +1342,10 @@ private fun VidXtubeApp(
                                             )
                                         }
                                         if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                                            }
+                                        }
                                     }
                                 }
                                 Text(communityStatus, style = MaterialTheme.typography.labelSmall,
@@ -1363,15 +1396,6 @@ private fun VidXtubeApp(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Spacer(Modifier.height(6.dp))
-                                val metadata = buildList {
-                                    video.viewCount?.takeIf { it >= 0 }?.let { add("${formatCount(it)} views") }
-                                    video.durationSeconds?.takeIf { it >= 0 }?.let { add(formatDuration(it)) }
-                                }
-                                if (metadata.isNotEmpty()) Text(metadata.joinToString(" • "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.height(14.dp))
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = MaterialTheme.shapes.large,
@@ -1494,9 +1518,16 @@ private fun VidXtubeApp(
                                             }
                                         }
                                     }
-                                    OutlinedButton(onClick = ::closePlayer, modifier = Modifier.weight(1f)) {
-                                        Text("Stop")
-                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(android.content.Intent.EXTRA_TEXT, video.url)
+                                            }
+                                            context.startActivity(android.content.Intent.createChooser(send, "Share video"))
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Share") }
                                 }
                                 Spacer(Modifier.height(18.dp))
                                 Surface(
