@@ -309,7 +309,6 @@ private fun VidXtubeApp(
     var relatedVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var channelFeedLoading by remember { mutableStateOf(false) }
     var playQueue by remember { mutableStateOf<List<Video>>(emptyList()) }
-    var autoplayEnabled by remember { mutableStateOf(true) }
     var autoplayItems by remember { mutableStateOf<List<Video>>(emptyList()) }
     var autoplayIndex by remember { mutableIntStateOf(-1) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
@@ -323,6 +322,7 @@ private fun VidXtubeApp(
     var communityStatus by remember { mutableStateOf("Loading community enhancements…") }
 
     val context = LocalContext.current
+    val autoplayEnabled by PlaybackPreferences.autoplayEnabled(context).collectAsState(initial = true)
     val database = remember(context) {
         Room.databaseBuilder(
             context.applicationContext,
@@ -1162,7 +1162,9 @@ private fun VidXtubeApp(
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text("Autoplay", style = MaterialTheme.typography.labelMedium)
-                                                Switch(checked = autoplayEnabled, onCheckedChange = { autoplayEnabled = it })
+                                                Switch(checked = autoplayEnabled, onCheckedChange = { enabled ->
+                                                    scope.launch { PlaybackPreferences.setAutoplayEnabled(context, enabled) }
+                                                })
                                             }
                                             if (playQueue.isNotEmpty()) {
                                                 TextButton(onClick = ::playNext) { Text("Play next") }
