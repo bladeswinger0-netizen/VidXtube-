@@ -55,7 +55,12 @@ assert_contains "$DB" 'MIGRATION_2_3'
 assert_contains "$COMM" 'sponsorSegments'
 assert_contains "$COMM" 'deArrowTitle'
 assert_contains "$COMM" 'returnDislike'
-assert_contains "$COMM" 'entry.optString("videoID") != requestedVideoId'
+assert_contains "$COMM" 'returnedVideoId != requestedVideoId'
+assert_contains "$COMM" 'Json.parseToJsonElement(payload).jsonArray'
+assert_contains "$COMM" 'action != "skip"'
+assert_contains "$COMM" 'if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) continue'
+assert_contains "core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt" 'sponsorResponseFiltersOtherVideosAndNonSkipActions'
+assert_contains "core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt" 'sponsorResponseRejectsInvalidRangesAndSortsValidSegments'
 assert_contains "$COMM" 'parseSponsorSegments'
 test -s core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt
 
