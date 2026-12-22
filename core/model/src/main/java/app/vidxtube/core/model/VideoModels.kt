@@ -65,12 +65,12 @@ data class StoryboardPreview(
 
     fun frameBoundsAt(positionMs: Long): FrameBounds? {
         if (urls.isEmpty() || frameWidth <= 0 || frameHeight <= 0 ||
-            totalCount < 0 || durationPerFrameMs <= 0 ||
+            totalCount <= 0 || durationPerFrameMs <= 0 ||
             framesPerPageX <= 0 || framesPerPageY <= 0) return null
         val perSheet = framesPerPageX.toLong() * framesPerPageY.toLong()
         if (perSheet <= 0L) return null
         val frame = (positionMs.coerceAtLeast(0L) / durationPerFrameMs)
-            .coerceAtMost(totalCount.toLong())
+            .coerceAtMost((totalCount - 1).toLong())
         val sheet = (frame / perSheet).toInt()
         if (sheet !in urls.indices) return null
         val within = (frame % perSheet).toInt()
