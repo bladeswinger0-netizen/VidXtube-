@@ -581,6 +581,15 @@ private fun VidXtubeApp(
         openVideo(next)
     }
 
+    fun moveQueuedToNext(index: Int) {
+        if (index !in playQueue.indices || index == 0) return
+        playQueue = playQueue.toMutableList().apply {
+            val selected = removeAt(index)
+            add(0, selected)
+        }
+        queueMessage = "Moved to the front of the queue."
+    }
+
     fun playNext() = playQueuedAt(0)
 
     fun playFromList(video: Video, items: List<Video>) {
@@ -1212,7 +1221,13 @@ private fun VidXtubeApp(
                                                 })
                                             }
                                             if (playQueue.isNotEmpty()) {
-                                                TextButton(onClick = ::playNext) { Text("Play next") }
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    TextButton(onClick = ::playNext) { Text("Play next") }
+                                                    TextButton(onClick = {
+                                                        playQueue = emptyList()
+                                                        queueMessage = "Queue cleared."
+                                                    }) { Text("Clear queue") }
+                                                }
                                             }
                                         }
                                         queueMessage?.let {
@@ -1239,6 +1254,9 @@ private fun VidXtubeApp(
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
                                                     Column(horizontalAlignment = Alignment.End) {
+                                                        TextButton(enabled = index > 0, onClick = { moveQueuedToNext(index) }) {
+                                                            Text("Play next")
+                                                        }
                                                         TextButton(enabled = index > 0, onClick = {
                                                             playQueue = playQueue.toMutableList().apply {
                                                                 val moved = removeAt(index); add(index - 1, moved)
