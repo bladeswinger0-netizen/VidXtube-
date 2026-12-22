@@ -347,7 +347,11 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
                 parsed.filter { it.video && !it.audio }.forEach { video ->
                     val matchingAudio = parsed.asSequence()
                         .filter { !it.video && it.audio }
-                        .filter { MediaFormatCompatibility.canMerge(video.mime, it.mime) }
+                        .filter {
+                            MediaFormatCompatibility.canMerge(
+                                video.mime, it.mime, video.videoCodec, it.audioCodec
+                            )
+                        }
                         .maxByOrNull { it.bitrate }
                     if (matchingAudio != null) {
                         add(StreamVariant(video.url, video.mime, video.height, video.bitrate, false,
