@@ -207,17 +207,6 @@ class YouTubeSearchRepository {
         return app.vidxtube.core.model.YouTubeChannelTabPage(videos, playlists, continuation)
     }
 
-    private fun channelTabLabel(filter: String): String = when (filter) {
-        "home" -> "Home"
-        "videos" -> "Videos"
-        "shorts" -> "Shorts"
-        "streams", "live" -> "Live"
-        "playlists" -> "Playlists"
-        "community" -> "Community"
-        "about" -> "About"
-        else -> filter.replace('-', ' ').replaceFirstChar { it.uppercase() }
-    }
-
     suspend fun loadPlaylist(url: String): YouTubePlaylistPage = withContext(Dispatchers.IO) {
         val cleanUrl = requirePlaylistUrl(url)
         NewPipeRuntime.initialize()
@@ -346,4 +335,16 @@ class YouTubeSearchRepository {
         val token = page.id?.takeIf { it.isNotBlank() && it.length <= 65_536 } ?: return null
         return SearchContinuation(url, token)
     }
+}
+
+
+internal fun channelTabLabel(filter: String): String = when (filter.trim().lowercase()) {
+    "home" -> "Home"
+    "videos" -> "Videos"
+    "shorts" -> "Shorts"
+    "streams", "live" -> "Live"
+    "playlists" -> "Playlists"
+    "community" -> "Community"
+    "about" -> "About"
+    else -> filter.trim().replace('-', ' ').replaceFirstChar { it.uppercase() }
 }
