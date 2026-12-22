@@ -1,3 +1,10 @@
+## Batch 4 — Complete app experience — 2026-12-22
+
+- Search video, playlist and channel result types independently; partial extractor failures are surfaced without hiding successful results.
+- Added one-tap subscribe/unsubscribe directly from channel profiles, backed by the existing local Room subscription store and RSS feed.
+- Combined channel playlists and videos into one scrollable paged feed so playlist-only and mixed channel tabs remain accessible on smaller screens.
+- Preserved existing video/playlist/channel continuation handling, queue order, and playback continuity.
+
 ## 1.0.0-peak — VidxSrot : Peak brand and launcher identity — 2026-12-21
 
 - Rebranded the Android launcher as **VidxSrot : Peak**.
