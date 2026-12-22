@@ -496,7 +496,7 @@ private fun VidXtubeApp(
             if (requestId == playbackRequest) brandingResult.onSuccess { branding ->
                 deArrowTitle = branding?.title
                 deArrowThumbnailUrl = branding?.thumbnailTimestampSeconds?.let {
-                    CommunityApi.deArrowThumbnailUrl(video.id, it)
+                    communityApi.deArrowThumbnailUrl(video.id, it)
                 }
             }
             val dislikeResult = communityApi.returnDislikeStats(video.id)
