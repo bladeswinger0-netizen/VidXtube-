@@ -777,6 +777,33 @@ private fun VidXtubeApp(
         }
     }
 
+    fun toggleSubscription(channel: YouTubeChannelSummary) {
+        val isSubscribed = channel.id in subscribedChannelIds
+        scope.launch {
+            runCatching {
+                if (isSubscribed) {
+                    database.dao().removeSubscription(channel.id)
+                    database.dao().removeChannelFeed(channel.id)
+                } else {
+                    database.dao().saveSubscription(
+                        app.vidxtube.core.database.SubscriptionEntity(
+                            channel.id,
+                            channel.name,
+                            "https://www.youtube.com/feeds/videos.xml?channel_id=\${channel.id}",
+                            null,
+                            System.currentTimeMillis()
+                        )
+                    )
+                }
+            }.onSuccess {
+                subscriptionMessage = if (isSubscribed) "Channel removed from subscriptions."
+                    else "Channel added to subscriptions."
+            }.onFailure {
+                subscriptionMessage = it.localizedMessage ?: "Subscription could not be updated."
+            }
+        }
+    }
+
     BackHandler(enabled = selectedVideo != null || selectedPlaylist != null || browsingChannel != null) {
         when {
             selectedVideo != null -> if (playerExpanded) playerExpanded = false else closePlayer()
@@ -1588,7 +1615,9 @@ private fun VidXtubeApp(
                             onQueueClick = ::enqueueVideo,
                             onTabSelect = ::selectChannelTab,
                             onLoadMore = ::loadMoreChannelTab,
-                            onPlaylistClick = ::openPlaylist
+                            onPlaylistClick = ::openPlaylist,
+                            isSubscribed = browsingChannel!!.id in subscribedChannelIds,
+                            onToggleSubscription = { toggleSubscription(browsingChannel!!) }
                         )
                     } else if (searchOpen) {
                         SearchContent(
@@ -1815,7 +1844,9 @@ private fun ChannelBrowseContent(
     onQueueClick: (Video) -> Unit,
     onTabSelect: (YouTubeChannelTab) -> Unit,
     onLoadMore: () -> Unit,
-    onPlaylistClick: (YouTubePlaylistSummary) -> Unit
+    onPlaylistClick: (YouTubePlaylistSummary) -> Unit,
+    isSubscribed: Boolean,
+    onToggleSubscription: () -> Unit
 ) {
     Column(modifier.padding(horizontal = 16.dp)) {
         TextButton(onClick = onBack) { Text("Back to search") }
@@ -1841,6 +1872,9 @@ private fun ChannelBrowseContent(
         profile?.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 5,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(onClick = onToggleSubscription, modifier = Modifier.fillMaxWidth()) {
+            Text(if (isSubscribed) "Unsubscribe" else "Subscribe")
         }
         if (!profile?.tabs.isNullOrEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
