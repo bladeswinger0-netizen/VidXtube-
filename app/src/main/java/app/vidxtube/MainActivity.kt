@@ -95,6 +95,9 @@ import app.vidxtube.core.model.SearchContinuation
 import app.vidxtube.core.model.YouTubePlaylistPage
 import app.vidxtube.core.model.YouTubePlaylistSummary
 import app.vidxtube.core.model.YouTubeChannelSummary
+import app.vidxtube.core.model.YouTubeChannelProfile
+import app.vidxtube.core.model.YouTubeChannelTab
+import app.vidxtube.core.model.YouTubeChannelTabPage
 import app.vidxtube.feature.home.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -283,6 +286,11 @@ private fun VidXtubeApp(
     var channelSearchContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var loadingMoreChannelSearch by remember { mutableStateOf(false) }
     var browsingChannel by remember { mutableStateOf<YouTubeChannelSummary?>(null) }
+    var browsingChannelProfile by remember { mutableStateOf<YouTubeChannelProfile?>(null) }
+    var browsingChannelTab by remember { mutableStateOf<YouTubeChannelTab?>(null) }
+    var browsingChannelPlaylists by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
+    var browsingChannelContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var browsingChannelLoadingMore by remember { mutableStateOf(false) }
     var browsingChannelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var browsingChannelLoading by remember { mutableStateOf(false) }
     var browsingChannelError by remember { mutableStateOf<String?>(null) }
@@ -867,20 +875,91 @@ private fun VidXtubeApp(
 
     fun openChannel(channel: YouTubeChannelSummary) {
         browsingChannel = channel
+        browsingChannelProfile = null
+        browsingChannelTab = null
         browsingChannelVideos = emptyList()
+        browsingChannelPlaylists = emptyList()
+        browsingChannelContinuation = null
         browsingChannelError = null
         browsingChannelLoading = true
         scope.launch {
             try {
-                val result = channelFeedRepository.latestForChannel(channel.id)
-                result.onSuccess { browsingChannelVideos = it.distinctBy(Video::id) }
-                    .onFailure { browsingChannelError = it.message ?: "Channel uploads could not be loaded." }
+                val profile = searchRepository.loadChannelProfile(channel.url)
+                browsingChannelProfile = profile
+                browsingChannel = profile.channel
+                val tab = profile.tabs.firstOrNull { it.id == "videos" }
+                    ?: profile.tabs.firstOrNull { it.id == "home" }
+                    ?: profile.tabs.firstOrNull()
+                browsingChannelTab = tab
+                if (tab != null && tab.id != "about" && tab.id != "community") {
+                    val page = searchRepository.loadChannelTab(tab.url)
+                    browsingChannelVideos = page.videos
+                    browsingChannelPlaylists = page.playlists
+                    browsingChannelContinuation = page.continuation
+                } else if (tab == null) {
+                    val feed = channelFeedRepository.latestForChannel(profile.channel.id)
+                    feed.onSuccess { browsingChannelVideos = it.distinctBy(Video::id) }
+                        .onFailure { browsingChannelError = it.message ?: "Channel uploads could not be loaded." }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
-                browsingChannelError = exception.message ?: "Channel uploads could not be loaded."
+                // Keep channel discovery useful when the richer channel extractor is unavailable.
+                val feed = runCatching { channelFeedRepository.latestForChannel(channel.id) }.getOrNull()
+                if (feed != null) {
+                    feed.onSuccess { browsingChannelVideos = it.distinctBy(Video::id) }
+                        .onFailure { browsingChannelError = it.message ?: exception.message ?: "Channel uploads could not be loaded." }
+                } else {
+                    browsingChannelError = exception.message ?: "Channel could not be loaded."
+                }
             } finally {
                 browsingChannelLoading = false
+            }
+        }
+    }
+
+    fun selectChannelTab(tab: YouTubeChannelTab) {
+        if (tab == browsingChannelTab || browsingChannelLoading) return
+        browsingChannelTab = tab
+        browsingChannelVideos = emptyList()
+        browsingChannelPlaylists = emptyList()
+        browsingChannelContinuation = null
+        browsingChannelError = null
+        if (tab.id == "about" || tab.id == "community") return
+        browsingChannelLoading = true
+        scope.launch {
+            try {
+                val page = searchRepository.loadChannelTab(tab.url)
+                browsingChannelVideos = page.videos
+                browsingChannelPlaylists = page.playlists
+                browsingChannelContinuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                browsingChannelError = exception.message ?: "Channel tab could not be loaded."
+            } finally {
+                browsingChannelLoading = false
+            }
+        }
+    }
+
+    fun loadMoreChannelTab() {
+        val tab = browsingChannelTab ?: return
+        val continuation = browsingChannelContinuation ?: return
+        if (browsingChannelLoadingMore) return
+        browsingChannelLoadingMore = true
+        scope.launch {
+            try {
+                val page = searchRepository.loadMoreChannelTab(tab.url, continuation)
+                browsingChannelVideos = (browsingChannelVideos + page.videos).distinctBy(Video::id)
+                browsingChannelPlaylists = (browsingChannelPlaylists + page.playlists).distinctBy { it.id }
+                browsingChannelContinuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                browsingChannelError = exception.message ?: "More channel items could not be loaded."
+            } finally {
+                browsingChannelLoadingMore = false
             }
         }
     }
