@@ -95,15 +95,7 @@ internal fun parseCaptionTranscript(raw: String, mimeType: String): String {
         .lineSequence()
         .map { it.replace(Regex("\\s+"), " ").trim() }
         .filter { it.isNotBlank() }
-        .distinctConsecutive()
         .joinToString("\n")
         .trim()
 }
 
-private fun Sequence<String>.distinctConsecutive(): Sequence<String> = sequence {
-    var previous: String? = null
-    for (line in this@distinctConsecutive) {
-        if (line != previous) yield(line)
-        previous = line
-    }
-}
