@@ -1,31 +1,86 @@
 package app.vidxtube.feature.watch
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+/**
+ * Reusable creator row for the watch page. Keeps channel identity, navigation
+ * and subscription action in one predictable, accessible component.
+ */
 @Composable
-fun WatchScreen(
-    title: String,
+fun WatchChannelHeader(
     channel: String,
-    onStopAndDismiss: () -> Unit,
-    onQuality: () -> Unit
+    isSubscribed: Boolean?,
+    onOpenChannel: () -> Unit,
+    onToggleSubscription: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(Modifier.fillMaxWidth().aspectRatio(16f / 9f), color = MaterialTheme.colorScheme.surfaceVariant) {
-            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Text("Video surface — waiting for a resolved stream")
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            modifier = Modifier.size(44.dp).clickable(onClick = onOpenChannel),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    channel.trim().firstOrNull()?.uppercase() ?: "Y",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
         }
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Text(channel, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onQuality) { Text("Quality") }
-            OutlinedButton(onClick = onStopAndDismiss) { Text("Stop & Dismiss") }
+        Column(
+            modifier = Modifier.weight(1f).clickable(onClick = onOpenChannel),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                channel.ifBlank { "Unknown channel" },
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "YouTube channel",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Text("Playback controls become active when the extractor returns a valid stream URL.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (isSubscribed != null) {
+            if (isSubscribed) {
+                OutlinedButton(onClick = onToggleSubscription) { Text("Subscribed") }
+            } else {
+                Button(onClick = onToggleSubscription) { Text("Subscribe") }
+            }
+        }
+    }
+}
+
+/** Consistent elevated grouping for secondary watch-page information. */
+@Composable
+fun WatchSection(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
     }
 }
