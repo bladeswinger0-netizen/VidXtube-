@@ -18,7 +18,7 @@ class StreamErrorClassifierTest {
         assertFalse(StreamErrorClassifier.isRefreshableStatusCode(500))
     }
 
-    @Test fun doesNotRefreshSuccessfulOrRedirectResponses() {
+    @Test fun retriesTemporaryServerAndRateLimitResponses() {\n        assertTrue(StreamErrorClassifier.isTransientStatusCode(408))\n        assertTrue(StreamErrorClassifier.isTransientStatusCode(429))\n        assertTrue(StreamErrorClassifier.isTransientStatusCode(503))\n        assertFalse(StreamErrorClassifier.isTransientStatusCode(404))\n        assertFalse(StreamErrorClassifier.isTransientStatusCode(400))\n    }\n\n    @Test fun doesNotRefreshSuccessfulOrRedirectResponses() {
         assertFalse(StreamErrorClassifier.isRefreshableStatusCode(200))
         assertFalse(StreamErrorClassifier.isRefreshableStatusCode(302))
     }
