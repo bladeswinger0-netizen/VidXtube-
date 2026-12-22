@@ -1395,45 +1395,13 @@ private fun VidXtubeApp(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.large,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    tonalElevation = 1.dp
-                                ) {
-                                    Row(
-                                        Modifier.padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.extraLarge,
-                                            color = MaterialTheme.colorScheme.surfaceVariant
-                                        ) {
-                                            Text((video.channelName ?: "V").take(1).uppercase(),
-                                                Modifier.padding(14.dp), style = MaterialTheme.typography.titleMedium)
-                                        }
-                                        Column(Modifier.weight(1f)) {
-                                            Text(video.channelName ?: "Unknown channel",
-                                                style = MaterialTheme.typography.titleMedium)
-                                            Text("Creator", style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        val creatorChannelId = video.channelId
-                                        if (creatorChannelId != null) {
-                                            val isSubscribed = creatorChannelId in subscribedChannelIds
-                                            if (isSubscribed) {
-                                                OutlinedButton(onClick = { toggleSubscription(video) }) {
-                                                    Text("Subscribed")
-                                                }
-                                            } else {
-                                                FilledTonalButton(onClick = { toggleSubscription(video) }) {
-                                                    Text("Subscribe")
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                val creatorChannelId = video.channelId
+                                app.vidxtube.feature.watch.WatchChannelHeader(
+                                    channel = video.channelName ?: "Unknown channel",
+                                    isSubscribed = creatorChannelId?.let { it in subscribedChannelIds },
+                                    onOpenChannel = { if (creatorChannelId != null) openChannel(video) },
+                                    onToggleSubscription = { if (creatorChannelId != null) toggleSubscription(video) }
+                                )
                                 subscriptionMessage?.let {
                                     Text(it, Modifier.padding(top = 6.dp),
                                         style = MaterialTheme.typography.bodySmall,
