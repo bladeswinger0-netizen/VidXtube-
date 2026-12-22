@@ -39,14 +39,15 @@ object PlaybackPreferences {
 
     fun sponsorCategories(context: Context): Flow<Set<String>> =
         context.vidxSettings.data.map { preferences ->
-            preferences[sponsorCategoriesKey]?.split(",")?.filter { it in app.vidxtube.core.community.SponsorCategories.all }?.toSet()
-                ?.takeIf { it.isNotEmpty() } ?: app.vidxtube.core.community.SponsorCategories.defaults
+            preferences[sponsorCategoriesKey]?.split(",")
+                ?.filter { it in app.vidxtube.core.community.SponsorCategories.all }?.toSet()
+                ?: app.vidxtube.core.community.SponsorCategories.defaults
         }
 
     suspend fun setSponsorCategories(context: Context, categories: Set<String>) {
         val allowed = categories.intersect(app.vidxtube.core.community.SponsorCategories.all.toSet())
         context.vidxSettings.edit { preferences ->
-            preferences[sponsorCategoriesKey] = (allowed.ifEmpty { app.vidxtube.core.community.SponsorCategories.defaults }).sorted().joinToString(",")
+            preferences[sponsorCategoriesKey] = allowed.sorted().joinToString(",")
         }
     }
 
