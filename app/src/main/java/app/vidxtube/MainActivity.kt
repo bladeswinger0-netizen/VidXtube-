@@ -2120,7 +2120,14 @@ private fun PlayerSurface(
     DisposableEffect(activeController) {
         val listener = activeController?.let { active ->
             object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    isPlaying = playing
+                    // Persist a fresh resume point when playback is paused or interrupted.
+                    if (!playing) {
+                        onProgress(active.currentPosition.coerceAtLeast(0L),
+                            active.duration.takeIf { it > 0L } ?: 0L)
+                    }
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     durationMs = active.duration.takeIf { it > 0L } ?: 0L
                     if (state == Player.STATE_READY) playerError = null
@@ -2143,7 +2150,14 @@ private fun PlayerSurface(
             onPlayingChanged(activeController.isPlaying)
             playbackSpeed = activeController.playbackParameters.speed
         }
-        onDispose { if (listener != null) activeController?.removeListener(listener) }
+        onDispose {
+            if (listener != null) activeController?.removeListener(listener)
+            // Save the last position when the player surface leaves composition.
+            activeController?.let { active ->
+                onProgress(active.currentPosition.coerceAtLeast(0L),
+                    active.duration.takeIf { it > 0L } ?: 0L)
+            }
+        }
     }
 
     LaunchedEffect(activeController, mediaId, scrubbing) {
