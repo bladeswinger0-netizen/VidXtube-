@@ -17,10 +17,10 @@ VidxSrot : Peak is a clean-room Android video client. The application ID remains
 - Optional yt-dlp Android fallback adapter using the bundled `youtubedl-android` runtime. It requests public format metadata and does not add cookies or attempt access-control circumvention.
 - Service-owned Media3 ExoPlayer and MediaSession, MediaController UI attachment, background playback and PiP source wiring.
 - Watch page, swipe-down mini-player, queue controls, persisted queue restoration and queue-item play/removal.
-- Live creator subscription state with subscribe/unsubscribe actions and isolated per-channel feed refresh failures.
+- Live creator subscription state with subscribe/unsubscribe actions from watch and channel-profile surfaces, plus isolated per-channel feed refresh failures.
 - Playback-error retry surface and playback-position preservation when switching quality.
 - Room-backed subscriptions, public RSS feed cache, history/resume position, playlists and saved videos.
-- Paged YouTube video, playlist and channel search; channel profile pages with extractor-provided Videos, Shorts, Live, Playlists, About and Community tabs, plus RSS fallback.
+- Paged YouTube video, playlist and channel search with independent failure handling so one unavailable result type does not hide successful results; channel profile pages with extractor-provided Videos, Shorts, Live, Playlists, About and Community tabs, profile-level subscribe/unsubscribe, and RSS fallback.
 - SponsorBlock segment retrieval with exact-video filtering, validated skip ranges, persistent enable/disable and per-category preferences, and service-side automatic skipping.
 - DeArrow community title and timestamp-selected thumbnail support; Return YouTube Dislike likes, dislikes and like-ratio display.
 - Bounded thumbnail memory cache, bounded network timeouts and graceful optional-service failures.
