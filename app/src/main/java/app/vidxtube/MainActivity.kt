@@ -486,6 +486,8 @@ private fun VidXtubeApp(
         playbackRequest += 1
         val requestId = playbackRequest
         selectedVideo = video
+        transcriptStatus = null
+        transcriptLoading = false
         attachToExistingSession = false
         deArrowTitle = null
         returnDislikeStats = null
@@ -1245,26 +1247,35 @@ private fun VidXtubeApp(
                                         enabled = !transcriptLoading,
                                         onClick = {
                                             val track = captionTracks.first()
+                                            val requestedVideoId = video.id
                                             scope.launch {
                                                 transcriptLoading = true
                                                 transcriptStatus = null
                                                 try {
                                                     transcriptRepository.load(track).onSuccess { transcript ->
-                                                        if (transcript.isBlank()) {
-                                                            transcriptStatus = "This caption track contains no readable transcript."
-                                                        } else {
-                                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                                                as android.content.ClipboardManager
-                                                            clipboard.setPrimaryClip(
-                                                                android.content.ClipData.newPlainText("YouTube transcript", transcript)
-                                                            )
-                                                            transcriptStatus = "Copied ${track.label.ifBlank { track.languageTag }} transcript to clipboard."
+                                                        if (selectedVideo?.id == requestedVideoId) {
+                                                            if (transcript.isBlank()) {
+                                                                transcriptStatus = "This caption track contains no readable transcript."
+                                                            } else {
+                                                                val copied = runCatching {
+                                                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                                                        as android.content.ClipboardManager
+                                                                    clipboard.setPrimaryClip(
+                                                                        android.content.ClipData.newPlainText("YouTube transcript", transcript)
+                                                                    )
+                                                                }.isSuccess
+                                                                transcriptStatus = if (copied) {
+                                                                    "Copied ${track.label.ifBlank { track.languageTag }} transcript to clipboard."
+                                                                } else "Clipboard is unavailable; transcript could not be copied."
+                                                            }
                                                         }
                                                     }.onFailure { error ->
-                                                        transcriptStatus = error.message ?: "Transcript could not be exported."
+                                                        if (selectedVideo?.id == requestedVideoId) {
+                                                            transcriptStatus = error.message ?: "Transcript could not be exported."
+                                                        }
                                                     }
                                                 } finally {
-                                                    transcriptLoading = false
+                                                    if (selectedVideo?.id == requestedVideoId) transcriptLoading = false
                                                 }
                                             }
                                         }
