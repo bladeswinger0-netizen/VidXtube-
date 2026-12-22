@@ -20,12 +20,34 @@ object PlaybackPreferences {
     private val playbackSpeedKey = floatPreferencesKey("playback_speed")
     private val subtitleTextScaleKey = floatPreferencesKey("subtitle_text_scale")
     private val subtitleHighContrastKey = booleanPreferencesKey("subtitle_high_contrast")
+    private val sponsorCategoriesKey = stringPreferencesKey("sponsorblock_categories")
+    private val sponsorBlockEnabledKey = booleanPreferencesKey("sponsorblock_enabled")
 
     fun autoplayEnabled(context: Context): Flow<Boolean> =
         context.vidxSettings.data.map { preferences -> preferences[autoplayNextKey] ?: true }
 
     suspend fun setAutoplayEnabled(context: Context, enabled: Boolean) {
         context.vidxSettings.edit { preferences -> preferences[autoplayNextKey] = enabled }
+    }
+
+    fun sponsorBlockEnabled(context: Context): Flow<Boolean> =
+        context.vidxSettings.data.map { preferences -> preferences[sponsorBlockEnabledKey] ?: true }
+
+    suspend fun setSponsorBlockEnabled(context: Context, enabled: Boolean) {
+        context.vidxSettings.edit { preferences -> preferences[sponsorBlockEnabledKey] = enabled }
+    }
+
+    fun sponsorCategories(context: Context): Flow<Set<String>> =
+        context.vidxSettings.data.map { preferences ->
+            preferences[sponsorCategoriesKey]?.split(",")?.filter { it in app.vidxtube.core.community.SponsorCategories.all }?.toSet()
+                ?.takeIf { it.isNotEmpty() } ?: app.vidxtube.core.community.SponsorCategories.defaults
+        }
+
+    suspend fun setSponsorCategories(context: Context, categories: Set<String>) {
+        val allowed = categories.intersect(app.vidxtube.core.community.SponsorCategories.all.toSet())
+        context.vidxSettings.edit { preferences ->
+            preferences[sponsorCategoriesKey] = (allowed.ifEmpty { app.vidxtube.core.community.SponsorCategories.defaults }).sorted().joinToString(",")
+        }
     }
 
     fun preferredVideoHeight(context: Context): Flow<Int?> =
