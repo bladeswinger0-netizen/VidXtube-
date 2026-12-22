@@ -27,6 +27,20 @@ class StreamVariantSelectorTest {
         assertEquals(1, StreamVariantSelector.selectIndex(streams, 1080))
     }
 
+    @Test fun defaultsToFirstAdaptiveOptionWhenAvailable() {
+        val adaptive = StreamVariant(
+            "https://example.invalid/master.m3u8",
+            "application/x-mpegURL",
+            null,
+            null,
+            false,
+            deliveryType = DeliveryType.HLS
+        )
+        val streams = listOf(adaptive, stream(2160), stream(1080), stream(720))
+        assertEquals(0, StreamVariantSelector.selectIndex(streams, null))
+        assertEquals(DeliveryType.HLS, streams[StreamVariantSelector.selectIndex(streams, null)].deliveryType)
+    }
+
     @Test fun emptyStreamsHaveNoSelection() {
         assertEquals(-1, StreamVariantSelector.selectIndex(emptyList(), 1080))
     }
