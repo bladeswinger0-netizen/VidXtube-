@@ -27,6 +27,19 @@ class VidXtubePlaybackService : MediaSessionService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
     private val skippedSegments = mutableSetOf<Int>()
+    private val checkpointPrefs by lazy { getSharedPreferences("vidxsrot_playback_checkpoint", MODE_PRIVATE) }
+    private val checkpointTicker = object : Runnable {
+        override fun run() {
+            val active = player
+            if (active?.currentMediaItem != null) {
+                checkpointPrefs.edit()
+                    .putLong("position_ms", active.currentPosition.coerceAtLeast(0L))
+                    .putBoolean("was_playing", active.playWhenReady)
+                    .apply()
+                mainHandler.postDelayed(this, 2_000L)
+            }
+        }
+    }
     private val sponsorTicker = object : Runnable {
         override fun run() {
             val active = player
@@ -88,23 +101,24 @@ class VidXtubePlaybackService : MediaSessionService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
-            intent?.action == PlaybackCommands.ACTION_PIP_STOP) {
+        val commandIntent = intent ?: restoreCheckpointIntent()
+        if (commandIntent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
+            commandIntent?.action == PlaybackCommands.ACTION_PIP_STOP) {
             stopAndRelease()
             return START_NOT_STICKY
         }
-        if (intent?.action == PlaybackCommands.ACTION_PIP_PLAY_PAUSE) {
+        if (commandIntent?.action == PlaybackCommands.ACTION_PIP_PLAY_PAUSE) {
             player?.let { active ->
                 if (active.isPlaying) active.pause() else if (active.currentMediaItem != null) active.play()
             }
             return START_NOT_STICKY
         }
         if (intent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
-            sponsorSegments = parseSegments(intent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
+            sponsorSegments = parseSegments(commandIntent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
             skippedSegments.clear()
             return START_NOT_STICKY
         }
-        val videoUri = intent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
+        val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
         if (!videoUri.isNullOrBlank()) {
             val audioUri = intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
             val title = intent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
@@ -113,7 +127,8 @@ class VidXtubePlaybackService : MediaSessionService() {
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             val mediaId = intent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
             val activePlayer = player ?: return START_NOT_STICKY
-            val requestedPosition = intent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
+            saveCheckpointRecipe(commandIntent)
+            val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
             val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
                 activePlayer.currentPosition
             } else requestedPosition
@@ -148,8 +163,39 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
             activePlayer.prepare()
             activePlayer.playWhenReady = true
+            mainHandler.removeCallbacks(checkpointTicker)
+            mainHandler.post(checkpointTicker)
         }
-        return START_NOT_STICKY
+        return if (player?.currentMediaItem != null) START_STICKY else START_NOT_STICKY
+    }
+
+    private fun saveCheckpointRecipe(source: Intent) {
+        val editor = checkpointPrefs.edit().clear()
+            .putLong("position_ms", source.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L))
+            .putBoolean("was_playing", true)
+        listOf(
+            PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
+            PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
+            PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
+            PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
+            PlaybackCommands.EXTRA_ARTWORK_URI
+        ).forEach { key -> source.getStringExtra(key)?.let { editor.putString(key, it) } }
+        editor.apply()
+    }
+
+    private fun restoreCheckpointIntent(): Intent? {
+        val uri = checkpointPrefs.getString(PlaybackCommands.EXTRA_MEDIA_URI, null)
+            ?.takeIf(String::isNotBlank) ?: return null
+        return Intent(this, VidXtubePlaybackService::class.java).apply {
+            listOf(
+                PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
+                PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
+                PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
+                PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
+                PlaybackCommands.EXTRA_ARTWORK_URI
+            ).forEach { key -> checkpointPrefs.getString(key, null)?.let { putExtra(key, it) } }
+            putExtra(PlaybackCommands.EXTRA_START_POSITION, checkpointPrefs.getLong("position_ms", 0L))
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -215,8 +261,10 @@ class VidXtubePlaybackService : MediaSessionService() {
         (start * 1000.0).toLong() to (end * 1000.0).toLong()
     }.sortedBy { it.first }
 
-    private fun stopAndRelease() {
+    private fun stopAndRelease(clearCheckpoint: Boolean = true) {
         mainHandler.removeCallbacks(sponsorTicker)
+        mainHandler.removeCallbacks(checkpointTicker)
+        if (clearCheckpoint) checkpointPrefs.edit().clear().apply()
         sponsorSegments = emptyList()
         skippedSegments.clear()
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
@@ -226,7 +274,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        stopAndRelease()
+        stopAndRelease(clearCheckpoint = false)
         super.onDestroy()
     }
 }
