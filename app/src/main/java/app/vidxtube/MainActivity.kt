@@ -197,7 +197,9 @@ class MainActivity : ComponentActivity() {
 
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     private fun pictureInPictureParams(): PictureInPictureParams {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) {
+            return PictureInPictureParams.Builder().build()
+        }
         val toggleIntent = PendingIntent.getService(
             this, 41,
             android.content.Intent(this, VidXtubePlaybackService::class.java)
