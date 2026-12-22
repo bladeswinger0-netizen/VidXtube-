@@ -153,3 +153,14 @@ data class YouTubePlaylistVideoPage(
     val videos: List<Video>,
     val continuation: SearchContinuation?
 )
+
+
+/** Prevents reopening a completed video at its final seconds while preserving valid resume points. */
+object ResumePositionPolicy {
+    fun fromHistory(positionMs: Long, durationMs: Long?, completionThresholdMs: Long = 15_000L): Long {
+        val position = positionMs.coerceAtLeast(0L)
+        val duration = durationMs?.takeIf { it > 0L } ?: return position
+        val threshold = completionThresholdMs.coerceAtLeast(0L).coerceAtMost(duration)
+        return if (position >= duration - threshold) 0L else position
+    }
+}
