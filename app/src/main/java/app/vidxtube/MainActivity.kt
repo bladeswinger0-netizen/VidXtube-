@@ -27,6 +27,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1746,32 +1747,103 @@ private fun ChannelBrowseContent(
     videos: List<Video>,
     loading: Boolean,
     error: String?,
+    profile: YouTubeChannelProfile?,
+    selectedTab: YouTubeChannelTab?,
+    playlists: List<YouTubePlaylistSummary>,
+    canLoadMore: Boolean,
+    loadingMore: Boolean,
     onBack: () -> Unit,
     onVideoClick: (Video) -> Unit,
-    onQueueClick: (Video) -> Unit
+    onQueueClick: (Video) -> Unit,
+    onTabSelect: (YouTubeChannelTab) -> Unit,
+    onLoadMore: () -> Unit,
+    onPlaylistClick: (YouTubePlaylistSummary) -> Unit
 ) {
     Column(modifier.padding(horizontal = 16.dp)) {
         TextButton(onClick = onBack) { Text("Back to search") }
-        Text(channel.name, style = MaterialTheme.typography.titleLarge)
-        Text(
-            listOfNotNull(
-                channel.subscriberCount?.let { "${formatCount(it)} subscribers" },
-                channel.videoCount?.let { "${formatCount(it)} videos" }
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(12.dp))
+        profile?.bannerUrl?.let { Thumbnail(it, Modifier.fillMaxWidth()) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(
+                Modifier.size(64.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) { Thumbnail(profile?.avatarUrl ?: channel.thumbnailUrl, Modifier.fillMaxSize()) }
+            Column(Modifier.weight(1f)) {
+                Text(channel.name + if (channel.verified) " ✓" else "", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    listOfNotNull(
+                        channel.subscriberCount?.let { "${formatCount(it)} subscribers" },
+                        channel.videoCount?.let { "${formatCount(it)} videos" }
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        profile?.description?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 5,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!profile?.tabs.isNullOrEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                items(profile!!.tabs, key = { it.id }) { tab ->
+                    FilterChip(
+                        selected = selectedTab?.id == tab.id,
+                        onClick = { onTabSelect(tab) },
+                        label = { Text(tab.label) }
+                    )
+                }
+            }
+        }
         when {
             loading -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            error != null && videos.isEmpty() -> Text(error, color = MaterialTheme.colorScheme.error)
-            videos.isEmpty() -> Text("No recent public uploads were returned by this channel's feed.")
-            else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(videos, key = { it.id }) { video ->
-                    SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+            selectedTab?.id == "about" -> Text(
+                profile?.description?.ifBlank { "No public channel description is available." }
+                    ?: "No public channel description is available.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            selectedTab?.id == "community" -> Text(
+                "Community posts are not currently exposed by the available public extractor.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            error != null && videos.isEmpty() && playlists.isEmpty() ->
+                Text(error, color = MaterialTheme.colorScheme.error)
+            videos.isEmpty() && playlists.isEmpty() ->
+                Text("No public items were returned for this channel tab.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> {
+                if (playlists.isNotEmpty()) {
+                    Text("Playlists", style = MaterialTheme.typography.titleMedium)
+                    playlists.forEach { playlist ->
+                        PlaylistSearchCard(playlist) { onPlaylistClick(playlist) }
+                    }
+                }
+                if (videos.isNotEmpty()) {
+                    Text("Videos", style = MaterialTheme.typography.titleMedium)
+                    LazyColumn(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp)
+                    ) {
+                        items(videos, key = { it.id }) { video ->
+                            SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                        }
+                        if (canLoadMore) {
+                            item {
+                                OutlinedButton(onClick = onLoadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                                    if (loadingMore) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("Load more")
+                                }
+                            }
+                        }
+                        if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
+                    }
+                } else if (canLoadMore) {
+                    OutlinedButton(onClick = onLoadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                        if (loadingMore) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        else Text("Load more")
+                    }
                 }
             }
         }
