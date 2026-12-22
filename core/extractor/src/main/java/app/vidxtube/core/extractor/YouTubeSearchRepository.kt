@@ -18,6 +18,8 @@ import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
+import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.net.URI
@@ -128,6 +130,92 @@ class YouTubeSearchRepository {
             continuation = page.nextPage.toContinuation()
                 .takeUnless { continuation != null && it == continuation }
         )
+    }
+
+
+    suspend fun loadChannelProfile(url: String): app.vidxtube.core.model.YouTubeChannelProfile = withContext(Dispatchers.IO) {
+        require(url.startsWith("https://") && URI(url).host?.lowercase() in setOf("youtube.com", "www.youtube.com", "m.youtube.com")) {
+            "Channel URL must belong to YouTube"
+        }
+        NewPipeRuntime.initialize()
+        val info = ChannelInfo.getInfo(ServiceList.YouTube, url)
+        val channelId = info.id.takeIf { it.matches(Regex("UC[A-Za-z0-9_-]{20,}")) }
+            ?: error("YouTube did not return a valid channel ID")
+        val profileUrl = info.url.takeIf { it.isNotBlank() } ?: url
+        val summary = YouTubeChannelSummary(
+            id = channelId,
+            name = info.name,
+            thumbnailUrl = info.avatars.firstOrNull()?.url,
+            url = profileUrl,
+            subscriberCount = info.subscriberCount.takeIf { it >= 0L },
+            videoCount = null,
+            verified = info.isVerified
+        )
+        app.vidxtube.core.model.YouTubeChannelProfile(
+            channel = summary,
+            description = info.description,
+            avatarUrl = info.avatars.firstOrNull()?.url,
+            bannerUrl = info.banners.firstOrNull()?.url,
+            tabs = info.tabs.mapNotNull { handler ->
+                val filter = handler.contentFilters.firstOrNull()?.lowercase()
+                    ?: handler.url.substringAfterLast('/').substringBefore('?').lowercase()
+                val label = channelTabLabel(filter)
+                if (label.isBlank()) null else app.vidxtube.core.model.YouTubeChannelTab(
+                    id = filter,
+                    label = label,
+                    url = handler.url
+                )
+            }.distinctBy { it.id }
+        )
+    }
+
+    suspend fun loadChannelTab(url: String): app.vidxtube.core.model.YouTubeChannelTabPage = withContext(Dispatchers.IO) {
+        NewPipeRuntime.initialize()
+        val service = ServiceList.YouTube
+        val handler = service.channelTabLHFactory.fromUrl(url)
+        val info = ChannelTabInfo.getInfo(service, handler)
+        mapChannelTabItems(info.relatedItems, info.nextPage.toContinuation())
+    }
+
+    suspend fun loadMoreChannelTab(
+        url: String,
+        continuation: SearchContinuation
+    ): app.vidxtube.core.model.YouTubeChannelTabPage = withContext(Dispatchers.IO) {
+        NewPipeRuntime.initialize()
+        val service = ServiceList.YouTube
+        val handler = service.channelTabLHFactory.fromUrl(url)
+        val page = ChannelTabInfo.getMoreItems(service, handler, Page(continuation.url, continuation.token))
+        mapChannelTabItems(page.items, page.nextPage.toContinuation().takeUnless { it == continuation })
+    }
+
+    private fun mapChannelTabItems(
+        items: List<InfoItem>,
+        continuation: SearchContinuation?
+    ): app.vidxtube.core.model.YouTubeChannelTabPage {
+        val videos = items.asSequence()
+            .filter { it.infoType == InfoItem.InfoType.STREAM }
+            .filterIsInstance<StreamInfoItem>()
+            .mapNotNull(::toVideo)
+            .distinctBy { it.id }
+            .toList()
+        val playlists = items.asSequence()
+            .filter { it.infoType == InfoItem.InfoType.PLAYLIST }
+            .filterIsInstance<PlaylistInfoItem>()
+            .mapNotNull(::toPlaylistSummary)
+            .distinctBy { it.id }
+            .toList()
+        return app.vidxtube.core.model.YouTubeChannelTabPage(videos, playlists, continuation)
+    }
+
+    private fun channelTabLabel(filter: String): String = when (filter) {
+        "home" -> "Home"
+        "videos" -> "Videos"
+        "shorts" -> "Shorts"
+        "streams", "live" -> "Live"
+        "playlists" -> "Playlists"
+        "community" -> "Community"
+        "about" -> "About"
+        else -> filter.replace('-', ' ').replaceFirstChar { it.uppercase() }
     }
 
     suspend fun loadPlaylist(url: String): YouTubePlaylistPage = withContext(Dispatchers.IO) {
