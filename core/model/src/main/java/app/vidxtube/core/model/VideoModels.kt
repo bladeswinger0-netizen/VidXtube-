@@ -124,6 +124,34 @@ data class YouTubeChannelSearchPage(
     val continuation: SearchContinuation?
 )
 
+
+data class YouTubeChannelTab(
+    val id: String,
+    val label: String,
+    val url: String
+)
+
+data class YouTubeChannelProfile(
+    val channel: YouTubeChannelSummary,
+    val description: String,
+    val avatarUrl: String?,
+    val bannerUrl: String?,
+    val tabs: List<YouTubeChannelTab>
+)
+
+data class YouTubeChannelProfilePage(
+    val profile: YouTubeChannelProfile,
+    val videos: List<Video>,
+    val playlists: List<YouTubePlaylistSummary>,
+    val continuation: SearchContinuation?
+)
+
+data class YouTubeChannelTabPage(
+    val videos: List<Video>,
+    val playlists: List<YouTubePlaylistSummary>,
+    val continuation: SearchContinuation?
+)
+
 data class YouTubePlaylistSummary(
     val id: String,
     val title: String,
