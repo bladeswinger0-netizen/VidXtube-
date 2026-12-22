@@ -33,6 +33,28 @@ class MediaFormatCompatibilityTest {
         assertFalse(MediaFormatCompatibility.canMerge("video/webm", "audio/webm", "vp09.00.51.08", "mp4a.40.2"))
     }
 
+
+    @Test fun normalizesMimeParametersAndMatroskaAliases() {
+        assertTrue(MediaFormatCompatibility.canMerge(
+            "video/mp4; codecs=avc1.640028", "audio/mp4; codecs=mp4a.40.2",
+            "avc1.640028", "mp4a.40.2"
+        ))
+        assertTrue(MediaFormatCompatibility.canMerge(
+            "video/x-matroska", "audio/x-matroska", "avc1.640028", "mp4a.40.2"
+        ))
+    }
+
+    @Test fun rejectsUnknownOrUnsupportedContainers() {
+        assertFalse(MediaFormatCompatibility.canMerge("video/unknown", "audio/unknown"))
+        assertFalse(MediaFormatCompatibility.canMerge("video/ogg", "audio/ogg"))
+        assertFalse(MediaFormatCompatibility.canMerge("video/mp4", "audio/aac"))
+    }
+
+    @Test fun rejectsCodecFamiliesThatDoNotBelongToSupportedContainer() {
+        assertFalse(MediaFormatCompatibility.canMerge("video/mp4", "audio/mp4", "vp09.00.51.08", "mp4a.40.2"))
+        assertFalse(MediaFormatCompatibility.canMerge("video/webm", "audio/webm", "avc1.640028", "opus"))
+    }
+
     @Test fun leavesUnknownCodecLabelsToMedia3() {
         assertTrue(MediaFormatCompatibility.canMerge("video/mp4", "audio/mp4", "vendor-video", "vendor-audio"))
     }
