@@ -186,7 +186,7 @@ class MainActivity : ComponentActivity() {
                 onPlaybackPlayingChanged = { playing ->
                     playbackIsPlaying = playing
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) {
-                        updatePictureInPictureParams(pictureInPictureParams())
+                        setPictureInPictureParams(pictureInPictureParams())
                     }
                 },
                 onPopOut = ::enterPlayerPictureInPicture,
