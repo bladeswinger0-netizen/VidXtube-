@@ -517,6 +517,8 @@ private fun VidXtubeApp(
         streamHeaders = emptyMap()
         streamAudioHeaders = emptyMap()
         captionTracks = emptyList()
+        streamChapters = emptyList()
+        storyboardPreview = null
         streamVariants = emptyList()
         selectedStreamIndex = 0
         qualityMenuExpanded = false
@@ -2276,7 +2278,7 @@ private fun PlayerSurface(
                     color = Color.White,
                     style = MaterialTheme.typography.labelSmall
                 )
-                Box(Modifier.weight(1f).height(112.dp)) {
+                Box(Modifier.weight(1f).height(if (scrubbing && storyboard != null) 112.dp else 30.dp)) {
                     Slider(
                         value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
                         onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
