@@ -82,6 +82,7 @@ import app.vidxtube.core.extractor.YtDlpFallbackProvider
 import app.vidxtube.core.extractor.YouTubeSearchRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
+import app.vidxtube.core.model.StreamChapter
 import app.vidxtube.core.model.StreamVariant
 import app.vidxtube.core.model.StreamVariantSelector
 import app.vidxtube.core.model.Video
@@ -303,6 +304,7 @@ private fun VidXtubeApp(
     var streamHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var streamAudioHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var captionTracks by remember { mutableStateOf<List<CaptionTrack>>(emptyList()) }
+    var streamChapters by remember { mutableStateOf<List<StreamChapter>>(emptyList()) }
     var resumePositionMs by remember { mutableLongStateOf(0L) }
     var streamVariants by remember { mutableStateOf<List<StreamVariant>>(emptyList()) }
     var selectedStreamIndex by remember { mutableIntStateOf(0) }
@@ -537,6 +539,7 @@ private fun VidXtubeApp(
                             selectedVideo = outcome.video
                             relatedVideos = outcome.relatedVideos.filterNot { it.id == video.id }.take(24)
                             captionTracks = outcome.captions
+                            streamChapters = outcome.chapters
                             streamVariants = outcome.streams.filter {
                                 !it.isAudioOnly && it.url.isNotBlank()
                             }
@@ -1009,6 +1012,7 @@ private fun VidXtubeApp(
                                     videoHeaders = streamHeaders,
                                     audioHeaders = streamAudioHeaders,
                                     captions = captionTracks,
+                                    chapters = streamChapters,
                                     artist = video.channelName,
                                     artworkUri = video.thumbnailUrl,
                                     startPlayback = !attachToExistingSession,
@@ -1947,6 +1951,7 @@ private fun PlayerSurface(
     videoHeaders: Map<String, String>,
     audioHeaders: Map<String, String>,
     captions: List<CaptionTrack>,
+    chapters: List<StreamChapter>,
     artist: String?,
     artworkUri: String?,
     startPlayback: Boolean,
@@ -1971,6 +1976,7 @@ private fun PlayerSurface(
     var playerError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var captionMenuExpanded by remember { mutableStateOf(false) }
+    var chapterMenuExpanded by remember { mutableStateOf(false) }
     var subtitleTextScale by remember(mediaId) { mutableFloatStateOf(0.0533f) }
     var subtitleHighContrast by remember(mediaId) { mutableStateOf(true) }
     var subtitleView by remember(streamUrl, audioUrl) { mutableStateOf<SubtitleView?>(null) }
@@ -2265,6 +2271,31 @@ private fun PlayerSurface(
                         enabled = activeController != null,
                         onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) }
                     ) { Text("+10s", color = Color.White) }
+                }
+                if (chapters.isNotEmpty()) {
+                    Box {
+                        TextButton(onClick = { chapterMenuExpanded = true }, enabled = activeController != null) {
+                            Text("CHAPTERS", color = Color(0xFFE7B66B), style = MaterialTheme.typography.labelLarge)
+                        }
+                        DropdownMenu(expanded = chapterMenuExpanded, onDismissRequest = { chapterMenuExpanded = false }) {
+                            chapters.forEach { chapter ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(chapter.title, maxLines = 2)
+                                            Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    },
+                                    onClick = {
+                                        activeController?.seekTo(chapter.startTimeSeconds * 1000L)
+                                        chapterMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
                 if (captions.isNotEmpty()) {
                     Box {
