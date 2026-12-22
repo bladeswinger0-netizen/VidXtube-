@@ -57,6 +57,12 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 - This integration package has source/static checks only in this environment. Re-run Gradle tests, lint and APK assembly in Termux before installing. Device/network playback behavior remains unverified.
 
 
+## Batch 4 — Complete app experience
+
+- Added profile-level subscription controls and made channel tab content use a single scrollable feed for mixed playlist/video content.
+- Search now loads video, playlist and channel results independently and reports partial failures without suppressing successful result types.
+- Automated validation is pending for the current branch head; physical-device and live YouTube extraction validation remain separate release gates.
+
 ## 1.0.0-peak brand update
 
 - Launcher label: `VidxSrot : Peak`.
