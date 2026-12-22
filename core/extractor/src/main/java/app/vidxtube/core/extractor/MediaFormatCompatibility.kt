@@ -24,11 +24,13 @@ internal object MediaFormatCompatibility {
         val allowedVideo = when (videoContainer) {
             "mp4" -> mp4VideoCodecs
             "webm" -> webmVideoCodecs
+            "matroska" -> mp4VideoCodecs + webmVideoCodecs
             else -> emptySet()
         }
         val allowedAudio = when (audioContainer) {
             "mp4" -> mp4AudioCodecs
             "webm" -> webmAudioCodecs
+            "matroska" -> mp4AudioCodecs + webmAudioCodecs
             else -> emptySet()
         }
 
@@ -49,7 +51,7 @@ internal object MediaFormatCompatibility {
         return when (subtype) {
             "mp4", "mp4v-es", "mp4a-latm", "quicktime" -> "mp4"
             "webm" -> "webm"
-            "matroska", "x-matroska" -> "webm"
+            "matroska", "x-matroska" -> "matroska"
             else -> null
         }
     }
