@@ -120,6 +120,16 @@ class VidXtubePlaybackService : MediaSessionService() {
             val metadataBuilder = MediaMetadata.Builder().setTitle(title)
             artist?.let(metadataBuilder::setArtist)
             artworkUri?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
+            // Keep the complete stream recipe with the MediaItem so a newly
+            // created Activity can reattach without silently dropping DASH audio
+            // or the extractor's per-resource request headers.
+            val sessionExtras = android.os.Bundle().apply {
+                putString(PlaybackCommands.EXTRA_AUDIO_URI, audioUri)
+                putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, intent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+                putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+                putString(PlaybackCommands.EXTRA_CAPTIONS, intent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+            }
+            metadataBuilder.setExtras(sessionExtras)
             val metadata = metadataBuilder.build()
             val captions = parseCaptions(intent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
             val videoItem = MediaItem.Builder().setMediaId(mediaId).setUri(videoUri)
@@ -146,9 +156,12 @@ class VidXtubePlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val active = player
-        if (active?.playWhenReady == true && active.playbackState != androidx.media3.common.Player.STATE_IDLE) {
-            // Keep the media session alive when the user removes the task while
-            // audio/video playback is active.
+        if (active?.currentMediaItem != null &&
+            active.playbackState != androidx.media3.common.Player.STATE_IDLE &&
+            active.playbackState != androidx.media3.common.Player.STATE_ENDED) {
+            // Keep both playing and intentionally paused sessions alive. The
+            // notification/session remains the owner until the user explicitly
+            // dismisses playback or the system reclaims the process.
             return
         }
         super.onTaskRemoved(rootIntent)
