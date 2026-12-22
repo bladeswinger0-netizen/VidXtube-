@@ -102,6 +102,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         val commandIntent = intent ?: restoreCheckpointIntent()
+        val restoredWasPlaying = if (intent == null && commandIntent != null) checkpointPrefs.getBoolean("was_playing", true) else null
         if (commandIntent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
             commandIntent?.action == PlaybackCommands.ACTION_PIP_STOP) {
             stopAndRelease()
@@ -162,7 +163,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
             }
             activePlayer.prepare()
-            activePlayer.playWhenReady = true
+            activePlayer.playWhenReady = restoredWasPlaying ?: true
             mainHandler.removeCallbacks(checkpointTicker)
             mainHandler.post(checkpointTicker)
         }
@@ -262,6 +263,10 @@ class VidXtubePlaybackService : MediaSessionService() {
     }.sortedBy { it.first }
 
     private fun stopAndRelease(clearCheckpoint: Boolean = true) {
+        player?.currentMediaItem?.let { active ->
+            checkpointPrefs.edit().putLong("position_ms", player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+                .putBoolean("was_playing", player?.playWhenReady == true).apply()
+        }
         mainHandler.removeCallbacks(sponsorTicker)
         mainHandler.removeCallbacks(checkpointTicker)
         if (clearCheckpoint) checkpointPrefs.edit().clear().apply()
