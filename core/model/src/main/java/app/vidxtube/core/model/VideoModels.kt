@@ -37,7 +37,7 @@ data class StreamVariant(
     val requiresAudioMerge: Boolean get() = !audioUrl.isNullOrBlank()
 }
 
-enum class DeliveryType { PROGRESSIVE, HLS, DASH_MERGED }
+enum class DeliveryType { PROGRESSIVE, HLS, DASH, DASH_MERGED }
 
 data class CaptionTrack(
     val url: String,
