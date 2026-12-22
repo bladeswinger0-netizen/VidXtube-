@@ -46,6 +46,42 @@ data class StreamChapter(
     val previewUrl: String? = null
 )
 
+data class StoryboardPreview(
+    val urls: List<String>,
+    val frameWidth: Int,
+    val frameHeight: Int,
+    val totalCount: Int,
+    val durationPerFrameMs: Int,
+    val framesPerPageX: Int,
+    val framesPerPageY: Int
+) {
+    data class FrameBounds(
+        val sheetIndex: Int,
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int
+    )
+
+    fun frameBoundsAt(positionMs: Long): FrameBounds? {
+        if (urls.isEmpty() || frameWidth <= 0 || frameHeight <= 0 ||
+            totalCount < 0 || durationPerFrameMs <= 0 ||
+            framesPerPageX <= 0 || framesPerPageY <= 0) return null
+        val perSheet = framesPerPageX.toLong() * framesPerPageY.toLong()
+        if (perSheet <= 0L) return null
+        val frame = (positionMs.coerceAtLeast(0L) / durationPerFrameMs)
+            .coerceAtMost(totalCount.toLong())
+        val sheet = (frame / perSheet).toInt()
+        if (sheet !in urls.indices) return null
+        val within = (frame % perSheet).toInt()
+        val column = within % framesPerPageX
+        val row = within / framesPerPageX
+        val left = column * frameWidth
+        val top = row * frameHeight
+        return FrameBounds(sheet, left, top, left + frameWidth, top + frameHeight)
+    }
+}
+
 data class CaptionTrack(
     val url: String,
     val mimeType: String,
