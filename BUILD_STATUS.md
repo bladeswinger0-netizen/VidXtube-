@@ -31,8 +31,8 @@
 
 ## Latest verified CI baseline
 
-- Commit `edec3dc63aff03180e46fbfc98108cad431ba116` passed GitHub Actions on 2026-12-21.
-- Unit tests, Android lint, debug APK assembly, unsigned release APK assembly, APK existence checks and artifact uploads all passed.
+- Commit `7367b102a3aa540f4a7fc35a4078524bc8e5b9fd` passed both GitHub Actions workflows on 2026-12-23: push run `51142973584` and pull-request run `51142986204`.
+- The workflows completed successfully for this exact commit, including source-integrity checks, unit tests, Android lint, debug APK assembly, unsigned release APK assembly, dependency-graph capture and artifact uploads.
 - The release artifact is unsigned. CI success does not establish device playback or production readiness.
 
 ## Remaining verification
@@ -57,12 +57,20 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 - This integration package has source/static checks only in this environment. Re-run Gradle tests, lint and APK assembly in Termux before installing. Device/network playback behavior remains unverified.
 
 
-## Batches 1–4 — automated status
+## Batches 1–5 — automated status
 
 - Batch 1 playback/session stability and Batch 2 extraction/streaming reliability were completed with passing push and pull-request workflows on their respective exact branch heads.
 - Batch 3 SponsorBlock/DeArrow/Return YouTube Dislike hardening completed with passing push and pull-request workflows.
 - Batch 4 search resilience and channel-profile browsing/subscription updates passed both workflows on commit `0308ade3852b76282fd0214319cb8df192599397` (push run `51134651915`, pull-request run `51134660099`).
-- Batch 5 final hardening is in progress; do not treat this status file as a release approval. Check the latest workflow runs against the final branch head.
+- Batch 5 final hardening completed on 2026-12-23. Both push and pull-request workflows passed on exact branch head `7367b102a3aa540f4a7fc35a4078524bc8e5b9fd` (push run `51142973584`, pull-request run `51142986204`). This is automated CI evidence, not a release approval.
+
+## Batch 5 — Final hardening and release preparation
+
+- Added source structure/security checks to CI and extended the source audit to cover the isolated SABR framing module and bounded parser regression tests. This is protocol groundwork, not SABR playback support.
+- Corrected Termux Android SDK instructions to Platform 37.1 and Build Tools 37.0.0 while retaining targetSdk 36.
+- Added a retained release runtime dependency graph artifact; it is not a complete SBOM.
+- Kept Gradle dependency checksum verification enabled and documented two trusted-artifact exceptions; signature verification remains disabled.
+- Both push and pull-request workflows passed on exact commit `7367b102a3aa540f4a7fc35a4078524bc8e5b9fd`.
 
 ## Batch 4 — Complete app experience
 
