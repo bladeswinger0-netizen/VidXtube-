@@ -1,3 +1,12 @@
+## Batch 5 — Final hardening and release preparation — 2026-12-23
+
+- Corrected Termux build guidance to require Android SDK Platform 37.1 and Build Tools 37.0.0, matching the actual compile SDK; targetSdk remains 36.
+- Added the isolated `:core:sabr` UMP framing module and its bounded decoder/tests to project structure and source-integrity checks. This remains protocol groundwork, not SABR playback support.
+- Enabled source structure/security checks in CI before Gradle tests and lint.
+- Added a retained release runtime dependency-graph artifact for compliance review; it is explicitly not represented as a complete SBOM.
+- Kept Gradle dependency metadata verification enabled and documented the two narrowly scoped trusted-artifact exceptions.
+- Preserved unsigned release output and explicit physical-device, native-runtime, license/SBOM and signing gates.
+
 ## Batch 4 — Complete app experience — 2026-12-22
 
 - Search video, playlist and channel result types independently; partial extractor failures are surfaced without hiding successful results.
