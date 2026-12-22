@@ -85,6 +85,7 @@ class VideoExtractionRepositoryTest {
         }
         val fallback = FakeProvider("fallback", ResolveOutcome.Failed("must not run", false))
         VideoExtractionRepository(primary, fallback).resolve("https://www.youtube.com/watch?v=abcdefghijk")
+        Unit // JUnit 4 test methods must compile to void.
     }
 
     @Test
