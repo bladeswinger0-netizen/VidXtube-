@@ -1905,37 +1905,32 @@ private fun ChannelBrowseContent(
             videos.isEmpty() && playlists.isEmpty() ->
                 Text("No public items were returned for this channel tab.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
-                if (playlists.isNotEmpty()) {
-                    Text("Playlists", style = MaterialTheme.typography.titleMedium)
-                    playlists.forEach { playlist ->
-                        PlaylistSearchCard(playlist) { onPlaylistClick(playlist) }
+                LazyColumn(
+                    Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    if (playlists.isNotEmpty()) {
+                        item { Text("Playlists", style = MaterialTheme.typography.titleMedium) }
+                        items(playlists, key = { "channel-playlist:\${it.id}" }) { playlist ->
+                            PlaylistSearchCard(playlist) { onPlaylistClick(playlist) }
+                        }
                     }
-                }
-                if (videos.isNotEmpty()) {
-                    Text("Videos", style = MaterialTheme.typography.titleMedium)
-                    LazyColumn(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 16.dp)
-                    ) {
-                        items(videos, key = { it.id }) { video ->
+                    if (videos.isNotEmpty()) {
+                        item { Text("Videos", style = MaterialTheme.typography.titleMedium) }
+                        items(videos, key = { "channel-video:\${it.id}" }) { video ->
                             SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
                         }
-                        if (canLoadMore) {
-                            item {
-                                OutlinedButton(onClick = onLoadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
-                                    if (loadingMore) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    else Text("Load more")
-                                }
+                    }
+                    if (canLoadMore) {
+                        item {
+                            OutlinedButton(onClick = onLoadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                                if (loadingMore) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                else Text("Load more")
                             }
                         }
-                        if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
                     }
-                } else if (canLoadMore) {
-                    OutlinedButton(onClick = onLoadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
-                        if (loadingMore) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        else Text("Load more")
-                    }
+                    if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
