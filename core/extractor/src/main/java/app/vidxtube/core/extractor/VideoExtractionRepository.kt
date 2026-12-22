@@ -215,7 +215,7 @@ class NewPipeProvider : ExtractionProvider {
                         StreamChapter(
                             title = segment.title.trim(),
                             startTimeSeconds = segment.startTimeSeconds,
-                            channelName = segment.channelName.takeIf { it.isNotBlank() },
+                            channelName = segment.channelName?.takeIf { it.isNotBlank() },
                             previewUrl = segment.previewUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                         )
                     }
