@@ -1945,6 +1945,68 @@ private fun formatPlayerTime(positionMs: Long): String {
     else String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
 }
 
+private object StoryboardSheetCache : LruCache<String, Bitmap>(12 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+}
+
+@Composable
+private fun ScrubThumbnailPreview(storyboard: StoryboardPreview, positionMs: Long, mediaId: String) {
+    val bounds = storyboard.frameBoundsAt(positionMs)
+    val sheetUrl = bounds?.let { storyboard.urls.getOrNull(it.sheetIndex) }
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = mediaId, key2 = sheetUrl, key3 = bounds) {
+        value = null
+        if (bounds != null && !sheetUrl.isNullOrBlank() &&
+            (sheetUrl.startsWith("https://") || sheetUrl.startsWith("http://"))) {
+            val frame = withContext(Dispatchers.IO) {
+                val sheet = StoryboardSheetCache.get(sheetUrl) ?: run {
+                    var connection: HttpURLConnection? = null
+                    try {
+                        connection = (URL(sheetUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 5_000
+                            readTimeout = 7_000
+                            instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "VidXtube/1.0 Android")
+                            setRequestProperty("Referer", "https://www.youtube.com/")
+                        }
+                        if (connection.responseCode !in 200..299 ||
+                            connection.contentLengthLong > 8L * 1024L * 1024L) null
+                        else connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                            ?.also { StoryboardSheetCache.put(sheetUrl, it) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        connection?.disconnect()
+                    }
+                }
+                if (sheet == null || bounds.left < 0 || bounds.top < 0 ||
+                    bounds.right > sheet.width || bounds.bottom > sheet.height ||
+                    bounds.right <= bounds.left || bounds.bottom <= bounds.top) null
+                else runCatching {
+                    Bitmap.createBitmap(sheet, bounds.left, bounds.top,
+                        bounds.right - bounds.left, bounds.bottom - bounds.top)
+                }.getOrNull()
+            }
+            value = frame
+        }
+    }
+    if (bitmap != null) {
+        Surface(
+            color = Color(0xF0181A20),
+            shape = MaterialTheme.shapes.medium,
+            shadowElevation = 8.dp
+        ) {
+            Column(Modifier.width(144.dp).padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(bitmap!!.asImageBitmap(), contentDescription = "Video frame preview",
+                    modifier = Modifier.fillMaxWidth().height(78.dp), contentScale = ContentScale.Fit)
+                Text(formatPlayerTime(positionMs), color = Color.White,
+                    style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun PlayerSurface(
