@@ -134,7 +134,7 @@ class YouTubeSearchRepository {
 
 
     suspend fun loadChannelProfile(url: String): app.vidxtube.core.model.YouTubeChannelProfile = withContext(Dispatchers.IO) {
-        require(url.startsWith("https://") && URI(url).host?.lowercase() in setOf("youtube.com", "www.youtube.com", "m.youtube.com")) {
+        require(url.startsWith("https://") && URI(url).host?.lowercase()?.let { it in setOf("youtube.com", "www.youtube.com", "m.youtube.com") } == true) {
             "Channel URL must belong to YouTube"
         }
         NewPipeRuntime.initialize()
