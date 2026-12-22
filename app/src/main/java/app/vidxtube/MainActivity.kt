@@ -83,6 +83,7 @@ import app.vidxtube.core.extractor.YouTubeSearchRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.StreamChapter
+import app.vidxtube.core.model.StoryboardPreview
 import app.vidxtube.core.model.StreamVariant
 import app.vidxtube.core.model.StreamVariantSelector
 import app.vidxtube.core.model.Video
@@ -305,6 +306,7 @@ private fun VidXtubeApp(
     var streamAudioHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var captionTracks by remember { mutableStateOf<List<CaptionTrack>>(emptyList()) }
     var streamChapters by remember { mutableStateOf<List<StreamChapter>>(emptyList()) }
+    var storyboardPreview by remember { mutableStateOf<StoryboardPreview?>(null) }
     var resumePositionMs by remember { mutableLongStateOf(0L) }
     var streamVariants by remember { mutableStateOf<List<StreamVariant>>(emptyList()) }
     var selectedStreamIndex by remember { mutableIntStateOf(0) }
@@ -439,6 +441,8 @@ private fun VidXtubeApp(
         streamHeaders = emptyMap()
         streamAudioHeaders = emptyMap()
         captionTracks = emptyList()
+        streamChapters = emptyList()
+        storyboardPreview = null
         resumePositionMs = 0L
         currentPlaybackPositionMs = 0L
         resolving = false
@@ -540,6 +544,7 @@ private fun VidXtubeApp(
                             relatedVideos = outcome.relatedVideos.filterNot { it.id == video.id }.take(24)
                             captionTracks = outcome.captions
                             streamChapters = outcome.chapters
+                            storyboardPreview = outcome.storyboard
                             streamVariants = outcome.streams.filter {
                                 !it.isAudioOnly && it.url.isNotBlank()
                             }
@@ -1013,6 +1018,7 @@ private fun VidXtubeApp(
                                     audioHeaders = streamAudioHeaders,
                                     captions = captionTracks,
                                     chapters = streamChapters,
+                                    storyboard = storyboardPreview,
                                     artist = video.channelName,
                                     artworkUri = video.thumbnailUrl,
                                     startPlayback = !attachToExistingSession,
@@ -1952,6 +1958,7 @@ private fun PlayerSurface(
     audioHeaders: Map<String, String>,
     captions: List<CaptionTrack>,
     chapters: List<StreamChapter>,
+    storyboard: StoryboardPreview?,
     artist: String?,
     artworkUri: String?,
     startPlayback: Boolean,
