@@ -87,6 +87,7 @@ import app.vidxtube.core.model.StoryboardPreview
 import app.vidxtube.core.model.StreamVariant
 import app.vidxtube.core.model.StreamVariantSelector
 import app.vidxtube.core.model.ResumePositionPolicy
+import app.vidxtube.core.model.AutoplayQueuePolicy
 import app.vidxtube.core.model.Video
 import app.vidxtube.core.model.SearchContinuation
 import app.vidxtube.core.model.YouTubePlaylistPage
@@ -619,8 +620,9 @@ private fun VidXtubeApp(
     fun handleVideoEnded() {
         if (!autoplayEnabled) return
         val currentVideoId = selectedVideo?.id ?: return
-        val nextIndex = autoplayIndex + 1
-        val nextFromList = autoplayItems.getOrNull(nextIndex)
+        // Resolve against the current video ID as well as the cached index:
+        // queue/list refreshes can invalidate an index without changing playback.
+        val nextFromList = AutoplayQueuePolicy.nextVideo(autoplayItems, currentVideoId, autoplayIndex)
         if (nextFromList != null) {
             openVideo(nextFromList, autoplayItemsForVideo = autoplayItems)
             return
