@@ -44,7 +44,7 @@ The current watch page offers same-channel RSS uploads as recommendations. It do
 
 ## Build
 
-Use a JDK and Gradle/Android Gradle Plugin combination compatible with the versions pinned in the project. Install Android SDK platform 36 and the corresponding build tools, then run:
+Use a JDK and Gradle/Android Gradle Plugin combination compatible with the versions pinned in the project. Install Android SDK platform 37.1 and Build Tools 37.0.0 (the app targets Android 36 at runtime), then run:
 
 ```bash
 bash scripts/check_source_only.sh
@@ -70,6 +70,7 @@ The script checks the generated `app/build/outputs/apk/debug/app-debug.apk` and 
 | `:core:player` | Media3 service, MediaSession, DASH source merge and SponsorBlock skipping |
 | `:core:database` | Room persistence, queue and schema migration |
 | `:core:community` | SponsorBlock, DeArrow and Return YouTube Dislike APIs |
+| `:core:sabr` | Isolated, bounded UMP envelope framing foundation; not yet a SABR playback implementation |
 | `:feature:home` | Home, Explore, Subscriptions and Library surfaces |
 | `:feature:watch` | Watch screen components |
 
