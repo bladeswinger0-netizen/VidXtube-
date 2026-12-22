@@ -25,24 +25,58 @@ private val discoveryTopics = listOf(
 )
 
 @Composable
-fun HomeScreen(onSearch: (String) -> Unit) {
+fun HomeScreen(
+    database: VidXtubeDatabase,
+    onVideo: (Video, List<Video>) -> Unit,
+    onSearch: (String) -> Unit,
+    onOpenSubscriptions: () -> Unit
+) {
+    val dao = remember(database) { database.dao() }
+    val subscriptions by dao.observeSubscriptions().collectAsState(initial = emptyList())
+    val feed by dao.observeFeed(150).collectAsState(initial = emptyList())
+    val channelNames = remember(subscriptions) {
+        subscriptions.associate { it.channelId to it.channelName }
+    }
+    val orderedVideos = remember(feed, channelNames) {
+        feed.map { item ->
+            Video(
+                id = item.videoId,
+                title = item.title,
+                channelId = item.channelId,
+                channelName = channelNames[item.channelId] ?: item.channelId,
+                thumbnailUrl = item.thumbnailUrl,
+                durationSeconds = null,
+                publishedAtEpochMs = item.publishedAt,
+                url = item.videoUrl.ifBlank { "https://www.youtube.com/watch?v=${item.videoId}" }
+            )
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("VIDXTUBE", style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("Your screen.\nYour world.", style = MaterialTheme.typography.headlineLarge)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "VIDXSROT  /  PEAK",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text("Home", style = MaterialTheme.typography.headlineMedium)
                 }
-                Surface(shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Text("V", Modifier.padding(horizontal = 17.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary)
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        "V",
+                        Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 }
             }
         }
@@ -50,73 +84,166 @@ fun HomeScreen(onSearch: (String) -> Unit) {
             Surface(
                 modifier = Modifier.fillMaxWidth().clickable { onSearch("") },
                 shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Row(Modifier.padding(horizontal = 18.dp, vertical = 17.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Search anything", style = MaterialTheme.typography.titleMedium)
-                        Text("Videos, creators, music and more",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("⌕", style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("DISCOVER", style = MaterialTheme.typography.labelLarge,
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Search, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "Search YouTube",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text("⌕", style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary)
-                    Text("Go beyond the usual.",
-                        style = MaterialTheme.typography.headlineSmall)
-                    Text("Find the channels, ideas and sounds worth your time.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { onSearch("") }) {
-                        Text("Explore videos")
-                    }
                 }
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Explore your interests", style = MaterialTheme.typography.titleLarge)
-                Text("Pick a direction. We'll find the videos.",
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("YOUR CHANNELS", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        if (subscriptions.isEmpty()) "Build your feed" else "Latest uploads",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+                TextButton(onClick = onOpenSubscriptions) {
+                    Text(if (subscriptions.isEmpty()) "Add channels" else "Manage")
+                }
+            }
+        }
+        if (subscriptions.isEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Column(
+                        Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("A feed built from channels you choose",
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Follow public YouTube channels to see their latest uploads here. Nothing is invented or ranked from hidden activity.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = onOpenSubscriptions) { Text("Add your first channel") }
+                    }
+                }
+            }
+        } else if (feed.isEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Your channels are ready",
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Refresh public channel feeds in Subscriptions to bring their latest uploads into Home.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(onClick = onOpenSubscriptions) { Text("Refresh subscriptions") }
+                    }
+                }
+            }
+        } else {
+            items(feed, key = { "home-feed:${it.videoId}" }) { item ->
+                val video = orderedVideos.firstOrNull { it.id == item.videoId }
+                if (video != null) {
+                    HomeFeedRow(
+                        title = item.title,
+                        channel = channelNames[item.channelId] ?: item.channelId,
+                        onClick = { onVideo(video, orderedVideos) }
+                    )
+                }
+            }
+        }
+        item {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Explore something new", style = MaterialTheme.typography.titleLarge)
+                Text("Search real YouTube results by topic or creator.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(discoveryTopics) { topic ->
                         SuggestionChip(onClick = { onSearch(topic) }, label = { Text(topic) })
                     }
                 }
             }
         }
-        item {
+    }
+}
+
+@Composable
+private fun HomeFeedRow(
+    title: String,
+    channel: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                modifier = Modifier.size(42.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.primaryContainer
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("A quieter kind of video experience",
-                        style = MaterialTheme.typography.titleMedium)
-                    Text("No noisy dashboard. Your search, subscriptions, saved videos and playback queue stay close at hand.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        androidx.compose.material.icons.Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 }
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Text(
+                    channel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                androidx.compose.material.icons.Icons.Default.PlayArrow,
+                contentDescription = "Play video",
+                tint = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
