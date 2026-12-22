@@ -12,6 +12,9 @@ required=(
   core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
   core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
   core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
+  core/sabr/build.gradle.kts
+  core/sabr/src/main/java/app/vidxtube/core/sabr/protocol/UmpPartReader.kt
+  core/sabr/src/test/java/app/vidxtube/core/sabr/protocol/UmpPartReaderTest.kt
   core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt
 )
 for file in "${required[@]}"; do
@@ -62,6 +65,10 @@ assert_contains "$COMM" 'if (!start.isFinite() || !end.isFinite() || start < 0.0
 assert_contains "core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt" 'sponsorResponseFiltersOtherVideosAndNonSkipActions'
 assert_contains "core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt" 'sponsorResponseRejectsInvalidRangesAndSortsValidSegments'
 assert_contains "$COMM" 'parseSponsorSegments'
+SABR=core/sabr/src/main/java/app/vidxtube/core/sabr/protocol/UmpPartReader.kt
+assert_contains "$SABR" 'DEFAULT_MAX_PART_BYTES = 64 * 1024 * 1024'
+assert_contains "$SABR" 'DEFAULT_MAX_PARTS = 4096'
+assert_contains "core/sabr/src/test/java/app/vidxtube/core/sabr/protocol/UmpPartReaderTest.kt" 'decodesCompactIntegerWidthBoundaries'
 test -s core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt
 
 # Ensure old API-1 database installations have a migration path and no destructive fallback.
