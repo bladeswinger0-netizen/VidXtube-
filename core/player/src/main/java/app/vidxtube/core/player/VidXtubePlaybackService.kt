@@ -32,10 +32,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         override fun run() {
             val active = player
             if (active?.currentMediaItem != null) {
-                checkpointPrefs.edit()
-                    .putLong("position_ms", active.currentPosition.coerceAtLeast(0L))
-                    .putBoolean("was_playing", active.playWhenReady)
-                    .apply()
+                persistCheckpointPosition()
                 mainHandler.postDelayed(this, 2_000L)
             }
         }
@@ -84,7 +81,10 @@ class VidXtubePlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // Persist pause/play transitions immediately; the periodic ticker
                 // remains a safety net while playback is active.
-                persistCheckpointPosition(isPlaying)
+                // isPlaying is false during buffering even when playback is still
+                // requested. Persist playWhenReady so process recovery resumes the
+                // user's intent rather than accidentally restoring a buffering video paused.
+                persistCheckpointPosition()
                 mainHandler.removeCallbacks(sponsorTicker)
                 if (isPlaying) mainHandler.post(sponsorTicker)
             }
@@ -102,7 +102,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 mediaItem: MediaItem?,
                 reason: Int
             ) {
-                if (mediaItem != null) persistCheckpointPosition(player?.playWhenReady ?: false)
+                if (mediaItem != null) persistCheckpointPosition()
             }
         })
         val activityIntent = Intent().setClassName(this, "app.vidxtube.MainActivity")
@@ -191,13 +191,15 @@ class VidXtubePlaybackService : MediaSessionService() {
         return if (player?.currentMediaItem != null) START_STICKY else START_NOT_STICKY
     }
 
-    private fun persistCheckpointPosition(isPlaying: Boolean) {
+    private fun persistCheckpointPosition() {
         val active = player ?: return
         if (active.currentMediaItem == null ||
             active.playbackState == androidx.media3.common.Player.STATE_ENDED) return
         checkpointPrefs.edit()
             .putLong("position_ms", active.currentPosition.coerceAtLeast(0L))
-            .putBoolean("was_playing", isPlaying)
+            // playWhenReady represents user intent; isPlaying also becomes false
+            // transiently while buffering, seeking, or waiting for a network response.
+            .putBoolean("was_playing", active.playWhenReady)
             .apply()
     }
 
