@@ -296,6 +296,7 @@ private fun VidXtubeApp(
     var playbackError by remember { mutableStateOf<String?>(null) }
     var streamUrl by remember { mutableStateOf<String?>(null) }
     var streamAudioUrl by remember { mutableStateOf<String?>(null) }
+    var streamMimeType by remember { mutableStateOf<String?>(null) }
     var streamHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var streamAudioHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var captionTracks by remember { mutableStateOf<List<CaptionTrack>>(emptyList()) }
@@ -374,6 +375,7 @@ private fun VidXtubeApp(
                         url = "https://www.youtube.com/watch?v=$mediaId"
                     )
                     streamUrl = uri
+                    streamMimeType = extras?.getString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)
                     streamAudioUrl = extras?.getString(PlaybackCommands.EXTRA_AUDIO_URI)
                         ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                     streamHeaders = restoredPlaybackHeaders(
@@ -428,6 +430,7 @@ private fun VidXtubeApp(
         queueMessage = null
         streamUrl = null
         streamAudioUrl = null
+        streamMimeType = null
         streamHeaders = emptyMap()
         streamAudioHeaders = emptyMap()
         captionTracks = emptyList()
@@ -538,6 +541,7 @@ private fun VidXtubeApp(
                             val selectedStream = streamVariants.getOrNull(selectedStreamIndex)
                             val playable = selectedStream?.url
                             streamUrl = playable
+                            streamMimeType = selectedStream?.mimeType
                             streamAudioUrl = selectedStream?.audioUrl
                             streamHeaders = selectedStream?.httpHeaders.orEmpty()
                             streamAudioHeaders = selectedStream?.audioHeaders.orEmpty()
@@ -997,7 +1001,7 @@ private fun VidXtubeApp(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 streamUrl != null -> PlayerSurface(
-                                    streamUrl = streamUrl!!, audioUrl = streamAudioUrl, title = video.title, mediaId = video.id,
+                                    streamUrl = streamUrl!!, audioUrl = streamAudioUrl, videoMimeType = streamMimeType, title = video.title, mediaId = video.id,
                                     startPositionMs = resumePositionMs,
                                     videoHeaders = streamHeaders,
                                     audioHeaders = streamAudioHeaders,
@@ -1145,6 +1149,7 @@ private fun VidXtubeApp(
                                                         selectedStreamIndex = index
                                                         preferredStreamHeight = variant.height?.takeIf { it > 0 }
                                                         streamUrl = variant.url
+                                                        streamMimeType = variant.mimeType
                                                         streamAudioUrl = variant.audioUrl
                                                         streamHeaders = variant.httpHeaders
                                                         streamAudioHeaders = variant.audioHeaders
@@ -1925,6 +1930,7 @@ private fun formatPlayerTime(positionMs: Long): String {
 private fun PlayerSurface(
     streamUrl: String,
     audioUrl: String?,
+    videoMimeType: String?,
     title: String,
     mediaId: String,
     startPositionMs: Long,
@@ -1961,9 +1967,9 @@ private fun PlayerSurface(
     var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
     var seekIndicator by remember(mediaId) { mutableStateOf<String?>(null) }
 
-    DisposableEffect(streamUrl, audioUrl, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
+    DisposableEffect(streamUrl, audioUrl, videoMimeType, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
         if (startPlayback) {
-            PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri)
+            PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri, videoMimeType)
         }
         val token = SessionToken(context.applicationContext,
             ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
