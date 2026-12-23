@@ -13,6 +13,7 @@ import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
+import android.view.LayoutInflater
 import android.os.Build
 import android.util.Rational
 import android.util.LruCache
@@ -2301,12 +2302,11 @@ private fun FloatingMiniPlayer(
                 if (active != null) {
                     AndroidView(
                         factory = { viewContext ->
-                            PlayerView(viewContext).apply {
+                            (LayoutInflater.from(viewContext).inflate(R.layout.player_view_texture, null, false) as PlayerView).apply {
                                 player = active
                                 useController = false
                                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                                 setKeepContentOnPlayerReset(true)
-                                setUseTextureView(true)
                                 setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                                 setOnClickListener { onExpand() }
@@ -2651,12 +2651,11 @@ private fun PlayerSurface(
         if (activeController != null) {
             AndroidView(
                 factory = { viewContext ->
-                    PlayerView(viewContext).apply {
+                    (LayoutInflater.from(viewContext).inflate(R.layout.player_view_texture, null, false) as PlayerView).apply {
                         player = activeController
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
-                        setUseTextureView(true)
                         setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
