@@ -4,7 +4,8 @@
 - Kept SponsorBlock, DeArrow and Return YouTube Dislike details out of the default watch-page content. Quality, speed, captions and SponsorBlock controls are grouped behind the player settings entry.
 - Rebuilt player settings as a compact three-area control centre (Playback, Captions, Enhance) with horizontal quality/speed selectors, subtitle appearance controls and expandable SponsorBlock categories.
 - English subtitles are selected by default when an English track is available; an explicit saved language or captions-off choice takes precedence.
-- Main and floating Media3 PlayerView layouts now use SurfaceView, the recommended video surface for PiP composition, rather than TextureView. This is a targeted implementation correction, not proof of device-level PiP rendering.
+- The same MainActivity and service-owned MediaController now enter native Android PiP directly; the duplicate second PiP Activity was removed so one PlayerView remains attached to one playback session. This is a source-level lifecycle correction, not proof of device-level PiP rendering.
+- Replaced the tall multi-row playback dock with a compact timeline/transport strip; chapter, caption and advanced options remain in the settings sheet.
 - The floating mini-player can be dragged throughout the app's usable content area and stays within screen bounds; it no longer snaps back to two corners.
 - Search query/open state is persisted, and missing result lists are re-fetched when the activity is recreated. Returning from PiP restores the search underneath the floating mini-player when the viewer launched playback from search. Search sections are ordered Videos, Playlists, then Channels.
 - Target-device verification is still required for PiP video rendering, free-drag feel and real stream behavior.
