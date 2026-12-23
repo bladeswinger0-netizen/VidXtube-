@@ -6,6 +6,7 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -292,7 +293,10 @@ private fun HomeFeedThumbnail(url: String?) {
                     } finally {
                         connection.disconnect()
                     }
-                }.getOrNull()
+                }.getOrElse { error ->
+                    if (error is CancellationException) throw error
+                    null
+                }
             }
         }
     }
