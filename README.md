@@ -1,7 +1,7 @@
 # VidxSrot : Peak — consolidated Android source project
 
 **Application ID:** `app.vidxtube`
-**Version:** `1.0.0-peak`
+**Version:** `1.0.2-peak` (versionCode 5)
 **Minimum Android:** 8.0 (API 26)
 **Target SDK:** 36
 **Language/UI:** Kotlin, Jetpack Compose, Media3
@@ -15,7 +15,7 @@ VidxSrot : Peak is a clean-room Android video client. The application ID remains
 - Progressive stream selection plus paired NewPipe DASH video-only/audio resources, merged in Media3; HLS fallback when no direct rendition is returned; audio-only renditions are selectable from the quality menu.
 - NewPipe VTT/SRT/TTML caption tracks are attached to Media3; persistent caption language, text-size and high-contrast controls are available, and supported tracks can be exported as plain-text transcripts to the clipboard.
 - Optional yt-dlp Android fallback adapter using the bundled `youtubedl-android` runtime. It requests public format metadata and does not add cookies or attempt access-control circumvention.
-- Service-owned Media3 ExoPlayer and MediaSession, MediaController UI attachment, background playback and PiP source wiring.
+- Service-owned Media3 ExoPlayer and MediaSession, MediaController UI attachment, background playback and native single-Activity PiP using the same video surface.
 - Watch page, swipe-down mini-player, queue controls, persisted queue restoration and queue-item play/removal.
 - Live creator subscription state with subscribe/unsubscribe actions from watch and channel-profile surfaces, plus isolated per-channel feed refresh failures.
 - Playback-error retry surface and playback-position preservation when switching quality.
