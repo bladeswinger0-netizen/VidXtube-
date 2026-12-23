@@ -271,8 +271,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enterPlayerPictureInPicture() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive || isInPictureInPictureMode) return
-        enterPictureInPictureMode(pictureInPictureParams())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) return
+        if (isInPictureInPictureMode || isFinishing) return
+        // PiP gets its own native PlayerView surface instead of resizing the
+        // main Compose/LazyColumn hierarchy into a tiny system window.
+        startActivity(android.content.Intent(this, PipPlayerActivity::class.java))
     }
 
     override fun onStop() {
