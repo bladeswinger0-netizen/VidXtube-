@@ -10,6 +10,7 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.Build
@@ -18,6 +19,8 @@ import android.util.LruCache
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -189,6 +192,15 @@ class MainActivity : ComponentActivity() {
     private var pipModeCallback: ((Boolean) -> Unit)? = null
     private var closePlayerCallback: (() -> Unit)? = null
 
+    private fun setPlayerFullscreen(enabled: Boolean) {
+        requestedOrientation = if (enabled) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (enabled) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -204,7 +216,8 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onPopOut = ::enterPlayerPictureInPicture,
-                onClosePlayerChanged = { closePlayerCallback = it }
+                onClosePlayerChanged = { closePlayerCallback = it },
+                onFullscreenChanged = ::setPlayerFullscreen
             )
         }
     }
@@ -276,7 +289,8 @@ private fun VidXtubeApp(
     onPlaybackActiveChanged: (Boolean) -> Unit,
     onPlaybackPlayingChanged: (Boolean) -> Unit,
     onPopOut: () -> Unit,
-    onClosePlayerChanged: (() -> Unit) -> Unit
+    onClosePlayerChanged: (() -> Unit) -> Unit,
+    onFullscreenChanged: (Boolean) -> Unit
 ) {
     var destination by remember { mutableStateOf(Destination.HOME) }
     var searchOpen by remember { mutableStateOf(false) }
@@ -312,6 +326,7 @@ private fun VidXtubeApp(
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var attachToExistingSession by remember { mutableStateOf(false) }
     var playerExpanded by remember { mutableStateOf(true) }
+    var playerFullscreen by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var streamUrl by remember { mutableStateOf<String?>(null) }
@@ -839,8 +854,9 @@ private fun VidXtubeApp(
         }
     }
 
-    BackHandler(enabled = selectedVideo != null || selectedPlaylist != null || browsingChannel != null) {
+    BackHandler(enabled = playerFullscreen || selectedVideo != null || selectedPlaylist != null || browsingChannel != null) {
         when {
+            playerFullscreen -> { playerFullscreen = false; onFullscreenChanged(false) }
             selectedVideo != null -> if (playerExpanded) playerExpanded = false else closePlayer()
             selectedPlaylist != null -> {
                 selectedPlaylist = null
@@ -1145,7 +1161,7 @@ private fun VidXtubeApp(
         Scaffold(
             containerColor = scheme.background,
             topBar = {
-                if (!inPipMode) TopAppBar(
+                if (!inPipMode && !playerFullscreen) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                             Text(if (selectedVideo != null && playerExpanded) "Now playing" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
@@ -1183,7 +1199,7 @@ private fun VidXtubeApp(
                 )
             },
             bottomBar = {
-                if (!inPipMode && (selectedVideo == null || !playerExpanded)) {
+                if (!inPipMode && !playerFullscreen && (selectedVideo == null || !playerExpanded)) {
                     NavigationBar(
                         containerColor = scheme.surface,
                         contentColor = scheme.onSurface,
@@ -1205,6 +1221,7 @@ private fun VidXtubeApp(
                         contentPadding = PaddingValues(bottom = 28.dp)
                     ) {
                         item {
+                            Box(if (playerFullscreen) Modifier.fillParentMaxSize() else Modifier.fillMaxWidth()) {
                             when {
                                 resolving -> {
                                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
@@ -1262,10 +1279,12 @@ private fun VidXtubeApp(
                                             } else false
                                         }
                                     },
-                                    onCollapse = { playerExpanded = false },
+                                    onCollapse = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; playerExpanded = false },
                                     onPopOut = onPopOut,
-                                    onDismiss = ::closePlayer,
-                                    inPipMode = inPipMode
+                                    onDismiss = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; closePlayer() },
+                                    inPipMode = inPipMode,
+                                    fullScreen = playerFullscreen,
+                                    onToggleFullscreen = { enabled -> playerFullscreen = enabled; onFullscreenChanged(enabled) }
                                 )
                                 playbackError != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
                                     Text("Playback couldn't start", style = MaterialTheme.typography.titleLarge,
@@ -1276,7 +1295,8 @@ private fun VidXtubeApp(
                                     Button(onClick = { openVideo(video) }) { Text("Try again") }
                                 }
                             }
-                            if (!inPipMode) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            }
+                            if (!inPipMode && !playerFullscreen) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 var sponsorSettingsExpanded by remember(video.id) { mutableStateOf(false) }
                                 // The live PlayerSurface above is the video image. Do not render
@@ -1787,12 +1807,11 @@ private fun VidXtubeApp(
                             }
                         }
                     }
-                    if (selectedVideo != null) {
+                    if (selectedVideo != null && !playerExpanded && !inPipMode) {
                         val miniVideo = selectedVideo!!
                         FloatingMiniPlayer(
                             mediaId = miniVideo.id,
                             title = miniVideo.title,
-                            thumbnailUrl = miniVideo.thumbnailUrl,
                             onExpand = { playerExpanded = true },
                             onClose = ::closePlayer
                         )
@@ -2525,7 +2544,9 @@ private fun PlayerSurface(
     onCollapse: () -> Unit,
     onPopOut: () -> Unit,
     onDismiss: () -> Unit,
-    inPipMode: Boolean
+    inPipMode: Boolean,
+    fullScreen: Boolean,
+    onToggleFullscreen: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     var controller by remember(streamUrl, audioUrl) { mutableStateOf<MediaController?>(null) }
@@ -2681,7 +2702,7 @@ private fun PlayerSurface(
     val total = durationMs.coerceAtLeast(0L)
     val displayedPosition = if (scrubbing) scrubPosition.toLong() else positionMs
     Box(
-        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        (if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             .background(Color.Black)
             .collapseOnDownSwipe(mediaId, onCollapse)
     ) {
@@ -2693,6 +2714,7 @@ private fun PlayerSurface(
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
+                        setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
                         val seekDetector = android.view.GestureDetector(
@@ -2755,6 +2777,11 @@ private fun PlayerSurface(
         }
 
         if (!inPipMode) {
+            TextButton(
+                onClick = { onToggleFullscreen(!fullScreen) },
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                    .background(Color.Black.copy(alpha = 0.68f), androidx.compose.foundation.shape.CircleShape)
+            ) { Text(if (fullScreen) "EXIT FULL" else "FULL SCREEN", color = Color.White, style = MaterialTheme.typography.labelSmall) }
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
