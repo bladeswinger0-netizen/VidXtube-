@@ -626,7 +626,19 @@ private fun VidXtubeApp(
                     is ResolveOutcome.Resolved -> {
                         if (requestId == playbackRequest) {
                             selectedVideo = outcome.video
-                            relatedVideos = outcome.relatedVideos.filterNot { it.id == video.id }.take(24)
+                            relatedVideos = outcome.relatedVideos
+                                .asSequence()
+                                .filterNot { it.id == video.id }
+                                .distinctBy(Video::id)
+                                .take(24)
+                                .toList()
+                            // The visible recommendation rail is the source of Up Next.
+                            // Seed it with the current item so AutoplayQueuePolicy can
+                            // advance through exactly the recommendations shown below.
+                            if (relatedVideos.isNotEmpty()) {
+                                autoplayItems = (listOf(outcome.video) + relatedVideos).distinctBy(Video::id)
+                                autoplayIndex = 0
+                            }
                             captionTracks = outcome.captions
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
