@@ -31,10 +31,10 @@
 
 ## Latest verified CI baseline
 
-- Commit `7367b102a3aa540f4a7fc35a4078524bc8e5b9fd` passed both GitHub Actions workflows on 2026-12-23: push run `51142973584` and pull-request run `51142986204`.
-- The workflows completed successfully for this exact commit, including source-integrity checks, unit tests, Android lint, debug APK assembly, unsigned release APK assembly, dependency-graph capture and artifact uploads.
+- Commit `c39f4c7d53544f81d2f3f0e5d71a54cd30e1a26c` passed both GitHub Actions workflows on 2026-12-23: push run `51243963233` and pull-request run `51243972214`.
+- Those runs verified the thumbnail-led Home feed and cancellation-safe image loading at that commit. A later Home feed refinement adds publication dates and indexed video lookup; its CI is pending and is not yet covered by this baseline.
+- The workflows include source-integrity checks, unit tests, Android lint, debug APK assembly, unsigned release APK assembly, dependency-graph capture and artifact uploads.
 - The release artifact is unsigned. CI success does not establish device playback or production readiness.
-
 ## Release APK structural inventory
 
 - Added `scripts/apk_inventory.py` and a CI step that inspects the actual unsigned release APK after assembly.
