@@ -1,3 +1,12 @@
+## Player UX refinement — 2026-12-23
+
+- Removed the redundant watch-mode app header, explicit “Now playing”, “Minimise” and text “Close” actions; the video surface keeps its own close control and the watch page receives the freed vertical space.
+- Reduced the watch-page information hierarchy to the actual video title, compact source metadata, creator actions, library actions and real recommendations. SponsorBlock controls, DeArrow attribution and dislike counters are no longer dumped into the watch feed.
+- Moved video quality selection into the player settings sheet and moved SponsorBlock enable/category controls there; category choices are collapsed until requested.
+- Switched the main and floating Media3 PlayerView surfaces to TextureView to address video-surface loss during PiP transitions. This is a targeted compatibility fix, not a claim of device-verified PiP rendering.
+- A downward drag on the main video collapses it into the floating mini-player and chooses the left or right bottom corner from the drag direction. The floating player can be dragged between corners and snaps to the nearest corner; tapping the video expands it and the X dismisses playback.
+- Target-device verification is still required for PiP video rendering, drag gesture feel and real stream behavior.
+
 # VidxSrot : Peak consolidated source build status
 
 ## Source implementations included
