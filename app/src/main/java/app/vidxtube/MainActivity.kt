@@ -346,6 +346,7 @@ private fun VidXtubeApp(
     var communityStatus by remember { mutableStateOf("Loading community enhancements…") }
     var transcriptLoading by remember { mutableStateOf(false) }
     var transcriptStatus by remember { mutableStateOf<String?>(null) }
+    var savedVideoMessage by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val autoplayEnabled by PlaybackPreferences.autoplayEnabled(context).collectAsState(initial = true)
@@ -365,6 +366,8 @@ private fun VidXtubeApp(
     val communityApi = remember { CommunityApi() }
     val transcriptRepository = remember { CaptionTranscriptRepository() }
     val playlists by database.dao().observePlaylists().collectAsState(initial = emptyList())
+    val savedVideos by database.dao().observeSavedVideos().collectAsState(initial = emptyList())
+    val savedVideoIds = remember(savedVideos) { savedVideos.map { it.videoId }.toSet() }
     val subscriptions by database.dao().observeSubscriptions().collectAsState(initial = emptyList())
     val subscribedChannelIds = remember(subscriptions) { subscriptions.map { it.channelId }.toSet() }
     // Only register providers that are genuinely implemented. A placeholder
@@ -1448,17 +1451,24 @@ private fun VidXtubeApp(
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    val isSaved = video.id in savedVideoIds
                                     OutlinedButton(
                                         onClick = {
                                             scope.launch {
                                                 runCatching {
-                                                    database.dao().saveVideo(
+                                                    if (isSaved) database.dao().removeSavedVideo(video.id)
+                                                    else database.dao().saveVideo(
                                                         SavedVideoEntity(video.id, video.title, video.url, System.currentTimeMillis())
                                                     )
+                                                }.onSuccess {
+                                                    savedVideoMessage = if (isSaved) "Removed from your saved videos."
+                                                        else "Saved to your library."
+                                                }.onFailure {
+                                                    savedVideoMessage = it.localizedMessage ?: "Library could not be updated."
                                                 }
                                             }
                                         }, modifier = Modifier.weight(1f)
-                                    ) { Text("Save") }
+                                    ) { Text(if (isSaved) "Saved ✓" else "Save") }
                                     Box(Modifier.weight(1f)) {
                                         OutlinedButton(onClick = { playlistMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                                             Text("Playlist")
@@ -1497,6 +1507,10 @@ private fun VidXtubeApp(
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) { Text("Share") }
+                                }
+                                savedVideoMessage?.let {
+                                    Text(it, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Spacer(Modifier.height(18.dp))
                                 Surface(
