@@ -1997,16 +1997,16 @@ private fun ChannelBrowseContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    if (playlists.isNotEmpty()) {
-                        item { Text("Playlists", style = MaterialTheme.typography.titleMedium) }
-                        items(playlists, key = { "channel-playlist:${it.id}" }) { playlist ->
-                            PlaylistSearchCard(playlist) { onPlaylistClick(playlist) }
-                        }
-                    }
                     if (videos.isNotEmpty()) {
                         item { Text("Videos", style = MaterialTheme.typography.titleMedium) }
                         items(videos, key = { "channel-video:${it.id}" }) { video ->
                             SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                        }
+                    }
+                    if (playlists.isNotEmpty()) {
+                        item { Text("Playlists", style = MaterialTheme.typography.titleMedium) }
+                        items(playlists, key = { "channel-playlist:${it.id}" }) { playlist ->
+                            PlaylistSearchCard(playlist) { onPlaylistClick(playlist) }
                         }
                     }
                     if (canLoadMore) {
@@ -2353,12 +2353,36 @@ private fun FloatingMiniPlayer(
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Row(
-                    Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.72f)),
-                    verticalAlignment = Alignment.CenterVertically
+                // Keep a dedicated native-independent drag handle above the video.
+                // AndroidView/SurfaceView can consume pointer streams on some devices,
+                // so relying only on the parent drag detector makes the mini-player appear stuck.
+                Box(
+                    Modifier.align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .pointerInput(mediaId, maxX, maxY) {
+                            detectDragGestures(
+                                onDragStart = { dragging = true },
+                                onDragEnd = {
+                                    onCornerChanged(dragX < (minX + maxX) / 2f)
+                                    dragging = false
+                                },
+                                onDragCancel = { dragging = false },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    dragX = (dragX + amount.x).coerceIn(minX, maxX)
+                                    dragY = (dragY + amount.y).coerceIn(minY, maxY)
+                                }
+                            )
+                        }
                 ) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
+                    Row(
+                        Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.72f)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onClose, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
+                        }
                     }
                 }
                 Surface(
