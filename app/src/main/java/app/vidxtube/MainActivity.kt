@@ -354,6 +354,7 @@ private fun VidXtubeApp(
     var playQueue by remember { mutableStateOf<List<Video>>(emptyList()) }
     var autoplayItems by remember { mutableStateOf<List<Video>>(emptyList()) }
     var autoplayIndex by remember { mutableIntStateOf(-1) }
+    var recommendationsOwnUpNext by remember { mutableStateOf(false) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
     var queueLoadAttempt by remember { mutableIntStateOf(0) }
@@ -537,6 +538,7 @@ private fun VidXtubeApp(
             autoplayIndex = -1
         }
         if (!isAutomaticRefresh) {
+            recommendationsOwnUpNext = false
             autoRefreshAttemptedVideoId = null
             autoRefreshAttemptCount = 0
         }
@@ -640,10 +642,9 @@ private fun VidXtubeApp(
                             // The visible recommendation rail is the source of Up Next.
                             // Seed it with the current item so AutoplayQueuePolicy can
                             // advance through exactly the recommendations shown below.
-                            if (relatedVideos.isNotEmpty()) {
-                                autoplayItems = (listOf(outcome.video) + relatedVideos).distinctBy(Video::id)
-                                autoplayIndex = 0
-                            }
+                            autoplayItems = (listOf(outcome.video) + relatedVideos).distinctBy(Video::id)
+                            autoplayIndex = 0
+                            recommendationsOwnUpNext = true
                             captionTracks = outcome.captions
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
@@ -726,6 +727,12 @@ private fun VidXtubeApp(
         val nextFromList = AutoplayQueuePolicy.nextVideo(autoplayItems, currentVideoId, autoplayIndex)
         if (nextFromList != null) {
             openVideo(nextFromList, autoplayItemsForVideo = autoplayItems)
+            return
+        }
+        // Do not silently fall back to the original search/playlist list when
+        // the current video's recommendation rail is empty or exhausted.
+        if (recommendationsOwnUpNext) {
+            if (playQueue.isNotEmpty()) playNext()
             return
         }
 
