@@ -347,6 +347,7 @@ private fun VidXtubeApp(
     var transcriptLoading by remember { mutableStateOf(false) }
     var transcriptStatus by remember { mutableStateOf<String?>(null) }
     var savedVideoMessage by remember { mutableStateOf<String?>(null) }
+    var playlistActionMessage by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val autoplayEnabled by PlaybackPreferences.autoplayEnabled(context).collectAsState(initial = true)
@@ -457,7 +458,6 @@ private fun VidXtubeApp(
         selectedVideo = null
         attachToExistingSession = false
         playerExpanded = true
-        playQueue = emptyList()
         queueMessage = null
         streamUrl = null
         streamAudioUrl = null
@@ -1479,19 +1479,34 @@ private fun VidXtubeApp(
                                                     playlistMenuExpanded = false
                                                     scope.launch {
                                                         val id = java.util.UUID.randomUUID().toString()
-                                                        database.dao().createPlaylist(PlaylistEntity(id, "Watch Later", System.currentTimeMillis()))
-                                                        database.dao().addToPlaylist(PlaylistVideoEntity(id, video.id, 0,
-                                                            video.title, video.url, video.thumbnailUrl, video.channelName, video.durationSeconds))
+                                                        runCatching {
+                                                            database.withTransaction {
+                                                                database.dao().createPlaylist(PlaylistEntity(id, "Watch Later", System.currentTimeMillis()))
+                                                                database.dao().addToPlaylistIfAbsent(PlaylistVideoEntity(id, video.id, 0,
+                                                                    video.title, video.url, video.thumbnailUrl, video.channelName, video.durationSeconds))
+                                                            }
+                                                        }.onSuccess {
+                                                            playlistActionMessage = "Added to Watch Later."
+                                                        }.onFailure {
+                                                            playlistActionMessage = it.localizedMessage ?: "Watch Later could not be updated."
+                                                        }
                                                     }
                                                 })
                                             } else playlists.forEach { playlist ->
                                                 DropdownMenuItem(text = { Text(playlist.title) }, onClick = {
                                                     playlistMenuExpanded = false
                                                     scope.launch {
-                                                        val order = database.dao().playlistVideoCount(playlist.playlistId)
-                                                        database.dao().addToPlaylist(PlaylistVideoEntity(playlist.playlistId,
-                                                            video.id, order, video.title, video.url, video.thumbnailUrl,
-                                                            video.channelName, video.durationSeconds))
+                                                        runCatching {
+                                                            val order = database.dao().playlistVideoCount(playlist.playlistId)
+                                                            database.dao().addToPlaylistIfAbsent(PlaylistVideoEntity(playlist.playlistId,
+                                                                video.id, order, video.title, video.url, video.thumbnailUrl,
+                                                                video.channelName, video.durationSeconds))
+                                                        }.onSuccess { rowId ->
+                                                            playlistActionMessage = if (rowId == -1L) "Already in ${playlist.title}."
+                                                                else "Added to ${playlist.title}."
+                                                        }.onFailure {
+                                                            playlistActionMessage = it.localizedMessage ?: "Playlist could not be updated."
+                                                        }
                                                     }
                                                 })
                                             }
@@ -1509,6 +1524,10 @@ private fun VidXtubeApp(
                                     ) { Text("Share") }
                                 }
                                 savedVideoMessage?.let {
+                                    Text(it, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                playlistActionMessage?.let {
                                     Text(it, style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
