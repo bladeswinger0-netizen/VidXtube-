@@ -72,6 +72,7 @@ import app.vidxtube.core.database.PlaylistVideoEntity
 import app.vidxtube.core.network.YouTubeRssRepository
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
