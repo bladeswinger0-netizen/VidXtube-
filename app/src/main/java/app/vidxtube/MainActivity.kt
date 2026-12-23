@@ -3038,13 +3038,13 @@ private fun PlayerSurface(
                                     color = Color(0xFFAAA5BA)
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    streamVariants.chunked(2).forEach { rowVariants ->
+                                    streamVariants.chunked(2).forEachIndexed { rowIndex, rowVariants ->
                                         Row(
                                             Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            rowVariants.forEach { variant ->
-                                                val index = streamVariants.indexOf(variant)
+                                            rowVariants.forEachIndexed { columnIndex, variant ->
+                                                val index = rowIndex * 2 + columnIndex
                                                 FilterChip(
                                                     selected = index == selectedStreamIndex,
                                                     onClick = {
