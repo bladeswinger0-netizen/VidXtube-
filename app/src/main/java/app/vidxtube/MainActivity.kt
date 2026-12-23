@@ -2408,14 +2408,19 @@ private fun FloatingMiniPlayer(
 private fun streamLabel(stream: StreamVariant): String = buildString {
     if (stream.isAudioOnly) {
         append("Audio only")
+        stream.bitrate?.takeIf { it > 0L }?.let { append(" · ${(it / 1000L).coerceAtLeast(1L)} kbps") }
     } else {
+        stream.height?.takeIf { it > 0 }?.let { append("${it}p") }
+            ?: append(if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) "HLS adaptive" else "DASH adaptive")
+        stream.frameRate?.takeIf { it > 0 }?.let { append(" · ${it} fps") }
         when (stream.deliveryType) {
-            app.vidxtube.core.model.DeliveryType.DASH -> append("Auto · DASH Adaptive")
-            app.vidxtube.core.model.DeliveryType.HLS -> append("Auto · HLS Adaptive")
-            else -> stream.height?.takeIf { it > 0 }?.let { append("${it}p") } ?: append("Source")
+            app.vidxtube.core.model.DeliveryType.DASH -> append(" · DASH")
+            app.vidxtube.core.model.DeliveryType.HLS -> append(" · HLS")
+            app.vidxtube.core.model.DeliveryType.DASH_MERGED -> append(" · Merged")
+            else -> Unit
         }
-        stream.frameRate?.takeIf { it >= 50 }?.let { append(" · ${it} fps") }
-        if (stream.requiresAudioMerge) append(" · Full audio")
+        if (stream.requiresAudioMerge) append(" · Separate audio")
+        stream.codec?.takeIf { it.isNotBlank() }?.let { append(" · ${it.substringBefore('.')}") }
     }
 }
 
@@ -3023,12 +3028,40 @@ private fun PlayerSurface(
                                     }
                                     Text("QUALITY", style = MaterialTheme.typography.labelSmall, color = Color(0xFFC5A7FF))
                                 }
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    streamVariants.forEachIndexed { index, variant ->
-                                        FilterChip(selected = index == selectedStreamIndex,
-                                            onClick = { onSelectStream(index); settingsSheetExpanded = false },
-                                            label = { Text(streamLabel(variant), maxLines = 1) })
+                                Text(
+                                    "Select a rendition. Resolution, frame rate and audio delivery are shown separately.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFAAA5BA)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    streamVariants.chunked(2).forEach { rowVariants ->
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            rowVariants.forEach { variant ->
+                                                val index = streamVariants.indexOf(variant)
+                                                FilterChip(
+                                                    selected = index == selectedStreamIndex,
+                                                    onClick = {
+                                                        onSelectStream(index)
+                                                        settingsSheetExpanded = false
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                    label = {
+                                                        Text(
+                                                            streamLabel(variant),
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
+                                                    leadingIcon = if (index == selectedStreamIndex) {
+                                                        { Icon(Icons.Default.PlayArrow, contentDescription = "Selected quality") }
+                                                    } else null
+                                                )
+                                            }
+                                            if (rowVariants.size == 1) Spacer(Modifier.weight(1f))
+                                        }
                                     }
                                 }
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
