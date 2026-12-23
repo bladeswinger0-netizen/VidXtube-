@@ -21,6 +21,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -2600,8 +2603,6 @@ private fun PlayerSurface(
     var scrubPosition by remember(streamUrl, audioUrl) { mutableFloatStateOf(0f) }
     var scrubbing by remember(streamUrl, audioUrl) { mutableStateOf(false) }
     var playerError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
-    var speedMenuExpanded by remember { mutableStateOf(false) }
-    var captionMenuExpanded by remember { mutableStateOf(false) }
     var chapterMenuExpanded by remember { mutableStateOf(false) }
     var settingsSheetExpanded by remember { mutableStateOf(false) }
     val savedSubtitleTextScale by PlaybackPreferences.subtitleTextScale(context).collectAsState(initial = 0.0533f)
@@ -2877,9 +2878,14 @@ private fun PlayerSurface(
             }
         }
 
-        if (!inPipMode && controlsVisible) {
+        AnimatedVisibility(
+            visible = !inPipMode && controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
             Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = Color(0xE8141721),
                 tonalElevation = 8.dp,
