@@ -75,6 +75,8 @@ assert_contains "$APP" 'Compact, video-first transport'
 assert_contains "$APP" 'streamVariants.forEachIndexed { index, variant ->'
 assert_contains "$APP" 'streamPrimaryLabel(variant)'
 assert_contains "$APP" 'streamDetailLabel(variant)'
+assert_contains "$APP" 'var queueExpanded by rememberSaveable'
+assert_contains "$APP" 'if (queueExpanded)'
 if grep -Fq 'streamVariants.chunked(2)' "$APP"; then echo 'FAIL: cramped two-column quality chips remain'; exit 1; fi
 assert_contains "$APP" 'var controlsVisible by remember(mediaId)'
 assert_contains "$APP" 'delay(4_500L)'
