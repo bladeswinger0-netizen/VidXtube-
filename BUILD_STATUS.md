@@ -7,6 +7,9 @@
 - The same MainActivity and service-owned MediaController now enter native Android PiP directly; the duplicate second PiP Activity was removed so one PlayerView remains attached to one playback session. This is a source-level lifecycle correction, not proof of device-level PiP rendering.
 - Replaced the tall multi-row playback dock with a compact timeline/transport strip; chapter, caption and advanced options remain in the settings sheet.
 - The floating mini-player can be dragged throughout the app's usable content area and stays within screen bounds; it no longer snaps back to two corners.
+- The watch-page creator row is no longer wrapped in a redundant elevated card, and subscribe actions use a compact 36dp treatment.
+- Video quality choices are now full-width rendition rows with a prominent resolution and a separate compact line for frame rate, delivery, audio merge and codec details; clipped two-column chips are removed.
+- Fullscreen uses a compact icon affordance, and chapter navigation is retained inside Playback settings rather than consuming video overlay space.
 - Search query/open state is persisted, and missing result lists are re-fetched when the activity is recreated. Returning from PiP restores the search underneath the floating mini-player when the viewer launched playback from search. Search sections are ordered Videos, Playlists, then Channels.
 - Target-device verification is still required for PiP video rendering, free-drag feel and real stream behavior.
 
@@ -105,6 +108,6 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 ## 1.0.0-peak brand update
 
 - Launcher label: `VidxSrot : Peak`.
-- App version: `1.0.0-peak` (version code 3).
+- App version: `1.0.2-peak` (version code 5).
 - Application ID intentionally remains `app.vidxtube` to preserve in-place update compatibility.
 - Custom adaptive launcher icon uses the original V/play/orbit/infinity visual identity.
