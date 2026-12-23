@@ -65,6 +65,8 @@ fun HomeScreen(
         }
     }
 
+    val videosById = remember(orderedVideos) { orderedVideos.associateBy(Video::id) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
@@ -178,12 +180,13 @@ fun HomeScreen(
             }
         } else {
             items(feed, key = { "home-feed:${it.videoId}" }) { item ->
-                val video = orderedVideos.firstOrNull { it.id == item.videoId }
+                val video = videosById[item.videoId]
                 if (video != null) {
                     HomeFeedRow(
                         title = item.title,
                         channel = channelNames[item.channelId] ?: item.channelId,
                         thumbnailUrl = item.thumbnailUrl,
+                        publishedAt = item.publishedAt,
                         onClick = { onVideo(video, orderedVideos) }
                     )
                 }
@@ -213,6 +216,7 @@ private fun HomeFeedRow(
     title: String,
     channel: String,
     thumbnailUrl: String?,
+    publishedAt: Long?,
     onClick: () -> Unit
 ) {
     Surface(
@@ -250,14 +254,23 @@ private fun HomeFeedRow(
                         }
                     }
                     Spacer(Modifier.width(9.dp))
-                    Text(
-                        channel,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            channel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        publishedAt?.takeIf { it > 0L }?.let { timestamp ->
+                            Text(
+                                java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+                                    .format(java.util.Date(timestamp)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Icon(
                         androidx.compose.material.icons.Icons.Default.PlayArrow,
                         contentDescription = "Play video",
