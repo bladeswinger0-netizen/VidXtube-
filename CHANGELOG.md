@@ -2,6 +2,7 @@
 
 - Replaced two-column quality chips with full-width selectable rendition rows. Resolution is visually primary; frame rate, delivery protocol, separate-audio status and codec are secondary metadata.
 - Reduced the creator row's vertical weight by removing its redundant card wrapper and tightening the subscription action.
+- Collapsed the detailed manual queue by default; the watch page now shows a compact Up next summary and autoplay control, with reorder/remove actions available when the viewer opens the queue.
 - Reduced fullscreen control chrome to an icon action and moved chapter navigation into the Playback settings sheet.
 - Bumped app version to 1.0.2-peak (versionCode 5) while preserving application ID app.vidxtube.
 
