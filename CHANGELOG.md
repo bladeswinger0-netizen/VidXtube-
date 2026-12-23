@@ -1,11 +1,11 @@
 ## Focused watch and player UX — 2026-12-23
 
-- Removed the watch-mode app bar, redundant “Now playing” label, separate Minimise action and text Close action so the video receives more screen space; the in-player X remains the close affordance.
-- Simplified the watch page to title, compact metadata, creator/library actions and real recommendations. SponsorBlock controls moved into player settings, with categories hidden until expanded; DeArrow attribution and Return YouTube Dislike counters no longer crowd the page.
-- Moved video quality selection into the player's settings sheet.
-- Enabled TextureView on both main and floating Media3 video surfaces to address PiP video disappearing while audio continues.
-- Reworked down-drag minimisation to select the left or right lower corner; the floating mini-player snaps between corners, expands when tapped and retains its X close control.
-- Reduced the floating mini-player overlay to play/pause and X only, and positioned it above the bottom navigation so the video remains the focus.
+- Removed redundant watch-mode chrome and labels; the video gets more screen space and the in-player X remains the close affordance.
+- Rebuilt player settings as a compact Playback / Captions / Enhance control centre with quality and speed chips, subtitle language/appearance controls and expandable SponsorBlock categories.
+- English captions are the default when available, unless the viewer has saved another language or explicitly turned captions off.
+- Changed both main and floating Media3 surfaces to SurfaceView for the PiP video composition path; device confirmation remains necessary.
+- Made the floating mini-player freely draggable across the app's usable content bounds rather than snapping between two corners.
+- Persisted the search query and open state and added automatic result restoration after activity recreation; search order is Videos, Playlists, Channels.
 
 ## Ultra Pro Max player interaction pass — 2026-12-23
 
