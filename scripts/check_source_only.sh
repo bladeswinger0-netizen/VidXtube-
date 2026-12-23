@@ -70,6 +70,7 @@ if grep -Fq 'Video quality ·' "$APP"; then
   echo 'FAIL: video quality is exposed outside player settings'; exit 1
 fi
 assert_contains "$APP" 'setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)'
+assert_contains "$APP" 'fullScreen && !inPipMode'
 assert_contains "$APP" 'onToggleFullscreen'
 assert_contains "$APP" 'Compact, video-first transport'
 assert_contains "$APP" 'streamVariants.forEachIndexed { index, variant ->'
