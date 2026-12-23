@@ -2610,6 +2610,16 @@ private fun PlayerSurface(
     }
     var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
     var seekIndicator by remember(mediaId) { mutableStateOf<String?>(null) }
+    var controlsVisible by remember(mediaId) { mutableStateOf(true) }
+
+    LaunchedEffect(isPlaying, fullScreen, controlsVisible) {
+        if (isPlaying && controlsVisible) {
+            delay(4_500L)
+            controlsVisible = false
+        } else if (!isPlaying) {
+            controlsVisible = true
+        }
+    }
 
     DisposableEffect(streamUrl, audioUrl, videoMimeType, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
         if (startPlayback) {
@@ -2748,6 +2758,7 @@ private fun PlayerSurface(
                         setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
+                        setOnClickListener { controlsVisible = !controlsVisible }
                         val seekDetector = android.view.GestureDetector(
                             viewContext,
                             object : android.view.GestureDetector.SimpleOnGestureListener() {
@@ -2780,6 +2791,7 @@ private fun PlayerSurface(
                     if (view.player !== activeController) view.player = activeController
                     view.setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                    view.setOnClickListener { controlsVisible = !controlsVisible }
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -2811,7 +2823,7 @@ private fun PlayerSurface(
             }
         }
 
-        if (!inPipMode) {
+        if (!inPipMode && controlsVisible) {
             TextButton(
                 onClick = { onToggleFullscreen(!fullScreen) },
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
@@ -2840,7 +2852,7 @@ private fun PlayerSurface(
             }
         }
 
-        if (!inPipMode) {
+        if (!inPipMode && controlsVisible) {
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.78f))
