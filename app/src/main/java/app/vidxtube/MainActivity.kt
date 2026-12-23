@@ -2296,7 +2296,7 @@ private fun FloatingMiniPlayer(
         val minY = with(density) { 12.dp.toPx() }
         val maxX = with(density) { (maxWidth - 228.dp).coerceAtLeast(12.dp).toPx() }
         val maxY = with(density) { (maxHeight - 144.dp).coerceAtLeast(12.dp).toPx() }
-        LaunchedEffect(maxX, maxY, initialLeft) {
+        LaunchedEffect(maxX, maxY) {
             if (!dragging) {
                 dragX = if (initialLeft) minX else maxX
                 dragY = maxY
