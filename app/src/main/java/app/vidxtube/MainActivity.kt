@@ -25,6 +25,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -2565,7 +2567,7 @@ private fun ScrubThumbnailPreview(storyboard: StoryboardPreview, positionMs: Lon
     }
 }
 
-@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class])
 @Composable
 private fun PlayerSurface(
     streamUrl: String,
@@ -2935,25 +2937,20 @@ private fun PlayerSurface(
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         if (!inPipMode) {
-                            TextButton(
-                                onClick = onPopOut,
-                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
-                            ) {
-                                Text("POP OUT", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
+                            TextButton(onClick = onPopOut,
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                                Text("PIP", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         TextButton(
                             enabled = activeController != null,
                             onClick = { activeController?.seekTo((activeController.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                         ) { Text("↶ 10", color = Color.White, style = MaterialTheme.typography.labelMedium) }
-                        Surface(
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            color = Color(0xFFC5A7FF)
-                        ) {
+                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(0xFFC5A7FF)) {
                             IconButton(
                                 enabled = activeController != null,
                                 onClick = {
@@ -2973,47 +2970,61 @@ private fun PlayerSurface(
                         TextButton(
                             enabled = activeController != null,
                             onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) },
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                         ) { Text("10 ↷", color = Color.White, style = MaterialTheme.typography.labelMedium) }
-                        if (chapters.isNotEmpty()) {
-                            TextButton(onClick = { chapterMenuExpanded = true },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
-                                Text("CHAPTERS", color = Color(0xFFE8D8FF), style = MaterialTheme.typography.labelSmall)
-                            }
-                            DropdownMenu(expanded = chapterMenuExpanded, onDismissRequest = { chapterMenuExpanded = false }) {
-                                chapters.forEach { chapter ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(chapter.title, maxLines = 2)
-                                                Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                        },
-                                        onClick = {
-                                            activeController?.seekTo(chapter.startTimeSeconds * 1000L)
-                                            chapterMenuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        if (captions.isNotEmpty()) {
-                            TextButton(onClick = { settingsSheetExpanded = true },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
-                                Text(if (selectedCaptionLanguage == null) "CC" else "CC ✓",
-                                    color = if (selectedCaptionLanguage == null) Color.White.copy(alpha = 0.72f) else Color(0xFFC5A7FF),
-                                    style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
                         TextButton(
                             onClick = { settingsSheetExpanded = true },
                             enabled = activeController != null,
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                         ) {
-                            Text("⚙  SETTINGS", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
+                            Text("⚙", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.titleMedium)
                         }
+                    }
+                    if (chapters.isNotEmpty() || captions.isNotEmpty()) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (chapters.isNotEmpty()) {
+                                TextButton(onClick = { chapterMenuExpanded = true },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+                                    Text("CHAPTERS", color = Color(0xFFE8D8FF), style = MaterialTheme.typography.labelSmall)
+                                }
+                                DropdownMenu(expanded = chapterMenuExpanded, onDismissRequest = { chapterMenuExpanded = false }) {
+                                    chapters.forEach { chapter ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(chapter.title, maxLines = 2)
+                                                    Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            },
+                                            onClick = {
+                                                activeController?.seekTo(chapter.startTimeSeconds * 1000L)
+                                                chapterMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            if (captions.isNotEmpty()) {
+                                TextButton(onClick = { settingsSheetExpanded = true },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+                                    Text(if (selectedCaptionLanguage == null) "CC OFF" else "CC ON",
+                                        color = if (selectedCaptionLanguage == null) Color.White.copy(alpha = 0.72f) else Color(0xFFC5A7FF),
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Text(
+                                "${String.format(java.util.Locale.US, "%.2f", playbackSpeed).trimEnd('0').trimEnd('.') }×",
+                                color = Color.White.copy(alpha = 0.72f),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
                     }
                 }
             }
@@ -3027,7 +3038,8 @@ private fun PlayerSurface(
                 dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.42f)) }
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
