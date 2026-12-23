@@ -27,7 +27,7 @@
 - Service-owned Media3 ExoPlayer and MediaSession; Compose surfaces attach using MediaController.
 - Media3 `MergingMediaSource` for paired DASH video/audio URLs, plus HLS/progressive media-source handling.
 - MediaSession metadata includes title, channel and artwork URI.
-- Watch curtain/mini-player, mini-player live MediaController video surface, compact play/pause/close controls, drag-to-collapse and left/right bottom-corner snapping; the main and floating Media3 surfaces use TextureView for PiP compatibility (device confirmation still required).
+- Watch curtain/mini-player, mini-player live MediaController video surface, compact play/pause/close controls, drag-to-collapse and left/right bottom-corner snapping; the main and floating Media3 surfaces use SurfaceView, while native PiP now reuses the main Activity's existing video surface (device confirmation still required).
 - Immersive player supports landscape fullscreen, double-tap ±10-second seeking, playback speed, hold-to-2×, captions, chapters, scrub previews and controls that auto-hide after 4.5 seconds of active playback and reappear on player tap or pause.
 - Player UI refresh adds a compact violet-accented transport dock, animated chrome, a scrollable playback-settings sheet for speed and caption language/appearance, and a two-row layout tuned for narrow screens.
 - The focused watch page hides redundant app chrome and community labels; video quality and SponsorBlock controls live in the player settings sheet, with SponsorBlock categories collapsed by default.
