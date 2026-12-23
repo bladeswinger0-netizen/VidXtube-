@@ -5,7 +5,7 @@
 - English captions are the default when available, unless the viewer has saved another language or explicitly turned captions off.
 - Changed both main and floating Media3 surfaces to SurfaceView for the PiP video composition path; device confirmation remains necessary.
 - Made the floating mini-player freely draggable across the app's usable content bounds rather than snapping between two corners.
-- Persisted the search query and open state and added automatic result restoration after activity recreation; search order is Videos, Playlists, Channels.
+- Persisted the search query and open state, restored search results after activity recreation and returned to the search beneath the floating mini-player after PiP; search order is Videos, Playlists, Channels.
 
 ## Ultra Pro Max player interaction pass — 2026-12-23
 
