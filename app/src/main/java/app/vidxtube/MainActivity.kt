@@ -273,9 +273,10 @@ class MainActivity : ComponentActivity() {
     private fun enterPlayerPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) return
         if (isInPictureInPictureMode || isFinishing) return
-        // PiP gets its own native PlayerView surface instead of resizing the
-        // main Compose/LazyColumn hierarchy into a tiny system window.
-        startActivity(android.content.Intent(this, PipPlayerActivity::class.java))
+        // Keep the existing Activity and service-owned MediaController attached
+        // to one PlayerView. The Compose watch page hides its chrome in PiP mode,
+        // leaving the same 16:9 video surface for Android to resize.
+        enterPictureInPictureMode(pictureInPictureParams())
     }
 
     override fun onStop() {
@@ -2837,138 +2838,85 @@ private fun PlayerSurface(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
+            // Compact, video-first transport: a slim timeline plus one control row.
+            // Chapter, caption and advanced playback options remain in the settings sheet.
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = Color(0xE8141721),
-                tonalElevation = 8.dp,
-                shadowElevation = 10.dp
+                tonalElevation = 5.dp,
+                shadowElevation = 7.dp
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Text(formatPlayerTime(displayedPosition), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
-                        Box(Modifier.weight(1f).height(if (scrubbing && storyboard != null) 112.dp else 30.dp)) {
-                            Slider(
-                                value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
-                                onValueChangeFinished = {
-                                    if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
-                                    scrubbing = false
-                                },
-                                enabled = activeController != null && total > 0L,
-                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color(0xFFC5A7FF),
-                                    activeTrackColor = Color(0xFFC5A7FF),
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.24f)
-                                )
+                        Slider(
+                            value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
+                            onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
+                            onValueChangeFinished = {
+                                if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
+                                scrubbing = false
+                            },
+                            enabled = activeController != null && total > 0L,
+                            modifier = Modifier.weight(1f).height(22.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color(0xFFC5A7FF),
+                                activeTrackColor = Color(0xFFC5A7FF),
+                                inactiveTrackColor = Color.White.copy(alpha = 0.24f)
                             )
-                            if (scrubbing && storyboard != null) {
-                                Box(Modifier.align(Alignment.TopCenter)) {
-                                    ScrubThumbnailPreview(storyboard, scrubPosition.toLong().coerceAtLeast(0L), mediaId)
-                                }
-                            }
-                        }
+                        )
                         Text(formatPlayerTime(total), color = Color.White.copy(alpha = 0.72f),
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().height(36.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        if (!inPipMode) {
-                            TextButton(onClick = onPopOut,
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                                Text("PIP", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
                         TextButton(
                             enabled = activeController != null,
                             onClick = { activeController?.seekTo((activeController.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                        ) { Text("↶ 10", color = Color.White, style = MaterialTheme.typography.labelMedium) }
-                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(0xFFC5A7FF)) {
-                            IconButton(
-                                enabled = activeController != null,
-                                onClick = {
-                                    if (activeController?.isPlaying == true) activeController.pause()
-                                    else activeController?.play()
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (isPlaying) "Pause" else "Play",
-                                    tint = Color(0xFF171321),
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                        ) { Text("−10", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+                        IconButton(
+                            enabled = activeController != null,
+                            onClick = {
+                                if (activeController?.isPlaying == true) activeController.pause()
+                                else activeController?.play()
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = Color(0xFFE4CCFF),
+                                modifier = Modifier.size(27.dp)
+                            )
                         }
                         TextButton(
                             enabled = activeController != null,
                             onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) },
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                        ) { Text("10 ↷", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                        ) { Text("+10", color = Color.White, style = MaterialTheme.typography.labelMedium) }
                         TextButton(
+                            onClick = onPopOut,
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                        ) { Text("PiP", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall) }
+                        IconButton(
                             onClick = { settingsSheetExpanded = true },
                             enabled = activeController != null,
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                            modifier = Modifier.size(36.dp)
                         ) {
-                            Text("⚙", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                    if (chapters.isNotEmpty() || captions.isNotEmpty()) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (chapters.isNotEmpty()) {
-                                TextButton(onClick = { chapterMenuExpanded = true },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
-                                    Text("CHAPTERS", color = Color(0xFFE8D8FF), style = MaterialTheme.typography.labelSmall)
-                                }
-                                DropdownMenu(expanded = chapterMenuExpanded, onDismissRequest = { chapterMenuExpanded = false }) {
-                                    chapters.forEach { chapter ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Column {
-                                                    Text(chapter.title, maxLines = 2)
-                                                    Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            },
-                                            onClick = {
-                                                activeController?.seekTo(chapter.startTimeSeconds * 1000L)
-                                                chapterMenuExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            if (captions.isNotEmpty()) {
-                                TextButton(onClick = { settingsSheetExpanded = true },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
-                                    Text(if (selectedCaptionLanguage == null) "CC OFF" else "CC ON",
-                                        color = if (selectedCaptionLanguage == null) Color.White.copy(alpha = 0.72f) else Color(0xFFC5A7FF),
-                                        style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                            Text(
-                                "${String.format(java.util.Locale.US, "%.2f", playbackSpeed).trimEnd('0').trimEnd('.') }×",
-                                color = Color.White.copy(alpha = 0.72f),
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                            Icon(Icons.Default.Explore, contentDescription = "Player settings",
+                                tint = Color(0xFFC5A7FF), modifier = Modifier.size(20.dp))
                         }
                     }
                 }
