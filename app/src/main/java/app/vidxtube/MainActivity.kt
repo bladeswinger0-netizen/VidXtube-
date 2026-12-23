@@ -337,6 +337,8 @@ private fun VidXtubeApp(
     var queueLoaded by remember { mutableStateOf(false) }
     var queueLoadAttempt by remember { mutableIntStateOf(0) }
     var queueLoadError by remember { mutableStateOf<String?>(null) }
+    var queuePersistAttempt by remember { mutableIntStateOf(0) }
+    var queueSaveError by remember { mutableStateOf<String?>(null) }
     var playbackRequest by remember { mutableIntStateOf(0) }
     var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
     var autoRefreshAttemptedVideoId by remember { mutableStateOf<String?>(null) }
@@ -452,7 +454,7 @@ private fun VidXtubeApp(
                 ?: "The saved queue could not be restored."
         }
     }
-    LaunchedEffect(playQueue, queueLoaded) {
+    LaunchedEffect(playQueue, queueLoaded, queuePersistAttempt) {
         if (queueLoaded) {
             try {
                 database.withTransaction {
@@ -464,10 +466,13 @@ private fun VidXtubeApp(
                         })
                     }
                 }
+                queueSaveError = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
-                queueMessage = "Queue changes could not be saved. ${exception.localizedMessage ?: "Try again."}"
+                queueSaveError = exception.localizedMessage
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Queue changes could not be saved."
             }
         }
     }
@@ -638,6 +643,10 @@ private fun VidXtubeApp(
     }
 
     fun enqueueVideo(video: Video) {
+        if (!queueLoaded) {
+            queueMessage = "Wait for the saved queue to finish restoring before changing it."
+            return
+        }
         if (selectedVideo?.id == video.id || playQueue.any { it.id == video.id }) {
             queueMessage = "That video is already playing or queued."
         } else if (playQueue.size >= 50) {
@@ -649,13 +658,14 @@ private fun VidXtubeApp(
     }
 
     fun playQueuedAt(index: Int) {
+        if (!queueLoaded) return
         val next = playQueue.getOrNull(index) ?: return
         playQueue = playQueue.filterIndexed { itemIndex, _ -> itemIndex != index }
         openVideo(next)
     }
 
     fun moveQueuedToNext(index: Int) {
-        if (index !in playQueue.indices || index == 0) return
+        if (!queueLoaded || index !in playQueue.indices || index == 0) return
         playQueue = playQueue.toMutableList().apply {
             val selected = removeAt(index)
             add(0, selected)
@@ -1572,7 +1582,7 @@ private fun VidXtubeApp(
                                                     scope.launch { PlaybackPreferences.setAutoplayEnabled(context, enabled) }
                                                 })
                                             }
-                                            if (playQueue.isNotEmpty()) {
+                                            if (queueLoaded && playQueue.isNotEmpty()) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     TextButton(onClick = ::playNext) { Text("Play next") }
                                                     TextButton(onClick = {
@@ -1581,6 +1591,14 @@ private fun VidXtubeApp(
                                                     }) { Text("Clear queue") }
                                                 }
                                             }
+                                        }
+                                        if (!queueLoaded && queueLoadError == null) {
+                                            Text(
+                                                "Restoring your saved queue…",
+                                                Modifier.padding(top = 10.dp),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                         queueLoadError?.let { message ->
                                             Text(
@@ -1593,17 +1611,28 @@ private fun VidXtubeApp(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) { Text("Retry queue restore") }
                                         }
+                                        queueSaveError?.let { message ->
+                                            Text(
+                                                "Queue save failed: $message",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                            OutlinedButton(
+                                                onClick = { queuePersistAttempt += 1 },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Retry saving queue") }
+                                        }
                                         queueMessage?.let {
                                             Text(it, style = MaterialTheme.typography.bodySmall,
                                                 color = if (it.startsWith("Queue changes could not be saved")) MaterialTheme.colorScheme.error
                                                 else MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        if (playQueue.isEmpty() && queueLoadError == null) {
+                                        if (queueLoaded && playQueue.isEmpty()) {
                                             Text("Your queue is clear. Add videos from search or recommendations.",
                                                 Modifier.padding(top = 10.dp),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        } else {
+                                        } else if (queueLoaded) {
                                             playQueue.forEachIndexed { index, queued ->
                                                 Row(
                                                     Modifier.fillMaxWidth().padding(top = 10.dp),
