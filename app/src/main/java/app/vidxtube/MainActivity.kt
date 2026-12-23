@@ -401,7 +401,13 @@ private fun VidXtubeApp(
         onPlaybackActiveChanged(selectedVideo != null && streamUrl != null)
     }
     LaunchedEffect(inPipMode) {
-        if (inPipMode) playerExpanded = true
+        if (inPipMode) {
+            playerExpanded = true
+            if (playerFullscreen) {
+                playerFullscreen = false
+                onFullscreenChanged(false)
+            }
+        }
     }
     DisposableEffect(context) {
         val token = SessionToken(
@@ -2398,7 +2404,10 @@ private fun FloatingMiniPlayer(
                                 setOnClickListener { onExpand() }
                             }
                         },
-                        update = { view -> if (view.player !== active) view.player = active },
+                        update = { view ->
+                            if (view.player !== active) view.player = active
+                            view.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                        },
                         modifier = Modifier.fillMaxSize().clickable(onClick = onExpand)
                     )
                 } else {
@@ -2767,7 +2776,11 @@ private fun PlayerSurface(
                         }
                     }
                 },
-                update = { view -> if (view.player !== activeController) view.player = activeController },
+                update = { view ->
+                    if (view.player !== activeController) view.player = activeController
+                    view.setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                },
                 modifier = Modifier.fillMaxSize()
             )
         } else {
