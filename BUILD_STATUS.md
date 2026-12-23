@@ -13,6 +13,8 @@
 - MediaSession metadata includes title, channel and artwork URI.
 - Watch curtain/mini-player, mini-player live MediaController video surface, play/pause/seek/drag/close controls and PiP source wiring.
 - Immersive player supports landscape fullscreen, double-tap ±10-second seeking, playback speed, hold-to-2×, captions, chapters, scrub previews and controls that auto-hide after 4.5 seconds of active playback and reappear on player tap or pause.
+- Player UI refresh adds a compact violet-accented transport dock, animated chrome, a scrollable playback-settings sheet for speed and caption language/appearance, and a two-row layout tuned for narrow screens.
+- Up Next now seeds from the distinct real related-video rail returned for the current video; the first visible recommendation is next, followed by the remaining recommendations in displayed order. Each new video refreshes that recommendation sequence when available.
 - NewPipe related items mapped into a watch-page recommendation section.
 - Compatible NewPipe VTT/SRT/TTML subtitle tracks attached to Media3 media items for native subtitle selection.
 - Room-backed queue persistence, reorder/remove/play-next and explicit database migrations 1→2→3.
