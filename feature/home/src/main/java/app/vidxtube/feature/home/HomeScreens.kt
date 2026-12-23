@@ -1,5 +1,16 @@
 package app.vidxtube.feature.home
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -171,6 +182,7 @@ fun HomeScreen(
                     HomeFeedRow(
                         title = item.title,
                         channel = channelNames[item.channelId] ?: item.channelId,
+                        thumbnailUrl = item.thumbnailUrl,
                         onClick = { onVideo(video, orderedVideos) }
                     )
                 }
@@ -193,58 +205,117 @@ fun HomeScreen(
     }
 }
 
+private val homeThumbnailCache = LruCache<String, Bitmap>(12 * 1024)
+
 @Composable
 private fun HomeFeedRow(
     title: String,
     channel: String,
+    thumbnailUrl: String?,
     onClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp, MaterialTheme.colorScheme.outlineVariant
         )
     ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeFeedThumbnail(thumbnailUrl)
+            Column(
+                Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        androidx.compose.material.icons.Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
-                Text(
-                    channel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.size(30.dp),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                channel.trim().firstOrNull()?.uppercase() ?: "Y",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        channel,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Icon(
+                        androidx.compose.material.icons.Icons.Default.PlayArrow,
+                        contentDescription = "Play video",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFeedThumbnail(url: String?) {
+    val bitmap by produceState<Bitmap?>(initialValue = url?.let { homeThumbnailCache.get(it) }, key1 = url) {
+        if (value == null && !url.isNullOrBlank() &&
+            (url.startsWith("https://") || url.startsWith("http://"))) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    val connection = URL(url).openConnection() as HttpURLConnection
+                    try {
+                        connection.connectTimeout = 5_000
+                        connection.readTimeout = 7_000
+                        connection.instanceFollowRedirects = true
+                        connection.setRequestProperty("User-Agent", "Mozilla/5.0")
+                        connection.setRequestProperty("Referer", "https://www.youtube.com/")
+                        connection.connect()
+                        if (connection.responseCode !in 200..299 ||
+                            connection.contentLengthLong > 6L * 1024L * 1024L) return@runCatching null
+                        val decoded = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                        decoded?.takeIf { it.width >= 160 && it.height >= 90 }?.also {
+                            homeThumbnailCache.put(url, it)
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(44.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Icon(
-                androidx.compose.material.icons.Icons.Default.PlayArrow,
-                contentDescription = "Play video",
-                tint = MaterialTheme.colorScheme.primary
-            )
         }
     }
 }
