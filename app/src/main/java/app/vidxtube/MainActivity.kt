@@ -608,7 +608,6 @@ private fun VidXtubeApp(
         storyboardPreview = null
         streamVariants = emptyList()
         selectedStreamIndex = 0
-        qualityMenuExpanded = false
         playbackError = null
         resolving = true
         scope.launch {
