@@ -72,6 +72,10 @@ fi
 assert_contains "$APP" 'setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)'
 assert_contains "$APP" 'onToggleFullscreen'
 assert_contains "$APP" 'Compact, video-first transport'
+assert_contains "$APP" 'streamVariants.forEachIndexed { index, variant ->'
+assert_contains "$APP" 'streamPrimaryLabel(variant)'
+assert_contains "$APP" 'streamDetailLabel(variant)'
+if grep -Fq 'streamVariants.chunked(2)' "$APP"; then echo 'FAIL: cramped two-column quality chips remain'; exit 1; fi
 assert_contains "$APP" 'var controlsVisible by remember(mediaId)'
 assert_contains "$APP" 'delay(4_500L)'
 assert_contains "$APP" 'setOnClickListener { controlsVisible = !controlsVisible }'
