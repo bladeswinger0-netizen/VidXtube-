@@ -306,7 +306,7 @@ private fun VidXtubeApp(
     var searchOpen by rememberSaveable { mutableStateOf(uiState.getBoolean("search_open", false)) }
     var query by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var activeSearchQuery by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
-    var restoredSearchQuery by rememberSaveable { mutableStateOf("") }
+    var restoredSearchQuery by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Video>>(emptyList()) }
     var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
     var channelResults by remember { mutableStateOf<List<YouTubeChannelSummary>>(emptyList()) }
@@ -407,6 +407,10 @@ private fun VidXtubeApp(
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
+    LaunchedEffect(searchOpen) {
+        uiState.edit().putBoolean("search_open", searchOpen).apply()
+        if (searchOpen && activeSearchQuery.isNotBlank()) hasSearched = true
+    }
     SideEffect {
         onPlaybackActiveChanged(selectedVideo != null && streamUrl != null)
     }
