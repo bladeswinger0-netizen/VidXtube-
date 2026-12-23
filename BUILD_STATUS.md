@@ -8,6 +8,7 @@
 - Replaced the tall multi-row playback dock with a compact timeline/transport strip; chapter, caption and advanced options remain in the settings sheet.
 - The floating mini-player can be dragged throughout the app's usable content area and stays within screen bounds; it no longer snaps back to two corners.
 - The watch-page creator row is no longer wrapped in a redundant elevated card, and subscribe actions use a compact 36dp treatment.
+- The manual queue is collapsed by default so its restore errors, reorder controls and full list do not displace the video and real related-video recommendations; viewers can expand it on demand.
 - Video quality choices are now full-width rendition rows with a prominent resolution and a separate compact line for frame rate, delivery, audio merge and codec details; clipped two-column chips are removed.
 - Fullscreen uses a compact icon affordance, and chapter navigation is retained inside Playback settings rather than consuming video overlay space.
 - Search query/open state is persisted, and missing result lists are re-fetched when the activity is recreated. Returning from PiP restores the search underneath the floating mini-player when the viewer launched playback from search. Search sections are ordered Videos, Playlists, then Channels.
