@@ -3,6 +3,7 @@
 - Reworked the playback dock with a compact two-row layout, violet accent, rounded translucent surface and animated control transitions.
 - Added a dedicated scrollable player-settings sheet for playback speed, caption language, high-contrast captions and subtitle sizing; settings persist through the existing preference store.
 - Made the displayed real related-video recommendations the Up Next sequence, filtering the current video and duplicate IDs before playback.
+- Prevented an empty/exhausted recommendation rail from silently reverting to the original search or playlist sequence; a manually queued item can still play next.
 
 - Added auto-hiding playback controls: while playing, the timeline and transport/settings overlays fade out after 4.5 seconds; tapping the video restores them, and pausing keeps controls visible.
 - Kept fullscreen, caption, chapter, seek, speed and hold-to-2× controls available through the same player surface; mini-player remains attached to the service-owned MediaController.
