@@ -335,6 +335,8 @@ private fun VidXtubeApp(
     var autoplayIndex by remember { mutableIntStateOf(-1) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
+    var queueLoadAttempt by remember { mutableIntStateOf(0) }
+    var queueLoadError by remember { mutableStateOf<String?>(null) }
     var playbackRequest by remember { mutableIntStateOf(0) }
     var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
     var autoRefreshAttemptedVideoId by remember { mutableStateOf<String?>(null) }
@@ -431,22 +433,41 @@ private fun VidXtubeApp(
         onDispose { MediaController.releaseFuture(future) }
     }
 
-    LaunchedEffect(database) {
-        val stored = runCatching { database.dao().getPlaybackQueue() }.getOrDefault(emptyList())
-        playQueue = stored.map { item ->
-            Video(item.videoId, item.title, item.channelId, item.channelName, item.thumbnailUrl,
-                item.durationSeconds, url = item.videoUrl)
+    LaunchedEffect(database, queueLoadAttempt) {
+        queueLoadError = null
+        try {
+            val stored = database.dao().getPlaybackQueue()
+            playQueue = stored.map { item ->
+                Video(item.videoId, item.title, item.channelId, item.channelName, item.thumbnailUrl,
+                    item.durationSeconds, url = item.videoUrl)
+            }
+            queueLoaded = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            // Never treat a failed read as an empty queue: that would overwrite
+            // the recoverable database contents during the first persistence pass.
+            queueLoadError = exception.localizedMessage
+                ?.takeIf { it.isNotBlank() }
+                ?: "The saved queue could not be restored."
         }
-        queueLoaded = true
     }
     LaunchedEffect(playQueue, queueLoaded) {
-        if (queueLoaded) runCatching {
-            database.withTransaction {
-                database.dao().clearPlaybackQueue()
-                database.dao().savePlaybackQueue(playQueue.mapIndexed { index, item ->
-                    QueueItemEntity(item.id, item.title, item.channelId, item.channelName,
-                        item.thumbnailUrl, item.durationSeconds, item.url, index)
-                })
+        if (queueLoaded) {
+            try {
+                database.withTransaction {
+                    database.dao().clearPlaybackQueue()
+                    if (playQueue.isNotEmpty()) {
+                        database.dao().savePlaybackQueue(playQueue.mapIndexed { index, item ->
+                            QueueItemEntity(item.id, item.title, item.channelId, item.channelName,
+                                item.thumbnailUrl, item.durationSeconds, item.url, index)
+                        })
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                queueMessage = "Queue changes could not be saved. ${exception.localizedMessage ?: "Try again."}"
             }
         }
     }
@@ -1561,11 +1582,23 @@ private fun VidXtubeApp(
                                                 }
                                             }
                                         }
+                                        queueLoadError?.let { message ->
+                                            Text(
+                                                "Saved queue unavailable: $message",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                            OutlinedButton(
+                                                onClick = { queueLoadAttempt += 1 },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Retry queue restore") }
+                                        }
                                         queueMessage?.let {
                                             Text(it, style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                color = if (it.startsWith("Queue changes could not be saved")) MaterialTheme.colorScheme.error
+                                                else MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        if (playQueue.isEmpty()) {
+                                        if (playQueue.isEmpty() && queueLoadError == null) {
                                             Text("Your queue is clear. Add videos from search or recommendations.",
                                                 Modifier.padding(top = 10.dp),
                                                 style = MaterialTheme.typography.bodySmall,
