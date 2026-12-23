@@ -2724,7 +2724,7 @@ private fun PlayerSurface(
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
-                        setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                        setResizeMode(if (fullScreen && !inPipMode) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
                         setOnClickListener { controlsVisible = !controlsVisible }
@@ -2758,7 +2758,7 @@ private fun PlayerSurface(
                 },
                 update = { view ->
                     if (view.player !== activeController) view.player = activeController
-                    view.setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    view.setResizeMode(if (fullScreen && !inPipMode) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                     view.setOnClickListener { controlsVisible = !controlsVisible }
                 },
