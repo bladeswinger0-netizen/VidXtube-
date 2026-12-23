@@ -44,6 +44,18 @@ assert_contains "$PLAYER" 'sponsorTicker'
 assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
 assert_contains "$APP" 'private fun FloatingMiniPlayer('
 assert_contains "$APP" 'PlayerView(viewContext)'
+assert_contains "$APP" 'setUseTextureView(true)'
+assert_contains "$APP" 'initialLeft = miniPlayerOnLeft'
+assert_contains "$APP" 'onCornerChanged = { miniPlayerOnLeft = it }'
+assert_contains "$APP" 'onSelectStream'
+assert_contains "$APP" 'sponsorCategoriesExpanded'
+assert_contains "$APP" 'val left = maxDragX > 0f && dragX < -maxDragX / 2f'
+if grep -Fq 'Text("Minimise")' "$APP" || grep -Fq 'Text("Now playing")' "$APP" || grep -Fq 'Text("Close")' "$APP"; then
+  echo 'FAIL: redundant player header actions or status text remain visible'; exit 1
+fi
+if grep -Fq 'Video quality ·' "$APP"; then
+  echo 'FAIL: video quality is exposed outside player settings'; exit 1
+fi
 assert_contains "$APP" 'setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)'
 assert_contains "$APP" 'onToggleFullscreen'
 assert_contains "$APP" 'var controlsVisible by remember(mediaId)'
