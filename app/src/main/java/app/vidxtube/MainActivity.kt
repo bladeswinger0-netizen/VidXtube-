@@ -2837,9 +2837,14 @@ private fun PlayerSurface(
             }
         }
 
-        if (!inPipMode && controlsVisible) {
+        AnimatedVisibility(
+            visible = !inPipMode && controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter)
+        ) {
             Row(
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                modifier = Modifier.fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
