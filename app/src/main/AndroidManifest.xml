@@ -18,6 +18,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".PipPlayerActivity"
+            android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize"
+            android:resizeableActivity="true" />
         <service
             android:name="app.vidxtube.core.player.VidXtubePlaybackService"
             android:exported="true"
