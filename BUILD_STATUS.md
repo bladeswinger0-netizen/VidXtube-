@@ -1,11 +1,13 @@
 ## Player UX refinement — 2026-12-23
 
-- Removed the redundant watch-mode app header, explicit “Now playing”, “Minimise” and text “Close” actions; the video surface keeps its own close control and the watch page receives the freed vertical space.
-- Reduced the watch-page information hierarchy to the actual video title, compact source metadata, creator actions, library actions and real recommendations. SponsorBlock controls, DeArrow attribution and dislike counters are no longer dumped into the watch feed.
-- Moved video quality selection into the player settings sheet and moved SponsorBlock enable/category controls there; category choices are collapsed until requested.
-- Switched the main and floating Media3 PlayerView surfaces to TextureView to address video-surface loss during PiP transitions. This is a targeted compatibility fix, not a claim of device-verified PiP rendering.
-- A downward drag on the main video collapses it into the floating mini-player and chooses the left or right bottom corner from the drag direction. The floating player can be dragged between corners and snaps to the nearest corner above the bottom navigation; its overlay is limited to play/pause and X, while tapping the video expands it.
-- Target-device verification is still required for PiP video rendering, drag gesture feel and real stream behavior.
+- Removed redundant watch-mode app chrome and labels; the video surface keeps its own close control and receives the freed vertical space.
+- Kept SponsorBlock, DeArrow and Return YouTube Dislike details out of the default watch-page content. Quality, speed, captions and SponsorBlock controls are grouped behind the player settings entry.
+- Rebuilt player settings as a compact three-area control centre (Playback, Captions, Enhance) with horizontal quality/speed selectors, subtitle appearance controls and expandable SponsorBlock categories.
+- English subtitles are selected by default when an English track is available; an explicit saved language or captions-off choice takes precedence.
+- Main and floating Media3 PlayerView layouts now use SurfaceView, the recommended video surface for PiP composition, rather than TextureView. This is a targeted implementation correction, not proof of device-level PiP rendering.
+- The floating mini-player can be dragged throughout the app's usable content area and stays within screen bounds; it no longer snaps back to two corners.
+- Search query/open state is persisted, and missing result lists are re-fetched when the activity is recreated. Search sections are ordered Videos, Playlists, then Channels.
+- Target-device verification is still required for PiP video rendering, free-drag feel and real stream behavior.
 
 # VidxSrot : Peak consolidated source build status
 
