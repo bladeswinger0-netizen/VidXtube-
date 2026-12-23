@@ -2410,24 +2410,33 @@ private fun FloatingMiniPlayer(
     }
 }
 
-private fun streamLabel(stream: StreamVariant): String = buildString {
-    if (stream.isAudioOnly) {
-        append("Audio only")
-        stream.bitrate?.takeIf { it > 0L }?.let { append(" · ${(it / 1000L).coerceAtLeast(1L)} kbps") }
-    } else {
-        stream.height?.takeIf { it > 0 }?.let { append("${it}p") }
-            ?: append(if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) "HLS adaptive" else "DASH adaptive")
-        stream.frameRate?.takeIf { it > 0 }?.let { append(" · ${it} fps") }
-        when (stream.deliveryType) {
-            app.vidxtube.core.model.DeliveryType.DASH -> append(" · DASH")
-            app.vidxtube.core.model.DeliveryType.HLS -> append(" · HLS")
-            app.vidxtube.core.model.DeliveryType.DASH_MERGED -> append(" · Merged")
-            else -> Unit
-        }
-        if (stream.requiresAudioMerge) append(" · Separate audio")
-        stream.codec?.takeIf { it.isNotBlank() }?.let { append(" · ${it.substringBefore('.')}") }
-    }
+private fun streamPrimaryLabel(stream: StreamVariant): String = when {
+    stream.isAudioOnly -> "Audio only"
+    stream.height != null && stream.height > 0 -> "${stream.height}p"
+    stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS -> "Auto · HLS"
+    else -> "Auto · DASH"
 }
+
+private fun streamDetailLabel(stream: StreamVariant): String = buildList {
+    if (stream.isAudioOnly) {
+        stream.bitrate?.takeIf { it > 0L }?.let { add("${(it / 1000L).coerceAtLeast(1L)} kbps") }
+        stream.codec?.takeIf { it.isNotBlank() }?.let { add(it.substringBefore('.')) }
+    } else {
+        stream.frameRate?.takeIf { it > 0 }?.let { add("${it} fps") }
+        when (stream.deliveryType) {
+            app.vidxtube.core.model.DeliveryType.DASH -> add("DASH")
+            app.vidxtube.core.model.DeliveryType.HLS -> add("HLS")
+            app.vidxtube.core.model.DeliveryType.DASH_MERGED -> add("Merged A/V")
+            else -> add("Progressive")
+        }
+        if (stream.requiresAudioMerge) add("Separate audio")
+        stream.codec?.takeIf { it.isNotBlank() }?.let { add(it.substringBefore('.')) }
+    }
+}.joinToString(" · ").ifBlank { if (stream.isAudioOnly) "Audio stream" else "Standard playback" }
+
+private fun streamLabel(stream: StreamVariant): String =
+    listOf(streamPrimaryLabel(stream), streamDetailLabel(stream))
+        .filter { it.isNotBlank() }.joinToString(" · ")
 
 private fun formatPlayerTime(positionMs: Long): String {
     val total = (positionMs.coerceAtLeast(0L) / 1000L)
@@ -2985,37 +2994,32 @@ private fun PlayerSurface(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color(0xFFAAA5BA)
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    streamVariants.chunked(2).forEachIndexed { rowIndex, rowVariants ->
-                                        Row(
-                                            Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            rowVariants.forEachIndexed { columnIndex, variant ->
-                                                val index = rowIndex * 2 + columnIndex
-                                                FilterChip(
-                                                    selected = index == selectedStreamIndex,
-                                                    onClick = {
-                                                        onSelectStream(index)
-                                                        settingsSheetExpanded = false
-                                                    },
-                                                    modifier = Modifier.weight(1f),
-                                                    label = {
-                                                        Text(
-                                                            streamLabel(variant),
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    },
-                                                    leadingIcon = if (index == selectedStreamIndex) {
-                                                        { Icon(Icons.Default.PlayArrow, contentDescription = "Selected quality") }
-                                                    } else null
-                                                )
-                                            }
-                                            if (rowVariants.size == 1) Spacer(Modifier.weight(1f))
-                                        }
-                                    }
-                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    streamVariants.forEachIndexed { index, variant ->
+        val selected = index == selectedStreamIndex
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable {
+                onSelectStream(index)
+                settingsSheetExpanded = false
+            },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
+            color = if (selected) Color(0xFF38294F) else Color(0xFF20212B)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 13.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(streamPrimaryLabel(variant), color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Text(streamDetailLabel(variant), color = Color(0xFFB8B2C6),
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (selected) Text("✓", color = Color(0xFFE2C8FF), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                                 Text("Playback speed", style = MaterialTheme.typography.titleSmall, color = Color.White)
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
