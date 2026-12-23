@@ -9,6 +9,8 @@ import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Rational
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -67,7 +69,7 @@ class PipPlayerActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 enterPictureInPictureMode(buildPipParams(connected.isPlaying))
             }
-        }, mainExecutor)
+        }, java.util.concurrent.Executor { command -> Handler(Looper.getMainLooper()).post(command) })
     }
 
     private fun buildPipParams(isPlaying: Boolean): PictureInPictureParams {
