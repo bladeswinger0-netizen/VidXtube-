@@ -1697,7 +1697,6 @@ private fun VidXtubeApp(
                         val miniVideo = selectedVideo!!
                         FloatingMiniPlayer(
                             mediaId = miniVideo.id,
-                            title = miniVideo.title,
                             initialLeft = miniPlayerOnLeft,
                             onCornerChanged = { miniPlayerOnLeft = it },
                             onExpand = { playerExpanded = true },
@@ -2230,7 +2229,6 @@ private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: (Boolean) 
 @Composable
 private fun FloatingMiniPlayer(
     mediaId: String,
-    title: String,
     initialLeft: Boolean,
     onCornerChanged: (Boolean) -> Unit,
     onExpand: () -> Unit,
@@ -2339,11 +2337,10 @@ private fun FloatingMiniPlayer(
                         Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
                     }
                 }
-                Row(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.82f))
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = Color.Black.copy(alpha = 0.72f)
                 ) {
                     IconButton(
                         enabled = active != null,
@@ -2353,17 +2350,6 @@ private fun FloatingMiniPlayer(
                         Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) "Pause video" else "Play video",
                             tint = Color.White)
-                    }
-                    Text(title, Modifier.weight(1f).clickable(onClick = onExpand),
-                        color = Color.White, maxLines = 1,
-                        style = MaterialTheme.typography.labelSmall)
-                    IconButton(
-                        enabled = active != null,
-                        onClick = { active?.seekTo((active.currentPosition + 10_000L)
-                            .coerceAtMost(active.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) },
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Text("+10", color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -2957,8 +2943,10 @@ private fun PlayerSurface(
                             Text("Video quality", style = MaterialTheme.typography.titleMedium, color = Color.White)
                             streamVariants.forEachIndexed { index, variant ->
                                 Row(
-                                    Modifier.fillMaxWidth().clickable { onSelectStream(index) }
-                                        .padding(vertical = 5.dp),
+                                    Modifier.fillMaxWidth().clickable {
+                                        onSelectStream(index)
+                                        settingsSheetExpanded = false
+                                    }.padding(vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(streamLabel(variant), Modifier.weight(1f), color = Color.White)
