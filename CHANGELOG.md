@@ -1,3 +1,9 @@
+## Ultra Pro Max player interaction pass — 2026-12-23
+
+- Added auto-hiding playback controls: while playing, the timeline and transport/settings overlays fade out after 4.5 seconds; tapping the video restores them, and pausing keeps controls visible.
+- Kept fullscreen, caption, chapter, seek, speed and hold-to-2× controls available through the same player surface; mini-player remains attached to the service-owned MediaController.
+- Added source-integrity assertions for the new control visibility and auto-hide behavior. CI and device validation are tracked separately.
+
 ## Premium Home and watch experience — 2026-12-23
 
 - Replaced the Home feed's generic play-icon placeholder with thumbnail-led 16:9 video cards using the user's real cached subscription-feed entries.
