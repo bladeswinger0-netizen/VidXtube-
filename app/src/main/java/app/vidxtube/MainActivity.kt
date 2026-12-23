@@ -332,6 +332,7 @@ private fun VidXtubeApp(
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var attachToExistingSession by remember { mutableStateOf(false) }
     var playerExpanded by remember { mutableStateOf(true) }
+    var miniPlayerOnLeft by remember { mutableStateOf(false) }
     var playerFullscreen by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
@@ -346,7 +347,6 @@ private fun VidXtubeApp(
     var resumePositionMs by remember { mutableLongStateOf(0L) }
     var streamVariants by remember { mutableStateOf<List<StreamVariant>>(emptyList()) }
     var selectedStreamIndex by remember { mutableIntStateOf(0) }
-    var qualityMenuExpanded by remember { mutableStateOf(false) }
     var playlistMenuExpanded by remember { mutableStateOf(false) }
     var channelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var relatedVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
@@ -430,7 +430,7 @@ private fun VidXtubeApp(
                 if (!uri.isNullOrBlank() && !mediaId.isNullOrBlank() &&
                     selectedVideo == null && streamUrl == null) {
                     val metadata = item.mediaMetadata
-                    val title = metadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Now playing"
+                    val title = metadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Video"
                     val channel = metadata.artist?.toString()?.takeIf { it.isNotBlank() }
                     val artwork = metadata.artworkUri?.toString()
                     val extras = metadata.extras
@@ -1192,10 +1192,10 @@ private fun VidXtubeApp(
         Scaffold(
             containerColor = scheme.background,
             topBar = {
-                if (!inPipMode && !playerFullscreen) TopAppBar(
+                if (!inPipMode && !playerFullscreen && !(selectedVideo != null && playerExpanded)) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (selectedVideo != null && playerExpanded) "Now playing" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
                                 Text("WATCH WITHOUT THE NOISE",
@@ -1205,23 +1205,17 @@ private fun VidXtubeApp(
                         }
                     },
                     navigationIcon = {
-                        if (selectedVideo != null && playerExpanded) {
-                            TextButton(onClick = { playerExpanded = false }) { Text("Minimise") }
-                        } else if (browsingChannel != null) {
+                        if (browsingChannel != null) {
                             TextButton(onClick = { browsingChannel = null; browsingChannelProfile = null; browsingChannelTab = null; browsingChannelVideos = emptyList(); browsingChannelPlaylists = emptyList(); browsingChannelContinuation = null; browsingChannelError = null }) { Text("Back") }
                         }
                     },
                     actions = {
-                        if (selectedVideo == null || !playerExpanded) {
-                            IconButton(onClick = {
-                                searchOpen = !searchOpen
-                                if (!searchOpen) {
-                                    query = ""; results = emptyList(); playlistResults = emptyList(); selectedPlaylist = null; playlistPage = null; error = null; hasSearched = false
-                                }
-                            }) { Icon(Icons.Default.Search, contentDescription = "Search videos") }
-                        } else {
-                            TextButton(onClick = ::closePlayer) { Text("Close") }
-                        }
+                        IconButton(onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) {
+                                query = ""; results = emptyList(); playlistResults = emptyList(); selectedPlaylist = null; playlistPage = null; error = null; hasSearched = false
+                            }
+                        }) { Icon(Icons.Default.Search, contentDescription = "Search videos") }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = scheme.background,
@@ -1267,6 +1261,40 @@ private fun VidXtubeApp(
                                     videoHeaders = streamHeaders,
                                     audioHeaders = streamAudioHeaders,
                                     captions = captionTracks,
+                                    streamVariants = streamVariants,
+                                    selectedStreamIndex = selectedStreamIndex,
+                                    onSelectStream = { index ->
+                                        streamVariants.getOrNull(index)?.let { variant ->
+                                            resumePositionMs = currentPlaybackPositionMs.coerceAtLeast(0L)
+                                            selectedStreamIndex = index
+                                            scope.launch { PlaybackPreferences.setPreferredVideoHeight(context, variant.height) }
+                                            streamUrl = variant.url
+                                            streamMimeType = variant.mimeType
+                                            streamAudioUrl = variant.audioUrl
+                                            streamHeaders = variant.httpHeaders
+                                            streamAudioHeaders = variant.audioHeaders
+                                        }
+                                    },
+                                    sponsorBlockEnabled = sponsorBlockEnabled,
+                                    sponsorCategories = sponsorCategories,
+                                    onSponsorBlockEnabledChange = { enabled ->
+                                        scope.launch {
+                                            PlaybackPreferences.setSponsorBlockEnabled(context, enabled)
+                                            val segments = if (enabled) communityApi.sponsorSegments(video.id, sponsorCategories).getOrDefault(emptyList()) else emptyList()
+                                            PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                segments.map { it.startSeconds to it.endSeconds })
+                                        }
+                                    },
+                                    onSponsorCategoriesChange = { updated ->
+                                        scope.launch {
+                                            PlaybackPreferences.setSponsorCategories(context, updated)
+                                            if (sponsorBlockEnabled) {
+                                                val segments = communityApi.sponsorSegments(video.id, updated).getOrDefault(emptyList())
+                                                PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                    segments.map { it.startSeconds to it.endSeconds })
+                                            }
+                                        }
+                                    },
                                     chapters = streamChapters,
                                     storyboard = storyboardPreview,
                                     artist = video.channelName,
@@ -1310,7 +1338,11 @@ private fun VidXtubeApp(
                                             } else false
                                         }
                                     },
-                                    onCollapse = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; playerExpanded = false },
+                                    onCollapse = { leftCorner ->
+                                        if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }
+                                        miniPlayerOnLeft = leftCorner
+                                        playerExpanded = false
+                                    },
                                     onPopOut = onPopOut,
                                     onDismiss = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; closePlayer() },
                                     inPipMode = inPipMode,
@@ -1329,156 +1361,16 @@ private fun VidXtubeApp(
                             }
                             if (!inPipMode && !playerFullscreen) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                var sponsorSettingsExpanded by remember(video.id) { mutableStateOf(false) }
-                                // The live PlayerSurface above is the video image. Do not render
-                                // the same thumbnail again beneath it as a second fake player.
-                                Text(deArrowTitle ?: video.title, style = MaterialTheme.typography.titleLarge,
-                                    maxLines = 3)
-                                if (deArrowTitle != null && deArrowTitle != video.title) {
-                                    Text("DeArrow community title", style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                                // Keep the watch surface focused: title, useful metadata and creator.
+                                Text(deArrowTitle ?: video.title, style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 2)
                                 val metadata = buildList {
                                     video.viewCount?.takeIf { it >= 0 }?.let { add("${formatCount(it)} views") }
                                     video.durationSeconds?.takeIf { it >= 0 }?.let { add(formatDuration(it)) }
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    if (metadata.isNotEmpty()) {
-                                        Text(metadata.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f))
-                                    } else Spacer(Modifier.weight(1f))
-                                    returnDislikeStats?.let { stats ->
-                                        Text(
-                                            "${formatCount(stats.likes)} likes · ${formatCount(stats.dislikes)} dislikes",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.large,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    tonalElevation = 1.dp
-                                ) {
-                                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text("SponsorBlock", style = MaterialTheme.typography.titleSmall)
-                                                Text("Skip community-marked segments",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            TextButton(onClick = { sponsorSettingsExpanded = !sponsorSettingsExpanded }) {
-                                                Text(if (sponsorSettingsExpanded) "Categories ▲" else "Categories ▼")
-                                            }
-                                            Switch(checked = sponsorBlockEnabled, onCheckedChange = { enabled ->
-                                                scope.launch {
-                                                    PlaybackPreferences.setSponsorBlockEnabled(context, enabled)
-                                                    val segments = if (enabled) communityApi.sponsorSegments(video.id, sponsorCategories).getOrDefault(emptyList())
-                                                        else emptyList()
-                                                    PlaybackCommands.updateSponsorSegments(context.applicationContext,
-                                                        segments.map { it.startSeconds to it.endSeconds })
-                                                }
-                                            })
-                                        }
-                                        if (sponsorSettingsExpanded) {
-                                            Spacer(Modifier.height(4.dp))
-                                            SponsorCategories.all.chunked(2).forEach { categoryRow ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        categoryRow.forEach { category ->
-                                            FilterChip(
-                                                modifier = Modifier.weight(1f),
-                                                selected = category in sponsorCategories,
-                                                onClick = {
-                                                    val updated = if (category in sponsorCategories) {
-                                                        sponsorCategories - category
-                                                    } else {
-                                                        sponsorCategories + category
-                                                    }
-                                                    scope.launch {
-                                                        PlaybackPreferences.setSponsorCategories(context, updated)
-                                                        if (sponsorBlockEnabled) {
-                                                            val segments = communityApi.sponsorSegments(video.id, updated)
-                                                                .getOrDefault(emptyList())
-                                                            PlaybackCommands.updateSponsorSegments(
-                                                                context.applicationContext,
-                                                                segments.map { it.startSeconds to it.endSeconds }
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                                label = {
-                                                    Text(
-                                                        category.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                                        maxLines = 1,
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
-                                                }
-                                            )
-                                        }
-                                        if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                                            }
-                                        }
-                                    }
-                                Text(communityStatus, style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (captionTracks.isNotEmpty()) {
-                                    OutlinedButton(
-                                        enabled = !transcriptLoading,
-                                        onClick = {
-                                            val track = captionTracks.first()
-                                            val requestedVideoId = video.id
-                                            scope.launch {
-                                                transcriptLoading = true
-                                                transcriptStatus = null
-                                                try {
-                                                    transcriptRepository.load(track).onSuccess { transcript ->
-                                                        if (selectedVideo?.id == requestedVideoId) {
-                                                            if (transcript.isBlank()) {
-                                                                transcriptStatus = "This caption track contains no readable transcript."
-                                                            } else {
-                                                                val copied = runCatching {
-                                                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                                                        as android.content.ClipboardManager
-                                                                    clipboard.setPrimaryClip(
-                                                                        android.content.ClipData.newPlainText("YouTube transcript", transcript)
-                                                                    )
-                                                                }.isSuccess
-                                                                transcriptStatus = if (copied) {
-                                                                    "Copied ${track.label.ifBlank { track.languageTag }} transcript to clipboard."
-                                                                } else "Clipboard is unavailable; transcript could not be copied."
-                                                            }
-                                                        }
-                                                    }.onFailure { error ->
-                                                        if (selectedVideo?.id == requestedVideoId) {
-                                                            transcriptStatus = error.message ?: "Transcript could not be exported."
-                                                        }
-                                                    }
-                                                } finally {
-                                                    if (selectedVideo?.id == requestedVideoId) transcriptLoading = false
-                                                }
-                                            }
-                                        }
-                                    ) {
-                                        if (transcriptLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                        else Text("Copy transcript")
-                                    }
-                                    transcriptStatus?.let {
-                                        Text(it, style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
+                                if (metadata.isNotEmpty()) {
+                                    Text(metadata.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 app.vidxtube.feature.watch.WatchSection {
                                 val creatorChannelId = video.channelId
@@ -1492,43 +1384,6 @@ private fun VidXtubeApp(
                                     Text(it, Modifier.padding(top = 6.dp),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (streamVariants.isNotEmpty()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Box {
-                                        OutlinedButton(onClick = { qualityMenuExpanded = true }) {
-                                            val current = streamVariants.getOrNull(selectedStreamIndex)
-                                            Text("Video quality · ${current?.let(::streamLabel) ?: "Source"}")
-                                        }
-                                        DropdownMenu(
-                                            expanded = qualityMenuExpanded,
-                                            onDismissRequest = { qualityMenuExpanded = false }
-                                        ) {
-                                            streamVariants.forEachIndexed { index, variant ->
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                                            Text(streamLabel(variant), Modifier.weight(1f))
-                                                            if (index == selectedStreamIndex) {
-                                                                Text("✓", color = MaterialTheme.colorScheme.primary)
-                                                            }
-                                                        }
-                                                    },
-                                                    onClick = {
-                                                        resumePositionMs = currentPlaybackPositionMs.coerceAtLeast(0L)
-                                                        selectedStreamIndex = index
-                                                        scope.launch { PlaybackPreferences.setPreferredVideoHeight(context, variant.height) }
-                                                        streamUrl = variant.url
-                                                        streamMimeType = variant.mimeType
-                                                        streamAudioUrl = variant.audioUrl
-                                                        streamHeaders = variant.httpHeaders
-                                                        streamAudioHeaders = variant.audioHeaders
-                                                        qualityMenuExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                                 }
                                 Spacer(Modifier.height(16.dp))
@@ -1843,6 +1698,8 @@ private fun VidXtubeApp(
                         FloatingMiniPlayer(
                             mediaId = miniVideo.id,
                             title = miniVideo.title,
+                            initialLeft = miniPlayerOnLeft,
+                            onCornerChanged = { miniPlayerOnLeft = it },
                             onExpand = { playerExpanded = true },
                             onClose = ::closePlayer
                         )
@@ -2346,16 +2203,25 @@ private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
     }
 }
 
-private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: () -> Unit): Modifier =
+private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: (Boolean) -> Unit): Modifier =
     pointerInput(mediaId) {
-        var dragDistance = 0f
-        detectVerticalDragGestures(
-            onVerticalDrag = { _, amount -> dragDistance += amount },
-            onDragEnd = {
-                if (dragDistance > 90f) onCollapse()
-                dragDistance = 0f
+        var dragX = 0f
+        var dragY = 0f
+        detectDragGestures(
+            onDrag = { change, amount ->
+                change.consume()
+                dragX += amount.x
+                dragY += amount.y
             },
-            onDragCancel = { dragDistance = 0f }
+            onDragEnd = {
+                if (dragY > 90f) onCollapse(dragX < 0f)
+                dragX = 0f
+                dragY = 0f
+            },
+            onDragCancel = {
+                dragX = 0f
+                dragY = 0f
+            }
         )
     }
 
@@ -2365,6 +2231,8 @@ private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: () -> Unit
 private fun FloatingMiniPlayer(
     mediaId: String,
     title: String,
+    initialLeft: Boolean,
+    onCornerChanged: (Boolean) -> Unit,
     onExpand: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -2373,6 +2241,7 @@ private fun FloatingMiniPlayer(
     var isPlaying by remember(mediaId) { mutableStateOf(false) }
     var dragX by remember(mediaId) { mutableFloatStateOf(0f) }
     var dragY by remember(mediaId) { mutableFloatStateOf(0f) }
+    var dragging by remember(mediaId) { mutableStateOf(false) }
     val density = LocalDensity.current
 
     DisposableEffect(mediaId) {
@@ -2400,16 +2269,34 @@ private fun FloatingMiniPlayer(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxDragX = with(density) { (maxWidth - 232.dp).coerceAtLeast(0.dp).toPx() }
         val maxDragY = with(density) { (maxHeight - 152.dp).coerceAtLeast(0.dp).toPx() }
+        LaunchedEffect(maxDragX, initialLeft) {
+            if (!dragging) dragX = if (initialLeft) -maxDragX else 0f
+        }
         Surface(
             modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
                 .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
                 .width(216.dp).aspectRatio(16f / 9f)
                 .pointerInput(mediaId, maxDragX, maxDragY) {
-                    detectDragGestures { change, amount ->
-                        change.consume()
-                        dragX = (dragX + amount.x).coerceIn(-maxDragX, 0f)
-                        dragY = (dragY + amount.y).coerceIn(-maxDragY, 0f)
-                    }
+                    detectDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = {
+                            val left = maxDragX > 0f && dragX < -maxDragX / 2f
+                            dragX = if (left) -maxDragX else 0f
+                            dragY = 0f
+                            dragging = false
+                            onCornerChanged(left)
+                        },
+                        onDragCancel = {
+                            dragX = if (initialLeft) -maxDragX else 0f
+                            dragY = 0f
+                            dragging = false
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            dragX = (dragX + amount.x).coerceIn(-maxDragX, 0f)
+                            dragY = (dragY + amount.y).coerceIn(-maxDragY, 0f)
+                        }
+                    )
                 },
             color = Color.Black, contentColor = Color.White,
             shape = MaterialTheme.shapes.large, shadowElevation = 18.dp
@@ -2423,6 +2310,7 @@ private fun FloatingMiniPlayer(
                                 useController = false
                                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                                 setKeepContentOnPlayerReset(true)
+                                setUseTextureView(true)
                                 setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                                 setOnClickListener { onExpand() }
@@ -2447,9 +2335,6 @@ private fun FloatingMiniPlayer(
                     Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.72f)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onExpand, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.Fullscreen, contentDescription = "Expand video player", tint = Color.White)
-                    }
                     IconButton(onClick = onClose, modifier = Modifier.size(38.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
                     }
@@ -2587,6 +2472,13 @@ private fun PlayerSurface(
     videoHeaders: Map<String, String>,
     audioHeaders: Map<String, String>,
     captions: List<CaptionTrack>,
+    streamVariants: List<StreamVariant>,
+    selectedStreamIndex: Int,
+    onSelectStream: (Int) -> Unit,
+    sponsorBlockEnabled: Boolean,
+    sponsorCategories: Set<String>,
+    onSponsorBlockEnabledChange: (Boolean) -> Unit,
+    onSponsorCategoriesChange: (Set<String>) -> Unit,
     chapters: List<StreamChapter>,
     storyboard: StoryboardPreview?,
     artist: String?,
@@ -2597,7 +2489,7 @@ private fun PlayerSurface(
     onEnded: () -> Unit,
     onRetry: () -> Unit,
     onRecoverableStreamError: (Long) -> Boolean,
-    onCollapse: () -> Unit,
+    onCollapse: (Boolean) -> Unit,
     onPopOut: () -> Unit,
     onDismiss: () -> Unit,
     inPipMode: Boolean,
@@ -2779,6 +2671,7 @@ private fun PlayerSurface(
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
+                        setUseTextureView(true)
                         setResizeMode(if (fullScreen) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
@@ -3057,6 +2950,54 @@ private fun PlayerSurface(
                         Text("Playback, captions and viewing comfort",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.66f))
+                    }
+                    if (streamVariants.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Video quality", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                            streamVariants.forEachIndexed { index, variant ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { onSelectStream(index) }
+                                        .padding(vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(streamLabel(variant), Modifier.weight(1f), color = Color.White)
+                                    if (index == selectedStreamIndex) {
+                                        Text("✓", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("SponsorBlock", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                Text("Skip community-marked segments",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.62f))
+                            }
+                            Switch(checked = sponsorBlockEnabled, onCheckedChange = onSponsorBlockEnabledChange)
+                        }
+                        SponsorCategories.all.chunked(2).forEach { categoryRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                categoryRow.forEach { category ->
+                                    FilterChip(
+                                        modifier = Modifier.weight(1f),
+                                        selected = category in sponsorCategories,
+                                        onClick = {
+                                            val updated = if (category in sponsorCategories) sponsorCategories - category
+                                                else sponsorCategories + category
+                                            onSponsorCategoriesChange(updated)
+                                        },
+                                        label = {
+                                            Text(category.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                                maxLines = 1)
+                                        }
+                                    )
+                                }
+                                if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Playback speed", style = MaterialTheme.typography.titleMedium, color = Color.White)
