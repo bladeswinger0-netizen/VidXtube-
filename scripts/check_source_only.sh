@@ -46,13 +46,19 @@ assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
 assert_contains "$APP" 'private fun FloatingMiniPlayer('
 assert_contains "$APP" 'inflate(R.layout.player_view_texture, null, false)'
 assert_contains "$APP" 'R.layout.player_view_texture'
-assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="texture_view"'
+assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="surface_view"'
 if grep -Fq 'setUseTextureView(true)' "$APP"; then echo 'FAIL: PlayerView has no runtime surface-type setter'; exit 1; fi
 assert_contains "$APP" 'initialLeft = miniPlayerOnLeft'
 assert_contains "$APP" 'onCornerChanged = { miniPlayerOnLeft = it }'
 assert_contains "$APP" 'onSelectStream'
 assert_contains "$APP" 'sponsorCategoriesExpanded'
-assert_contains "$APP" 'val left = maxDragX > 0f && dragX < -maxDragX / 2f'
+assert_contains "$APP" 'val minY = with(density) { 12.dp.toPx() }'
+assert_contains "$APP" 'dragY = (dragY + amount.y).coerceIn(minY, maxY)'
+assert_contains "$APP" 'onCornerChanged(dragX < (minX + maxX) / 2f)'
+assert_contains "$APP" 'startsWith("en-", ignoreCase = true)'
+assert_contains "$APP" 'var settingsTab by remember(mediaId)'
+assert_contains "$APP" 'rememberSaveable'
+assert_contains "$APP" 'putBoolean("search_open", searchOpen)'
 if grep -Fq 'Text("Minimise")' "$APP" || grep -Fq 'Text("Now playing")' "$APP" || grep -Fq 'Text("Close")' "$APP"; then
   echo 'FAIL: redundant player header actions or status text remain visible'; exit 1
 fi
@@ -79,6 +85,12 @@ assert_contains "$APP" 'WindowInsetsCompat.Type.systemBars()'
 assert_contains "$APP" 'Recommended for this video'
 assert_contains "$APP" 'captionTracks'
 assert_contains "$APP" 'PlaylistVideoEntity'
+videos_line="$(grep -n 'Text("VIDEOS ·' "$APP" | head -n1 | cut -d: -f1)"
+playlists_line="$(grep -n 'Text("PLAYLISTS ·' "$APP" | head -n1 | cut -d: -f1)"
+channels_line="$(grep -n 'Text("CHANNELS ·' "$APP" | head -n1 | cut -d: -f1)"
+test -n "$videos_line" && test -n "$playlists_line" && test -n "$channels_line" &&
+  test "$videos_line" -lt "$playlists_line" && test "$playlists_line" -lt "$channels_line" ||
+  { echo 'FAIL: search sections must be videos, playlists, channels'; exit 1; }
 assert_contains "$EXTRACT" 'info.videoOnlyStreams'
 assert_contains "$EXTRACT" 'info.audioStreams'
 assert_contains "$EXTRACT" 'info.subtitles'
