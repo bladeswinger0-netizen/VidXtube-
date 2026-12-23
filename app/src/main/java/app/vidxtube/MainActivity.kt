@@ -1395,6 +1395,7 @@ private fun VidXtubeApp(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
+                                app.vidxtube.feature.watch.WatchSection {
                                 val creatorChannelId = video.channelId
                                 app.vidxtube.feature.watch.WatchChannelHeader(
                                     channel = video.channelName ?: "Unknown channel",
@@ -1443,6 +1444,7 @@ private fun VidXtubeApp(
                                             }
                                         }
                                     }
+                                }
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
