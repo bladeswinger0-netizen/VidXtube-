@@ -37,6 +37,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
@@ -2329,77 +2330,21 @@ private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: () -> Unit
     }
 
 
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun FloatingMiniPlayer(
     mediaId: String,
     title: String,
-    thumbnailUrl: String?,
     onExpand: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
+    var controller by remember(mediaId) { mutableStateOf<MediaController?>(null) }
+    var isPlaying by remember(mediaId) { mutableStateOf(false) }
     var dragX by remember(mediaId) { mutableFloatStateOf(0f) }
     var dragY by remember(mediaId) { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val maxDragX = with(density) { (maxWidth - 208.dp).coerceAtLeast(0.dp).toPx() }
-        val maxDragY = with(density) { (maxHeight - 128.dp).coerceAtLeast(0.dp).toPx() }
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(12.dp)
-                .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
-                .width(184.dp)
-                .aspectRatio(16f / 9f)
-                .pointerInput(mediaId, maxDragX, maxDragY) {
-                    detectDragGestures { change, amount ->
-                        change.consume()
-                        dragX = (dragX + amount.x).coerceIn(-maxDragX, 0f)
-                        dragY = (dragY + amount.y).coerceIn(-maxDragY, 0f)
-                    }
-                },
-            color = Color.Black,
-            contentColor = Color.White,
-            shape = MaterialTheme.shapes.large,
-            shadowElevation = 14.dp
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                Thumbnail(thumbnailUrl, Modifier.fillMaxSize().clickable(onClick = onExpand))
-                Row(
-                    Modifier.align(Alignment.TopEnd)
-                        .background(Color.Black.copy(alpha = 0.68f))
-                ) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
-                    }
-                }
-                Row(
-                    Modifier.align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.78f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MiniPlayerControls(mediaId = mediaId)
-                    Text(
-                        title,
-                        Modifier.weight(1f).clickable(onClick = onExpand),
-                        color = Color.White,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-        }
-    }
-}
-
-@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
-@Composable
-private fun MiniPlayerControls(mediaId: String) {
-    val context = LocalContext.current
-    var controller by remember(mediaId) { mutableStateOf<MediaController?>(null) }
-    var isPlaying by remember(mediaId) { mutableStateOf(false) }
     DisposableEffect(mediaId) {
         val token = SessionToken(context.applicationContext,
             ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
@@ -2413,9 +2358,7 @@ private fun MiniPlayerControls(mediaId: String) {
     DisposableEffect(active) {
         val listener = active?.let { player ->
             object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) {
-                    isPlaying = playing
-                }
+                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             }.also {
                 isPlaying = player.isPlaying
                 player.addListener(it)
@@ -2423,11 +2366,90 @@ private fun MiniPlayerControls(mediaId: String) {
         }
         onDispose { if (listener != null) active?.removeListener(listener) }
     }
-    IconButton(enabled = active != null, onClick = {
-        if (active?.isPlaying == true) active.pause() else active?.play()
-    }) {
-        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-            contentDescription = if (isPlaying) "Pause" else "Play")
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val maxDragX = with(density) { (maxWidth - 232.dp).coerceAtLeast(0.dp).toPx() }
+        val maxDragY = with(density) { (maxHeight - 152.dp).coerceAtLeast(0.dp).toPx() }
+        Surface(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+                .width(216.dp).aspectRatio(16f / 9f)
+                .pointerInput(mediaId, maxDragX, maxDragY) {
+                    detectDragGestures { change, amount ->
+                        change.consume()
+                        dragX = (dragX + amount.x).coerceIn(-maxDragX, 0f)
+                        dragY = (dragY + amount.y).coerceIn(-maxDragY, 0f)
+                    }
+                },
+            color = Color.Black, contentColor = Color.White,
+            shape = MaterialTheme.shapes.large, shadowElevation = 18.dp
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                if (active != null) {
+                    AndroidView(
+                        factory = { viewContext ->
+                            PlayerView(viewContext).apply {
+                                player = active
+                                useController = false
+                                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                                setKeepContentOnPlayerReset(true)
+                                setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                setOnClickListener { onExpand() }
+                            }
+                        },
+                        update = { view -> if (view.player !== active) view.player = active },
+                        modifier = Modifier.fillMaxSize().clickable(onClick = onExpand)
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().clickable(onClick = onExpand),
+                        contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Color(0xFFE7B66B))
+                        Text("Connecting video…", color = Color.White,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.72f)),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onExpand, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Default.Fullscreen, contentDescription = "Expand video player", tint = Color.White)
+                    }
+                    IconButton(onClick = onClose, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.82f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        enabled = active != null,
+                        onClick = { if (active?.isPlaying == true) active.pause() else active?.play() },
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause video" else "Play video",
+                            tint = Color.White)
+                    }
+                    Text(title, Modifier.weight(1f).clickable(onClick = onExpand),
+                        color = Color.White, maxLines = 1,
+                        style = MaterialTheme.typography.labelSmall)
+                    IconButton(
+                        enabled = active != null,
+                        onClick = { active?.seekTo((active.currentPosition + 10_000L)
+                            .coerceAtMost(active.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) },
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Text("+10", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
     }
 }
 
