@@ -1,3 +1,10 @@
+## Rendition selector and watch-page refinement — 2026-12-24
+
+- Replaced two-column quality chips with full-width selectable rendition rows. Resolution is visually primary; frame rate, delivery protocol, separate-audio status and codec are secondary metadata.
+- Reduced the creator row's vertical weight by removing its redundant card wrapper and tightening the subscription action.
+- Reduced fullscreen control chrome to an icon action and moved chapter navigation into the Playback settings sheet.
+- Bumped app version to 1.0.2-peak (versionCode 5) while preserving application ID app.vidxtube.
+
 ## Video-first player and single-surface PiP correction — 2026-12-24
 
 - Removed the second PiP Activity and enter Android PiP directly from the existing watch Activity, retaining the service-owned MediaController and its attached video surface.
