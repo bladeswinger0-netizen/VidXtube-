@@ -44,7 +44,7 @@ assert_contains "$PLAYER" 'MergingMediaSource'
 assert_contains "$PLAYER" 'sponsorTicker'
 assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
 assert_contains "$APP" 'private fun FloatingMiniPlayer('
-assert_contains "$APP" 'PlayerView(viewContext)'
+assert_contains "$APP" 'inflate(R.layout.player_view_texture, null, false)'
 assert_contains "$APP" 'R.layout.player_view_texture'
 assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="texture_view"'
 if grep -Fq 'setUseTextureView(true)' "$APP"; then echo 'FAIL: PlayerView has no runtime surface-type setter'; exit 1; fi
