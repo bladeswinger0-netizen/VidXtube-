@@ -2574,7 +2574,7 @@ private fun ScrubThumbnailPreview(storyboard: StoryboardPreview, positionMs: Lon
     }
 }
 
-@androidx.annotation.OptIn(markerClass = [UnstableApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class])
+@OptIn(UnstableApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerSurface(
     streamUrl: String,
@@ -3031,7 +3031,6 @@ private fun PlayerSurface(
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
-                    }
                     }
                 }
             }
