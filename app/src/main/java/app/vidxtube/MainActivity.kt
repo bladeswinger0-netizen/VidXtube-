@@ -2603,6 +2603,7 @@ private fun PlayerSurface(
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var captionMenuExpanded by remember { mutableStateOf(false) }
     var chapterMenuExpanded by remember { mutableStateOf(false) }
+    var settingsSheetExpanded by remember { mutableStateOf(false) }
     val savedSubtitleTextScale by PlaybackPreferences.subtitleTextScale(context).collectAsState(initial = 0.0533f)
     val savedSubtitleHighContrast by PlaybackPreferences.subtitleHighContrast(context).collectAsState(initial = true)
     var subtitleTextScale by remember(mediaId, savedSubtitleTextScale) { mutableFloatStateOf(savedSubtitleTextScale) }
@@ -2620,12 +2621,12 @@ private fun PlayerSurface(
             }
         )
     }
-    var playbackSpeed by remember(streamUrl, audioUrl) { mutableFloatStateOf(1f) }
+    var playbackSpeed by remember(streamUrl, audioUrl, savedPlaybackSpeed) { mutableFloatStateOf(savedPlaybackSpeed) }
     var seekIndicator by remember(mediaId) { mutableStateOf<String?>(null) }
     var controlsVisible by remember(mediaId) { mutableStateOf(true) }
 
-    LaunchedEffect(isPlaying, fullScreen, controlsVisible) {
-        if (isPlaying && controlsVisible) {
+    LaunchedEffect(isPlaying, fullScreen, controlsVisible, settingsSheetExpanded) {
+        if (isPlaying && controlsVisible && !settingsSheetExpanded) {
             delay(4_500L)
             controlsVisible = false
         } else if (!isPlaying) {
@@ -2836,27 +2837,39 @@ private fun PlayerSurface(
         }
 
         if (!inPipMode && controlsVisible) {
-            TextButton(
-                onClick = { onToggleFullscreen(!fullScreen) },
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.68f), androidx.compose.foundation.shape.CircleShape)
-            ) { Text(if (fullScreen) "EXIT FULL" else "FULL SCREEN", color = Color.White, style = MaterialTheme.typography.labelSmall) }
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.66f), androidx.compose.foundation.shape.CircleShape)
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close player", tint = Color.White)
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = Color(0xB8141721)
+                ) {
+                    TextButton(
+                        onClick = { onToggleFullscreen(!fullScreen) },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(if (fullScreen) "EXIT FULLSCREEN" else "⛶  FULLSCREEN",
+                            color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(0xB8141721)) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close player", tint = Color.White)
+                    }
+                }
             }
         }
 
         playerError?.let { message ->
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(20.dp),
-                color = Color(0xE51A1C22),
-                shape = MaterialTheme.shapes.large
+                color = Color(0xF01A1C22),
+                shape = MaterialTheme.shapes.extraLarge
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Playback interrupted", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text(message, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.82f))
                     Button(onClick = onRetry) { Text("Retry stream") }
@@ -2865,221 +2878,239 @@ private fun PlayerSurface(
         }
 
         if (!inPipMode && controlsVisible) {
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.78f))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = Color(0xE8141721),
+                tonalElevation = 8.dp,
+                shadowElevation = 10.dp
             ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    formatPlayerTime(displayedPosition),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Box(Modifier.weight(1f).height(if (scrubbing && storyboard != null) 112.dp else 30.dp)) {
-                    Slider(
-                        value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
-                        onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
-                        onValueChangeFinished = {
-                            if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
-                            scrubbing = false
-                        },
-                        enabled = activeController != null && total > 0L,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp),
-                        colors = SliderDefaults.colors(thumbColor = Color(0xFFFF625A), activeTrackColor = Color(0xFFFF625A), inactiveTrackColor = Color.White.copy(alpha = 0.28f))
-                    )
-                    if (scrubbing && storyboard != null) Box(Modifier.align(Alignment.TopCenter)) {
-                        ScrubThumbnailPreview(storyboard, scrubPosition.toLong().coerceAtLeast(0L), mediaId)
-                    }
-                }
-                Text(
-                    formatPlayerTime(total),
-                    color = Color.White.copy(alpha = 0.78f),
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!inPipMode) {
-                        TextButton(onClick = onPopOut) {
-                            Text("POP OUT", color = Color(0xFFE7B66B),
-                                style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        enabled = activeController != null,
-                        onClick = { activeController?.seekTo((activeController.currentPosition - 10_000L).coerceAtLeast(0L)) }
-                    ) { Text("−10s", color = Color.White) }
-                    IconButton(
-                        enabled = activeController != null,
-                        onClick = {
-                            if (activeController?.isPlaying == true) activeController.pause()
-                            else activeController?.play()
-                        }
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                    TextButton(
-                        enabled = activeController != null,
-                        onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) }
-                    ) { Text("+10s", color = Color.White) }
-                }
-                if (chapters.isNotEmpty()) {
-                    Box {
-                        TextButton(onClick = { chapterMenuExpanded = true }, enabled = activeController != null) {
-                            Text("CHAPTERS", color = Color(0xFFE7B66B), style = MaterialTheme.typography.labelLarge)
+                        Text(formatPlayerTime(displayedPosition), color = Color.White,
+                            style = MaterialTheme.typography.labelSmall)
+                        Box(Modifier.weight(1f).height(if (scrubbing && storyboard != null) 112.dp else 30.dp)) {
+                            Slider(
+                                value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
+                                onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
+                                onValueChangeFinished = {
+                                    if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
+                                    scrubbing = false
+                                },
+                                enabled = activeController != null && total > 0L,
+                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color(0xFFC5A7FF),
+                                    activeTrackColor = Color(0xFFC5A7FF),
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.24f)
+                                )
+                            )
+                            if (scrubbing && storyboard != null) {
+                                Box(Modifier.align(Alignment.TopCenter)) {
+                                    ScrubThumbnailPreview(storyboard, scrubPosition.toLong().coerceAtLeast(0L), mediaId)
+                                }
+                            }
                         }
-                        DropdownMenu(expanded = chapterMenuExpanded, onDismissRequest = { chapterMenuExpanded = false }) {
-                            chapters.forEach { chapter ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(chapter.title, maxLines = 2)
-                                            Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    },
-                                    onClick = {
-                                        activeController?.seekTo(chapter.startTimeSeconds * 1000L)
-                                        chapterMenuExpanded = false
-                                    }
+                        Text(formatPlayerTime(total), color = Color.White.copy(alpha = 0.72f),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        if (!inPipMode) {
+                            TextButton(
+                                onClick = onPopOut,
+                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+                            ) {
+                                Text("POP OUT", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        TextButton(
+                            enabled = activeController != null,
+                            onClick = { activeController?.seekTo((activeController.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+                        ) { Text("↶ 10", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+                        Surface(
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = Color(0xFFC5A7FF)
+                        ) {
+                            IconButton(
+                                enabled = activeController != null,
+                                onClick = {
+                                    if (activeController?.isPlaying == true) activeController.pause()
+                                    else activeController?.play()
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (isPlaying) "Pause" else "Play",
+                                    tint = Color(0xFF171321),
+                                    modifier = Modifier.size(28.dp)
                                 )
                             }
                         }
-                    }
-                }
-                if (captions.isNotEmpty()) {
-                    Box {
                         TextButton(
-                            onClick = { captionMenuExpanded = true },
-                            enabled = activeController != null
-                        ) {
-                            Text(
-                                if (selectedCaptionLanguage == null) "CC Off" else "CC",
-                                color = if (selectedCaptionLanguage == null) Color.White.copy(alpha = 0.68f) else Color(0xFFFFB5AE),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = captionMenuExpanded,
-                            onDismissRequest = { captionMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Text smaller") },
-                                onClick = {
-                                    subtitleTextScale = (subtitleTextScale - 0.006f).coerceAtLeast(0.035f)
-                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
-                                    captionMenuExpanded = false
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Text larger") },
-                                onClick = {
-                                    subtitleTextScale = (subtitleTextScale + 0.006f).coerceAtMost(0.085f)
-                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
-                                    captionMenuExpanded = false
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (subtitleHighContrast) "High contrast: On" else "High contrast: Off") },
-                                onClick = {
-                                    subtitleHighContrast = !subtitleHighContrast
-                                    captionScope.launch { PlaybackPreferences.setSubtitleHighContrast(context, subtitleHighContrast) }
-                                    captionMenuExpanded = false
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Reset subtitle appearance") },
-                                onClick = {
-                                    subtitleTextScale = 0.0533f
-                                    subtitleHighContrast = true
-                                    captionScope.launch {
-                                        PlaybackPreferences.setSubtitleTextScale(context, 0.0533f)
-                                        PlaybackPreferences.setSubtitleHighContrast(context, true)
-                                    }
-                                    captionMenuExpanded = false
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Subtitles off") },
-                                onClick = {
-                                    selectedCaptionLanguage = null
-                                    captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, null) }
-                                    captionMenuExpanded = false
-                                }
-                            )
-                            captions.distinctBy { it.languageTag to it.label }.forEach { track ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(track.label.ifBlank { track.languageTag })
-                                            if (track.autoGenerated) {
-                                                Text("Auto-generated", style = MaterialTheme.typography.labelSmall,
+                            enabled = activeController != null,
+                            onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) },
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+                        ) { Text("10 ↷", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+                        if (chapters.isNotEmpty()) {
+                            TextButton(onClick = { chapterMenuExpanded = true },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+                                Text("CHAPTERS", color = Color(0xFFE8D8FF), style = MaterialTheme.typography.labelSmall)
+                            }
+                            DropdownMenu(expanded = chapterMenuExpanded, onDismissRequest = { chapterMenuExpanded = false }) {
+                                chapters.forEach { chapter ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(chapter.title, maxLines = 2)
+                                                Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
+                                        },
+                                        onClick = {
+                                            activeController?.seekTo(chapter.startTimeSeconds * 1000L)
+                                            chapterMenuExpanded = false
                                         }
-                                    },
-                                    onClick = {
-                                        selectedCaptionLanguage = track.languageTag
-                                        captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, track.languageTag) }
-                                        captionMenuExpanded = false
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = {},
-                        enabled = activeController != null,
-                        modifier = Modifier.pointerInput(activeController, playbackSpeed) {
-                            detectTapGestures(onPress = {
-                                val previousSpeed = activeController?.playbackParameters?.speed ?: playbackSpeed
-                                activeController?.setPlaybackSpeed(2f)
-                                tryAwaitRelease()
-                                activeController?.setPlaybackSpeed(previousSpeed)
-                            })
+                        if (captions.isNotEmpty()) {
+                            TextButton(onClick = { settingsSheetExpanded = true },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+                                Text(if (selectedCaptionLanguage == null) "CC" else "CC ✓",
+                                    color = if (selectedCaptionLanguage == null) Color.White.copy(alpha = 0.72f) else Color(0xFFC5A7FF),
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
                         }
-                    ) {
-                        Text("Hold 2×", color = Color(0xFFFFB5AE), style = MaterialTheme.typography.labelLarge)
-                    }
-                    Box {
-                    TextButton(onClick = { speedMenuExpanded = true }, enabled = activeController != null) {
-                        Text("${String.format(java.util.Locale.US, "%.2f", playbackSpeed).trimEnd('0').trimEnd('.') }×",
-                            color = Color.White, style = MaterialTheme.typography.labelLarge)
-                    }
-                    DropdownMenu(
-                        expanded = speedMenuExpanded,
-                        onDismissRequest = { speedMenuExpanded = false }
-                    ) {
-                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { speed ->
-                            DropdownMenuItem(
-                                text = { Text(if (speed == 1f) "Normal" else "${speed}×") },
-                                onClick = {
-                                    activeController?.setPlaybackSpeed(speed)
-                                    playbackSpeed = speed
-                                    captionScope.launch { PlaybackPreferences.setPlaybackSpeed(context, speed) }
-                                    speedMenuExpanded = false
-                                }
-                            )
+                        TextButton(
+                            onClick = { settingsSheetExpanded = true },
+                            enabled = activeController != null,
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+                        ) {
+                            Text("⚙  SETTINGS", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
                         }
-                    }
                     }
                 }
             }
+        }
+
+        if (settingsSheetExpanded && !inPipMode) {
+            ModalBottomSheet(
+                onDismissRequest = { settingsSheetExpanded = false },
+                containerColor = Color(0xFF171923),
+                contentColor = Color.White,
+                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.42f)) }
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("PLAYER SETTINGS", style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFC5A7FF))
+                        Text("Make it yours", style = MaterialTheme.typography.headlineSmall,
+                            color = Color.White)
+                        Text("Playback, captions and viewing comfort",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.66f))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Playback speed", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).chunked(4).forEach { speedRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                speedRow.forEach { speed ->
+                                    FilterChip(
+                                        modifier = Modifier.weight(1f),
+                                        selected = playbackSpeed == speed,
+                                        onClick = {
+                                            activeController?.setPlaybackSpeed(speed)
+                                            playbackSpeed = speed
+                                            captionScope.launch { PlaybackPreferences.setPlaybackSpeed(context, speed) }
+                                        },
+                                        label = { Text(if (speed == 1f) "Normal" else "${speed}×") }
+                                    )
+                                }
+                                repeat(4 - speedRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    if (captions.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Captions", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = selectedCaptionLanguage == null,
+                                    onClick = {
+                                        selectedCaptionLanguage = null
+                                        captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, null) }
+                                    },
+                                    label = { Text("Off") }
+                                )
+                                captions.distinctBy { it.languageTag to it.label }.take(3).forEach { track ->
+                                    FilterChip(
+                                        selected = selectedCaptionLanguage == track.languageTag,
+                                        onClick = {
+                                            selectedCaptionLanguage = track.languageTag
+                                            captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, track.languageTag) }
+                                        },
+                                        label = { Text(track.label.ifBlank { track.languageTag }, maxLines = 1) }
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("High-contrast captions", color = Color.White)
+                                    Text("Improve subtitle readability",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.62f))
+                                }
+                                Switch(
+                                    checked = subtitleHighContrast,
+                                    onCheckedChange = { enabled ->
+                                        subtitleHighContrast = enabled
+                                        captionScope.launch { PlaybackPreferences.setSubtitleHighContrast(context, enabled) }
+                                    }
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Caption size", modifier = Modifier.weight(1f), color = Color.White)
+                                TextButton(onClick = {
+                                    subtitleTextScale = (subtitleTextScale - 0.006f).coerceAtLeast(0.035f)
+                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
+                                }) { Text("A−") }
+                                TextButton(onClick = {
+                                    subtitleTextScale = (subtitleTextScale + 0.006f).coerceAtMost(0.085f)
+                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
+                                }) { Text("A+") }
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            subtitleTextScale = 0.0533f
+                            subtitleHighContrast = true
+                            captionScope.launch {
+                                PlaybackPreferences.setSubtitleTextScale(context, 0.0533f)
+                                PlaybackPreferences.setSubtitleHighContrast(context, true)
+                            }
+                        }
+                    ) { Text("Reset caption appearance", color = Color(0xFFC5A7FF)) }
+                    Spacer(Modifier.height(18.dp))
+                }
             }
         }
         if (activeController == null && connectionError == null) {
