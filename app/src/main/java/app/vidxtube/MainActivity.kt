@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,6 +73,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -298,10 +300,13 @@ private fun VidXtubeApp(
     onClosePlayerChanged: (() -> Unit) -> Unit,
     onFullscreenChanged: (Boolean) -> Unit
 ) {
-    var destination by remember { mutableStateOf(Destination.HOME) }
-    var searchOpen by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var activeSearchQuery by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val uiState = remember(context) { context.getSharedPreferences("vidxsrot_ui_state", android.content.Context.MODE_PRIVATE) }
+    var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
+    var searchOpen by rememberSaveable { mutableStateOf(uiState.getBoolean("search_open", false)) }
+    var query by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
+    var activeSearchQuery by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
+    var restoredSearchQuery by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Video>>(emptyList()) }
     var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
     var channelResults by remember { mutableStateOf<List<YouTubeChannelSummary>>(emptyList()) }
@@ -328,7 +333,7 @@ private fun VidXtubeApp(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var searchNotice by remember { mutableStateOf<String?>(null) }
-    var hasSearched by remember { mutableStateOf(false) }
+    var hasSearched by rememberSaveable { mutableStateOf(searchOpen && activeSearchQuery.isNotBlank()) }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var attachToExistingSession by remember { mutableStateOf(false) }
     var playerExpanded by remember { mutableStateOf(true) }
@@ -375,7 +380,6 @@ private fun VidXtubeApp(
     var savedVideoMessage by remember { mutableStateOf<String?>(null) }
     var playlistActionMessage by remember { mutableStateOf<String?>(null) }
 
-    val context = LocalContext.current
     val autoplayEnabled by PlaybackPreferences.autoplayEnabled(context).collectAsState(initial = true)
     val sponsorBlockEnabled by PlaybackPreferences.sponsorBlockEnabled(context).collectAsState(initial = true)
     val sponsorCategories by PlaybackPreferences.sponsorCategories(context).collectAsState(initial = SponsorCategories.defaults)
@@ -930,6 +934,8 @@ private fun VidXtubeApp(
         playlistPage = null
         hasSearched = true
         activeSearchQuery = cleanQuery
+        restoredSearchQuery = cleanQuery
+        uiState.edit().putBoolean("search_open", true).putString("last_search_query", cleanQuery).apply()
 
         suspend fun <T> searchSource(block: suspend () -> T): Result<T> = try {
             Result.success(block())
@@ -979,6 +985,16 @@ private fun VidXtubeApp(
             } finally {
                 loading = false
             }
+        }
+    }
+
+    LaunchedEffect(searchOpen, hasSearched, activeSearchQuery, loading) {
+        if (searchOpen && hasSearched && activeSearchQuery.isNotBlank() && !loading &&
+            restoredSearchQuery != activeSearchQuery &&
+            results.isEmpty() && playlistResults.isEmpty() && channelResults.isEmpty()) {
+            query = activeSearchQuery
+            restoredSearchQuery = activeSearchQuery
+            submitSearch()
         }
     }
 
@@ -1212,7 +1228,7 @@ private fun VidXtubeApp(
                         IconButton(onClick = {
                             searchOpen = !searchOpen
                             if (!searchOpen) {
-                                query = ""; results = emptyList(); playlistResults = emptyList(); selectedPlaylist = null; playlistPage = null; error = null; hasSearched = false
+                                query = ""; activeSearchQuery = ""; results = emptyList(); playlistResults = emptyList(); channelResults = emptyList(); selectedPlaylist = null; playlistPage = null; error = null; hasSearched = false; restoredSearchQuery = ""
                             }
                         }) { Icon(Icons.Default.Search, contentDescription = "Search videos") }
                     },
@@ -1794,6 +1810,20 @@ private fun SearchContent(
             }
             results.isNotEmpty() || playlists.isNotEmpty() || channels.isNotEmpty() -> {
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    if (results.isNotEmpty()) {
+                        item { Text("VIDEOS · ${results.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        items(results, key = { "video:${it.id}" }) { video ->
+                            SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
+                        }
+                        if (canLoadMoreVideos) {
+                            item {
+                                OutlinedButton(onClick = onLoadMoreVideos, enabled = !loadingMoreVideos, modifier = Modifier.fillMaxWidth()) {
+                                    if (loadingMoreVideos) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("Load more videos")
+                                }
+                            }
+                        }
+                    }
                     if (playlists.isNotEmpty()) {
                         item { Text("PLAYLISTS · ${playlists.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         items(playlists, key = { "playlist:${it.id}" }) { playlist ->
@@ -1818,20 +1848,6 @@ private fun SearchContent(
                                 OutlinedButton(onClick = onLoadMoreChannels, enabled = !loadingMoreChannels, modifier = Modifier.fillMaxWidth()) {
                                     if (loadingMoreChannels) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                     else Text("More channels")
-                                }
-                            }
-                        }
-                    }
-                    if (results.isNotEmpty()) {
-                        item { Text("VIDEOS · ${results.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        items(results, key = { "video:${it.id}" }) { video ->
-                            SearchResultCard(video, onClick = { onVideoClick(video) }, onQueue = { onQueueClick(video) })
-                        }
-                        if (canLoadMoreVideos) {
-                            item {
-                                OutlinedButton(onClick = onLoadMoreVideos, enabled = !loadingMoreVideos, modifier = Modifier.fillMaxWidth()) {
-                                    if (loadingMoreVideos) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    else Text("Load more videos")
                                 }
                             }
                         }
@@ -2264,34 +2280,31 @@ private fun FloatingMiniPlayer(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val maxDragX = with(density) { (maxWidth - 232.dp).coerceAtLeast(0.dp).toPx() }
-        val maxDragY = with(density) { (maxHeight - 224.dp).coerceAtLeast(0.dp).toPx() }
-        LaunchedEffect(maxDragX, initialLeft) {
-            if (!dragging) dragX = if (initialLeft) -maxDragX else 0f
+        val minX = with(density) { 12.dp.toPx() }
+        val minY = with(density) { 12.dp.toPx() }
+        val maxX = with(density) { (maxWidth - 228.dp).coerceAtLeast(12.dp).toPx() }
+        val maxY = with(density) { (maxHeight - 144.dp).coerceAtLeast(12.dp).toPx() }
+        LaunchedEffect(maxX, maxY, initialLeft) {
+            if (!dragging) {
+                dragX = if (initialLeft) minX else maxX
+                dragY = maxY
+            }
         }
         Surface(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 84.dp)
-                .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+            modifier = Modifier.offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
                 .width(216.dp).aspectRatio(16f / 9f)
-                .pointerInput(mediaId, maxDragX, maxDragY) {
+                .pointerInput(mediaId, maxX, maxY) {
                     detectDragGestures(
                         onDragStart = { dragging = true },
                         onDragEnd = {
-                            val left = maxDragX > 0f && dragX < -maxDragX / 2f
-                            dragX = if (left) -maxDragX else 0f
-                            dragY = 0f
-                            dragging = false
-                            onCornerChanged(left)
-                        },
-                        onDragCancel = {
-                            dragX = if (initialLeft) -maxDragX else 0f
-                            dragY = 0f
+                            onCornerChanged(dragX < (minX + maxX) / 2f)
                             dragging = false
                         },
+                        onDragCancel = { dragging = false },
                         onDrag = { change, amount ->
                             change.consume()
-                            dragX = (dragX + amount.x).coerceIn(-maxDragX, 0f)
-                            dragY = (dragY + amount.y).coerceIn(-maxDragY, 0f)
+                            dragX = (dragX + amount.x).coerceIn(minX, maxX)
+                            dragY = (dragY + amount.y).coerceIn(minY, maxY)
                         }
                     )
                 },
@@ -2491,6 +2504,7 @@ private fun PlayerSurface(
     var playerError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
     var chapterMenuExpanded by remember { mutableStateOf(false) }
     var settingsSheetExpanded by remember { mutableStateOf(false) }
+    var settingsTab by remember(mediaId) { mutableStateOf("Playback") }
     var sponsorCategoriesExpanded by remember(mediaId) { mutableStateOf(false) }
     val savedSubtitleTextScale by PlaybackPreferences.subtitleTextScale(context).collectAsState(initial = 0.0533f)
     val savedSubtitleHighContrast by PlaybackPreferences.subtitleHighContrast(context).collectAsState(initial = true)
@@ -2505,7 +2519,8 @@ private fun PlayerSurface(
             when {
                 savedCaptionLanguage == "off" -> null
                 savedCaptionLanguage.isNotBlank() && captions.any { it.languageTag == savedCaptionLanguage } -> savedCaptionLanguage
-                else -> captions.firstOrNull()?.languageTag
+                else -> captions.firstOrNull { it.languageTag.equals("en", ignoreCase = true) || it.languageTag.startsWith("en-", ignoreCase = true) }?.languageTag
+                    ?: captions.firstOrNull()?.languageTag
             }
         )
     }
@@ -2917,162 +2932,192 @@ private fun PlayerSurface(
         if (settingsSheetExpanded && !inPipMode) {
             ModalBottomSheet(
                 onDismissRequest = { settingsSheetExpanded = false },
-                containerColor = Color(0xFF171923),
+                containerColor = Color(0xFF11131C),
                 contentColor = Color.White,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.42f)) }
+                dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFF8D83A8)) }
             ) {
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(horizontal = 22.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PLAYER SETTINGS", style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFC5A7FF))
-                        Text("Make it yours", style = MaterialTheme.typography.headlineSmall,
-                            color = Color.White)
-                        Text("Playback, captions and viewing comfort",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.66f))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("PLAYER CONTROL", style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFC5A7FF), letterSpacing = 1.2.sp)
+                            Text("Tune your playback", style = MaterialTheme.typography.titleLarge,
+                                color = Color.White)
+                        }
+                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(0xFF252334)) {
+                            Text("PEAK", Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                color = Color(0xFFE5D8FF), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                    if (streamVariants.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Video quality", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            streamVariants.forEachIndexed { index, variant ->
-                                Row(
-                                    Modifier.fillMaxWidth().clickable {
-                                        onSelectStream(index)
-                                        settingsSheetExpanded = false
-                                    }.padding(vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(streamLabel(variant), Modifier.weight(1f), color = Color.White)
-                                    if (index == selectedStreamIndex) {
-                                        Text("✓", color = Color(0xFFC5A7FF), style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFF1B1D29),
+                            androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("Playback", "Captions", "Enhance").forEach { tab ->
+                            val selected = settingsTab == tab
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { settingsTab = tab },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                color = if (selected) Color(0xFF5B438A) else Color.Transparent
+                            ) {
+                                Text(tab, Modifier.padding(vertical = 10.dp),
+                                    color = if (selected) Color.White else Color(0xFFB8B4C5),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    when (settingsTab) {
+                        "Playback" -> Surface(color = Color(0xFF1A1D28),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Video quality", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                        Text(streamVariants.getOrNull(selectedStreamIndex)?.let(::streamLabel) ?: "Auto",
+                                            style = MaterialTheme.typography.labelSmall, color = Color(0xFFAAA5BA))
+                                    }
+                                    Text("QUALITY", style = MaterialTheme.typography.labelSmall, color = Color(0xFFC5A7FF))
+                                }
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    streamVariants.forEachIndexed { index, variant ->
+                                        FilterChip(selected = index == selectedStreamIndex,
+                                            onClick = { onSelectStream(index); settingsSheetExpanded = false },
+                                            label = { Text(streamLabel(variant), maxLines = 1) })
                                     }
                                 }
-                            }
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("SponsorBlock", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                                Text("Skip community-marked segments",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.62f))
-                            }
-                            Switch(checked = sponsorBlockEnabled, onCheckedChange = onSponsorBlockEnabledChange)
-                        }
-                        TextButton(onClick = { sponsorCategoriesExpanded = !sponsorCategoriesExpanded }) {
-                            Text(if (sponsorCategoriesExpanded) "Hide categories" else "Choose categories",
-                                color = Color(0xFFC5A7FF))
-                        }
-                        if (sponsorCategoriesExpanded) {
-                            SponsorCategories.all.chunked(2).forEach { categoryRow ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    categoryRow.forEach { category ->
-                                        FilterChip(
-                                            modifier = Modifier.weight(1f),
-                                            selected = category in sponsorCategories,
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                Text("Playback speed", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { speed ->
+                                        FilterChip(selected = playbackSpeed == speed,
                                             onClick = {
-                                                val updated = if (category in sponsorCategories) sponsorCategories - category
-                                                    else sponsorCategories + category
-                                                onSponsorCategoriesChange(updated)
+                                                activeController?.setPlaybackSpeed(speed)
+                                                playbackSpeed = speed
+                                                captionScope.launch { PlaybackPreferences.setPlaybackSpeed(context, speed) }
                                             },
-                                            label = {
-                                                Text(category.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                                    maxLines = 1)
-                                            }
-                                        )
+                                            label = { Text(if (speed == 1f) "1×" else "${speed}×") })
                                     }
-                                    if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Playback speed", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).chunked(4).forEach { speedRow ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                speedRow.forEach { speed ->
-                                    FilterChip(
-                                        modifier = Modifier.weight(1f),
-                                        selected = playbackSpeed == speed,
+                        "Captions" -> Surface(color = Color(0xFF1A1D28),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Subtitle language", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                        Text(selectedCaptionLanguage?.let { code -> captions.firstOrNull { it.languageTag == code }?.label ?: code } ?: "Captions off",
+                                            style = MaterialTheme.typography.labelSmall, color = Color(0xFFAAA5BA))
+                                    }
+                                    Text("CC", style = MaterialTheme.typography.labelSmall, color = Color(0xFFC5A7FF))
+                                }
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    FilterChip(selected = selectedCaptionLanguage == null,
                                         onClick = {
-                                            activeController?.setPlaybackSpeed(speed)
-                                            playbackSpeed = speed
-                                            captionScope.launch { PlaybackPreferences.setPlaybackSpeed(context, speed) }
-                                        },
-                                        label = { Text(if (speed == 1f) "Normal" else "${speed}×") }
-                                    )
+                                            selectedCaptionLanguage = null
+                                            captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, null) }
+                                        }, label = { Text("Off") })
+                                    captions.distinctBy { it.languageTag to it.label }.forEach { track ->
+                                        FilterChip(selected = selectedCaptionLanguage == track.languageTag,
+                                            onClick = {
+                                                selectedCaptionLanguage = track.languageTag
+                                                captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, track.languageTag) }
+                                            },
+                                            label = { Text(track.label.ifBlank { track.languageTag }, maxLines = 1) })
+                                    }
                                 }
-                                repeat(4 - speedRow.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                    if (captions.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Captions", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = selectedCaptionLanguage == null,
-                                    onClick = {
-                                        selectedCaptionLanguage = null
-                                        captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, null) }
-                                    },
-                                    label = { Text("Off") }
-                                )
-                                captions.distinctBy { it.languageTag to it.label }.take(3).forEach { track ->
-                                    FilterChip(
-                                        selected = selectedCaptionLanguage == track.languageTag,
-                                        onClick = {
-                                            selectedCaptionLanguage = track.languageTag
-                                            captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, track.languageTag) }
-                                        },
-                                        label = { Text(track.label.ifBlank { track.languageTag }, maxLines = 1) }
-                                    )
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("High-contrast captions", color = Color.White)
-                                    Text("Improve subtitle readability",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.62f))
-                                }
-                                Switch(
-                                    checked = subtitleHighContrast,
-                                    onCheckedChange = { enabled ->
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("High-contrast style", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                                        Text("Clear text over bright scenes", color = Color(0xFFAAA5BA),
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Switch(checked = subtitleHighContrast, onCheckedChange = { enabled ->
                                         subtitleHighContrast = enabled
                                         captionScope.launch { PlaybackPreferences.setSubtitleHighContrast(context, enabled) }
+                                    })
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Text size", Modifier.weight(1f), color = Color.White)
+                                    TextButton(onClick = {
+                                        subtitleTextScale = (subtitleTextScale - 0.006f).coerceAtLeast(0.035f)
+                                        captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
+                                    }) { Text("A−") }
+                                    Text("${(subtitleTextScale / 0.0533f * 100).roundToInt()}%",
+                                        color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelMedium)
+                                    TextButton(onClick = {
+                                        subtitleTextScale = (subtitleTextScale + 0.006f).coerceAtMost(0.085f)
+                                        captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
+                                    }) { Text("A+") }
+                                }
+                                TextButton(onClick = {
+                                    subtitleTextScale = 0.0533f
+                                    subtitleHighContrast = true
+                                    captionScope.launch {
+                                        PlaybackPreferences.setSubtitleTextScale(context, 0.0533f)
+                                        PlaybackPreferences.setSubtitleHighContrast(context, true)
                                     }
-                                )
+                                }) { Text("Reset caption style", color = Color(0xFFC5A7FF)) }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Caption size", modifier = Modifier.weight(1f), color = Color.White)
-                                TextButton(onClick = {
-                                    subtitleTextScale = (subtitleTextScale - 0.006f).coerceAtLeast(0.035f)
-                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
-                                }) { Text("A−") }
-                                TextButton(onClick = {
-                                    subtitleTextScale = (subtitleTextScale + 0.006f).coerceAtMost(0.085f)
-                                    captionScope.launch { PlaybackPreferences.setSubtitleTextScale(context, subtitleTextScale) }
-                                }) { Text("A+") }
+                        }
+                        else -> Surface(color = Color(0xFF1A1D28),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("SponsorBlock", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                        Text("Automatically skip community-marked segments",
+                                            style = MaterialTheme.typography.labelSmall, color = Color(0xFFAAA5BA))
+                                    }
+                                    Switch(checked = sponsorBlockEnabled, onCheckedChange = onSponsorBlockEnabledChange)
+                                }
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Skip categories", Modifier.weight(1f), color = Color.White)
+                                    TextButton(onClick = { sponsorCategoriesExpanded = !sponsorCategoriesExpanded }) {
+                                        Text(if (sponsorCategoriesExpanded) "Collapse" else "Customize",
+                                            color = Color(0xFFC5A7FF))
+                                    }
+                                }
+                                if (sponsorCategoriesExpanded) {
+                                    SponsorCategories.all.chunked(2).forEach { categoryRow ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            categoryRow.forEach { category ->
+                                                FilterChip(
+                                                    modifier = Modifier.weight(1f),
+                                                    selected = category in sponsorCategories,
+                                                    onClick = {
+                                                        val updated = if (category in sponsorCategories) sponsorCategories - category
+                                                            else sponsorCategories + category
+                                                        onSponsorCategoriesChange(updated)
+                                                    },
+                                                    label = { Text(category.replace('_', ' ').replaceFirstChar { it.uppercase() }, maxLines = 1) }
+                                                )
+                                            }
+                                            if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                                Text("Only enabled features and real provider data are shown.",
+                                    color = Color(0xFFAAA5BA), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
-                    TextButton(
-                        onClick = {
-                            subtitleTextScale = 0.0533f
-                            subtitleHighContrast = true
-                            captionScope.launch {
-                                PlaybackPreferences.setSubtitleTextScale(context, 0.0533f)
-                                PlaybackPreferences.setSubtitleHighContrast(context, true)
-                            }
-                        }
-                    ) { Text("Reset caption appearance", color = Color(0xFFC5A7FF)) }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
