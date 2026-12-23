@@ -5,6 +5,7 @@
 - Moved video quality selection into the player's settings sheet.
 - Enabled TextureView on both main and floating Media3 video surfaces to address PiP video disappearing while audio continues.
 - Reworked down-drag minimisation to select the left or right lower corner; the floating mini-player snaps between corners, expands when tapped and retains its X close control.
+- Reduced the floating mini-player overlay to play/pause and X only, and positioned it above the bottom navigation so the video remains the focus.
 
 ## Ultra Pro Max player interaction pass — 2026-12-23
 
