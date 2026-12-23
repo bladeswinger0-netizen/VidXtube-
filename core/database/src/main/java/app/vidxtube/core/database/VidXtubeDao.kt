@@ -47,6 +47,9 @@ interface VidXtubeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addToPlaylist(item: PlaylistVideoEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addToPlaylistIfAbsent(item: PlaylistVideoEntity): Long
+
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
 
