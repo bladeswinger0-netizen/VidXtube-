@@ -2574,7 +2574,8 @@ private fun ScrubThumbnailPreview(storyboard: StoryboardPreview, positionMs: Lon
     }
 }
 
-@OptIn(UnstableApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@androidx.media3.common.util.UnstableApi
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerSurface(
     streamUrl: String,
