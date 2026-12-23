@@ -11,7 +11,8 @@
 - Service-owned Media3 ExoPlayer and MediaSession; Compose surfaces attach using MediaController.
 - Media3 `MergingMediaSource` for paired DASH video/audio URLs, plus HLS/progressive media-source handling.
 - MediaSession metadata includes title, channel and artwork URI.
-- Watch curtain/mini-player, mini-player play/pause/stop, queue controls and PiP source wiring.
+- Watch curtain/mini-player, mini-player live MediaController video surface, play/pause/seek/drag/close controls and PiP source wiring.
+- Immersive player supports landscape fullscreen, double-tap ±10-second seeking, playback speed, hold-to-2×, captions, chapters, scrub previews and controls that auto-hide after 4.5 seconds of active playback and reappear on player tap or pause.
 - NewPipe related items mapped into a watch-page recommendation section.
 - Compatible NewPipe VTT/SRT/TTML subtitle tracks attached to Media3 media items for native subtitle selection.
 - Room-backed queue persistence, reorder/remove/play-next and explicit database migrations 1→2→3.
