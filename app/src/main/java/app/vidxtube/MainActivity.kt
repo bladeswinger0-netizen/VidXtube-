@@ -2809,12 +2809,10 @@ private fun PlayerSurface(
                     shape = MaterialTheme.shapes.extraLarge,
                     color = Color(0xB8141721)
                 ) {
-                    TextButton(
-                        onClick = { onToggleFullscreen(!fullScreen) },
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(if (fullScreen) "EXIT FULLSCREEN" else "⛶  FULLSCREEN",
-                            color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    IconButton(onClick = { onToggleFullscreen(!fullScreen) }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Fullscreen,
+                            contentDescription = if (fullScreen) "Exit fullscreen" else "Enter fullscreen",
+                            tint = Color.White)
                     }
                 }
                 Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(0xB8141721)) {
@@ -3032,6 +3030,28 @@ private fun PlayerSurface(
                                             label = { Text(if (speed == 1f) "1×" else "${speed}×") })
                                     }
                                 }
+                                 if (chapters.isNotEmpty()) {
+                                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                     Text("Chapters", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                     chapters.forEach { chapter ->
+                                         TextButton(
+                                             onClick = {
+                                                 activeController?.seekTo(chapter.startTimeSeconds * 1000L)
+                                                 settingsSheetExpanded = false
+                                             },
+                                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                         ) {
+                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                 Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
+                                                     color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
+                                                 Spacer(Modifier.width(10.dp))
+                                                 Text(chapter.title, color = Color.White, maxLines = 1,
+                                                     overflow = TextOverflow.Ellipsis)
+                                             }
+                                         }
+                                     }
+                                 }
+
                             }
                         }
                         "Captions" -> Surface(color = Color(0xFF1A1D28),
