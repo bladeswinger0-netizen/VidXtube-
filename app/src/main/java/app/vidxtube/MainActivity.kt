@@ -369,6 +369,7 @@ private fun VidXtubeApp(
     var recommendationsOwnUpNext by remember { mutableStateOf(false) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
+    var queueExpanded by rememberSaveable { mutableStateOf(false) }
     var queueLoadAttempt by remember { mutableIntStateOf(0) }
     var queueLoadError by remember { mutableStateOf<String?>(null) }
     var queuePersistAttempt by remember { mutableIntStateOf(0) }
@@ -1509,26 +1510,23 @@ private fun VidXtubeApp(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text("Up next", style = MaterialTheme.typography.titleMedium)
-                                                Text("${playQueue.size} videos in your queue",
+                                                Text("${playQueue.size} queued videos",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Autoplay", style = MaterialTheme.typography.labelMedium)
+                                            TextButton(onClick = { queueExpanded = !queueExpanded },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                                Text(if (queueExpanded) "Hide" else "Queue")
+                                            }
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text("Autoplay", style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Switch(checked = autoplayEnabled, onCheckedChange = { enabled ->
                                                     scope.launch { PlaybackPreferences.setAutoplayEnabled(context, enabled) }
                                                 })
                                             }
-                                            if (queueLoaded && playQueue.isNotEmpty()) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    TextButton(onClick = ::playNext) { Text("Play next") }
-                                                    TextButton(onClick = {
-                                                        playQueue = emptyList()
-                                                        queueMessage = "Queue cleared."
-                                                    }) { Text("Clear queue") }
-                                                }
-                                            }
                                         }
+                                        if (queueExpanded) {
                                         if (!queueLoaded && queueLoadError == null) {
                                             Text(
                                                 "Restoring your saved queue…",
@@ -1603,6 +1601,7 @@ private fun VidXtubeApp(
                                                     }
                                                 }
                                             }
+                                        }
                                         }
                                     }
                                 }
