@@ -1405,7 +1405,6 @@ private fun VidXtubeApp(
                                     Text(metadata.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                app.vidxtube.feature.watch.WatchSection {
                                 val creatorChannelId = video.channelId
                                 app.vidxtube.feature.watch.WatchChannelHeader(
                                     channel = video.channelName ?: "Unknown channel",
@@ -1414,10 +1413,9 @@ private fun VidXtubeApp(
                                     onToggleSubscription = { if (creatorChannelId != null) toggleSubscription(video) }
                                 )
                                 subscriptionMessage?.let {
-                                    Text(it, Modifier.padding(top = 6.dp),
+                                    Text(it, Modifier.padding(top = 4.dp),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
