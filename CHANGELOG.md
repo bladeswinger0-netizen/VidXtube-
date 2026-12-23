@@ -1,3 +1,11 @@
+## Video-first player and single-surface PiP correction — 2026-12-24
+
+- Removed the second PiP Activity and enter Android PiP directly from the existing watch Activity, retaining the service-owned MediaController and its attached video surface.
+- Kept the watch Activity's PiP-mode chrome suppression, so the native PiP window contains the existing 16:9 video rather than a duplicate app screen.
+- Replaced the tall playback dock with a compact timeline and transport row; secondary chapter/caption controls remain accessible through settings.
+- Automated source checks now reject reintroduction of a second registered PiP Activity and require the single-Activity PiP path.
+- Physical-device PiP rendering and stream playback still require target-device verification.
+
 ## Focused watch and player UX — 2026-12-23
 
 - Removed redundant watch-mode chrome and labels; the video gets more screen space and the in-player X remains the close affordance.
