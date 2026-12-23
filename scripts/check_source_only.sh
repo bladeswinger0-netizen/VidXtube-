@@ -7,6 +7,8 @@ required=(
   scripts/apk_inventory.py
   settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
   app/src/main/java/app/vidxtube/MainActivity.kt
+  app/src/main/java/app/vidxtube/PipPlayerActivity.kt
+  app/src/main/res/layout/activity_pip_player.xml
   app/src/main/res/layout/player_view_texture.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
@@ -35,7 +37,9 @@ COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
 assert_contains "$APP" 'MediaController.Builder'
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
 assert_contains "$APP" 'PlaybackCommands.play'
-assert_contains "$APP" 'enterPictureInPictureMode'
+assert_contains "$APP" 'PipPlayerActivity::class.java'
+assert_contains 'app/src/main/java/app/vidxtube/PipPlayerActivity.kt' 'enterPictureInPictureMode'
+assert_contains 'app/src/main/java/app/vidxtube/PipPlayerActivity.kt' 'playerView.player = connected'
 assert_contains "$APP" 'collapseOnDownSwipe'
 assert_contains "$APP" 'database.dao().getHistoryItem(video.id)'
 assert_contains "$APP" 'QueueItemEntity'
