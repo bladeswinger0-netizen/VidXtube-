@@ -307,6 +307,7 @@ private fun VidXtubeApp(
     var query by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var activeSearchQuery by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var restoredSearchQuery by remember { mutableStateOf("") }
+    var returnToSearchAfterPip by rememberSaveable { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<Video>>(emptyList()) }
     var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
     var channelResults by remember { mutableStateOf<List<YouTubeChannelSummary>>(emptyList()) }
@@ -416,11 +417,18 @@ private fun VidXtubeApp(
     }
     LaunchedEffect(inPipMode) {
         if (inPipMode) {
+            returnToSearchAfterPip = searchOpen
             playerExpanded = true
             if (playerFullscreen) {
                 playerFullscreen = false
                 onFullscreenChanged(false)
             }
+        }
+    }
+    LaunchedEffect(inPipMode, returnToSearchAfterPip, selectedVideo?.id) {
+        if (!inPipMode && returnToSearchAfterPip && selectedVideo != null) {
+            playerExpanded = false
+            returnToSearchAfterPip = false
         }
     }
     DisposableEffect(context) {
