@@ -6,7 +6,7 @@
 - English subtitles are selected by default when an English track is available; an explicit saved language or captions-off choice takes precedence.
 - Main and floating Media3 PlayerView layouts now use SurfaceView, the recommended video surface for PiP composition, rather than TextureView. This is a targeted implementation correction, not proof of device-level PiP rendering.
 - The floating mini-player can be dragged throughout the app's usable content area and stays within screen bounds; it no longer snaps back to two corners.
-- Search query/open state is persisted, and missing result lists are re-fetched when the activity is recreated. Search sections are ordered Videos, Playlists, then Channels.
+- Search query/open state is persisted, and missing result lists are re-fetched when the activity is recreated. Returning from PiP restores the search underneath the floating mini-player when the viewer launched playback from search. Search sections are ordered Videos, Playlists, then Channels.
 - Target-device verification is still required for PiP video rendering, free-drag feel and real stream behavior.
 
 # VidxSrot : Peak consolidated source build status
