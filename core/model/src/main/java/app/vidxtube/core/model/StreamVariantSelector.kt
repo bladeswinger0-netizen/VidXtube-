@@ -6,6 +6,43 @@ package app.vidxtube.core.model
  * silently increasing data use, then the nearest available resolution.
  */
 object StreamVariantSelector {
+    private val standardQualityHeights = listOf(4320, 2880, 2160, 1440, 1080, 720, 480, 360, 240, 144)
+
+    /**
+     * Maps extractor-reported dimensions to familiar YouTube quality tiers.
+     * The original StreamVariant.height is never changed; playback still uses
+     * the exact rendition returned by the provider.
+     */
+    fun standardQualityHeight(height: Int?): Int? {
+        val actualHeight = height?.takeIf { it > 0 } ?: return null
+        return standardQualityHeights.firstOrNull { actualHeight >= it } ?: 144
+    }
+
+    /**
+     * Returns the adaptive Auto option followed by one best rendition per
+     * standard quality tier. This keeps odd source dimensions and duplicate
+     * codec/frame-rate variants out of the user-facing quality list.
+     */
+    fun qualityOptionIndices(streams: List<StreamVariant>): List<Int> {
+        val adaptive = streams.indices.firstOrNull { index ->
+            !streams[index].isAudioOnly && streams[index].height == null
+        }
+        val fixed = streams.indices.filter { index ->
+            !streams[index].isAudioOnly && (streams[index].height ?: 0) > 0
+        }
+        val bestPerTier = fixed
+            .groupBy { index -> standardQualityHeight(streams[index].height) }
+            .values
+            .mapNotNull { indices ->
+                indices.maxWithOrNull(
+                    compareBy<Int> { streams[it].frameRate ?: 0 }
+                        .thenBy { streams[it].height ?: 0 }
+                        .thenBy { streams[it].bitrate ?: 0L }
+                )
+            }
+            .sortedByDescending { index -> standardQualityHeight(streams[index].height) ?: 0 }
+        return listOfNotNull(adaptive) + bestPerTier
+    }
     fun selectIndex(streams: List<StreamVariant>, preferredHeight: Int?): Int {
         if (streams.isEmpty()) return -1
         if (preferredHeight == null || preferredHeight <= 0) return 0
