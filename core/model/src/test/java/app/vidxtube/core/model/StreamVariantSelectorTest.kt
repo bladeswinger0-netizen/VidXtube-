@@ -8,6 +8,33 @@ class StreamVariantSelectorTest {
     private fun stream(height: Int, fps: Int = 30) =
         StreamVariant("https://example.invalid/$height-$fps", "video/mp4", height, 1_000_000L, false, frameRate = fps)
 
+    @Test fun nonStandardSourceHeightsMapToStandardQualityTiers() {
+        assertEquals(1440, StreamVariantSelector.standardQualityHeight(1608))
+        assertEquals(1080, StreamVariantSelector.standardQualityHeight(1080))
+        assertEquals(720, StreamVariantSelector.standardQualityHeight(720))
+        assertEquals(null, StreamVariantSelector.standardQualityHeight(null))
+    }
+
+    @Test fun qualityOptionsShowAutoAndOneBestRenditionPerTier() {
+        val adaptive = StreamVariant(
+            "https://example.invalid/manifest.mpd", "application/dash+xml",
+            null, null, false, deliveryType = DeliveryType.DASH
+        )
+        val streams = listOf(
+            adaptive,
+            stream(2160, 30),
+            stream(1608, 30),
+            stream(1440, 60),
+            stream(1080, 60),
+            stream(1080, 30),
+            stream(720, 30)
+        )
+        val options = StreamVariantSelector.qualityOptionIndices(streams)
+        assertEquals(listOf(0, 1, 3, 4, 6), options)
+        assertEquals(listOf(2160, 1440, 1080, 720),
+            options.drop(1).map { StreamVariantSelector.standardQualityHeight(streams[it].height) })
+    }
+
     @Test fun exactResolutionIsPreservedAfterRefresh() {
         val streams = listOf(stream(2160), stream(1080), stream(720))
         assertEquals(1, StreamVariantSelector.selectIndex(streams, 1080))
