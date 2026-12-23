@@ -24,10 +24,10 @@ fun WatchChannelHeader(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            modifier = Modifier.size(44.dp).clickable(onClick = onOpenChannel),
+            modifier = Modifier.size(40.dp).clickable(onClick = onOpenChannel),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.secondaryContainer
         ) {
@@ -57,9 +57,9 @@ fun WatchChannelHeader(
         }
         if (isSubscribed != null) {
             if (isSubscribed) {
-                OutlinedButton(onClick = onToggleSubscription) { Text("Subscribed") }
+                OutlinedButton(onClick = onToggleSubscription, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp), modifier = Modifier.height(36.dp)) { Text("Subscribed", style = MaterialTheme.typography.labelMedium) }
             } else {
-                Button(onClick = onToggleSubscription) { Text("Subscribe") }
+                Button(onClick = onToggleSubscription, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp), modifier = Modifier.height(36.dp)) { Text("Subscribe", style = MaterialTheme.typography.labelMedium) }
             }
         }
     }
