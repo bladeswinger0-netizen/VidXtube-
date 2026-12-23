@@ -2407,11 +2407,11 @@ private fun FloatingMiniPlayer(
     }
 }
 
-private fun streamPrimaryLabel(stream: StreamVariant): String = when {
-    stream.isAudioOnly -> "Audio only"
-    stream.height != null && stream.height > 0 -> "${stream.height}p"
-    stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS -> "Auto · HLS"
-    else -> "Auto · DASH"
+private fun streamPrimaryLabel(stream: StreamVariant): String {
+    if (stream.isAudioOnly) return "Audio only"
+    val height = stream.height
+    return height?.takeIf { it > 0 }?.let { "${it}p" }
+        ?: if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) "Auto · HLS" else "Auto · DASH"
 }
 
 private fun streamDetailLabel(stream: StreamVariant): String = buildList {
