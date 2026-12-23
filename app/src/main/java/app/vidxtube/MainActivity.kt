@@ -2507,6 +2507,7 @@ private fun PlayerSurface(
     var playerError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
     var chapterMenuExpanded by remember { mutableStateOf(false) }
     var settingsSheetExpanded by remember { mutableStateOf(false) }
+    var sponsorCategoriesExpanded by remember(mediaId) { mutableStateOf(false) }
     val savedSubtitleTextScale by PlaybackPreferences.subtitleTextScale(context).collectAsState(initial = 0.0533f)
     val savedSubtitleHighContrast by PlaybackPreferences.subtitleHighContrast(context).collectAsState(initial = true)
     var subtitleTextScale by remember(mediaId, savedSubtitleTextScale) { mutableFloatStateOf(savedSubtitleTextScale) }
@@ -2978,24 +2979,30 @@ private fun PlayerSurface(
                             }
                             Switch(checked = sponsorBlockEnabled, onCheckedChange = onSponsorBlockEnabledChange)
                         }
-                        SponsorCategories.all.chunked(2).forEach { categoryRow ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                categoryRow.forEach { category ->
-                                    FilterChip(
-                                        modifier = Modifier.weight(1f),
-                                        selected = category in sponsorCategories,
-                                        onClick = {
-                                            val updated = if (category in sponsorCategories) sponsorCategories - category
-                                                else sponsorCategories + category
-                                            onSponsorCategoriesChange(updated)
-                                        },
-                                        label = {
-                                            Text(category.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                                maxLines = 1)
-                                        }
-                                    )
+                        TextButton(onClick = { sponsorCategoriesExpanded = !sponsorCategoriesExpanded }) {
+                            Text(if (sponsorCategoriesExpanded) "Hide categories" else "Choose categories",
+                                color = Color(0xFFC5A7FF))
+                        }
+                        if (sponsorCategoriesExpanded) {
+                            SponsorCategories.all.chunked(2).forEach { categoryRow ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    categoryRow.forEach { category ->
+                                        FilterChip(
+                                            modifier = Modifier.weight(1f),
+                                            selected = category in sponsorCategories,
+                                            onClick = {
+                                                val updated = if (category in sponsorCategories) sponsorCategories - category
+                                                    else sponsorCategories + category
+                                                onSponsorCategoriesChange(updated)
+                                            },
+                                            label = {
+                                                Text(category.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                                    maxLines = 1)
+                                            }
+                                        )
+                                    }
+                                    if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
                                 }
-                                if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
