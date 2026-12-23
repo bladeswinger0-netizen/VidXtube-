@@ -1,3 +1,11 @@
+## Premium Home and watch experience — 2026-12-23
+
+- Replaced the Home feed's generic play-icon placeholder with thumbnail-led 16:9 video cards using the user's real cached subscription-feed entries.
+- Added creator identity and source publication date to each Home card; no synthetic views, comments or ranking metadata are introduced.
+- Added a bounded in-memory thumbnail cache and guarded HTTP loading with timeouts and cancellation propagation.
+- Preserved the current visible feed ordering when a Home card starts playback, so the existing autoplay-next policy continues to follow the displayed list.
+- Extracted the watch-page creator identity/subscribe row into a reusable feature component. Device-level visual and playback validation remains outstanding.
+
 ## Batch 5 — Final hardening and release preparation — 2026-12-23
 
 - Corrected Termux build guidance to require Android SDK Platform 37.1 and Build Tools 37.0.0, matching the actual compile SDK; targetSdk remains 36.
