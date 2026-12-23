@@ -59,6 +59,8 @@ assert_contains "$APP" 'startsWith("en-", ignoreCase = true)'
 assert_contains "$APP" 'var settingsTab by remember(mediaId)'
 assert_contains "$APP" 'rememberSaveable'
 assert_contains "$APP" 'putBoolean("search_open", searchOpen)'
+assert_contains "$APP" 'var returnToSearchAfterPip by rememberSaveable'
+assert_contains "$APP" 'playerExpanded = false'
 if grep -Fq 'Text("Minimise")' "$APP" || grep -Fq 'Text("Now playing")' "$APP" || grep -Fq 'Text("Close")' "$APP"; then
   echo 'FAIL: redundant player header actions or status text remain visible'; exit 1
 fi
