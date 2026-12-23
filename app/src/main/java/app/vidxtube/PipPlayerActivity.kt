@@ -14,6 +14,7 @@ import android.os.Looper
 import android.util.Rational
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -31,6 +32,7 @@ import com.google.common.util.concurrent.ListenableFuture
 class PipPlayerActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
+    private var playerListener: Player.Listener? = null
     private lateinit var playerView: PlayerView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +68,15 @@ class PipPlayerActivity : ComponentActivity() {
             }
             mediaController = connected
             playerView.player = connected
+            val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) {
+                        setPictureInPictureParams(buildPipParams(isPlaying))
+                    }
+                }
+            }
+            playerListener = listener
+            connected.addListener(listener)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 enterPictureInPictureMode(buildPipParams(connected.isPlaying))
             }
@@ -125,6 +136,8 @@ class PipPlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        playerListener?.let { mediaController?.removeListener(it) }
+        playerListener = null
         playerViewOrNull()?.player = null
         mediaController = null
         controllerFuture?.let(MediaController::releaseFuture)
