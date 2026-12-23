@@ -7,6 +7,7 @@ required=(
   scripts/apk_inventory.py
   settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
   app/src/main/java/app/vidxtube/MainActivity.kt
+  app/src/main/res/layout/player_view_texture.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
   core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
@@ -44,7 +45,9 @@ assert_contains "$PLAYER" 'sponsorTicker'
 assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
 assert_contains "$APP" 'private fun FloatingMiniPlayer('
 assert_contains "$APP" 'PlayerView(viewContext)'
-assert_contains "$APP" 'setUseTextureView(true)'
+assert_contains "$APP" 'R.layout.player_view_texture'
+assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="texture_view"'
+if grep -Fq 'setUseTextureView(true)' "$APP"; then echo 'FAIL: PlayerView has no runtime surface-type setter'; exit 1; fi
 assert_contains "$APP" 'initialLeft = miniPlayerOnLeft'
 assert_contains "$APP" 'onCornerChanged = { miniPlayerOnLeft = it }'
 assert_contains "$APP" 'onSelectStream'
