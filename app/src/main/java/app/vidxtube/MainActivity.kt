@@ -31,7 +31,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -2265,12 +2264,12 @@ private fun FloatingMiniPlayer(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxDragX = with(density) { (maxWidth - 232.dp).coerceAtLeast(0.dp).toPx() }
-        val maxDragY = with(density) { (maxHeight - 152.dp).coerceAtLeast(0.dp).toPx() }
+        val maxDragY = with(density) { (maxHeight - 224.dp).coerceAtLeast(0.dp).toPx() }
         LaunchedEffect(maxDragX, initialLeft) {
             if (!dragging) dragX = if (initialLeft) -maxDragX else 0f
         }
         Surface(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 84.dp)
                 .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
                 .width(216.dp).aspectRatio(16f / 9f)
                 .pointerInput(mediaId, maxDragX, maxDragY) {
