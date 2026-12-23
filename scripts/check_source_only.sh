@@ -75,7 +75,7 @@ assert_contains "$APP" 'setOnClickListener { controlsVisible = !controlsVisible 
 assert_contains "$APP" 'ModalBottomSheet('
 assert_contains "$APP" 'PLAYER CONTROL'
 assert_contains "$APP" 'Playback speed'
-assert_contains "$APP" 'High-contrast captions'
+assert_contains "$APP" 'High-contrast style'
 assert_contains "$APP" 'AnimatedVisibility('
 assert_contains "$APP" 'verticalScroll(rememberScrollState())'
 assert_contains "$APP" 'The visible recommendation rail is the source of Up Next.'
