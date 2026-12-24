@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.AlertDialog
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.vidxtube.core.player.VidXtubePlaybackService
@@ -68,6 +69,7 @@ import app.vidxtube.core.model.SearchContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+@OptIn(UnstableApi::class)
 @Composable
 internal fun DhwyaniScreen(
     database: VidXtubeDatabase,
