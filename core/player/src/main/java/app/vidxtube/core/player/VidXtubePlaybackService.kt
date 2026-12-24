@@ -220,8 +220,9 @@ class VidXtubePlaybackService : MediaSessionService() {
             PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
             PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
             PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
-            PlaybackCommands.EXTRA_ARTWORK_URI, PlaybackCommands.EXTRA_AUDIO_ONLY
+            PlaybackCommands.EXTRA_ARTWORK_URI
         ).forEach { key -> source.getStringExtra(key)?.let { editor.putString(key, it) } }
+        editor.putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, source.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
         editor.apply()
     }
 
@@ -234,7 +235,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
                 PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
                 PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
-                PlaybackCommands.EXTRA_ARTWORK_URI, PlaybackCommands.EXTRA_AUDIO_ONLY
+                PlaybackCommands.EXTRA_ARTWORK_URI
             ).forEach { key -> checkpointPrefs.getString(key, null)?.let { putExtra(key, it) } }
             putExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, checkpointPrefs.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
             putExtra(PlaybackCommands.EXTRA_START_POSITION, checkpointPrefs.getLong("position_ms", 0L))
