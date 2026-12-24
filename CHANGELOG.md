@@ -8,18 +8,18 @@
 - Moved the Media3 play command out of the video-only `PlayerSurface` and into the app-level playback coordinator, so audio selections can reach the service even when the video surface is intentionally absent.
 - Kept the video surface responsible for rendering and controller attachment, not for owning whether a selected item starts playback.
 - Added source-integrity checks that require the shared coordinator path and prevent the video surface call site from starting a duplicate command.
-- Renamed the draft PR to **VidxSrot ⇄ Swarlyx of Dhwyani** and clarified the two-personality product requirements. Full UI transformation and end-to-end device playback validation remain in progress.
+- Renamed the draft PR to **VidxSrot ⇄ Swarlyx** and clarified the two-personality product requirements. Full UI transformation and end-to-end device playback validation remain in progress.
 
-## Dhwyani queue durability — 2026-12-25
+## Swarlyx queue durability — 2026-12-25
 - Fixed sticky playback-service recovery to preserve the checkpointed `playWhenReady` intent. A session the viewer deliberately paused now remains paused after process/service recreation instead of being silently resumed.
 - Made playlist append ordering transactional: allocating the next sort position and inserting a track now share one Room transaction, preventing concurrent additions from colliding on the unique playlist/order index.
 - Added an atomic create-playlist-with-first-track operation, with visible error handling for failed playlist additions and creation.
-- Added source-integrity assertions for both transactional DAO operations and their Dhwyani call sites.
-- Serialized Dhwyani enqueue, play-selection and removal read-modify-write operations with one screen-scoped mutex, and made removal read the latest persisted queue rather than a potentially stale UI snapshot.
+- Added source-integrity assertions for both transactional DAO operations and their Swarlyx call sites.
+- Serialized Swarlyx enqueue, play-selection and removal read-modify-write operations with one screen-scoped mutex, and made removal read the latest persisted queue rather than a potentially stale UI snapshot.
 - Added guarded error reporting for queue enqueue/removal failures and source checks for all three serialized mutation paths.
 
 - Made track selection wait for the Room queue replacement to commit before starting playback, so a fast process death cannot restore the previous queue while the newly selected track is already playing.
-- Queue-save failures now remain visible in the Dhwyani screen and do not silently start playback with stale persisted queue state; coroutine cancellation is still propagated.
+- Queue-save failures now remain visible in the Swarlyx screen and do not silently start playback with stale persisted queue state; coroutine cancellation is still propagated.
 
 ## Rendition selector and watch-page refinement — 2026-12-24
 
