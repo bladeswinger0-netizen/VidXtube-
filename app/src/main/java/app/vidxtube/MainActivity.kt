@@ -621,6 +621,7 @@ private fun VidXtubeApp(
     var queueSaveError by remember { mutableStateOf<String?>(null) }
     var playbackRequest by remember { mutableIntStateOf(0) }
     var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
+    var currentPlaybackPlayWhenReady by rememberSaveable { mutableStateOf(true) }
     var autoRefreshAttemptedVideoId by remember { mutableStateOf<String?>(null) }
     var autoRefreshAttemptCount by remember { mutableIntStateOf(0) }
     var subscriptionMessage by remember { mutableStateOf<String?>(null) }
@@ -823,7 +824,8 @@ private fun VidXtubeApp(
     // from that surface silently prevented every music selection from reaching Media3.
     LaunchedEffect(
         streamUrl, streamAudioUrl, streamMimeType, selectedVideo?.id, resumePositionMs,
-        streamHeaders, streamAudioHeaders, captionTracks, audioOnlyMode, attachToExistingSession
+        streamHeaders, streamAudioHeaders, captionTracks, audioOnlyMode, attachToExistingSession,
+        currentPlaybackPlayWhenReady
     ) {
         val media = selectedVideo
         val uri = streamUrl
@@ -841,7 +843,8 @@ private fun VidXtubeApp(
                 media.channelName,
                 media.thumbnailUrl,
                 streamMimeType,
-                audioOnlyMode
+                audioOnlyMode,
+                currentPlaybackPlayWhenReady
             )
         }
     }
@@ -876,7 +879,8 @@ private fun VidXtubeApp(
         isAutomaticRefresh: Boolean = false,
         autoplayItemsForVideo: List<Video>? = null,
         isAutoplayTransition: Boolean = false,
-        audioOnlyRequested: Boolean = false
+        audioOnlyRequested: Boolean = false,
+        playWhenReady: Boolean = true
     ) {
         fun skipUnavailableAutoplayItem(message: String) {
             if (!isAutoplayTransition) {
@@ -1672,7 +1676,8 @@ private fun VidXtubeApp(
                 video = current,
                 requestedResumePositionMs = currentPlaybackPositionMs,
                 autoplayItemsForVideo = autoplayItems.takeIf { it.isNotEmpty() },
-                audioOnlyRequested = false
+                audioOnlyRequested = false,
+                playWhenReady = currentPlaybackPlayWhenReady
             )
         }
         destination = if (enteringSwarlyx) Destination.SWARLYX else Destination.HOME
@@ -2248,6 +2253,7 @@ private fun VidXtubeApp(
                                     },
                                     onPlaybackSnapshot = { positionMs, playWhenReady ->
                                         currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
+                                        currentPlaybackPlayWhenReady = playWhenReady
                                         onPlaybackPlayingChanged(playWhenReady)
                                     }
                                 )
