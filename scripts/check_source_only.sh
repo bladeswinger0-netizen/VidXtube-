@@ -54,7 +54,13 @@ if grep -Fq 'setUseTextureView(true)' "$APP"; then echo 'FAIL: PlayerView has no
 assert_contains "$APP" 'initialLeft = miniPlayerOnLeft'
 assert_contains "$APP" 'onCornerChanged = { miniPlayerOnLeft = it }'
 assert_contains "$APP" 'onEnded = ::handleVideoEnded'
-assert_contains "$APP" 'if (state == Player.STATE_ENDED && !endedHandled)'
+assert_contains "$APP" 'private val activityPlaybackListener = object : Player.Listener'
+assert_contains "$APP" 'if (playbackState != Player.STATE_ENDED) return'
+assert_contains "$APP" 'attachPictureInPictureSurface()'
+assert_contains "$APP" 'onPlaybackEndedChanged = { playbackEndedCallback = it }'
+assert_contains "$APP" 'if (inPipMode) {
+                        if (view.player != null) view.player = null
+                    }'
 assert_contains "$APP" 'onSelectStream'
 assert_contains "$APP" 'sponsorCategoriesExpanded'
 assert_contains "$APP" 'val minY = with(density) { 12.dp.toPx() }'
