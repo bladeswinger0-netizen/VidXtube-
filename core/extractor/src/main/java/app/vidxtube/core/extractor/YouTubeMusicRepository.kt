@@ -207,6 +207,7 @@ class YouTubeMusicRepository {
                     .takeUnless { it == continuation }
             )
         }
+        page
     }
 
     suspend fun loadPlaylistTracks(
