@@ -72,6 +72,8 @@ import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.model.AudioTrack
+import app.vidxtube.core.model.AudioArtist
+import app.vidxtube.core.model.AudioPlaylist
 import app.vidxtube.core.model.SearchContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -136,6 +138,10 @@ internal fun DhwyaniScreen(
 
     var query by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
+    var artists by remember { mutableStateOf(emptyList<AudioArtist>()) }
+    var collections by remember { mutableStateOf(emptyList<AudioPlaylist>()) }
+    var searchCategory by rememberSaveable { mutableStateOf("songs") }
+    var activeCollection by remember { mutableStateOf<AudioPlaylist?>(null) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
@@ -205,16 +211,65 @@ internal fun DhwyaniScreen(
             searched = true
             error = null
             tracks = emptyList()
+            artists = emptyList()
+            collections = emptyList()
+            activeCollection = null
+            continuation = null
             try {
-                val page = repository.searchSongs(term)
-                tracks = page.tracks
-                continuation = page.continuation
-                if (tracks.isEmpty()) error = "No song results were returned for this search."
+                when (searchCategory) {
+                    "artists" -> {
+                        val page = repository.searchArtists(term)
+                        artists = page.artists
+                        continuation = page.continuation
+                        if (artists.isEmpty()) error = "No artist results were returned."
+                    }
+                    "albums" -> {
+                        val page = repository.searchAlbums(term)
+                        collections = page.playlists
+                        continuation = page.continuation
+                        if (collections.isEmpty()) error = "No album results were returned."
+                    }
+                    "playlists" -> {
+                        val page = repository.searchPlaylists(term)
+                        collections = page.playlists
+                        continuation = page.continuation
+                        if (collections.isEmpty()) error = "No playlist results were returned."
+                    }
+                    else -> {
+                        val page = repository.searchSongs(term)
+                        tracks = page.tracks
+                        continuation = page.continuation
+                        if (tracks.isEmpty()) error = "No song results were returned for this search."
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 error = failure.localizedMessage?.takeIf(String::isNotBlank)
                     ?: "YouTube Music search could not be completed."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun openCollection(collection: AudioPlaylist) {
+        activeCollection = collection
+        scope.launch {
+            loading = true
+            error = null
+            tracks = emptyList()
+            try {
+                val page = repository.loadPlaylistTracks(collection.sourceUrl)
+                tracks = page.tracks
+                continuation = page.continuation
+                searched = true
+                if (tracks.isEmpty()) error = "This collection returned no playable tracks."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "This YouTube Music collection could not be opened."
             } finally {
                 loading = false
             }
@@ -228,9 +283,35 @@ internal fun DhwyaniScreen(
             loadingMore = true
             error = null
             try {
-                val page = repository.searchSongs(query.trim(), next)
-                tracks = (tracks + page.tracks).distinctBy(AudioTrack::videoId)
-                continuation = page.continuation
+                val page = when {
+                    activeCollection != null -> repository.loadPlaylistTracks(activeCollection!!.sourceUrl, next)
+                    searchCategory == "artists" -> repository.searchArtists(query.trim(), next).let { null }
+                    searchCategory == "albums" -> repository.searchAlbums(query.trim(), next).let { null }
+                    searchCategory == "playlists" -> repository.searchPlaylists(query.trim(), next).let { null }
+                    else -> repository.searchSongs(query.trim(), next)
+                }
+                if (page != null) {
+                    tracks = (tracks + page.tracks).distinctBy(AudioTrack::videoId)
+                    continuation = page.continuation
+                } else {
+                    when (searchCategory) {
+                        "artists" -> {
+                            val nextPage = repository.searchArtists(query.trim(), next)
+                            artists = (artists + nextPage.artists).distinctBy(AudioArtist::id)
+                            continuation = nextPage.continuation
+                        }
+                        "albums" -> {
+                            val nextPage = repository.searchAlbums(query.trim(), next)
+                            collections = (collections + nextPage.playlists).distinctBy(AudioPlaylist::id)
+                            continuation = nextPage.continuation
+                        }
+                        "playlists" -> {
+                            val nextPage = repository.searchPlaylists(query.trim(), next)
+                            collections = (collections + nextPage.playlists).distinctBy(AudioPlaylist::id)
+                            continuation = nextPage.continuation
+                        }
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
