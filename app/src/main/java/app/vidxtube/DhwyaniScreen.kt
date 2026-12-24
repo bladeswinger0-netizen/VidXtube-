@@ -135,7 +135,7 @@ internal fun DhwyaniScreen(
         val index = queue.indexOfFirst { it.videoId == source.getOrNull(selectedIndex)?.videoId }
         if (queue.isEmpty() || index < 0) return
         scope.launch {
-            database.dao().saveAudioQueue(queue.mapIndexed { order, track ->
+            database.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
                 AudioQueueEntity(
                     videoId = track.videoId, title = track.title, artistName = track.artistName,
                     artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
@@ -272,9 +272,8 @@ internal fun DhwyaniScreen(
                             }
                             TextButton(onClick = {
                                 scope.launch {
-                                    database.dao().clearAudioQueue()
                                     val remaining = queuedTracks.filterNot { it.videoId == queued.videoId }
-                                    database.dao().saveAudioQueue(remaining.mapIndexed { order, track ->
+                                    database.dao().replaceAudioQueue(remaining.mapIndexed { order, track ->
                                         AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
                                             track.artworkUrl, track.durationMs, track.watchUrl, order)
                                     })
