@@ -2115,6 +2115,7 @@ private fun VidXtubeApp(
                                     database = database,
                                     repeatMode = audioRepeatMode,
                                     shuffleEnabled = audioShuffleEnabled,
+                                    shuffleOrder = audioShuffleOrder,
                                     onRepeatModeChange = { audioRepeatMode = it },
                                     onShuffleChange = { enabled ->
                                         audioShuffleEnabled = enabled
