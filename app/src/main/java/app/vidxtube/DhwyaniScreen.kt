@@ -148,6 +148,7 @@ internal fun DhwyaniScreen(
     var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var createPlaylistOpen by remember { mutableStateOf(false) }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
@@ -309,7 +310,7 @@ internal fun DhwyaniScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${audioPlaylists.size} playlists", color = Color(0xFFAAA2B9))
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { trackToAdd = null; newPlaylistName = "" }) {
+                            TextButton(onClick = { newPlaylistName = ""; createPlaylistOpen = true }) {
                                 Text("New playlist", color = Color(0xFFE9C77A))
                             }
                         }
@@ -586,7 +587,37 @@ internal fun DhwyaniScreen(
                 }
             }
         }
-        if (playlistsOpen && trackToAdd != null) {
+        if (createPlaylistOpen) {
+            AlertDialog(
+                onDismissRequest = { createPlaylistOpen = false },
+                containerColor = Color(0xFF171120),
+                title = { Text("Create playlist", color = Color.White) },
+                text = {
+                    OutlinedTextField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it },
+                        singleLine = true,
+                        label = { Text("Playlist name") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(enabled = newPlaylistName.isNotBlank(), onClick = {
+                        val name = newPlaylistName.trim()
+                        scope.launch {
+                            database.dao().createAudioPlaylist(
+                                AudioPlaylistEntity(java.util.UUID.randomUUID().toString(), name, System.currentTimeMillis())
+                            )
+                        }
+                        createPlaylistOpen = false
+                    }) { Text("Create", color = Color(0xFFE9C77A)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { createPlaylistOpen = false }) { Text("Cancel", color = Color(0xFFB9AEC8)) }
+                }
+            )
+        }
+
+        if (trackToAdd != null) {
             AlertDialog(
                 onDismissRequest = { trackToAdd = null },
                 containerColor = Color(0xFF171120),
