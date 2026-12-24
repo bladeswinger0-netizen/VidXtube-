@@ -118,7 +118,6 @@ internal fun DhwyaniScreen(
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
-    var audioPreset by rememberSaveable { mutableStateOf(context.getSharedPreferences("dhwyani_audio_engine", 0).getString("preset", AudioEnginePreset.FLAT.name) ?: AudioEnginePreset.FLAT.name) }
     val lyricsRepository = remember { LyricsRepository() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsListState = rememberLazyListState()
@@ -1058,28 +1057,13 @@ internal fun DhwyaniScreen(
                         ) {
                             AudioEnginePreset.entries.forEach { preset ->
                                 FilterChip(
-                                    selected = audioPreset == preset.name,
-                                    onClick = {
-                                        audioPreset = preset.name
-                                        PlaybackCommands.setAudioEnginePreset(context, preset)
-                                    },
+                                    selected = audioEnginePreset == preset,
+                                    onClick = { setAudioEnginePreset(preset) },
                                     label = { Text(preset.title) }
                                 )
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Sound profile", color = Color(0xFFB9AEC8),
-                                style = MaterialTheme.typography.bodySmall)
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = {
-                                val next = AudioEnginePreset.entries[
-                                    (audioEnginePreset.ordinal + 1) % AudioEnginePreset.entries.size
-                                ]
-                                setAudioEnginePreset(next)
-                            }) {
-                                Text(audioEnginePreset.title, color = Color(0xFFE9C77A))
-                            }
-                        }
+                        Text("Active profile: ${audioEnginePreset.title}", color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = ::loadLyrics, enabled = !lyricsLoading) {
                                 Text(if (lyricsLoading) "Finding lyrics…" else "Find lyrics",
