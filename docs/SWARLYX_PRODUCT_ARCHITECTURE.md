@@ -14,7 +14,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 ## Non-negotiable constraints
 
 1. Preserve existing VidxSrot behaviour and user data.
-2. Keep this work isolated on `swarlyx-dual-experience-20261224`; do not alter the original feature branch or PR #4.
+2. Keep this work isolated on the current dual-experience PR branch; do not alter PR #4.
 3. Keep the product YouTube-focused. Spotify/YouTube Music interaction patterns are references, not permission to use Spotify APIs, proprietary catalogs or assets.
 4. Use genuine NewPipeExtractor results and actual audio-only streams. Never simulate playback or invent metadata.
 5. Keep one service-owned Media3 player/session; UI attaches through MediaController.
@@ -22,9 +22,11 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 7. Do not introduce raw listening telemetry, inferred mood profiles or background tracking.
 8. No private signing key is required or requested. Do not merge PR #5 without explicit approval.
 
-## Current architecture
+## Current architecture and honest implementation status
 
-- Single-Activity Compose application; navigation and playback orchestration live primarily in `app/src/main/java/app/vidxtube/MainActivity.kt`.
+- Single-Activity Compose application; navigation and playback orchestration still live primarily in `app/src/main/java/app/vidxtube/MainActivity.kt`.
+- The current UI is not yet two fully independent app shells: Swarlyx is still represented as a `Destination` inside the shared `Scaffold` and bottom navigation. The transformation handler currently routes through `openVideo()` when the requested audio/video mode differs, so a source handoff can occur. This is a known architecture gap, not a completed seamless shell transformation.
+- The target design is two top-level presentation roots with independent back stacks and presentation state, controlled by a persistent VidxSrot ⇄ Swarlyx transform action. Both roots attach to the same service-owned MediaSession. Stream changes must capture the live controller playhead and play intent, then resolve/replace only when the requested rendition type requires it.
 - Modules: `:app`, `:core:model`, `:core:network`, `:core:extractor`, `:core:player`, `:core:database`, `:core:community`, `:feature:home`, `:feature:watch`.
 - `:core:extractor` uses NewPipeExtractor v0.27.1 and retains the existing yt-dlp Android fallback.
 - `YouTubeMusicRepository` provides real YouTube Music song, music-video, artist, album and playlist search, artist-channel catalogue loading and playlist-track loading with continuation pages.
@@ -33,7 +35,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - `VidXtubePlaybackService` remains the only ExoPlayer/MediaSession owner. Audio-only mode uses the extractor's audio resource; the service attaches Android audio effects to the active audio session only while audio mode is active.
 - `SwarlyxScreen` attaches through MediaController. It does not create a second player.
 
-## Implemented Swarlyx functionality
+## Swarlyx functionality currently present in source (not yet fully device-verified)
 
 ### Discovery and catalogue
 
@@ -83,7 +85,8 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 ## Validation status
 
-- The latest verified PR workflow on commit `2bcd4725302f94064fae4ddf0e0022fa27c93221` passed unit tests, Android lint, debug APK build/verification and unsigned release APK build/verification.
+- Historical CI baseline: commit `2bcd4725302f94064fae4ddf0e0022fa27c93221` passed unit tests, Android lint, debug APK build/verification and unsigned release APK build/verification. This is not validation of the current branch head.
+- Current branch head `9f8907add01163677d03cb959675c98f37ed5493` has source-integrity checks passing in both push and pull-request workflows; unit tests are still running. Do not infer a green build until all jobs finish.
 - Unit tests cover audio queue policy and LRC parsing.
 - Room migration instrumentation coverage, extractor live-network behaviour and physical-device playback checks remain separate validation tasks.
 - A green CI build does not replace physical-device testing. The unsigned release artifact remains unsigned for the user to sign privately.
@@ -93,7 +96,7 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 - VidxSrot video workflows, queue and autoplay remain independent from Swarlyx.
 - Swarlyx discovery returns only genuine YouTube-derived results.
 - Selecting a track resolves an actual audio-only stream through the shared service.
-- Switching modes preserves the current item and playback position where possible.
+- Switching modes must preserve the current item and live playback position where possible; this is an acceptance requirement and is not yet considered complete.
 - Audio queue, library, history and playlists remain separate from video state and survive normal app restarts/upgrades.
 - Android sound effects degrade safely on devices that do not expose a requested effect.
 - Tests, lint, debug and unsigned release verification pass on the latest branch head.
