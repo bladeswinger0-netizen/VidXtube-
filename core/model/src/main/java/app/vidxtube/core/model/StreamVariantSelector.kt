@@ -32,7 +32,7 @@ object StreamVariantSelector {
             !streams[index].isAudioOnly && streams[index].height == null
         }
         val fixed = streams.indices.filter { index ->
-            !streams[index].isAudioOnly && (streams[index].height ?: 0) > 0
+            !streams[index].isAudioOnly && (streams[index].height ?: 0) >= 144
         }
         val bestPerTier = fixed
             .groupBy { index -> standardQualityHeight(streams[index].height) }
