@@ -2132,6 +2132,24 @@ private fun VidXtubeApp(
                                             listOf(current) + autoplayItems.indices.filter { it != current }.shuffled()
                                         } else emptyList()
                                     },
+                                    onQueueChanged = { tracks ->
+                                        val videos = tracks.map { track ->
+                                            Video(
+                                                id = track.videoId, title = track.title,
+                                                channelId = track.artistId, channelName = track.artistName,
+                                                thumbnailUrl = track.artworkUrl,
+                                                durationSeconds = track.durationMs?.div(1_000L),
+                                                url = track.watchUrl
+                                            )
+                                        }
+                                        autoplayItems = videos
+                                        autoplayIndex = videos.indexOfFirst { it.id == selectedVideo?.id }
+                                        autoplayListIsExplicit = true
+                                        recommendationsOwnUpNext = false
+                                        audioShuffleOrder = if (audioShuffleEnabled && autoplayIndex >= 0) {
+                                            listOf(autoplayIndex) + videos.indices.filter { it != autoplayIndex }.shuffled()
+                                        } else emptyList()
+                                    },
                                     onPlay = { tracks, selectedIndex ->
                                         val videos = tracks.map { track ->
                                             Video(
