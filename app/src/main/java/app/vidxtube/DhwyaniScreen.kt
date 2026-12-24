@@ -1,7 +1,6 @@
 package app.vidxtube
 
 import android.content.ComponentName
-import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.material.icons.filled.Pause
@@ -233,17 +232,6 @@ internal fun DhwyaniScreen(
     }
     val historyTracks = remember(historyEntities) { historyEntities.map { AudioTrack(it.videoId, it.title, it.artistName, null, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
-
-    fun setAudioEnginePreset(preset: AudioEnginePreset) {
-        audioEnginePreset = preset
-        context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
-            .edit().putString("preset", preset.name).apply()
-        context.startService(
-            Intent(context, VidXtubePlaybackService::class.java)
-                .setAction(PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET)
-                .putExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET, preset.name)
-        )
-    }
 
     fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
         scope.launch {
@@ -1058,7 +1046,10 @@ internal fun DhwyaniScreen(
                             AudioEnginePreset.entries.forEach { preset ->
                                 FilterChip(
                                     selected = audioEnginePreset == preset,
-                                    onClick = { setAudioEnginePreset(preset) },
+                                    onClick = {
+                                        audioEnginePreset = preset
+                                        PlaybackCommands.setAudioPreset(context, preset.name)
+                                    },
                                     label = { Text(preset.title) }
                                 )
                             }
