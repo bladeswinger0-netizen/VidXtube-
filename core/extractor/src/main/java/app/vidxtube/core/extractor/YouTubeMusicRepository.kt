@@ -14,6 +14,8 @@ import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
@@ -160,6 +162,55 @@ class YouTubeMusicRepository {
             trackCount = item.streamCount.takeIf { it >= 0L }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
             sourceUrl = "https://www.youtube.com/playlist?list=$id"
         )
+    }
+
+    /**
+     * Loads an artist's actual YouTube channel music catalogue. The channel's
+     * music/video tab is resolved through NewPipe; continuation tokens remain
+     * canonical extractor pages and are never confused with media stream URLs.
+     */
+    suspend fun loadArtistTracks(
+        channelUrl: String,
+        continuation: SearchContinuation? = null
+    ): AudioSearchPage = withContext(Dispatchers.IO) {
+        val uri = URI(channelUrl)
+        require(uri.scheme.equals("https", ignoreCase = true)) { "Artist URL must use HTTPS" }
+        require(uri.host?.lowercase() in setOf("youtube.com", "www.youtube.com", "music.youtube.com")) {
+            "Artist must belong to YouTube"
+        }
+        NewPipeRuntime.initialize()
+        val service = ServiceList.YouTube
+        val tabHandler = if (continuation != null) {
+            service.channelTabLHFactory.fromUrl(continuation.url)
+        } else {
+            val info = ChannelInfo.getInfo(service, channelUrl)
+            val musicTab = info.tabs.firstOrNull { handler ->
+                val filter = handler.contentFilters.joinToString(" ").lowercase()
+                val path = handler.url.substringBefore('?').substringAfterLast('/').lowercase()
+                filter.contains("video") || filter.contains("song") ||
+                    filter.contains("release") || path in setOf("videos", "songs", "releases", "singles")
+            } ?: info.tabs.firstOrNull()
+                ?: error("This artist has no public music catalogue.")
+            service.channelTabLHFactory.fromUrl(musicTab.url)
+        }
+        val page = if (continuation == null) {
+            val info = ChannelTabInfo.getInfo(service, tabHandler)
+            AudioSearchPage(
+                tracks = info.relatedItems.filterIsInstance<StreamInfoItem>()
+                    .mapNotNull(::toAudioTrack).distinctBy(AudioTrack::videoId),
+                continuation = info.nextPage.toAudioContinuation()
+            )
+        } else {
+            val next = ChannelTabInfo.getMoreItems(
+                service, tabHandler, Page(continuation.url, continuation.token)
+            )
+            AudioSearchPage(
+                tracks = next.items.filterIsInstance<StreamInfoItem>()
+                    .mapNotNull(::toAudioTrack).distinctBy(AudioTrack::videoId),
+                continuation = next.nextPage.toAudioContinuation()
+                    .takeUnless { it == continuation }
+            )
+        }
     }
 
     suspend fun loadPlaylistTracks(
