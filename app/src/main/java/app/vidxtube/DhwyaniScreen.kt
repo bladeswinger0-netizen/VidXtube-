@@ -77,6 +77,7 @@ import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsRepository
 import app.vidxtube.core.model.AudioTrack
+import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioArtist
 import app.vidxtube.core.model.AudioPlaylist
 import app.vidxtube.core.model.SearchContinuation
@@ -88,6 +89,10 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun DhwyaniScreen(
     database: VidXtubeDatabase,
+    repeatMode: AudioRepeatMode,
+    shuffleEnabled: Boolean,
+    onRepeatModeChange: (AudioRepeatMode) -> Unit,
+    onShuffleChange: (Boolean) -> Unit,
     onPlay: (List<AudioTrack>, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -946,23 +951,52 @@ internal fun DhwyaniScreen(
                     }
                 },
                 confirmButton = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val currentIndex = queuedTracks.indexOfFirst {
-                            it.videoId == activeController.currentMediaItem?.mediaId
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { onShuffleChange(!shuffleEnabled) }) {
+                                Text(if (shuffleEnabled) "Shuffle: On" else "Shuffle: Off",
+                                    color = if (shuffleEnabled) Color(0xFFE9C77A) else Color(0xFFB9AEC8))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = {
+                                onRepeatModeChange(
+                                    when (repeatMode) {
+                                        AudioRepeatMode.OFF -> AudioRepeatMode.ALL
+                                        AudioRepeatMode.ALL -> AudioRepeatMode.ONE
+                                        AudioRepeatMode.ONE -> AudioRepeatMode.OFF
+                                    }
+                                )
+                            }) {
+                                Text(
+                                    when (repeatMode) {
+                                        AudioRepeatMode.OFF -> "Repeat: Off"
+                                        AudioRepeatMode.ALL -> "Repeat: All"
+                                        AudioRepeatMode.ONE -> "Repeat: One"
+                                    },
+                                    color = if (repeatMode == AudioRepeatMode.OFF) Color(0xFFB9AEC8) else Color(0xFFE9C77A)
+                                )
+                            }
                         }
-                        TextButton(
-                            enabled = currentIndex > 0,
-                            onClick = { if (currentIndex > 0) playTracks(queuedTracks, currentIndex - 1) }
-                        ) { Text("Previous", color = Color(0xFFB9AEC8)) }
-                        TextButton(onClick = {
-                            if (activeController.isPlaying) activeController.pause() else activeController.play()
-                        }) {
-                            Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val currentIndex = queuedTracks.indexOfFirst {
+                                it.videoId == activeController.currentMediaItem?.mediaId
+                            }
+                            TextButton(
+                                onClick = {
+                                    if (activeController.currentPosition > 3_000L) activeController.seekTo(0L)
+                                    else if (currentIndex > 0) playTracks(queuedTracks, currentIndex - 1)
+                                }
+                            ) { Text("Previous", color = Color(0xFFB9AEC8)) }
+                            TextButton(onClick = {
+                                if (activeController.isPlaying) activeController.pause() else activeController.play()
+                            }) {
+                                Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                            }
+                            TextButton(
+                                enabled = currentIndex >= 0 && currentIndex < queuedTracks.lastIndex,
+                                onClick = { if (currentIndex >= 0 && currentIndex < queuedTracks.lastIndex) playTracks(queuedTracks, currentIndex + 1) }
+                            ) { Text("Next", color = Color(0xFFB9AEC8)) }
                         }
-                        TextButton(
-                            enabled = currentIndex >= 0 && currentIndex < queuedTracks.lastIndex,
-                            onClick = { if (currentIndex >= 0 && currentIndex < queuedTracks.lastIndex) playTracks(queuedTracks, currentIndex + 1) }
-                        ) { Text("Next", color = Color(0xFFB9AEC8)) }
                     }
                 },
                 dismissButton = {
