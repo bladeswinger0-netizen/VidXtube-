@@ -1,6 +1,10 @@
 package app.vidxtube.core.extractor
 
 import app.vidxtube.core.model.AudioSearchPage
+import app.vidxtube.core.model.AudioArtist
+import app.vidxtube.core.model.AudioArtistSearchPage
+import app.vidxtube.core.model.AudioPlaylist
+import app.vidxtube.core.model.AudioPlaylistSearchPage
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.SearchContinuation
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +13,8 @@ import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import java.net.URI
 
@@ -52,6 +58,106 @@ class YouTubeMusicRepository {
                 .toList(),
             continuation = page.nextPage.toAudioContinuation()
                 .takeUnless { continuation != null && it == continuation }
+        )
+    }
+
+    suspend fun searchArtists(
+        query: String,
+        continuation: SearchContinuation? = null
+    ): AudioArtistSearchPage = withContext(Dispatchers.IO) {
+        val page = fetchMusicPage(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS, continuation)
+        AudioArtistSearchPage(
+            artists = page.items.asSequence()
+                .filter { it.infoType == InfoItem.InfoType.CHANNEL }
+                .filterIsInstance<ChannelInfoItem>()
+                .mapNotNull(::toAudioArtist)
+                .distinctBy(AudioArtist::id)
+                .toList(),
+            continuation = page.nextPage.toAudioContinuation()
+                .takeUnless { continuation != null && it == continuation }
+        )
+    }
+
+    suspend fun searchAlbums(
+        query: String,
+        continuation: SearchContinuation? = null
+    ): AudioPlaylistSearchPage = searchCollections(
+        query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS, continuation
+    )
+
+    suspend fun searchPlaylists(
+        query: String,
+        continuation: SearchContinuation? = null
+    ): AudioPlaylistSearchPage = searchCollections(
+        query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS, continuation
+    )
+
+    private suspend fun searchCollections(
+        query: String,
+        filter: String,
+        continuation: SearchContinuation?
+    ): AudioPlaylistSearchPage = withContext(Dispatchers.IO) {
+        val page = fetchMusicPage(query, filter, continuation)
+        AudioPlaylistSearchPage(
+            playlists = page.items.asSequence()
+                .filter { it.infoType == InfoItem.InfoType.PLAYLIST }
+                .filterIsInstance<PlaylistInfoItem>()
+                .mapNotNull(::toAudioPlaylist)
+                .distinctBy(AudioPlaylist::id)
+                .toList(),
+            continuation = page.nextPage.toAudioContinuation()
+                .takeUnless { continuation != null && it == continuation }
+        )
+    }
+
+    private fun fetchMusicPage(
+        query: String,
+        filter: String,
+        continuation: SearchContinuation?
+    ): org.schabi.newpipe.extractor.InfoItemsPage<InfoItem> {
+        val cleanQuery = query.trim()
+        require(cleanQuery.isNotEmpty()) { "Music search query cannot be empty" }
+        NewPipeRuntime.initialize()
+        val service = ServiceList.YouTube
+        val handler = service.searchQHFactory.fromQuery(cleanQuery, listOf(filter), "")
+        val extractor = service.getSearchExtractor(handler)
+        return if (continuation == null) {
+            extractor.fetchPage()
+            extractor.initialPage
+        } else {
+            extractor.getPage(Page(continuation.url, continuation.token))
+        }
+    }
+
+    private fun toAudioArtist(item: ChannelInfoItem): AudioArtist? {
+        val url = item.url.takeIf { it.startsWith("https://") } ?: return null
+        val uri = runCatching { URI(url) }.getOrNull() ?: return null
+        if (uri.host?.lowercase() !in setOf("youtube.com", "www.youtube.com", "music.youtube.com")) return null
+        val id = Regex("""(?:channel|browse)/(UC[A-Za-z0-9_-]{20,})""")
+            .find(uri.path.orEmpty())?.groupValues?.get(1) ?: return null
+        return AudioArtist(
+            id = id,
+            name = item.name.trim().takeIf(String::isNotEmpty) ?: return null,
+            artworkUrl = item.thumbnails.firstOrNull()?.url?.takeIf { it.startsWith("https://") },
+            channelUrl = "https://www.youtube.com/channel/$id"
+        )
+    }
+
+    private fun toAudioPlaylist(item: PlaylistInfoItem): AudioPlaylist? {
+        val rawUrl = item.url.takeIf { it.startsWith("https://") } ?: return null
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return null
+        if (uri.host?.lowercase() !in setOf("youtube.com", "www.youtube.com", "music.youtube.com")) return null
+        val id = uri.rawQuery.orEmpty().split('&')
+            .firstOrNull { it.substringBefore('=') == "list" }
+            ?.substringAfter('=', "")
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{10,}")) } ?: return null
+        return AudioPlaylist(
+            id = id,
+            title = item.name.trim().takeIf(String::isNotEmpty) ?: return null,
+            creatorName = item.uploaderName?.trim()?.takeIf(String::isNotEmpty),
+            artworkUrl = item.thumbnails.firstOrNull()?.url?.takeIf { it.startsWith("https://") },
+            trackCount = item.streamCount.takeIf { it >= 0L }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
+            sourceUrl = "https://www.youtube.com/playlist?list=$id"
         )
     }
 
