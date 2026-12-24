@@ -1,18 +1,18 @@
-# Dhwyani — Dual-Experience Product and Architecture
+# Swarlyx — Dual-Experience Product and Architecture
 
 ## Product direction
 
 VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 
 - **VidxSrot** remains the video-first YouTube experience and retains its own video autoplay, manual queue, watch flow, recommendations, subscriptions and PiP.
-- **Dhwyani** is the audio-first experience, entered through the transformation control. It has independent discovery, artist and collection browsing, saved library, local playlists, listening history, audio queue and now-playing controls.
+- **Swarlyx** is the audio-first experience, entered through the transformation control. It has independent discovery, artist and collection browsing, saved library, local playlists, listening history, audio queue and now-playing controls.
 - Both modes use the same service-owned Media3 player and MediaSession. The transformation changes the stream mode while preserving the current item and playback position where possible.
 - Audio queue state is distinct from the VidxSrot video autoplay list. Audio repeat/shuffle must never consume or reorder the video queue.
 
 ## Non-negotiable constraints
 
 1. Preserve existing VidxSrot behaviour and user data.
-2. Keep this work isolated on `dhwyani-dual-experience-20261224`; do not alter the original feature branch or PR #4.
+2. Keep this work isolated on `swarlyx-dual-experience-20261224`; do not alter the original feature branch or PR #4.
 3. Keep the product YouTube-focused. Spotify/YouTube Music interaction patterns are references, not permission to use Spotify APIs, proprietary catalogs or assets.
 4. Use genuine NewPipeExtractor results and actual audio-only streams. Never simulate playback or invent metadata.
 5. Keep one service-owned Media3 player/session; UI attaches through MediaController.
@@ -27,11 +27,11 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - `:core:extractor` uses NewPipeExtractor v0.27.1 and retains the existing yt-dlp Android fallback.
 - `YouTubeMusicRepository` provides real YouTube Music song, music-video, artist, album and playlist search, artist-channel catalogue loading and playlist-track loading with continuation pages.
 - Audio entities and queue policy live in `:core:model`; `AudioQueuePolicy` implements repeat-one/all/off, shuffle-order navigation and previous-track restart behaviour.
-- Room is now schema version 5. Dhwyani has separate saved-track, audio-queue, audio-history, playlist and playlist-track tables, with non-destructive migrations through v5.
+- Room is now schema version 5. Swarlyx has separate saved-track, audio-queue, audio-history, playlist and playlist-track tables, with non-destructive migrations through v5.
 - `VidXtubePlaybackService` remains the only ExoPlayer/MediaSession owner. Audio-only mode uses the extractor's audio resource; the service attaches Android audio effects to the active audio session only while audio mode is active.
-- `DhwyaniScreen` attaches through MediaController. It does not create a second player.
+- `SwarlyxScreen` attaches through MediaController. It does not create a second player.
 
-## Implemented Dhwyani functionality
+## Implemented Swarlyx functionality
 
 ### Discovery and catalogue
 
@@ -47,7 +47,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - One shared Media3 player and MediaSession for video and audio.
 - Transformation between video and audio-only stream modes, preserving position where possible.
 - Now Playing with artwork, seek, previous, next and play/pause.
-- Separate persistent Dhwyani queue; queue add/remove actions update the active audio autoplay state without changing the VidxSrot video queue.
+- Separate persistent Swarlyx queue; queue add/remove actions update the active audio autoplay state without changing the VidxSrot video queue.
 - Audio repeat Off/All/One and deterministic shuffle order, persisted independently.
 - Background playback and system media controls continue to use the existing MediaSession service.
 
@@ -75,7 +75,7 @@ These are not represented as shipped functionality:
 - Podcast chapter navigation, silence skipping and transcript scrubbing.
 - Listen Together, DJ mixing and song recognition.
 - Local tempo/mood recommendation engine.
-- Full physical-device validation of audio routing, Bluetooth/headset controls, notification restoration, mode transitions, OEM DSP availability and process-death recovery on the Dhwyani branch.
+- Full physical-device validation of audio routing, Bluetooth/headset controls, notification restoration, mode transitions, OEM DSP availability and process-death recovery on the Swarlyx branch.
 
 No offline downloads, Spotify integration, fake catalogues or fabricated AI insights are part of this scope.
 
@@ -88,8 +88,8 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 ## Acceptance criteria
 
-- VidxSrot video workflows, queue and autoplay remain independent from Dhwyani.
-- Dhwyani discovery returns only genuine YouTube-derived results.
+- VidxSrot video workflows, queue and autoplay remain independent from Swarlyx.
+- Swarlyx discovery returns only genuine YouTube-derived results.
 - Selecting a track resolves an actual audio-only stream through the shared service.
 - Switching modes preserves the current item and playback position where possible.
 - Audio queue, library, history and playlists remain separate from video state and survive normal app restarts/upgrades.
@@ -99,4 +99,4 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 ## Scope boundary
 
-Dhwyani is a YouTube-powered audio experience, not a licensed Spotify clone. It does not promise offline downloads, paid-subscription entitlements, unrestricted catalogue access or guaranteed availability of every YouTube item. Any expansion beyond YouTube requires a separate product and legal/technical review.
+Swarlyx is a YouTube-powered audio experience, not a licensed Spotify clone. It does not promise offline downloads, paid-subscription entitlements, unrestricted catalogue access or guaranteed availability of every YouTube item. Any expansion beyond YouTube requires a separate product and legal/technical review.
