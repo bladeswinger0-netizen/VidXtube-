@@ -102,6 +102,8 @@ import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
 import app.vidxtube.core.extractor.YouTubeSearchRepository
 import app.vidxtube.core.model.AudioTrack
+import app.vidxtube.core.model.AudioRepeatMode
+import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
@@ -567,6 +569,13 @@ private fun VidXtubeApp(
     var hasSearched by rememberSaveable { mutableStateOf(uiState.getBoolean("has_searched", searchOpen && activeSearchQuery.isNotBlank())) }
     var selectedVideo by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("selected_video", null)).firstOrNull()) }
     var audioOnlyMode by rememberSaveable { mutableStateOf(uiState.getBoolean("audio_only_mode", false)) }
+    var audioRepeatMode by rememberSaveable {
+        mutableStateOf(runCatching {
+            AudioRepeatMode.valueOf(uiState.getString("audio_repeat_mode", "OFF") ?: "OFF")
+        }.getOrDefault(AudioRepeatMode.OFF))
+    }
+    var audioShuffleEnabled by rememberSaveable { mutableStateOf(uiState.getBoolean("audio_shuffle_enabled", false)) }
+    var audioShuffleOrder by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     var attachToExistingSession by remember { mutableStateOf(false) }
     var playbackSessionChecked by remember { mutableStateOf(false) }
     var restoredPlaybackAttemptedId by remember { mutableStateOf<String?>(null) }
@@ -655,6 +664,7 @@ private fun VidXtubeApp(
     }
     LaunchedEffect(
         destination, searchOpen, query, activeSearchQuery, hasSearched, results, audioOnlyMode,
+        audioRepeatMode, audioShuffleEnabled,
         selectedVideo, relatedVideos, autoplayItems, autoplayIndex,
         autoplayListIsExplicit, recommendationsOwnUpNext, playerExpanded,
         watchPageListState.firstVisibleItemIndex, watchPageListState.firstVisibleItemScrollOffset
@@ -673,6 +683,8 @@ private fun VidXtubeApp(
             .putBoolean("autoplay_explicit", autoplayListIsExplicit)
             .putBoolean("recommendations_own_up_next", recommendationsOwnUpNext)
             .putBoolean("audio_only_mode", audioOnlyMode)
+            .putString("audio_repeat_mode", audioRepeatMode.name)
+            .putBoolean("audio_shuffle_enabled", audioShuffleEnabled)
             .putBoolean("player_expanded", playerExpanded)
             .putInt("watch_scroll_index", watchPageListState.firstVisibleItemIndex)
             .putInt("watch_scroll_offset", watchPageListState.firstVisibleItemScrollOffset)
@@ -1066,15 +1078,35 @@ private fun VidXtubeApp(
         val currentVideoId = selectedVideo?.id ?: return
         // Resolve against the current video ID as well as the cached index:
         // queue/list refreshes can invalidate an index without changing playback.
-        val nextFromList = AutoplayQueuePolicy.nextVideo(autoplayItems, currentVideoId, autoplayIndex)
-        if (nextFromList != null) {
-            openVideo(
-                nextFromList,
-                autoplayItemsForVideo = autoplayItems,
-                isAutoplayTransition = true,
-                audioOnlyRequested = audioOnlyMode
+        if (audioOnlyMode) {
+            val currentIndex = autoplayItems.indexOfFirst { it.id == currentVideoId }
+            val nextIndex = AudioQueuePolicy.nextIndex(
+                queueSize = autoplayItems.size,
+                currentIndex = currentIndex,
+                repeatMode = audioRepeatMode,
+                shuffleOrder = audioShuffleOrder.takeIf { audioShuffleEnabled }
             )
-            return
+            val nextAudioTrack = nextIndex?.let(autoplayItems::getOrNull)
+            if (nextAudioTrack != null) {
+                openVideo(
+                    nextAudioTrack,
+                    autoplayItemsForVideo = autoplayItems,
+                    isAutoplayTransition = true,
+                    audioOnlyRequested = true
+                )
+                return
+            }
+        } else {
+            val nextFromList = AutoplayQueuePolicy.nextVideo(autoplayItems, currentVideoId, autoplayIndex)
+            if (nextFromList != null) {
+                openVideo(
+                    nextFromList,
+                    autoplayItemsForVideo = autoplayItems,
+                    isAutoplayTransition = true,
+                    audioOnlyRequested = false
+                )
+                return
+            }
         }
         // The recommendation rail is the Up Next source after a direct video
         // open or when the user chooses a recommendation. Never switch sources
@@ -2079,27 +2111,44 @@ private fun VidXtubeApp(
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
-                                Destination.DHWYANI -> DhwyaniScreen(database = database, onPlay = { tracks, selectedIndex ->
-                                    val videos = tracks.map { track ->
-                                        Video(
-                                            id = track.videoId,
-                                            title = track.title,
-                                            channelId = track.artistId,
-                                            channelName = track.artistName,
-                                            thumbnailUrl = track.artworkUrl,
-                                            durationSeconds = track.durationMs?.div(1_000L),
-                                            url = track.watchUrl
-                                        )
+                                Destination.DHWYANI -> DhwyaniScreen(
+                                    database = database,
+                                    repeatMode = audioRepeatMode,
+                                    shuffleEnabled = audioShuffleEnabled,
+                                    onRepeatModeChange = { audioRepeatMode = it },
+                                    onShuffleChange = { enabled ->
+                                        audioShuffleEnabled = enabled
+                                        audioShuffleOrder = if (enabled && autoplayItems.isNotEmpty()) {
+                                            val current = autoplayItems.indexOfFirst { it.id == selectedVideo?.id }
+                                                .takeIf { it >= 0 } ?: 0
+                                            listOf(current) + autoplayItems.indices.filter { it != current }.shuffled()
+                                        } else emptyList()
+                                    },
+                                    onPlay = { tracks, selectedIndex ->
+                                        val videos = tracks.map { track ->
+                                            Video(
+                                                id = track.videoId,
+                                                title = track.title,
+                                                channelId = track.artistId,
+                                                channelName = track.artistName,
+                                                thumbnailUrl = track.artworkUrl,
+                                                durationSeconds = track.durationMs?.div(1_000L),
+                                                url = track.watchUrl
+                                            )
+                                        }
+                                        val selected = videos.getOrNull(selectedIndex)
+                                        if (selected != null) {
+                                            audioShuffleOrder = if (audioShuffleEnabled) {
+                                                listOf(selectedIndex) + videos.indices.filter { it != selectedIndex }.shuffled()
+                                            } else emptyList()
+                                            openVideo(
+                                                selected,
+                                                autoplayItemsForVideo = videos,
+                                                audioOnlyRequested = true
+                                            )
+                                        }
                                     }
-                                    val selected = videos.getOrNull(selectedIndex)
-                                    if (selected != null) {
-                                        openVideo(
-                                            selected,
-                                            autoplayItemsForVideo = videos,
-                                            audioOnlyRequested = true
-                                        )
-                                    }
-                                })
+                                )
                             }
                         }
                     }
