@@ -105,6 +105,7 @@ import app.vidxtube.core.extractor.YouTubeSearchRepository
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioQueuePolicy
+import app.vidxtube.core.model.AudioStreamSelector
 import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
@@ -1076,7 +1077,7 @@ private fun VidXtubeApp(
                                 it.url.isNotBlank() && (if (audioOnlyMode) it.isAudioOnly else !it.isAudioOnly)
                             }
                             selectedStreamIndex = if (audioOnlyMode) {
-                                streamVariants.indices.maxByOrNull { streamVariants[it].bitrate ?: 0L } ?: -1
+                                AudioStreamSelector.bestIndex(streamVariants)
                             } else StreamVariantSelector.selectIndex(streamVariants, preferredStreamHeight)
                             val selectedStream = streamVariants.getOrNull(selectedStreamIndex)
                             val playable = selectedStream?.url
@@ -1823,6 +1824,40 @@ private fun VidXtubeApp(
                                                                 currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
                                                                 currentPlaybackPlayWhenReady = playWhenReady
                                                                 onPlaybackPlayingChanged(isPlaying)
+                                                            },
+                                                            onRecoverableStreamError = { positionMs ->
+                                                                val current = selectedVideo
+                                                                if (current == null || !audioOnlyMode) {
+                                                                    false
+                                                                } else if (autoRefreshAttemptedVideoId != current.id) {
+                                                                    autoRefreshAttemptedVideoId = current.id
+                                                                    autoRefreshAttemptCount = 1
+                                                                    openVideo(
+                                                                        current,
+                                                                        positionMs,
+                                                                        isAutomaticRefresh = true,
+                                                                        audioOnlyRequested = true,
+                                                                        playWhenReady = currentPlaybackPlayWhenReady
+                                                                    )
+                                                                    true
+                                                                } else {
+                                                                    val fallbackIndex = AudioStreamSelector.fallbackIndex(
+                                                                        streamVariants, selectedStreamIndex
+                                                                    )
+                                                                    val fallback = fallbackIndex?.let(streamVariants::getOrNull)
+                                                                    if (autoRefreshAttemptCount < 3 && fallbackIndex != null && fallback != null) {
+                                                                        autoRefreshAttemptCount += 1
+                                                                        selectedStreamIndex = fallbackIndex
+                                                                        resumePositionMs = positionMs.coerceAtLeast(0L)
+                                                                        currentPlaybackPositionMs = resumePositionMs
+                                                                        streamUrl = fallback.url
+                                                                        streamMimeType = fallback.mimeType
+                                                                        streamAudioUrl = null
+                                                                        streamHeaders = fallback.httpHeaders
+                                                                        streamAudioHeaders = emptyMap()
+                                                                        true
+                                                                    } else false
+                                                                }
                                                             },
                                                             modifier = shellModifier
                                                             )

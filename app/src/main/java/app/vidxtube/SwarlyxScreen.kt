@@ -22,6 +22,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.vidxtube.core.player.VidXtubePlaybackService
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.StreamErrorClassifier
 import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -152,6 +153,7 @@ internal fun SwarlyxScreen(
     onQueueChanged: (List<AudioTrack>) -> Unit,
     onPlay: (List<AudioTrack>, Int) -> Unit,
     onPlaybackSnapshot: (positionMs: Long, playWhenReady: Boolean, isPlaying: Boolean) -> Unit,
+    onRecoverableStreamError: (positionMs: Long) -> Boolean,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { YouTubeMusicRepository() }
@@ -195,6 +197,7 @@ internal fun SwarlyxScreen(
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(context) {
         val token = SessionToken(
@@ -217,6 +220,17 @@ internal fun SwarlyxScreen(
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
+                }
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY) playbackError = null
+                }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    val recovered = StreamErrorClassifier.isRecoverable(error) &&
+                        onRecoverableStreamError(player.currentPosition.coerceAtLeast(0L))
+                    if (!recovered) {
+                        playbackError = error.message?.takeIf(String::isNotBlank)
+                            ?: "Swarlyx couldn't play this audio stream. Try another track."
+                    }
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
                     isPlaying = player.isPlaying
@@ -570,6 +584,10 @@ internal fun SwarlyxScreen(
                 color = Color(0xFFAAA2B9),
                 style = MaterialTheme.typography.bodyMedium
             )
+        }
+
+        playbackError?.let {
+            Text(it, color = Color(0xFFE7A6A6), style = MaterialTheme.typography.bodySmall)
         }
 
         OutlinedTextField(

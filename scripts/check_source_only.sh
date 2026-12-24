@@ -11,6 +11,8 @@ required=(
   app/src/main/res/layout/player_view_texture.xml
   app/src/main/res/layout/player_view_pip.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
+  core/model/src/main/java/app/vidxtube/core/model/AudioStreamSelector.kt
+  core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt
   core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
   core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
   core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
@@ -195,6 +197,11 @@ assert_contains "$APP" 'onToggleFullscreen'
 assert_contains "$APP" 'Compact, video-first transport'
 assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="surface_view"'
 assert_contains "$APP" 'StreamVariantSelector.qualityOptionIndices(streamVariants).forEach { index ->'
+assert_contains "$APP" 'AudioStreamSelector.bestIndex(streamVariants)'
+assert_contains "$APP" 'AudioStreamSelector.fallbackIndex('
+assert_contains "$SWARLYX" 'onRecoverableStreamError(player.currentPosition.coerceAtLeast(0L))'
+assert_contains "$SWARLYX" 'StreamErrorClassifier.isRecoverable(error)'
+assert_contains "core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt" 'fallbackPrefersNearestLowerAudioBitrate'
 assert_contains "$APP" 'streamPrimaryLabel(variant)'
 assert_contains "$APP" 'StreamVariantSelector.standardQualityLabel(height)'
 assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'nonStandardSourceHeightsMapToStandardQualityTiers'
