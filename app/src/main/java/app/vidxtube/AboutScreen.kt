@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -75,6 +76,9 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
                 }
                 Text("A focused YouTube video experience, shaped around the way you discover, watch and continue.",
                     color = Color(0xFFE4DCEB), style = MaterialTheme.typography.bodyLarge)
+                Text("Watch Without Limits. Discover Without Boundaries.",
+                    color = Color(0xFFFFD48A), style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
                 Text("THINK INDEPENDENTLY. ARCHITECT INTELLIGENTLY. BUILD BEYOND EXPECTATIONS.",
                     color = Color(0xFFFFD48A), style = MaterialTheme.typography.labelMedium,
                     letterSpacing = 0.8.sp, lineHeight = 19.sp)

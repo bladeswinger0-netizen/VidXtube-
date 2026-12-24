@@ -102,6 +102,8 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text("Home", style = MaterialTheme.typography.headlineMedium)
+                    Text("Watch Without Limits. Discover Without Boundaries.", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary)
                 }
                 VidxSrotBrandMark(modifier = Modifier.size(58.dp))
             }

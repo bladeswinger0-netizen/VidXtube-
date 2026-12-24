@@ -40,6 +40,8 @@ assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreen
 assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'ic_vidxsrot_peak_foreground'
 assert_contains 'app/src/main/java/app/vidxtube/AboutScreen.kt' 'VidxSrotBrandMark(modifier = Modifier.size(52.dp))'
 assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'A² PRESENTS'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Watch Without Limits. Discover Without Boundaries.'
+assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'Watch Without Limits. Discover Without Boundaries.'
 assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Privacy & data'
 assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'installedVersion(context)'
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
