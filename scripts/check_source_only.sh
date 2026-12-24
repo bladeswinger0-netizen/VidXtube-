@@ -319,4 +319,15 @@ assert "NavigationBarItem(destination == Destination.SWARLYX" not in main, (
 print("PASS: Swarlyx has a dedicated shell and persistent transformation control")
 PY
 
+python3 - <<'PY'
+from pathlib import Path
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+assert "private enum class ExperienceMode { VIDEO, MUSIC }" in main
+assert "var experienceMode by rememberSaveable" in main
+assert 'shellStateHolder.SaveableStateProvider("swarlyx")' in main
+assert "Destination.SWARLYX" not in main
+assert '.putString("experience_mode", experienceMode.name)' in main
+print("PASS: shell mode is independent from the VidxSrot destination and Swarlyx state is saveable")
+PY
+
 echo 'PASS: source structure and required integrations are present'

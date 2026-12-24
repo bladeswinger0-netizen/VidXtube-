@@ -58,6 +58,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -238,8 +239,10 @@ private fun formatDuration(value: Number): String {
     }
 }
 
+private enum class ExperienceMode { VIDEO, MUSIC }
+
 private enum class Destination(val label: String) {
-    HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library"), SWARLYX("Swarlyx")
+    HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library")
 }
 
 @UnstableApi
@@ -532,6 +535,16 @@ private fun VidXtubeApp(
         initialFirstVisibleItemIndex = uiState.getInt("watch_scroll_index", 0).coerceAtLeast(0),
         initialFirstVisibleItemScrollOffset = uiState.getInt("watch_scroll_offset", 0).coerceAtLeast(0)
     )
+    var experienceMode by rememberSaveable {
+        val savedMode = uiState.getString("experience_mode", null)
+        val legacyMusicShell = uiState.getString("destination", null) == "SWARLYX"
+        mutableStateOf(
+            runCatching {
+                ExperienceMode.valueOf(savedMode ?: if (legacyMusicShell) "MUSIC" else "VIDEO")
+            }.getOrDefault(ExperienceMode.VIDEO)
+        )
+    }
+    val shellStateHolder = rememberSaveableStateHolder()
     var destination by rememberSaveable {
         mutableStateOf(Destination.values().firstOrNull { it.name == uiState.getString("destination", null) } ?: Destination.HOME)
     }
@@ -680,13 +693,14 @@ private fun VidXtubeApp(
         if (searchOpen && activeSearchQuery.isNotBlank()) hasSearched = true
     }
     LaunchedEffect(
-        destination, searchOpen, query, activeSearchQuery, hasSearched, results, audioOnlyMode,
+        experienceMode, destination, searchOpen, query, activeSearchQuery, hasSearched, results, audioOnlyMode,
         audioRepeatMode, audioShuffleEnabled, audioShuffleOrder,
         selectedVideo, relatedVideos, autoplayItems, autoplayIndex,
         autoplayListIsExplicit, recommendationsOwnUpNext, playerExpanded,
         watchPageListState.firstVisibleItemIndex, watchPageListState.firstVisibleItemScrollOffset
     ) {
         uiState.edit()
+            .putString("experience_mode", experienceMode.name)
             .putString("destination", destination.name)
             .putBoolean("search_open", searchOpen)
             .putString("last_search_query", activeSearchQuery)
@@ -1667,7 +1681,7 @@ private fun VidXtubeApp(
     )
 
     fun switchExperience() {
-        val enteringSwarlyx = destination != Destination.SWARLYX
+        val enteringSwarlyx = experienceMode != ExperienceMode.MUSIC
         val current = selectedVideo
         // Entering Swarlyx is a presentation transformation, not a new play request.
         // Keep the current MediaSession item and live playhead untouched. Only an
@@ -1681,7 +1695,7 @@ private fun VidXtubeApp(
                 playWhenReady = currentPlaybackPlayWhenReady
             )
         }
-        destination = if (enteringSwarlyx) Destination.SWARLYX else Destination.HOME
+        experienceMode = if (enteringSwarlyx) ExperienceMode.MUSIC else ExperienceMode.VIDEO
         searchOpen = false
         aboutOpen = false
     }
@@ -1690,13 +1704,13 @@ private fun VidXtubeApp(
         Scaffold(
             containerColor = scheme.background,
             topBar = {
-                if (!inPipMode && !playerFullscreen && destination != Destination.SWARLYX && !(selectedVideo != null && playerExpanded)) TopAppBar(
+                if (!inPipMode && !playerFullscreen && experienceMode == ExperienceMode.VIDEO && !(selectedVideo != null && playerExpanded)) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (aboutOpen) "About VidxSrot" else if (destination == Destination.SWARLYX) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(if (aboutOpen) "About VidxSrot" else if (experienceMode == ExperienceMode.MUSIC) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
-                                Text(if (destination == Destination.SWARLYX) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
+                                Text(if (experienceMode == ExperienceMode.MUSIC) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -1711,7 +1725,7 @@ private fun VidXtubeApp(
                     },
                     actions = {
                         IconButton(onClick = ::switchExperience) {
-                            Icon(Icons.Default.MusicNote, contentDescription = if (destination == Destination.SWARLYX) "Switch to VidxSrot" else "Transform to Swarlyx")
+                            Icon(Icons.Default.MusicNote, contentDescription = if (experienceMode == ExperienceMode.MUSIC) "Switch to VidxSrot" else "Transform to Swarlyx")
                         }
                         IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
                             Icon(Icons.Default.Info, contentDescription = "About VidxSrot")
@@ -1730,7 +1744,7 @@ private fun VidXtubeApp(
                 )
             },
             bottomBar = {
-                if (!inPipMode && !playerFullscreen && !aboutOpen && destination != Destination.SWARLYX && (selectedVideo == null || !playerExpanded)) {
+                if (!inPipMode && !playerFullscreen && !aboutOpen && experienceMode == ExperienceMode.VIDEO && (selectedVideo == null || !playerExpanded)) {
                     NavigationBar(
                         containerColor = scheme.surface,
                         contentColor = scheme.onSurface,
@@ -1745,8 +1759,76 @@ private fun VidXtubeApp(
             }
         ) { padding ->
             when {
+                experienceMode == ExperienceMode.MUSIC -> {
+                    shellStateHolder.SaveableStateProvider("swarlyx") {
+                        SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
+                                                            SwarlyxScreen(
+                                                            database = database,
+                                                            repeatMode = audioRepeatMode,
+                                                            shuffleEnabled = audioShuffleEnabled,
+                                                            shuffleOrder = audioShuffleOrder,
+                                                            onRepeatModeChange = { audioRepeatMode = it },
+                                                            onShuffleChange = { enabled ->
+                                                                audioShuffleEnabled = enabled
+                                                                audioShuffleOrder = if (enabled && audioQueueItems.isNotEmpty()) {
+                                                                    val current = audioQueueItems.indexOfFirst { it.id == selectedVideo?.id }
+                                                                        .takeIf { it >= 0 } ?: 0
+                                                                    listOf(current) + audioQueueItems.indices.filter { it != current }.shuffled()
+                                                                } else emptyList()
+                                                            },
+                                                            onQueueChanged = { tracks ->
+                                                                val videos = tracks.map { track ->
+                                                                    Video(
+                                                                        id = track.videoId, title = track.title,
+                                                                        channelId = track.artistId, channelName = track.artistName,
+                                                                        thumbnailUrl = track.artworkUrl,
+                                                                        durationSeconds = track.durationMs?.div(1_000L),
+                                                                        url = track.watchUrl
+                                                                    )
+                                                                }
+                                                                audioQueueItems = videos
+                                                                val currentAudioIndex = videos.indexOfFirst { it.id == selectedVideo?.id }
+                                                                audioShuffleOrder = if (audioShuffleEnabled && currentAudioIndex >= 0) {
+                                                                    listOf(currentAudioIndex) + videos.indices.filter { it != currentAudioIndex }.shuffled()
+                                                                } else emptyList()
+                                                            },
+                                                            onPlay = { tracks, selectedIndex ->
+                                                                val videos = tracks.map { track ->
+                                                                    Video(
+                                                                        id = track.videoId,
+                                                                        title = track.title,
+                                                                        channelId = track.artistId,
+                                                                        channelName = track.artistName,
+                                                                        thumbnailUrl = track.artworkUrl,
+                                                                        durationSeconds = track.durationMs?.div(1_000L),
+                                                                        url = track.watchUrl
+                                                                    )
+                                                                }
+                                                                val selected = videos.getOrNull(selectedIndex)
+                                                                if (selected != null) {
+                                                                    audioQueueItems = videos
+                                                                    audioShuffleOrder = if (audioShuffleEnabled) {
+                                                                        listOf(selectedIndex) + videos.indices.filter { it != selectedIndex }.shuffled()
+                                                                    } else emptyList()
+                                                                    openVideo(
+                                                                        selected,
+                                                                        autoplayItemsForVideo = autoplayItems,
+                                                                        audioOnlyRequested = true
+                                                                    )
+                                                                }
+                                                            },
+                                                            onPlaybackSnapshot = { positionMs, playWhenReady ->
+                                                                currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
+                                                                currentPlaybackPlayWhenReady = playWhenReady
+                                                                onPlaybackPlayingChanged(playWhenReady)
+                                                            },
+                                                            modifier = shellModifier
+                                                            )
+                                                        }
+                    }
+                }
                 aboutOpen -> AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))
-                selectedVideo != null && playerExpanded && destination != Destination.SWARLYX -> {
+                selectedVideo != null && playerExpanded && experienceMode == ExperienceMode.VIDEO -> {
                     val video = selectedVideo!!
                     LazyColumn(
                         state = watchPageListState,
@@ -2196,70 +2278,7 @@ private fun VidXtubeApp(
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
-                                Destination.SWARLYX -> SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
-                                    SwarlyxScreen(
-                                    database = database,
-                                    repeatMode = audioRepeatMode,
-                                    shuffleEnabled = audioShuffleEnabled,
-                                    shuffleOrder = audioShuffleOrder,
-                                    onRepeatModeChange = { audioRepeatMode = it },
-                                    onShuffleChange = { enabled ->
-                                        audioShuffleEnabled = enabled
-                                        audioShuffleOrder = if (enabled && audioQueueItems.isNotEmpty()) {
-                                            val current = audioQueueItems.indexOfFirst { it.id == selectedVideo?.id }
-                                                .takeIf { it >= 0 } ?: 0
-                                            listOf(current) + audioQueueItems.indices.filter { it != current }.shuffled()
-                                        } else emptyList()
-                                    },
-                                    onQueueChanged = { tracks ->
-                                        val videos = tracks.map { track ->
-                                            Video(
-                                                id = track.videoId, title = track.title,
-                                                channelId = track.artistId, channelName = track.artistName,
-                                                thumbnailUrl = track.artworkUrl,
-                                                durationSeconds = track.durationMs?.div(1_000L),
-                                                url = track.watchUrl
-                                            )
-                                        }
-                                        audioQueueItems = videos
-                                        val currentAudioIndex = videos.indexOfFirst { it.id == selectedVideo?.id }
-                                        audioShuffleOrder = if (audioShuffleEnabled && currentAudioIndex >= 0) {
-                                            listOf(currentAudioIndex) + videos.indices.filter { it != currentAudioIndex }.shuffled()
-                                        } else emptyList()
-                                    },
-                                    onPlay = { tracks, selectedIndex ->
-                                        val videos = tracks.map { track ->
-                                            Video(
-                                                id = track.videoId,
-                                                title = track.title,
-                                                channelId = track.artistId,
-                                                channelName = track.artistName,
-                                                thumbnailUrl = track.artworkUrl,
-                                                durationSeconds = track.durationMs?.div(1_000L),
-                                                url = track.watchUrl
-                                            )
-                                        }
-                                        val selected = videos.getOrNull(selectedIndex)
-                                        if (selected != null) {
-                                            audioQueueItems = videos
-                                            audioShuffleOrder = if (audioShuffleEnabled) {
-                                                listOf(selectedIndex) + videos.indices.filter { it != selectedIndex }.shuffled()
-                                            } else emptyList()
-                                            openVideo(
-                                                selected,
-                                                autoplayItemsForVideo = autoplayItems,
-                                                audioOnlyRequested = true
-                                            )
-                                        }
-                                    },
-                                    onPlaybackSnapshot = { positionMs, playWhenReady ->
-                                        currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
-                                        currentPlaybackPlayWhenReady = playWhenReady
-                                        onPlaybackPlayingChanged(playWhenReady)
-                                    },
-                                    modifier = shellModifier
-                                    )
-                                }
+
                             }
                         }
                     }
