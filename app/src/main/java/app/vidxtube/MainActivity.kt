@@ -2254,7 +2254,14 @@ private fun VidXtubeApp(
                                 mediaId = miniVideo.id,
                                 initialLeft = miniPlayerOnLeft,
                                 onCornerChanged = { miniPlayerOnLeft = it },
-                                onExpand = { playerExpanded = true },
+                                onExpand = { livePositionMs, wasPlaying ->
+                                    // Reopen the existing service session at its live playhead.
+                                    // The mini-player may have advanced far beyond the last UI checkpoint.
+                                    resumePositionMs = livePositionMs.coerceAtLeast(0L)
+                                    currentPlaybackPositionMs = resumePositionMs
+                                    attachToExistingSession = true
+                                    playerExpanded = true
+                                },
                                 onEnded = ::handleVideoEnded,
                                 onClose = ::closePlayer
                             )
@@ -2788,7 +2795,7 @@ private fun FloatingMiniPlayer(
     mediaId: String,
     initialLeft: Boolean,
     onCornerChanged: (Boolean) -> Unit,
-    onExpand: () -> Unit,
+    onExpand: (positionMs: Long, wasPlaying: Boolean) -> Unit,
     onEnded: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -2865,14 +2872,20 @@ private fun FloatingMiniPlayer(
                                 setKeepContentOnPlayerReset(true)
                                 setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                                 setShutterBackgroundColor(android.graphics.Color.BLACK)
-                                setOnClickListener { onExpand() }
+                                setOnClickListener {
+                                     val live = player
+                                     onExpand(live?.currentPosition?.coerceAtLeast(0L) ?: 0L, live?.playWhenReady == true)
+                                 }
                             }
                         },
                         update = { view ->
                             if (view.player !== active) view.player = active
                             view.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         },
-                        modifier = Modifier.fillMaxSize().clickable(onClick = onExpand)
+                        modifier = Modifier.fillMaxSize().clickable {
+                            val live = active
+                            onExpand(live?.currentPosition?.coerceAtLeast(0L) ?: 0L, live?.playWhenReady == true)
+                        }
                     )
                 } else {
                     Box(Modifier.fillMaxSize().clickable(onClick = onExpand),
