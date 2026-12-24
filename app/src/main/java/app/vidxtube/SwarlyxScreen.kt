@@ -1,0 +1,1407 @@
+package app.vidxtube
+
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import java.net.HttpURLConnection
+import java.net.URL
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material3.AlertDialog
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import app.vidxtube.core.player.VidXtubePlaybackService
+import app.vidxtube.core.player.PlaybackCommands
+import com.google.common.util.concurrent.ListenableFuture
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.vidxtube.core.database.AudioHistoryEntity
+import app.vidxtube.core.database.AudioQueueEntity
+import app.vidxtube.core.database.AudioPlaylistEntity
+import app.vidxtube.core.database.AudioPlaylistTrackEntity
+import app.vidxtube.core.database.AudioLibraryEntity
+import app.vidxtube.core.database.VidXtubeDatabase
+import app.vidxtube.core.extractor.YouTubeMusicRepository
+import app.vidxtube.core.network.LyricsDocument
+import app.vidxtube.core.network.LyricsRepository
+import app.vidxtube.core.model.AudioTrack
+import app.vidxtube.core.model.AudioEnginePreset
+import app.vidxtube.core.model.AudioRepeatMode
+import app.vidxtube.core.model.AudioQueuePolicy
+import app.vidxtube.core.model.AudioArtist
+import app.vidxtube.core.model.AudioPlaylist
+import app.vidxtube.core.model.SearchContinuation
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@Composable
+internal fun SwarlyxScreen(
+    database: VidXtubeDatabase,
+    repeatMode: AudioRepeatMode,
+    shuffleEnabled: Boolean,
+    shuffleOrder: List<Int>,
+    onRepeatModeChange: (AudioRepeatMode) -> Unit,
+    onShuffleChange: (Boolean) -> Unit,
+    onQueueChanged: (List<AudioTrack>) -> Unit,
+    onPlay: (List<AudioTrack>, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val repository = remember { YouTubeMusicRepository() }
+    val scope = rememberCoroutineScope()
+    // Serialize queue read-modify-write operations so rapid user actions cannot
+    // commit stale snapshots over newer enqueue, play-selection, or removal work.
+    val audioQueueMutex = remember { Mutex() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+    var audioEnginePreset by rememberSaveable {
+        mutableStateOf(
+            AudioEnginePreset.fromId(
+                context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+                    .getString("preset", AudioEnginePreset.FLAT.name)
+            )
+        )
+    }
+    var customEqGains by remember {
+        mutableStateOf(
+            context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+                .getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null)
+                ?.split(',')?.mapNotNull(String::toIntOrNull)
+                ?.takeIf { it.size == 5 && it.all { gain -> gain in -600..600 } }
+                ?: listOf(0, 0, 0, 0, 0)
+        )
+    }
+    var customEqActive by remember {
+        mutableStateOf(
+            context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+                .contains(PlaybackCommands.EXTRA_CUSTOM_EQ)
+        )
+    }
+    var customEqExpanded by rememberSaveable { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var positionMs by remember { mutableStateOf(0L) }
+    var durationMs by remember { mutableStateOf(0L) }
+    var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
+    val lyricsRepository = remember { LyricsRepository() }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    val lyricsListState = rememberLazyListState()
+    var lyricsLoading by remember { mutableStateOf(false) }
+    var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
+    var lyricsError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(context) {
+        val token = SessionToken(
+            context.applicationContext,
+            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java)
+        )
+        val future: ListenableFuture<MediaController> =
+            MediaController.Builder(context.applicationContext, token).buildAsync()
+        future.addListener({
+            runCatching { controller = future.get() }
+        }, java.util.concurrent.Executor { command ->
+            Handler(Looper.getMainLooper()).post(command)
+        })
+        onDispose { MediaController.releaseFuture(future) }
+    }
+
+    val activeController = controller
+    DisposableEffect(activeController) {
+        val listener = activeController?.let { player ->
+            object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    isPlaying = playing
+                }
+                override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                    isPlaying = player.isPlaying
+                }
+                override fun onMediaItemTransition(
+                    mediaItem: androidx.media3.common.MediaItem?,
+                    reason: Int
+                ) {
+                    val item = mediaItem ?: return
+                    val videoId = item.mediaId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return
+                    val metadata = item.mediaMetadata
+                    val title = metadata.title?.toString()?.takeIf(String::isNotBlank) ?: return
+                    val artist = metadata.artist?.toString()?.takeIf(String::isNotBlank)
+                    val artwork = metadata.artworkUri?.toString()
+                    val duration = player.duration.takeIf { it > 0L }
+                    scope.launch {
+                        database.dao().recordAudioHistory(
+                            AudioHistoryEntity(
+                                videoId = videoId,
+                                title = title,
+                                artistName = artist,
+                                artworkUrl = artwork,
+                                durationMs = duration,
+                                watchUrl = "https://www.youtube.com/watch?v=$videoId",
+                                playedAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                }
+            }.also {
+                isPlaying = player.isPlaying
+                player.addListener(it)
+            }
+        }
+        onDispose { if (listener != null) activeController?.removeListener(listener) }
+    }
+    LaunchedEffect(controller) {
+        val player = controller ?: return@LaunchedEffect
+        while (true) {
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+            durationMs = player.duration.takeIf { it > 0L } ?: 0L
+            delay(500L)
+        }
+    }
+
+    val currentMediaId = activeController?.currentMediaItem?.mediaId
+    LaunchedEffect(currentMediaId) {
+        lyricsDocument = null
+        lyricsError = null
+        lyricsLoading = false
+        lyricsOpen = false
+    }
+
+    var query by remember { mutableStateOf("") }
+    var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
+    var artists by remember { mutableStateOf(emptyList<AudioArtist>()) }
+    var collections by remember { mutableStateOf(emptyList<AudioPlaylist>()) }
+    var searchCategory by rememberSaveable { mutableStateOf("songs") }
+    var activeCollection by remember { mutableStateOf<AudioPlaylist?>(null) }
+    var activeArtist by remember { mutableStateOf<AudioArtist?>(null) }
+    var artistTracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
+    var artistContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var artistLoading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(false) }
+    var continuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var libraryOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
+    var playlistsOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
+    var newPlaylistName by remember { mutableStateOf("") }
+    var createPlaylistOpen by remember { mutableStateOf(false) }
+    var clearHistoryConfirm by remember { mutableStateOf(false) }
+    val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
+    val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
+    val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
+    val historyEntities by database.dao().observeAudioHistory().collectAsState(initial = emptyList())
+    val audioPlaylists by database.dao().observeAudioPlaylists().collectAsState(initial = emptyList())
+    val playlistTrackEntities by database.dao().observeAudioPlaylistTracks(selectedPlaylistId.orEmpty()).collectAsState(initial = emptyList())
+    val selectedPlaylistTracks = remember(playlistTrackEntities) {
+        playlistTrackEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }
+    }
+    val historyTracks = remember(historyEntities) { historyEntities.map { AudioTrack(it.videoId, it.title, it.artistName, null, it.artworkUrl, it.durationMs, it.watchUrl) } }
+    val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
+
+    fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
+        scope.launch {
+            try {
+                database.dao().addAudioPlaylistTrackToEnd(
+                    AudioPlaylistTrackEntity(
+                        playlistId = playlistId, videoId = track.videoId, title = track.title,
+                        artistName = track.artistName, artistId = track.artistId, artworkUrl = track.artworkUrl,
+                        durationMs = track.durationMs, watchUrl = track.watchUrl, sortOrder = 0
+                    )
+                )
+                trackToAdd = null
+                error = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The track could not be added to this playlist."
+            }
+        }
+    }
+
+    fun enqueueTrack(track: AudioTrack) {
+        scope.launch {
+            try {
+                audioQueueMutex.withLock {
+                    val current = database.dao().getAudioQueue().map {
+                        AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                    }
+                    if (current.any { it.videoId == track.videoId }) return@withLock
+                    val updated = current + track
+                    database.dao().replaceAudioQueue(updated.mapIndexed { order, item ->
+                        AudioQueueEntity(
+                            videoId = item.videoId, title = item.title, artistName = item.artistName,
+                            artistId = item.artistId, artworkUrl = item.artworkUrl, durationMs = item.durationMs,
+                            watchUrl = item.watchUrl, queueOrder = order
+                        )
+                    })
+                    onQueueChanged(updated)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The track could not be added to the audio queue."
+            }
+        }
+    }
+
+    fun playTracks(source: List<AudioTrack>, selectedIndex: Int) {
+        val queue = source.distinctBy(AudioTrack::videoId)
+        val index = queue.indexOfFirst { it.videoId == source.getOrNull(selectedIndex)?.videoId }
+        if (queue.isEmpty() || index < 0) return
+        scope.launch {
+            error = null
+            try {
+                audioQueueMutex.withLock {
+                    // Commit the new ordered queue before starting playback. Otherwise a
+                    // fast process death can restore the previous queue while the new
+                    // track is already playing. Keep playback start inside the lock so
+                    // another queue mutation cannot overtake this selected queue.
+                    database.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
+                        AudioQueueEntity(
+                            videoId = track.videoId, title = track.title, artistName = track.artistName,
+                            artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                            watchUrl = track.watchUrl, queueOrder = order
+                        )
+                    })
+                    onQueueChanged(queue)
+                    onPlay(queue, index)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The audio queue could not be saved. Playback was not started."
+            }
+        }
+    }
+
+    fun search() {
+        val term = query.trim()
+        if (term.isEmpty() || loading) return
+        scope.launch {
+            loading = true
+            searched = true
+            error = null
+            tracks = emptyList()
+            artists = emptyList()
+            collections = emptyList()
+            activeCollection = null
+            continuation = null
+            try {
+                when (searchCategory) {
+                    "artists" -> {
+                        val page = repository.searchArtists(term)
+                        artists = page.artists
+                        continuation = page.continuation
+                        if (artists.isEmpty()) error = "No artist results were returned."
+                    }
+                    "albums" -> {
+                        val page = repository.searchAlbums(term)
+                        collections = page.playlists
+                        continuation = page.continuation
+                        if (collections.isEmpty()) error = "No album results were returned."
+                    }
+                    "playlists" -> {
+                        val page = repository.searchPlaylists(term)
+                        collections = page.playlists
+                        continuation = page.continuation
+                        if (collections.isEmpty()) error = "No playlist results were returned."
+                    }
+                    else -> {
+                        val page = repository.searchSongs(term)
+                        tracks = page.tracks
+                        continuation = page.continuation
+                        if (tracks.isEmpty()) error = "No song results were returned for this search."
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "YouTube Music search could not be completed."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun openCollection(collection: AudioPlaylist) {
+        activeCollection = collection
+        searchCategory = "songs"
+        scope.launch {
+            loading = true
+            error = null
+            tracks = emptyList()
+            try {
+                val page = repository.loadPlaylistTracks(collection.sourceUrl)
+                tracks = page.tracks
+                continuation = page.continuation
+                searched = true
+                if (tracks.isEmpty()) error = "This collection returned no playable tracks."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "This YouTube Music collection could not be opened."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun openArtist(artist: AudioArtist) {
+        activeArtist = artist
+        artistTracks = emptyList()
+        artistContinuation = null
+        artistLoading = true
+        error = null
+        scope.launch {
+            try {
+                val page = repository.loadArtistTracks(artist.channelUrl)
+                artistTracks = page.tracks
+                artistContinuation = page.continuation
+                if (artistTracks.isEmpty()) error = "No public tracks were returned for this artist."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "This artist's catalogue could not be loaded."
+            } finally {
+                artistLoading = false
+            }
+        }
+    }
+
+    fun loadMoreArtistTracks() {
+        val artist = activeArtist ?: return
+        val next = artistContinuation ?: return
+        if (artistLoading || loadingMore) return
+        scope.launch {
+            loadingMore = true
+            try {
+                val page = repository.loadArtistTracks(artist.channelUrl, next)
+                artistTracks = (artistTracks + page.tracks).distinctBy(AudioTrack::videoId)
+                artistContinuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "More artist tracks could not be loaded."
+            } finally {
+                loadingMore = false
+            }
+        }
+    }
+
+    fun loadMore() {
+        val next = continuation ?: return
+        if (loading || loadingMore) return
+        scope.launch {
+            loadingMore = true
+            error = null
+            try {
+                if (activeCollection != null) {
+                    val page = repository.loadPlaylistTracks(activeCollection!!.sourceUrl, next)
+                    tracks = (tracks + page.tracks).distinctBy(AudioTrack::videoId)
+                    continuation = page.continuation
+                } else when (searchCategory) {
+                    "artists" -> {
+                        val page = repository.searchArtists(query.trim(), next)
+                        artists = (artists + page.artists).distinctBy(AudioArtist::id)
+                        continuation = page.continuation
+                    }
+                    "albums" -> {
+                        val page = repository.searchAlbums(query.trim(), next)
+                        collections = (collections + page.playlists).distinctBy(AudioPlaylist::id)
+                        continuation = page.continuation
+                    }
+                    "playlists" -> {
+                        val page = repository.searchPlaylists(query.trim(), next)
+                        collections = (collections + page.playlists).distinctBy(AudioPlaylist::id)
+                        continuation = page.continuation
+                    }
+                    else -> {
+                        val page = repository.searchSongs(query.trim(), next)
+                        tracks = (tracks + page.tracks).distinctBy(AudioTrack::videoId)
+                        continuation = page.continuation
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "More music results could not be loaded."
+            } finally {
+                loadingMore = false
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxSize().background(Color(0xFF090711)).padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 18.dp)) {
+            Text(
+                "SWARLYX",
+                color = Color(0xFFE9C77A),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "A different way to feel every sound.",
+                color = Color(0xFFF8F2FF),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Your YouTube music space",
+                color = Color(0xFFAAA2B9),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(18.dp),
+            placeholder = { Text("Search songs, artists…") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                IconButton(onClick = ::search, enabled = query.isNotBlank() && !loading) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = "Search music")
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { search() })
+        )
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(selected = searchCategory == "songs", onClick = { searchCategory = "songs"; activeCollection = null }, label = { Text("Songs") })
+            FilterChip(selected = searchCategory == "artists", onClick = { searchCategory = "artists"; activeCollection = null }, label = { Text("Artists") })
+            FilterChip(selected = searchCategory == "albums", onClick = { searchCategory = "albums"; activeCollection = null }, label = { Text("Albums") })
+            FilterChip(selected = searchCategory == "playlists", onClick = { searchCategory = "playlists"; activeCollection = null }, label = { Text("Playlists") })
+        }
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(selected = !libraryOpen && !queueOpen && !historyOpen && !playlistsOpen, onClick = { libraryOpen = false; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Discover") })
+            FilterChip(selected = libraryOpen, onClick = { libraryOpen = true; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Library") })
+            FilterChip(selected = queueOpen, onClick = { queueOpen = true; libraryOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Queue") })
+            FilterChip(selected = historyOpen, onClick = { historyOpen = true; libraryOpen = false; queueOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("History") })
+            FilterChip(selected = playlistsOpen, onClick = { playlistsOpen = true; historyOpen = false; libraryOpen = false; queueOpen = false; selectedPlaylistId = null }, label = { Text("Playlists") })
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (playlistsOpen) "YOUR PLAYLISTS" else if (queueOpen) "UP NEXT" else if (historyOpen) "RECENTLY PLAYED" else if (libraryOpen) "SAVED SONGS" else "SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.weight(1f))
+            Text("Powered by YouTube Music search", color = Color(0xFF827A91),
+                style = MaterialTheme.typography.labelSmall)
+        }
+
+        when {
+            playlistsOpen -> {
+                if (selectedPlaylistId == null) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${audioPlaylists.size} playlists", color = Color(0xFFAAA2B9))
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { newPlaylistName = ""; createPlaylistOpen = true }) {
+                                Text("New playlist", color = Color(0xFFE9C77A))
+                            }
+                        }
+                        if (audioPlaylists.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text("Create a playlist to organise your music.", color = Color(0xFFAAA2B9))
+                            }
+                        } else LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(audioPlaylists, key = AudioPlaylistEntity::playlistId) { playlist ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                        .clickable { selectedPlaylistId = playlist.playlistId }
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A))
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text(playlist.name, color = Color.White, maxLines = 1)
+                                        Text("Open playlist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick = { scope.launch { database.dao().deleteAudioPlaylist(playlist.playlistId) } }) {
+                                        Text("Delete", color = Color(0xFFB9AEC8))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(Modifier.weight(1f)) {
+                        TextButton(onClick = { selectedPlaylistId = null }) { Text("← All playlists", color = Color(0xFFE9C77A)) }
+                        if (selectedPlaylistTracks.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text("This playlist is empty.", color = Color(0xFFAAA2B9))
+                            }
+                        } else LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(selectedPlaylistTracks, key = AudioTrack::videoId) { track ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                        .clickable { playTracks(selectedPlaylistTracks, selectedPlaylistTracks.indexOfFirst { it.videoId == track.videoId }) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, color = Color.White, maxLines = 1)
+                                        Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                    }
+                                    TextButton(onClick = { scope.launch { database.dao().removeAudioPlaylistTrack(selectedPlaylistId!!, track.videoId) } }) {
+                                        Text("Remove", color = Color(0xFFB9AEC8))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            historyOpen -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${historyTracks.size} recently played", color = Color(0xFFAAA2B9))
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        onClick = { clearHistoryConfirm = true },
+                        enabled = historyTracks.isNotEmpty()
+                    ) { Text("Clear history", color = Color(0xFFB9AEC8)) }
+                }
+                if (historyTracks.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("Your listening history is empty.", color = Color(0xFFAAA2B9))
+                    }
+                } else LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(historyTracks, key = AudioTrack::videoId) { track ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                .clickable { playTracks(historyTracks, historyTracks.indexOfFirst { it.videoId == track.videoId }) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(30.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            queueOpen -> {
+                if (queuedTracks.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("Your listening queue is empty.", color = Color(0xFFAAA2B9))
+                    }
+                } else LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(queuedTracks, key = AudioTrack::videoId) { queued ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                .clickable { playTracks(queuedTracks, queuedTracks.indexOfFirst { it.videoId == queued.videoId }) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(30.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(queued.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(queued.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                            }
+                            TextButton(
+                                enabled = queued.videoId != activeController?.currentMediaItem?.mediaId,
+                                onClick = {
+                                    scope.launch {
+                                        try {
+                                            audioQueueMutex.withLock {
+                                                // Read the latest persisted queue under the same lock;
+                                                // the displayed snapshot may already be stale.
+                                                val remaining = database.dao().getAudioQueue()
+                                                    .filterNot { it.videoId == queued.videoId }
+                                                    .map { item ->
+                                                        AudioTrack(item.videoId, item.title, item.artistName,
+                                                            item.artistId, item.artworkUrl, item.durationMs, item.watchUrl)
+                                                    }
+                                                database.dao().replaceAudioQueue(remaining.mapIndexed { order, track ->
+                                                    AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
+                                                        track.artworkUrl, track.durationMs, track.watchUrl, order)
+                                                })
+                                                onQueueChanged(remaining)
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (exception: Exception) {
+                                            error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                                                ?: "The track could not be removed from the audio queue."
+                                        }
+                                    }
+                                }
+                            ) { Text("Remove", color = Color(0xFFB9AEC8)) }
+                        }
+                    }
+                }
+            }
+            libraryOpen -> {
+                if (savedTracks.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("Songs you save will live here.", color = Color(0xFFAAA2B9))
+                    }
+                } else LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(savedTracks, key = AudioLibraryEntity::videoId) { saved ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                .clickable { playTracks(savedTracks.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }, savedTracks.indexOfFirst { it.videoId == saved.videoId }) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(36.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                            }
+                            IconButton(onClick = { scope.launch { database.dao().removeAudioTrack(saved.videoId) } }) {
+                                Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
+                            }
+                        }
+                    }
+                }
+            }
+            activeArtist != null -> {
+                Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { activeArtist = null; artistTracks = emptyList(); artistContinuation = null; error = null }) {
+                            Text("← Artists", color = Color(0xFFE9C77A))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = { if (artistTracks.isNotEmpty()) playTracks(artistTracks, 0) },
+                            enabled = artistTracks.isNotEmpty()
+                        ) { Text("Play all", color = Color(0xFFE9C77A)) }
+                    }
+                    Text(activeArtist?.name.orEmpty(), color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Artist catalogue · YouTube", color = Color(0xFFAAA2B9),
+                        style = MaterialTheme.typography.bodySmall)
+                    when {
+                        artistLoading && artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Color(0xFFE9C77A))
+                        }
+                        error != null && artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text(error.orEmpty(), color = Color(0xFFC7BED4))
+                        }
+                        artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text("No public tracks are available for this artist.", color = Color(0xFFAAA2B9))
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(artistTracks, key = AudioTrack::videoId) { track ->
+                                Row(
+                                    Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(14.dp))
+                                        .clickable { playTracks(artistTracks, artistTracks.indexOfFirst { it.videoId == track.videoId }) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(Icons.Default.MusicNote, contentDescription = null,
+                                        tint = Color(0xFFE9C77A), modifier = Modifier.size(34.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(track.artistName ?: activeArtist?.name.orEmpty(), color = Color(0xFFAAA2B9),
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    IconButton(onClick = { trackToAdd = track; newPlaylistName = "" }) {
+                                        Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = Color(0xFFB9AEC8))
+                                    }
+                                }
+                            }
+                            if (artistContinuation != null) item {
+                                TextButton(onClick = ::loadMoreArtistTracks, enabled = !loadingMore,
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (loadingMore) "Loading…" else "Load more tracks", color = Color(0xFFE9C77A))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color(0xFFE9C77A))
+            }
+            error != null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text(error.orEmpty(), color = Color(0xFFC7BED4), style = MaterialTheme.typography.bodyMedium)
+            }
+            searchCategory == "artists" && searched -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(artists, key = AudioArtist::id) { artist ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                            .clickable { openArtist(artist) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AudioArtwork(artist.artworkUrl, Modifier.size(48.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(artist.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("YouTube Music artist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { openArtist(artist) }) {
+                            Text("Explore", color = Color(0xFFE9C77A))
+                        }
+                    }
+                }
+                if (continuation != null) item {
+                    TextButton(onClick = ::loadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (loadingMore) "Loading…" else "Load more artists", color = Color(0xFFE9C77A))
+                    }
+                }
+            }
+            (searchCategory == "albums" || searchCategory == "playlists") && searched -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(collections, key = AudioPlaylist::id) { collection ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                            .clickable { openCollection(collection) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AudioArtwork(collection.artworkUrl, Modifier.size(48.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(collection.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(collection.creatorName ?: if (searchCategory == "albums") "YouTube Music album" else "YouTube Music playlist",
+                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { openCollection(collection) }) {
+                            Text("Open", color = Color(0xFFE9C77A))
+                        }
+                    }
+                }
+                if (continuation != null) item {
+                    TextButton(onClick = ::loadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (loadingMore) "Loading…" else "Load more", color = Color(0xFFE9C77A))
+                    }
+                }
+            }
+            !searched -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A),
+                        modifier = Modifier.size(42.dp))
+                    Text("Find the music you came for.", color = Color(0xFFD9D1E4),
+                        style = MaterialTheme.typography.titleMedium)
+                    Text("Search YouTube Music to start listening.", color = Color(0xFF8F879E),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            else -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(tracks, key = AudioTrack::videoId) { track ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                            .clickable {
+                                playTracks(tracks, tracks.indexOfFirst { it.videoId == track.videoId })
+                            }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AudioArtwork(track.artworkUrl, Modifier.size(52.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(track.title, color = Color.White, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                            Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        IconButton(onClick = { trackToAdd = track; newPlaylistName = "" }) {
+                            Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = Color(0xFFB9AEC8))
+                        }
+                        IconButton(onClick = { enqueueTrack(track) }) {
+                            Icon(Icons.Default.MusicNote, contentDescription = "Add to queue", tint = Color(0xFFB9AEC8))
+                        }
+                        IconButton(onClick = {
+                            scope.launch {
+                                if (track.videoId in savedIds) database.dao().removeAudioTrack(track.videoId)
+                                else database.dao().saveAudioTrack(AudioLibraryEntity(
+                                    videoId = track.videoId, title = track.title, artistName = track.artistName,
+                                    artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                                    watchUrl = track.watchUrl, savedAt = System.currentTimeMillis()
+                                ))
+                            }
+                        }) {
+                            Icon(if (track.videoId in savedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (track.videoId in savedIds) "Remove from library" else "Save to library",
+                                tint = Color(0xFFE9C77A))
+                        }
+                    }
+                }
+                if (continuation != null) {
+                    item {
+                        TextButton(
+                            onClick = ::loadMore,
+                            enabled = !loadingMore,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        ) {
+                            if (loadingMore) CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color(0xFFE9C77A),
+                                strokeWidth = 2.dp
+                            ) else Text("Load more songs", color = Color(0xFFE9C77A))
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
+        }
+
+        val playingTitle = activeController?.mediaMetadata?.title?.toString()
+            ?.takeIf(String::isNotBlank)
+        val playingArtist = activeController?.mediaMetadata?.artist?.toString()
+            ?.takeIf(String::isNotBlank)
+
+        fun loadLyrics() {
+            val title = playingTitle ?: return
+            val artist = playingArtist
+            val duration = durationMs
+            scope.launch {
+                lyricsLoading = true
+                lyricsError = null
+                lyricsDocument = null
+                try {
+                    lyricsDocument = lyricsRepository.findLyrics(title, artist, duration)
+                    if (lyricsDocument == null) lyricsError = "No matching lyrics were found for this track."
+                    else lyricsOpen = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
+                        ?: "Lyrics could not be retrieved."
+                } finally {
+                    lyricsLoading = false
+                }
+            }
+        }
+
+        val activeLyricIndex = lyricsDocument?.lines?.indexOfLast { line ->
+            line.timestampMs?.let { timestamp -> timestamp <= positionMs } == true
+        } ?: -1
+        LaunchedEffect(activeLyricIndex, lyricsOpen) {
+            if (lyricsOpen && activeLyricIndex >= 0) {
+                lyricsListState.animateScrollToItem(activeLyricIndex)
+            }
+        }
+        if (activeController?.currentMediaItem != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { nowPlayingOpen = true },
+                color = Color(0xFF21172E),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null,
+                        tint = Color(0xFFE9C77A), modifier = Modifier.size(34.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(playingTitle ?: "Now playing", color = Color.White,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.SemiBold)
+                        Text(playingArtist ?: "YouTube audio", color = Color(0xFFAAA2B9),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton(onClick = {
+                        if (activeController.isPlaying) activeController.pause() else activeController.play()
+                    }) {
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = Color(0xFFE9C77A))
+                    }
+                }
+            }
+        }
+        if (clearHistoryConfirm) {
+            AlertDialog(
+                onDismissRequest = { clearHistoryConfirm = false },
+                containerColor = Color(0xFF171120),
+                title = { Text("Clear listening history?", color = Color.White) },
+                text = { Text("This removes Swarlyx's local listening history from this device.", color = Color(0xFFB9AEC8)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        scope.launch { database.dao().clearAudioHistory() }
+                        clearHistoryConfirm = false
+                    }) { Text("Clear", color = Color(0xFFE9C77A)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { clearHistoryConfirm = false }) {
+                        Text("Cancel", color = Color(0xFFB9AEC8))
+                    }
+                }
+            )
+        }
+
+        if (createPlaylistOpen) {
+            AlertDialog(
+                onDismissRequest = { createPlaylistOpen = false },
+                containerColor = Color(0xFF171120),
+                title = { Text("Create playlist", color = Color.White) },
+                text = {
+                    OutlinedTextField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it },
+                        singleLine = true,
+                        label = { Text("Playlist name") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(enabled = newPlaylistName.isNotBlank(), onClick = {
+                        val name = newPlaylistName.trim()
+                        scope.launch {
+                            database.dao().createAudioPlaylist(
+                                AudioPlaylistEntity(java.util.UUID.randomUUID().toString(), name, System.currentTimeMillis())
+                            )
+                        }
+                        createPlaylistOpen = false
+                    }) { Text("Create", color = Color(0xFFE9C77A)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { createPlaylistOpen = false }) { Text("Cancel", color = Color(0xFFB9AEC8)) }
+                }
+            )
+        }
+
+        if (trackToAdd != null) {
+            AlertDialog(
+                onDismissRequest = { trackToAdd = null },
+                containerColor = Color(0xFF171120),
+                title = { Text("Add to playlist", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(trackToAdd?.title.orEmpty(), color = Color(0xFFB9AEC8), maxLines = 1)
+                        OutlinedTextField(
+                            value = newPlaylistName,
+                            onValueChange = { newPlaylistName = it },
+                            singleLine = true,
+                            label = { Text("New playlist name") }
+                        )
+                        TextButton(
+                            enabled = newPlaylistName.isNotBlank(),
+                            onClick = {
+                                val name = newPlaylistName.trim()
+                                val track = trackToAdd ?: return@TextButton
+                                scope.launch {
+                                    try {
+                                        val id = java.util.UUID.randomUUID().toString()
+                                        database.dao().createAudioPlaylistWithTrack(
+                                            AudioPlaylistEntity(id, name, System.currentTimeMillis()),
+                                            AudioPlaylistTrackEntity(
+                                                playlistId = id, videoId = track.videoId, title = track.title,
+                                                artistName = track.artistName, artistId = track.artistId,
+                                                artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                                                watchUrl = track.watchUrl, sortOrder = 0
+                                            )
+                                        )
+                                        trackToAdd = null
+                                        error = null
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (exception: Exception) {
+                                        error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                                            ?: "The playlist could not be created with this track."
+                                    }
+                                }
+                            }
+                        ) { Text("Create and add", color = Color(0xFFE9C77A)) }
+                        audioPlaylists.forEach { playlist ->
+                            TextButton(onClick = {
+                                trackToAdd?.let { addTrackToPlaylist(playlist.playlistId, it) }
+                            }) {
+                                Text(playlist.name, color = Color(0xFFDDD4E8))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { trackToAdd = null }) { Text("Close", color = Color(0xFFB9AEC8)) }
+                }
+            )
+        }
+
+        if (nowPlayingOpen && activeController?.currentMediaItem != null) {
+            AlertDialog(
+                onDismissRequest = { nowPlayingOpen = false },
+                containerColor = Color(0xFF171120),
+                title = {
+                    Text(playingTitle ?: "Now playing", color = Color.White,
+                        style = MaterialTheme.typography.titleLarge)
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AudioArtwork(activeController.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
+                                Modifier.size(104.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                                Text("NOW PLAYING", color = Color(0xFF8F879E),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Text("SOUND PROFILE · DEVICE DSP", color = Color(0xFFE9C77A),
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            AudioEnginePreset.entries.forEach { preset ->
+                                FilterChip(
+                                    selected = !customEqActive && audioEnginePreset == preset,
+                                    onClick = {
+                                        audioEnginePreset = preset
+                                        customEqActive = false
+                                        customEqGains = listOf(0, 0, 0, 0, 0)
+                                        PlaybackCommands.setAudioEnginePreset(context, preset)
+                                    },
+                                    label = { Text(preset.title) }
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { customEqExpanded = !customEqExpanded }) {
+                                Text(if (customEqExpanded) "Hide custom EQ" else "Open custom 5-band EQ",
+                                    color = Color(0xFFE9C77A))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text(if (customEqActive) "Custom" else audioEnginePreset.title,
+                                color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (customEqExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("60 Hz", "250 Hz", "1 kHz", "4 kHz", "16 kHz").forEachIndexed { index, label ->
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(label, color = Color(0xFFB9AEC8),
+                                                style = MaterialTheme.typography.labelSmall)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("%+.1f dB".format(customEqGains[index] / 100.0),
+                                                color = Color(0xFFE9C77A),
+                                                style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Slider(
+                                            value = customEqGains[index] / 100f,
+                                            onValueChange = { value ->
+                                                val updated = customEqGains.toMutableList()
+                                                updated[index] = (value * 100f).toInt().coerceIn(-600, 600)
+                                                customEqGains = updated
+                                            },
+                                            onValueChangeFinished = {
+                                                customEqActive = true
+                                                PlaybackCommands.setCustomEqualizer(context, customEqGains)
+                                            },
+                                            valueRange = -6f..6f
+                                        )
+                                    }
+                                }
+                                Text("Custom bands replace the selected profile's EQ and enhancement effects.",
+                                    color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = ::loadLyrics, enabled = !lyricsLoading) {
+                                Text(if (lyricsLoading) "Finding lyrics…" else "Find lyrics",
+                                    color = Color(0xFFE9C77A))
+                            }
+                            if (lyricsDocument != null) {
+                                TextButton(onClick = { lyricsOpen = !lyricsOpen }) {
+                                    Text(if (lyricsOpen) "Hide" else "Show lyrics",
+                                        color = Color(0xFFB9AEC8))
+                                }
+                            }
+                        }
+                        lyricsError?.let {
+                            Text(it, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (lyricsOpen && lyricsDocument != null) {
+                            Text(
+                                if (lyricsDocument!!.isSynced) "SYNCED LYRICS · LRCLIB" else "LYRICS · LRCLIB",
+                                color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall
+                            )
+                            LazyColumn(
+                                state = lyricsListState,
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                itemsIndexed(lyricsDocument!!.lines) { index, line ->
+                                    Text(
+                                        line.text,
+                                        color = if (lyricsDocument!!.isSynced && index == activeLyricIndex)
+                                            Color(0xFFFFE6AE) else Color(0xFFB9AEC8),
+                                        fontWeight = if (lyricsDocument!!.isSynced && index == activeLyricIndex)
+                                            FontWeight.Bold else FontWeight.Normal,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                        }
+                        if (durationMs > 0L) {
+                            Slider(
+                                value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
+                                onValueChange = { fraction ->
+                                    activeController.seekTo((fraction * durationMs).toLong())
+                                    positionMs = (fraction * durationMs).toLong()
+                                }
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(formatSwarlyxTime(positionMs), color = Color(0xFFAAA2B9),
+                                    style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.weight(1f))
+                                Text(formatSwarlyxTime(durationMs), color = Color(0xFFAAA2B9),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Text("Playing through Swarlyx's shared media session.",
+                            color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { onShuffleChange(!shuffleEnabled) }) {
+                                Text(if (shuffleEnabled) "Shuffle: On" else "Shuffle: Off",
+                                    color = if (shuffleEnabled) Color(0xFFE9C77A) else Color(0xFFB9AEC8))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = {
+                                onRepeatModeChange(
+                                    when (repeatMode) {
+                                        AudioRepeatMode.OFF -> AudioRepeatMode.ALL
+                                        AudioRepeatMode.ALL -> AudioRepeatMode.ONE
+                                        AudioRepeatMode.ONE -> AudioRepeatMode.OFF
+                                    }
+                                )
+                            }) {
+                                Text(
+                                    when (repeatMode) {
+                                        AudioRepeatMode.OFF -> "Repeat: Off"
+                                        AudioRepeatMode.ALL -> "Repeat: All"
+                                        AudioRepeatMode.ONE -> "Repeat: One"
+                                    },
+                                    color = if (repeatMode == AudioRepeatMode.OFF) Color(0xFFB9AEC8) else Color(0xFFE9C77A)
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val currentIndex = queuedTracks.indexOfFirst {
+                                it.videoId == activeController.currentMediaItem?.mediaId
+                            }
+                            val activeShuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
+                            val previousIndex = AudioQueuePolicy.previousIndex(
+                                queueSize = queuedTracks.size,
+                                currentIndex = currentIndex,
+                                currentPositionMs = activeController.currentPosition,
+                                shuffleOrder = activeShuffleOrder
+                            )
+                            val nextIndex = AudioQueuePolicy.nextIndex(
+                                queueSize = queuedTracks.size,
+                                currentIndex = currentIndex,
+                                repeatMode = repeatMode,
+                                shuffleOrder = activeShuffleOrder
+                            )
+                            TextButton(
+                                enabled = previousIndex != null,
+                                onClick = {
+                                    if (previousIndex == currentIndex) activeController.seekTo(0L)
+                                    else previousIndex?.let { playTracks(queuedTracks, it) }
+                                }
+                            ) { Text("Previous", color = Color(0xFFB9AEC8)) }
+                            TextButton(onClick = {
+                                if (activeController.isPlaying) activeController.pause() else activeController.play()
+                            }) {
+                                Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                            }
+                            TextButton(
+                                enabled = nextIndex != null,
+                                onClick = { nextIndex?.let { playTracks(queuedTracks, it) } }
+                            ) { Text("Next", color = Color(0xFFB9AEC8)) }
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { nowPlayingOpen = false }) {
+                        Text("Close", color = Color(0xFFB9AEC8))
+                    }
+                }
+            )
+        }
+    }
+}
+
+
+
+private object AudioArtworkMemoryCache : LruCache<String, Bitmap>(12 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int =
+        (value.byteCount / 1024).coerceAtLeast(1)
+}
+
+@Composable
+private fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = url) {
+        value = url?.let(AudioArtworkMemoryCache::get)
+        if (value == null && !url.isNullOrBlank() && url.startsWith("https://")) {
+            val loaded = withContext(Dispatchers.IO) {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 5_000
+                        readTimeout = 7_000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "VidxSrot-Peak/1.0 Android")
+                        setRequestProperty("Referer", "https://www.youtube.com/")
+                    }
+                    if (connection.responseCode !in 200..299 ||
+                        connection.contentLengthLong > 6L * 1024L * 1024L) null
+                    else connection.inputStream.use { stream -> BitmapFactory.decodeStream(stream) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+            if (loaded != null) {
+                AudioArtworkMemoryCache.put(url, loaded)
+                value = loaded
+            }
+        }
+    }
+    Surface(modifier, color = Color(0xFF28203A), shape = RoundedCornerShape(12.dp)) {
+        if (bitmap != null) {
+            Image(bitmap!!.asImageBitmap(), contentDescription = "Album artwork",
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFFFE6AE))
+            }
+        }
+    }
+}
+
+private fun formatSwarlyxTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1_000L)
+    return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
+}
