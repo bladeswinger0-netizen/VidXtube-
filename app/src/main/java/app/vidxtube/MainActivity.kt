@@ -160,6 +160,44 @@ private fun restoredCaptionTracks(encoded: String?): List<CaptionTrack> = runCat
     }
 }.getOrDefault(emptyList())
 
+
+private fun encodeVideoSnapshot(videos: List<Video>): String {
+    val array = org.json.JSONArray()
+    videos.asSequence().distinctBy(Video::id).take(120).forEach { video ->
+        array.put(org.json.JSONObject().apply {
+            put("id", video.id); put("title", video.title); put("channelId", video.channelId)
+            put("channelName", video.channelName); put("thumbnailUrl", video.thumbnailUrl)
+            put("durationSeconds", video.durationSeconds); put("publishedAtEpochMs", video.publishedAtEpochMs)
+            put("viewCount", video.viewCount); put("url", video.url)
+        })
+    }
+    return array.toString()
+}
+
+private fun decodeVideoSnapshot(encoded: String?): List<Video> {
+    if (encoded.isNullOrBlank()) return emptyList()
+    return runCatching {
+        val array = org.json.JSONArray(encoded)
+        (0 until minOf(array.length(), 120)).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optString("id").takeIf { it.isNotBlank() && it.length <= 128 } ?: return@mapNotNull null
+            val title = item.optString("title").takeIf { it.isNotBlank() } ?: "Video"
+            val url = item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?: "https://www.youtube.com/watch?v=$id"
+            Video(
+                id = id, title = title,
+                channelId = item.optString("channelId").takeIf(String::isNotBlank),
+                channelName = item.optString("channelName").takeIf(String::isNotBlank),
+                thumbnailUrl = item.optString("thumbnailUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                durationSeconds = if (item.isNull("durationSeconds")) null else item.optLong("durationSeconds").takeIf { it >= 0L },
+                publishedAtEpochMs = if (item.isNull("publishedAtEpochMs")) null else item.optLong("publishedAtEpochMs").takeIf { it > 0L },
+                viewCount = if (item.isNull("viewCount")) null else item.optLong("viewCount").takeIf { it >= 0L },
+                url = url
+            )
+        }.distinctBy(Video::id)
+    }.getOrDefault(emptyList())
+}
+
 private fun formatCount(value: Number): String {
     val count = value.toLong().coerceAtLeast(0L)
     return when {
@@ -206,40 +244,43 @@ class MainActivity : ComponentActivity() {
     private var pipModeCallback: ((Boolean) -> Unit)? = null
     private var closePlayerCallback: (() -> Unit)? = null
     private var playbackEndedCallback: (() -> Unit)? = null
+    private var pendingEndedMediaId: String? = null
     private var lastEndedMediaId: String? = null
+    private var pendingPipEntry = false
     private var pipControllerFuture: ListenableFuture<MediaController>? = null
     private var pipController: MediaController? = null
     private var pipPlayerView: PlayerView? = null
 
     private val activityPlaybackListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-            if (mediaItem?.mediaId != lastEndedMediaId) lastEndedMediaId = null
+            if (mediaItem != null) lastEndedMediaId = null
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState != Player.STATE_ENDED) return
             val mediaId = pipController?.currentMediaItem?.mediaId ?: return
             if (mediaId == lastEndedMediaId) return
             lastEndedMediaId = mediaId
-            playbackEndedCallback?.invoke()
+            val callback = playbackEndedCallback
+            if (callback == null) pendingEndedMediaId = mediaId else callback.invoke()
         }
     }
 
-    private fun attachPictureInPictureSurface() {
-        val active = pipController ?: return
-        val root = findViewById<FrameLayout>(android.R.id.content) ?: return
-        if (pipPlayerView != null) return
-        val view = (LayoutInflater.from(this).inflate(R.layout.player_view_texture, root, false) as PlayerView).apply {
+    private fun attachPictureInPictureSurface(active: MediaController): Boolean {
+        val root = findViewById<FrameLayout>(android.R.id.content) ?: return false
+        if (pipPlayerView != null) return true
+        if (active.currentMediaItem == null || active.playbackState == Player.STATE_IDLE) return false
+        val view = (LayoutInflater.from(this).inflate(R.layout.player_view_pip, root, false) as PlayerView).apply {
             player = active
             useController = false
             setKeepContentOnPlayerReset(true)
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
-            setEnableComposeSurfaceSyncWorkaround(true)
         }
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         view.bringToFront()
         pipPlayerView = view
+        return view.isAttachedToWindow
     }
 
     private fun detachPictureInPictureSurface() {
@@ -280,7 +321,13 @@ class MainActivity : ComponentActivity() {
                 },
                 onPopOut = ::enterPlayerPictureInPicture,
                 onClosePlayerChanged = { closePlayerCallback = it },
-                onPlaybackEndedChanged = { playbackEndedCallback = it },
+                onPlaybackEndedChanged = { callback ->
+                playbackEndedCallback = callback
+                if (callback != null && pendingEndedMediaId != null) {
+                    pendingEndedMediaId = null
+                    callback.invoke()
+                }
+            },
                 onFullscreenChanged = ::setPlayerFullscreen
             )
         }
@@ -327,10 +374,22 @@ class MainActivity : ComponentActivity() {
     private fun enterPlayerPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) return
         if (isInPictureInPictureMode || isFinishing) return
-        // Attach a stable Activity-root video surface before Android resizes the window.
-        attachPictureInPictureSurface()
-        if (pipPlayerView == null) return
-        enterPictureInPictureMode(pictureInPictureParams())
+        var active = pipController
+        if (active == null) {
+            val future = pipControllerFuture ?: return
+            if (!pendingPipEntry) {
+                pendingPipEntry = true
+                future.addListener({
+                    pendingPipEntry = false
+                    active = runCatching { future.get() }.getOrNull()
+                    if (active != null && !isFinishing && !isInPictureInPictureMode) enterPlayerPictureInPicture()
+                }, java.util.concurrent.Executor { command -> Handler(Looper.getMainLooper()).post(command) })
+            }
+            return
+        }
+        // Entering before a media item is attached creates an empty PiP window.
+        if (!attachPictureInPictureSurface(active)) return
+        if (!enterPictureInPictureMode(pictureInPictureParams())) detachPictureInPictureSurface()
     }
 
     override fun onDestroy() {
@@ -372,14 +431,19 @@ private fun VidXtubeApp(
     onFullscreenChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    val watchPageListState = rememberLazyListState()
     val uiState = remember(context) { context.getSharedPreferences("vidxsrot_ui_state", android.content.Context.MODE_PRIVATE) }
-    var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
+    val watchPageListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = uiState.getInt("watch_scroll_index", 0).coerceAtLeast(0),
+        initialFirstVisibleItemScrollOffset = uiState.getInt("watch_scroll_offset", 0).coerceAtLeast(0)
+    )
+    var destination by rememberSaveable {
+        mutableStateOf(Destination.values().firstOrNull { it.name == uiState.getString("destination", null) } ?: Destination.HOME)
+    }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.getBoolean("search_open", false)) }
     var query by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var activeSearchQuery by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var restoredSearchQuery by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var results by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("watch_results", null))) }
     var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
     var channelResults by remember { mutableStateOf<List<YouTubeChannelSummary>>(emptyList()) }
     var channelSearchContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
@@ -405,10 +469,13 @@ private fun VidXtubeApp(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var searchNotice by remember { mutableStateOf<String?>(null) }
-    var hasSearched by rememberSaveable { mutableStateOf(searchOpen && activeSearchQuery.isNotBlank()) }
-    var selectedVideo by remember { mutableStateOf<Video?>(null) }
+    var hasSearched by rememberSaveable { mutableStateOf(uiState.getBoolean("has_searched", searchOpen && activeSearchQuery.isNotBlank())) }
+    var selectedVideo by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("selected_video", null)).firstOrNull()) }
     var attachToExistingSession by remember { mutableStateOf(false) }
-    var playerExpanded by remember { mutableStateOf(true) }
+    var playbackSessionChecked by remember { mutableStateOf(false) }
+    var restoredPlaybackAttemptedId by remember { mutableStateOf<String?>(null) }
+    var surfaceRebindVersion by remember { mutableIntStateOf(0) }
+    var playerExpanded by remember { mutableStateOf(uiState.getBoolean("player_expanded", true)) }
     var miniPlayerOnLeft by remember { mutableStateOf(false) }
     var playerFullscreen by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
@@ -426,13 +493,13 @@ private fun VidXtubeApp(
     var selectedStreamIndex by remember { mutableIntStateOf(0) }
     var playlistMenuExpanded by remember { mutableStateOf(false) }
     var channelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
-    var relatedVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var relatedVideos by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("related_videos", null))) }
     var channelFeedLoading by remember { mutableStateOf(false) }
     var playQueue by remember { mutableStateOf<List<Video>>(emptyList()) }
-    var autoplayItems by remember { mutableStateOf<List<Video>>(emptyList()) }
-    var autoplayIndex by remember { mutableIntStateOf(-1) }
-    var autoplayListIsExplicit by remember { mutableStateOf(false) }
-    var recommendationsOwnUpNext by remember { mutableStateOf(false) }
+    var autoplayItems by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("autoplay_items", null))) }
+    var autoplayIndex by remember { mutableIntStateOf(uiState.getInt("autoplay_index", -1)) }
+    var autoplayListIsExplicit by remember { mutableStateOf(uiState.getBoolean("autoplay_explicit", false)) }
+    var recommendationsOwnUpNext by remember { mutableStateOf(uiState.getBoolean("recommendations_own_up_next", false)) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
     var queueExpanded by rememberSaveable { mutableStateOf(false) }
@@ -485,6 +552,30 @@ private fun VidXtubeApp(
         uiState.edit().putBoolean("search_open", searchOpen).apply()
         if (searchOpen && activeSearchQuery.isNotBlank()) hasSearched = true
     }
+    LaunchedEffect(
+        destination, searchOpen, query, activeSearchQuery, hasSearched, results,
+        selectedVideo, relatedVideos, autoplayItems, autoplayIndex,
+        autoplayListIsExplicit, recommendationsOwnUpNext, playerExpanded,
+        watchPageListState.firstVisibleItemIndex, watchPageListState.firstVisibleItemScrollOffset
+    ) {
+        uiState.edit()
+            .putString("destination", destination.name)
+            .putBoolean("search_open", searchOpen)
+            .putString("last_search_query", activeSearchQuery)
+            .putString("query_text", query)
+            .putBoolean("has_searched", hasSearched)
+            .putString("watch_results", encodeVideoSnapshot(results))
+            .putString("selected_video", encodeVideoSnapshot(listOfNotNull(selectedVideo)))
+            .putString("related_videos", encodeVideoSnapshot(relatedVideos))
+            .putString("autoplay_items", encodeVideoSnapshot(autoplayItems))
+            .putInt("autoplay_index", autoplayIndex)
+            .putBoolean("autoplay_explicit", autoplayListIsExplicit)
+            .putBoolean("recommendations_own_up_next", recommendationsOwnUpNext)
+            .putBoolean("player_expanded", playerExpanded)
+            .putInt("watch_scroll_index", watchPageListState.firstVisibleItemIndex)
+            .putInt("watch_scroll_offset", watchPageListState.firstVisibleItemScrollOffset)
+            .apply()
+    }
     SideEffect {
         onPlaybackActiveChanged(selectedVideo != null && streamUrl != null)
     }
@@ -492,6 +583,9 @@ private fun VidXtubeApp(
         if (inPipMode && playerFullscreen) {
             playerFullscreen = false
             onFullscreenChanged(false)
+        } else if (!inPipMode && selectedVideo != null && streamUrl != null) {
+            attachToExistingSession = true
+            surfaceRebindVersion += 1
         }
     }
     DisposableEffect(context) {
@@ -501,40 +595,44 @@ private fun VidXtubeApp(
         )
         val future = MediaController.Builder(context.applicationContext, token).buildAsync()
         future.addListener({
-            runCatching {
+            try {
                 val existing = future.get()
                 val item = existing.currentMediaItem
                 val uri = item?.localConfiguration?.uri?.toString()
                 val mediaId = item?.mediaId
-                if (!uri.isNullOrBlank() && !mediaId.isNullOrBlank() &&
-                    selectedVideo == null && streamUrl == null) {
+                if (!uri.isNullOrBlank() && !mediaId.isNullOrBlank() && streamUrl == null) {
                     val metadata = item.mediaMetadata
                     val title = metadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Video"
                     val channel = metadata.artist?.toString()?.takeIf { it.isNotBlank() }
                     val artwork = metadata.artworkUri?.toString()
                     val extras = metadata.extras
-                    selectedVideo = Video(
-                        mediaId, title, null, channel, artwork, null,
+                    val previous = selectedVideo?.takeIf { it.id == mediaId }
+                    val restored = Video(
+                        mediaId, title, previous?.channelId, channel ?: previous?.channelName,
+                        artwork ?: previous?.thumbnailUrl, previous?.durationSeconds,
                         url = "https://www.youtube.com/watch?v=$mediaId"
                     )
+                    selectedVideo = restored
+                    if (autoplayItems.none { it.id == mediaId }) {
+                        autoplayItems = listOf(restored)
+                        autoplayIndex = 0
+                        autoplayListIsExplicit = false
+                    } else autoplayIndex = autoplayItems.indexOfFirst { it.id == mediaId }
                     streamUrl = uri
                     streamMimeType = extras?.getString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)
                     streamAudioUrl = extras?.getString(PlaybackCommands.EXTRA_AUDIO_URI)
                         ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                    streamHeaders = restoredPlaybackHeaders(
-                        extras?.getString(PlaybackCommands.EXTRA_VIDEO_HEADERS)
-                    )
-                    streamAudioHeaders = restoredPlaybackHeaders(
-                        extras?.getString(PlaybackCommands.EXTRA_AUDIO_HEADERS)
-                    )
-                    captionTracks = restoredCaptionTracks(
-                        extras?.getString(PlaybackCommands.EXTRA_CAPTIONS)
-                    )
+                    streamHeaders = restoredPlaybackHeaders(extras?.getString(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+                    streamAudioHeaders = restoredPlaybackHeaders(extras?.getString(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+                    captionTracks = restoredCaptionTracks(extras?.getString(PlaybackCommands.EXTRA_CAPTIONS))
                     resumePositionMs = existing.currentPosition.coerceAtLeast(0L)
                     currentPlaybackPositionMs = resumePositionMs
-                    playerExpanded = false
                     attachToExistingSession = true
                 }
+            } catch (_: Exception) {
+                // Keep the saved page snapshot; a fresh YouTube extraction can rebuild an expired session.
+            } finally {
+                playbackSessionChecked = true
             }
         }, java.util.concurrent.Executor { command ->
             Handler(Looper.getMainLooper()).post(command)
@@ -764,6 +862,19 @@ private fun VidXtubeApp(
             } finally {
                 if (requestId == playbackRequest) resolving = false
             }
+        }
+    }
+
+    LaunchedEffect(playbackSessionChecked, selectedVideo?.id, streamUrl, resolving) {
+        val restored = selectedVideo
+        if (playbackSessionChecked && restored != null && streamUrl == null &&
+            !resolving && restoredPlaybackAttemptedId != restored.id) {
+            restoredPlaybackAttemptedId = restored.id
+            val wasExpanded = playerExpanded
+            val savedOrder = autoplayItems
+            val preserveExplicitOrder = autoplayListIsExplicit
+            openVideo(restored, autoplayItemsForVideo = if (preserveExplicitOrder) savedOrder else null)
+            playerExpanded = wasExpanded
         }
     }
 
@@ -1368,7 +1479,7 @@ private fun VidXtubeApp(
                                     Text("Loading video…", Modifier.padding(16.dp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                streamUrl != null -> PlayerSurface(
+                                streamUrl != null -> key(surfaceRebindVersion) { PlayerSurface(
                                     streamUrl = streamUrl!!, audioUrl = streamAudioUrl, videoMimeType = streamMimeType, title = video.title, mediaId = video.id,
                                     startPositionMs = resumePositionMs,
                                     videoHeaders = streamHeaders,
@@ -1461,7 +1572,7 @@ private fun VidXtubeApp(
                                     inPipMode = inPipMode,
                                     fullScreen = playerFullscreen,
                                     onToggleFullscreen = { enabled -> playerFullscreen = enabled; onFullscreenChanged(enabled) }
-                                )
+                                ) }
                                 playbackError != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
                                     Text("Playback couldn't start", style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.error)

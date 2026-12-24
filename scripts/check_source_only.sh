@@ -8,6 +8,7 @@ required=(
   settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
   app/src/main/java/app/vidxtube/MainActivity.kt
   app/src/main/res/layout/player_view_texture.xml
+  app/src/main/res/layout/player_view_pip.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
   core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
@@ -48,6 +49,11 @@ assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
 assert_contains "$APP" 'private fun FloatingMiniPlayer('
 assert_contains "$APP" 'inflate(R.layout.player_view_texture, null, false)'
 assert_contains "$APP" 'R.layout.player_view_texture'
+assert_contains "$APP" 'R.layout.player_view_pip'
+assert_contains "$APP" 'encodeVideoSnapshot(results)'
+assert_contains "$APP" 'decodeVideoSnapshot(uiState.getString("watch_results", null))'
+assert_contains "$APP" 'surfaceRebindVersion += 1'
+assert_contains "$APP" 'pendingEndedMediaId'
 assert_contains "$APP" 'setEnableComposeSurfaceSyncWorkaround(true)'
 assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="surface_view"'
 if grep -Fq 'setUseTextureView(true)' "$APP"; then echo 'FAIL: PlayerView has no runtime surface-type setter'; exit 1; fi
