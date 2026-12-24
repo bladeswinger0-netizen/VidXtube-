@@ -325,6 +325,15 @@ main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding
 assert "private enum class ExperienceMode { VIDEO, MUSIC }" in main
 assert "var experienceMode by rememberSaveable" in main
 assert 'shellStateHolder.SaveableStateProvider("swarlyx")' in main
+effect_start = main.index("    LaunchedEffect(\n        streamUrl, streamAudioUrl")
+effect_end = main.index("    ) {", effect_start)
+effect_keys = main[effect_start:effect_end]
+assert "currentPlaybackPlayWhenReady" not in effect_keys, (
+    "Pause/play snapshots must not restart the media-source coordinator effect"
+)
+assert "if (!inPipMode && !playerFullscreen && experienceMode == ExperienceMode.VIDEO) TopAppBar(" in main, (
+    "The VidxSrot-to-Swarlyx transformation control must remain available on the watch page"
+)
 assert "Destination.SWARLYX" not in main
 assert '.putString("experience_mode", experienceMode.name)' in main
 print("PASS: shell mode is independent from the VidxSrot destination and Swarlyx state is saveable")

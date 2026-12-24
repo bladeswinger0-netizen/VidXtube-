@@ -838,8 +838,7 @@ private fun VidXtubeApp(
     // from that surface silently prevented every music selection from reaching Media3.
     LaunchedEffect(
         streamUrl, streamAudioUrl, streamMimeType, selectedVideo?.id, resumePositionMs,
-        streamHeaders, streamAudioHeaders, captionTracks, audioOnlyMode, attachToExistingSession,
-        currentPlaybackPlayWhenReady
+        streamHeaders, streamAudioHeaders, captionTracks, audioOnlyMode, attachToExistingSession
     ) {
         val media = selectedVideo
         val uri = streamUrl
@@ -1704,7 +1703,7 @@ private fun VidXtubeApp(
         Scaffold(
             containerColor = scheme.background,
             topBar = {
-                if (!inPipMode && !playerFullscreen && experienceMode == ExperienceMode.VIDEO && !(selectedVideo != null && playerExpanded)) TopAppBar(
+                if (!inPipMode && !playerFullscreen && experienceMode == ExperienceMode.VIDEO) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                             Text(if (aboutOpen) "About VidxSrot" else if (experienceMode == ExperienceMode.MUSIC) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
