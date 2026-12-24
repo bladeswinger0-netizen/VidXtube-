@@ -100,8 +100,13 @@ assert_contains "$APP" 'collapseOnDownSwipe'
 assert_contains "$APP" 'database.dao().getHistoryItem(video.id)'
 assert_contains "$APP" 'QueueItemEntity'
 assert_contains "$PLAYER" 'MediaSession.Builder'
-assert_contains "$PLAYER" 'saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true)'
-assert_contains "$PLAYER" 'private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean)'
+assert_contains "$PLAYER" 'val resumePosition = requestedPosition'
+assert_contains "$PLAYER" 'saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true, resumePosition)'
+assert_contains "$PLAYER" 'private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean, positionMs: Long)'
+assert_contains "$PLAYER" '.putLong("position_ms", positionMs.coerceAtLeast(0L))'
+if grep -Fq 'activePlayer.currentPosition' "$PLAYER"; then
+  echo 'FAIL: stream replacement must honor the explicit captured resume position'; exit 1
+fi
 assert_contains "$PLAYER" '.putBoolean("was_playing", wasPlaying)'
 assert_contains "$PLAYER" 'checkpointPrefs.getBoolean("was_playing", true)'
 assert_contains "$PLAYER" 'private fun persistCheckpointPosition(commitToDisk: Boolean = false)'
