@@ -120,6 +120,31 @@ internal fun DhwyaniScreen(
                 override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
                     isPlaying = player.isPlaying
                 }
+                override fun onMediaItemTransition(
+                    mediaItem: androidx.media3.common.MediaItem?,
+                    reason: Int
+                ) {
+                    val item = mediaItem ?: return
+                    val videoId = item.mediaId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return
+                    val metadata = item.mediaMetadata
+                    val title = metadata.title?.toString()?.takeIf(String::isNotBlank) ?: return
+                    val artist = metadata.artist?.toString()?.takeIf(String::isNotBlank)
+                    val artwork = metadata.artworkUri?.toString()
+                    val duration = player.duration.takeIf { it > 0L }
+                    scope.launch {
+                        database.dao().recordAudioHistory(
+                            AudioHistoryEntity(
+                                videoId = videoId,
+                                title = title,
+                                artistName = artist,
+                                artworkUrl = artwork,
+                                durationMs = duration,
+                                watchUrl = "https://www.youtube.com/watch?v=$videoId",
+                                playedAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                }
             }.also {
                 isPlaying = player.isPlaying
                 player.addListener(it)
@@ -186,12 +211,6 @@ internal fun DhwyaniScreen(
         val index = queue.indexOfFirst { it.videoId == source.getOrNull(selectedIndex)?.videoId }
         if (queue.isEmpty() || index < 0) return
         scope.launch {
-            val selected = queue[index]
-            database.dao().recordAudioHistory(AudioHistoryEntity(
-                videoId = selected.videoId, title = selected.title, artistName = selected.artistName,
-                artworkUrl = selected.artworkUrl, durationMs = selected.durationMs,
-                watchUrl = selected.watchUrl, playedAt = System.currentTimeMillis()
-            ))
             database.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
                 AudioQueueEntity(
                     videoId = track.videoId, title = track.title, artistName = track.artistName,
