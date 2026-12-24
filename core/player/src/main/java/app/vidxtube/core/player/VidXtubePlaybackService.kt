@@ -234,7 +234,8 @@ class VidXtubePlaybackService : MediaSessionService() {
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
             }
             activePlayer.prepare()
-            activePlayer.playWhenReady = restoredWasPlaying ?: true
+            activePlayer.playWhenReady = restoredWasPlaying
+                ?: commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)
             mainHandler.removeCallbacks(checkpointTicker)
             mainHandler.post(checkpointTicker)
         }
