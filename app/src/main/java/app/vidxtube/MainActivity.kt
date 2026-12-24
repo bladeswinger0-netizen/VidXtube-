@@ -1690,7 +1690,7 @@ private fun VidXtubeApp(
         Scaffold(
             containerColor = scheme.background,
             topBar = {
-                if (!inPipMode && !playerFullscreen && !(selectedVideo != null && playerExpanded && destination != Destination.SWARLYX)) TopAppBar(
+                if (!inPipMode && !playerFullscreen && destination != Destination.SWARLYX && !(selectedVideo != null && playerExpanded)) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                             Text(if (aboutOpen) "About VidxSrot" else if (destination == Destination.SWARLYX) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
@@ -1730,7 +1730,7 @@ private fun VidXtubeApp(
                 )
             },
             bottomBar = {
-                if (!inPipMode && !playerFullscreen && !aboutOpen && (selectedVideo == null || !playerExpanded || destination == Destination.SWARLYX)) {
+                if (!inPipMode && !playerFullscreen && !aboutOpen && destination != Destination.SWARLYX && (selectedVideo == null || !playerExpanded)) {
                     NavigationBar(
                         containerColor = scheme.surface,
                         contentColor = scheme.onSurface,
@@ -1740,7 +1740,6 @@ private fun VidXtubeApp(
                         NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
                         NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
                         NavigationBarItem(destination == Destination.LIBRARY, { destination = Destination.LIBRARY; searchOpen = false }, { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Library") })
-                        NavigationBarItem(destination == Destination.SWARLYX, { if (destination != Destination.SWARLYX) switchExperience() }, { Icon(Icons.Default.MusicNote, null) }, label = { Text("Swarlyx") })
                     }
                 }
             }
@@ -2197,7 +2196,8 @@ private fun VidXtubeApp(
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
-                                Destination.SWARLYX -> SwarlyxScreen(
+                                Destination.SWARLYX -> SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
+                                    SwarlyxScreen(
                                     database = database,
                                     repeatMode = audioRepeatMode,
                                     shuffleEnabled = audioShuffleEnabled,
@@ -2256,8 +2256,10 @@ private fun VidXtubeApp(
                                         currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
                                         currentPlaybackPlayWhenReady = playWhenReady
                                         onPlaybackPlayingChanged(playWhenReady)
-                                    }
-                                )
+                                    },
+                                    modifier = shellModifier
+                                    )
+                                }
                             }
                         }
                     }

@@ -305,4 +305,18 @@ assert "commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, tr
 print("PASS: experience handoff preserves the active session, live position, and play intent")
 PY
 
+python3 - <<'PY'
+from pathlib import Path
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+music = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+assert "SwarlyxExperienceShell(onTransform = ::switchExperience)" in main
+assert "fun SwarlyxExperienceShell(" in music
+assert "Your Sound. Your World. Unbound." in music
+assert 'Text("VIDXSROT"' in music
+assert "NavigationBarItem(destination == Destination.SWARLYX" not in main, (
+    "Swarlyx is a whole-shell transformation, not a VidxSrot bottom-navigation tab"
+)
+print("PASS: Swarlyx has a dedicated shell and persistent transformation control")
+PY
+
 echo 'PASS: source structure and required integrations are present'

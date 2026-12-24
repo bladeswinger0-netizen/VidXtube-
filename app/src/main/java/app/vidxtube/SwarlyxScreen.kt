@@ -55,7 +55,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
@@ -100,6 +103,42 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SwarlyxExperienceShell(
+    onTransform: () -> Unit,
+    content: @Composable (Modifier) -> Unit
+) {
+    Scaffold(
+        containerColor = Color(0xFF090711),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("SWARLYX", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        Text(
+                            "Your Sound. Your World. Unbound.",
+                            color = Color(0xFFAAA2B9),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onTransform) {
+                        Text("VIDXSROT", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                    }
+                },
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFF090711),
+                    titleContentColor = Color(0xFFF8F2FF)
+                )
+            )
+        }
+    ) { innerPadding ->
+        content(Modifier.fillMaxSize().padding(innerPadding))
+    }
+}
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
