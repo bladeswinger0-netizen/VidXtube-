@@ -340,4 +340,15 @@ assert '.putString("experience_mode", experienceMode.name)' in main
 print("PASS: shell mode is independent from the VidxSrot destination and Swarlyx state is saveable")
 PY
 
+python3 - <<'PY'
+from pathlib import Path
+service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+assert "override fun onPlayWhenReadyChanged(" in service
+assert "persistCheckpointPosition()" in service.split("override fun onPlayWhenReadyChanged(", 1)[1].split("override fun onIsPlayingChanged", 1)[0]
+assert "val requestedPlayWhenReady = restoredWasPlaying" in service
+assert "saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)" in service
+assert "activePlayer.playWhenReady = requestedPlayWhenReady" in service
+print("PASS: paused/buffering playback intent is checkpointed before service recovery")
+PY
+
 echo 'PASS: source structure and required integrations are present'

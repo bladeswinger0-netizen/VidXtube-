@@ -91,13 +91,16 @@ class VidXtubePlaybackService : MediaSessionService() {
                 syncAudioEffects(audioSessionId)
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                // Persist pause/play transitions immediately; the periodic ticker
-                // remains a safety net while playback is active.
-                // isPlaying is false during buffering even when playback is still
-                // requested. Persist playWhenReady so process recovery resumes the
-                // user's intent rather than accidentally restoring a buffering video paused.
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int
+            ) {
+                // Persist the user's intent even while buffering or before the first
+                // frame. isPlaying alone cannot represent a requested pause in those states.
                 persistCheckpointPosition()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
                 mainHandler.removeCallbacks(sponsorTicker)
                 if (isPlaying) mainHandler.post(sponsorTicker)
             }
@@ -200,7 +203,9 @@ class VidXtubePlaybackService : MediaSessionService() {
             // an expired URL has put ExoPlayer into an error/reset state.
             val resumePosition = requestedPosition
             // Commit the exact replacement position with the new recipe before prepare().
-            saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true, resumePosition)
+            val requestedPlayWhenReady = restoredWasPlaying
+                ?: commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)
+            saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)
             val metadataBuilder = MediaMetadata.Builder().setTitle(title)
             artist?.let(metadataBuilder::setArtist)
             artworkUri?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
@@ -234,8 +239,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
             }
             activePlayer.prepare()
-            activePlayer.playWhenReady = restoredWasPlaying
-                ?: commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)
+            activePlayer.playWhenReady = requestedPlayWhenReady
             mainHandler.removeCallbacks(checkpointTicker)
             mainHandler.post(checkpointTicker)
         }
