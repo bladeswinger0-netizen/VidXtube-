@@ -749,6 +749,11 @@ private fun VidXtubeApp(
                         autoplayIndex = 0
                         autoplayListIsExplicit = false
                     } else autoplayIndex = autoplayItems.indexOfFirst { it.id == mediaId }
+                    // Restore the experience from the service-owned MediaItem recipe.
+                    // Preferences may be stale if the Activity was killed during a mode switch.
+                    audioOnlyMode = extras?.getBoolean(
+                        PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnlyMode
+                    ) ?: audioOnlyMode
                     streamUrl = uri
                     streamMimeType = extras?.getString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)
                     streamAudioUrl = extras?.getString(PlaybackCommands.EXTRA_AUDIO_URI)
