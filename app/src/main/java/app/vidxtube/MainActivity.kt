@@ -403,8 +403,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (isInPictureInPictureMode || isFinishing || isDestroyed) return
-        val active = pipController
-        if (active == null) {
+        if (pipController == null) {
             val future = pipControllerFuture ?: return
             if (!pendingPipEntry) {
                 pendingPipEntry = true
@@ -422,13 +421,15 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        // Capture a stable, non-null controller outside the async callback above.
+        val activeController = pipController ?: return
         // Stream startup and MediaController delivery can race the user's PiP tap.
         // Retry briefly instead of silently dropping the PiP request or opening an empty window.
-        if (active.currentMediaItem == null || active.playbackState == Player.STATE_IDLE) {
+        if (activeController.currentMediaItem == null || activeController.playbackState == Player.STATE_IDLE) {
             schedulePictureInPictureRetry()
             return
         }
-        if (!attachPictureInPictureSurface(active)) {
+        if (!attachPictureInPictureSurface(activeController)) {
             schedulePictureInPictureRetry()
             return
         }
