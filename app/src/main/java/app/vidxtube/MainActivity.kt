@@ -247,6 +247,8 @@ class MainActivity : ComponentActivity() {
     private var pendingEndedMediaId: String? = null
     private var lastEndedMediaId: String? = null
     private var pendingPipEntry = false
+    private var pipEntryRetryCount = 0
+    private var pipEntryRetry: Runnable? = null
     private var pipControllerFuture: ListenableFuture<MediaController>? = null
     private var pipController: MediaController? = null
     private var pipPlayerView: PlayerView? = null
@@ -270,7 +272,12 @@ class MainActivity : ComponentActivity() {
 
     private fun attachPictureInPictureSurface(active: MediaController): Boolean {
         val root = findViewById<FrameLayout>(android.R.id.content) ?: return false
-        if (pipPlayerView != null) return true
+        pipPlayerView?.let { existing ->
+            if (existing.isAttachedToWindow) return true
+            existing.player = null
+            (existing.parent as? FrameLayout)?.removeView(existing)
+            pipPlayerView = null
+        }
         if (active.currentMediaItem == null || active.playbackState == Player.STATE_IDLE) return false
         val view = (LayoutInflater.from(this).inflate(R.layout.player_view_pip, root, false) as PlayerView).apply {
             player = active
@@ -375,9 +382,27 @@ class MainActivity : ComponentActivity() {
         return builder.build()
     }
 
+    private fun schedulePictureInPictureRetry() {
+        if (pipEntryRetry != null) return
+        if (pipEntryRetryCount >= 12) {
+            pipEntryRetryCount = 0
+            return
+        }
+        pipEntryRetryCount++
+        val retry = Runnable {
+            pipEntryRetry = null
+            enterPlayerPictureInPicture()
+        }
+        pipEntryRetry = retry
+        Handler(Looper.getMainLooper()).postDelayed(retry, 150L)
+    }
+
     private fun enterPlayerPictureInPicture() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) return
-        if (isInPictureInPictureMode || isFinishing) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) {
+            pipEntryRetryCount = 0
+            return
+        }
+        if (isInPictureInPictureMode || isFinishing || isDestroyed) return
         val active = pipController
         if (active == null) {
             val future = pipControllerFuture ?: return
@@ -397,12 +422,25 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        // Entering before a media item is attached creates an empty PiP window.
-        if (!attachPictureInPictureSurface(active)) return
+        // Stream startup and MediaController delivery can race the user's PiP tap.
+        // Retry briefly instead of silently dropping the PiP request or opening an empty window.
+        if (active.currentMediaItem == null || active.playbackState == Player.STATE_IDLE) {
+            schedulePictureInPictureRetry()
+            return
+        }
+        if (!attachPictureInPictureSurface(active)) {
+            schedulePictureInPictureRetry()
+            return
+        }
+        pipEntryRetryCount = 0
+        pipEntryRetry?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
+        pipEntryRetry = null
         if (!enterPictureInPictureMode(pictureInPictureParams())) detachPictureInPictureSurface()
     }
 
     override fun onDestroy() {
+        pipEntryRetry?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
+        pipEntryRetry = null
         detachPictureInPictureSurface()
         pipController?.removeListener(activityPlaybackListener)
         pipController = null
