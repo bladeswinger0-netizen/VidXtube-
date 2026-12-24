@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -315,7 +316,6 @@ private fun VidXtubeApp(
     var query by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var activeSearchQuery by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var restoredSearchQuery by remember { mutableStateOf("") }
-    var returnToSearchAfterPip by rememberSaveable { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<Video>>(emptyList()) }
     var playlistResults by remember { mutableStateOf<List<YouTubePlaylistSummary>>(emptyList()) }
     var channelResults by remember { mutableStateOf<List<YouTubeChannelSummary>>(emptyList()) }
@@ -368,6 +368,7 @@ private fun VidXtubeApp(
     var playQueue by remember { mutableStateOf<List<Video>>(emptyList()) }
     var autoplayItems by remember { mutableStateOf<List<Video>>(emptyList()) }
     var autoplayIndex by remember { mutableIntStateOf(-1) }
+    var autoplayListIsExplicit by remember { mutableStateOf(false) }
     var recommendationsOwnUpNext by remember { mutableStateOf(false) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
@@ -425,25 +426,9 @@ private fun VidXtubeApp(
         onPlaybackActiveChanged(selectedVideo != null && streamUrl != null)
     }
     LaunchedEffect(inPipMode) {
-        if (inPipMode) {
-            // The watch page is a LazyColumn. If the user scrolled below the video,
-            // its SurfaceView can be off-screen when Android shrinks this Activity
-            // into PiP. Bring the persistent video item back into the PiP viewport.
-            if (selectedVideo != null && playerExpanded) {
-                watchPageListState.scrollToItem(0)
-            }
-            returnToSearchAfterPip = searchOpen
-            playerExpanded = true
-            if (playerFullscreen) {
-                playerFullscreen = false
-                onFullscreenChanged(false)
-            }
-        }
-    }
-    LaunchedEffect(inPipMode, returnToSearchAfterPip, selectedVideo?.id) {
-        if (!inPipMode && returnToSearchAfterPip && selectedVideo != null) {
-            playerExpanded = false
-            returnToSearchAfterPip = false
+        if (inPipMode && playerFullscreen) {
+            playerFullscreen = false
+            onFullscreenChanged(false)
         }
     }
     DisposableEffect(context) {
@@ -562,9 +547,11 @@ private fun VidXtubeApp(
 
     fun openVideo(video: Video, requestedResumePositionMs: Long? = null, isAutomaticRefresh: Boolean = false, autoplayItemsForVideo: List<Video>? = null) {
         if (autoplayItemsForVideo != null) {
+            autoplayListIsExplicit = true
             autoplayItems = autoplayItemsForVideo.distinctBy(Video::id)
             autoplayIndex = autoplayItems.indexOfFirst { it.id == video.id }
         } else if (!isAutomaticRefresh) {
+            autoplayListIsExplicit = false
             autoplayItems = emptyList()
             autoplayIndex = -1
         }
@@ -669,12 +656,17 @@ private fun VidXtubeApp(
                                 .distinctBy(Video::id)
                                 .take(24)
                                 .toList()
-                            // The visible recommendation rail is the source of Up Next.
-                            // Seed it with the current item so AutoplayQueuePolicy can
-                            // advance through exactly the recommendations shown below.
-                            autoplayItems = (listOf(outcome.video) + relatedVideos).distinctBy(Video::id)
-                            autoplayIndex = 0
-                            recommendationsOwnUpNext = true
+                            // Preserve an explicitly supplied search, playlist, channel,
+                            // or home-feed order. Only direct opens use the recommendation
+                            // rail as their default Up Next source.
+                            if (!autoplayListIsExplicit) {
+                                autoplayItems = (listOf(outcome.video) + relatedVideos).distinctBy(Video::id)
+                                autoplayIndex = 0
+                                recommendationsOwnUpNext = true
+                            } else {
+                                autoplayIndex = autoplayItems.indexOfFirst { it.id == outcome.video.id }
+                                recommendationsOwnUpNext = false
+                            }
                             captionTracks = outcome.captions
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
@@ -747,6 +739,18 @@ private fun VidXtubeApp(
 
     fun playFromList(video: Video, items: List<Video>) {
         openVideo(video, autoplayItemsForVideo = items)
+    }
+
+    // PiP must be entered only after the LazyColumn has brought the existing
+    // PlayerView into the visible window and Compose has committed that layout.
+    val enterPictureInPictureSafely: () -> Unit = {
+        scope.launch {
+            if (selectedVideo != null && playerExpanded) {
+                watchPageListState.scrollToItem(0)
+                withFrameNanos { }
+            }
+            onPopOut()
+        }
     }
 
     fun handleVideoEnded() {
@@ -1386,7 +1390,7 @@ private fun VidXtubeApp(
                                         miniPlayerOnLeft = leftCorner
                                         playerExpanded = false
                                     },
-                                    onPopOut = onPopOut,
+                                    onPopOut = enterPictureInPictureSafely,
                                     onDismiss = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; closePlayer() },
                                     inPipMode = inPipMode,
                                     fullScreen = playerFullscreen,
@@ -2733,6 +2737,9 @@ private fun PlayerSurface(
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
+                        // SurfaceView is the Media3-preferred video output and is
+                        // composited independently by SurfaceFlinger during PiP resize.
+                        setEnableComposeSurfaceSyncWorkaround(true)
                         setResizeMode(if (fullScreen && !inPipMode) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
@@ -2767,6 +2774,7 @@ private fun PlayerSurface(
                 },
                 update = { view ->
                     if (view.player !== activeController) view.player = activeController
+                    view.setEnableComposeSurfaceSyncWorkaround(true)
                     view.setResizeMode(if (fullScreen && !inPipMode) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                     view.setOnClickListener { controlsVisible = !controlsVisible }
