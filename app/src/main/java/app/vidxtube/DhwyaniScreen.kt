@@ -113,6 +113,22 @@ internal fun DhwyaniScreen(
             )
         )
     }
+    var customEqGains by remember {
+        mutableStateOf(
+            context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+                .getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null)
+                ?.split(',')?.mapNotNull(String::toIntOrNull)
+                ?.takeIf { it.size == 5 && it.all { gain -> gain in -600..600 } }
+                ?: listOf(0, 0, 0, 0, 0)
+        )
+    }
+    var customEqActive by remember {
+        mutableStateOf(
+            context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+                .contains(PlaybackCommands.EXTRA_CUSTOM_EQ)
+        )
+    }
+    var customEqExpanded by rememberSaveable { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
@@ -1048,13 +1064,54 @@ internal fun DhwyaniScreen(
                                     selected = audioEnginePreset == preset,
                                     onClick = {
                                         audioEnginePreset = preset
+                                        customEqActive = false
+                                        customEqGains = listOf(0, 0, 0, 0, 0)
                                         PlaybackCommands.setAudioEnginePreset(context, preset)
                                     },
                                     label = { Text(preset.title) }
                                 )
                             }
                         }
-                        Text("Active profile: ${audioEnginePreset.title}", color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { customEqExpanded = !customEqExpanded }) {
+                                Text(if (customEqExpanded) "Hide custom EQ" else "Open custom 5-band EQ",
+                                    color = Color(0xFFE9C77A))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text(if (customEqActive) "Custom" else audioEnginePreset.title,
+                                color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (customEqExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("60 Hz", "250 Hz", "1 kHz", "4 kHz", "16 kHz").forEachIndexed { index, label ->
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(label, color = Color(0xFFB9AEC8),
+                                                style = MaterialTheme.typography.labelSmall)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("%+.1f dB".format(customEqGains[index] / 100.0),
+                                                color = Color(0xFFE9C77A),
+                                                style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Slider(
+                                            value = customEqGains[index] / 100f,
+                                            onValueChange = { value ->
+                                                val updated = customEqGains.toMutableList()
+                                                updated[index] = (value * 100f).toInt().coerceIn(-600, 600)
+                                                customEqGains = updated
+                                            },
+                                            onValueChangeFinished = {
+                                                customEqActive = true
+                                                PlaybackCommands.setCustomEqualizer(context, customEqGains)
+                                            },
+                                            valueRange = -6f..6f
+                                        )
+                                    }
+                                }
+                                Text("Custom bands replace the selected profile's EQ and enhancement effects.",
+                                    color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = ::loadLyrics, enabled = !lyricsLoading) {
                                 Text(if (lyricsLoading) "Finding lyrics…" else "Find lyrics",
