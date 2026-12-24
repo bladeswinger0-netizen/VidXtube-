@@ -857,8 +857,10 @@ private fun VidXtubeApp(
                         candidate.toSet() == audioQueueItems.indices.toSet()
                 } ?: audioQueueItems.indices.toList()
                 val position = order.indexOf(failedIndex)
-                val followingIndex = order.getOrNull(position + 1)
-                    ?: if (audioRepeatMode == AudioRepeatMode.ALL) order.firstOrNull() else null
+                val followingIndex = if (position >= 0) {
+                    order.getOrNull(position + 1)
+                        ?: if (audioRepeatMode == AudioRepeatMode.ALL) order.firstOrNull() else null
+                } else null
                 val following = followingIndex?.let(audioQueueItems::getOrNull)
                 if (following != null) {
                     queueMessage = "Skipping an unavailable audio track."
