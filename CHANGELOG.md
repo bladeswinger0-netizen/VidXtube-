@@ -1,4 +1,6 @@
 ## Dhwyani queue durability — 2026-12-25
+- Serialized Dhwyani enqueue, play-selection and removal read-modify-write operations with one screen-scoped mutex, and made removal read the latest persisted queue rather than a potentially stale UI snapshot.
+- Added guarded error reporting for queue enqueue/removal failures and source checks for all three serialized mutation paths.
 
 - Made track selection wait for the Room queue replacement to commit before starting playback, so a fast process death cannot restore the previous queue while the newly selected track is already playing.
 - Queue-save failures now remain visible in the Dhwyani screen and do not silently start playback with stale persisted queue state; coroutine cancellation is still propagated.
