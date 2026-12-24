@@ -26,6 +26,11 @@ class AutoplayQueuePolicyTest {
         assertEquals("c", AutoplayQueuePolicy.nextVideo(items, "b", 0)?.id)
     }
 
+    @Test fun recommendationRailContinuesAfterTheTappedRecommendationInRailOrder() {
+        val recommendations = listOf(video("current"), video("rec-1"), video("rec-2"))
+        assertEquals("rec-2", AutoplayQueuePolicy.nextVideo(recommendations, "rec-1", 1)?.id)
+    }
+
     @Test fun doesNotLoopWhenTheCurrentItemIsLast() {
         val items = listOf(video("a"), video("b"))
         assertNull(AutoplayQueuePolicy.nextVideo(items, "b", 1))
