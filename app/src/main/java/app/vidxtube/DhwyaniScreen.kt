@@ -767,8 +767,8 @@ internal fun DhwyaniScreen(
             }
         }
 
-        val activeLyricIndex = lyricsDocument?.lines?.indexOfLast {
-            it.timestampMs != null && it.timestampMs <= positionMs
+        val activeLyricIndex = lyricsDocument?.lines?.indexOfLast { line ->
+            line.timestampMs?.let { timestamp -> timestamp <= positionMs } == true
         } ?: -1
         LaunchedEffect(activeLyricIndex, lyricsOpen) {
             if (lyricsOpen && activeLyricIndex >= 0) {
