@@ -176,7 +176,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                     .build(),
                 true
             )
-            applyAudioPreset()
+            syncAudioEffects()
             saveCheckpointRecipe(commandIntent)
             val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
             val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
