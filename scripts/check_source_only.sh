@@ -280,4 +280,29 @@ if grep -RInE 'AIza[0-9A-Za-z_-]{30,}|BEGIN PRIVATE KEY|BEGIN RSA PRIVATE KEY' \
   echo 'FAIL: possible embedded credential found'; exit 1
 fi
 
+python3 - <<'PY'
+from pathlib import Path
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+start = main.index("    fun switchExperience()")
+end = main.index("\n    MaterialTheme(colorScheme = scheme)", start)
+handoff = main[start:end]
+assert "if (!enteringSwarlyx && current != null && audioOnlyMode)" in handoff, (
+    "Entering Swarlyx must not replace an active video stream; only returning from audio-only playback resolves video"
+)
+assert "requestedResumePositionMs = currentPlaybackPositionMs" in handoff
+assert "playWhenReady = currentPlaybackPlayWhenReady" in handoff
+assert "audioOnlyRequested = false" in handoff
+assert "enteringSwarlyx != audioOnlyMode" not in handoff, (
+    "Experience changes must not unconditionally replace the current Media3 item"
+)
+assert "onPlaybackSnapshot = { positionMs, playWhenReady ->" in main
+assert "currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)" in main
+assert "currentPlaybackPlayWhenReady = playWhenReady" in main
+commands = Path("core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt").read_text(encoding="utf-8")
+service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+assert "EXTRA_PLAY_WHEN_READY" in commands
+assert "commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)" in service
+print("PASS: experience handoff preserves the active session, live position, and play intent")
+PY
+
 echo 'PASS: source structure and required integrations are present'
