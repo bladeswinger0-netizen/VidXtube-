@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +53,7 @@ import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.model.AudioTrack
+import app.vidxtube.core.model.SearchContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -67,6 +69,7 @@ internal fun DhwyaniScreen(
     var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var loading by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
+    var continuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
     val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
@@ -81,13 +84,36 @@ internal fun DhwyaniScreen(
             error = null
             tracks = emptyList()
             try {
-                tracks = repository.searchSongs(term).tracks
+                val page = repository.searchSongs(term)
+                tracks = page.tracks
+                continuation = page.continuation
                 if (tracks.isEmpty()) error = "No song results were returned for this search."
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 error = failure.localizedMessage?.takeIf(String::isNotBlank)
                     ?: "YouTube Music search could not be completed."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun loadMore() {
+        val next = continuation ?: return
+        if (loading) return
+        scope.launch {
+            loading = true
+            error = null
+            try {
+                val page = repository.searchSongs(query.trim(), next)
+                tracks = (tracks + page.tracks).distinctBy(AudioTrack::videoId)
+                continuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "More music results could not be loaded."
             } finally {
                 loading = false
             }
@@ -246,6 +272,21 @@ internal fun DhwyaniScreen(
                             Icon(if (track.videoId in savedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = if (track.videoId in savedIds) "Remove from library" else "Save to library",
                                 tint = Color(0xFFE9C77A))
+                        }
+                    }
+                }
+                if (continuation != null) {
+                    item {
+                        TextButton(
+                            onClick = ::loadMore,
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        ) {
+                            if (loading) CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color(0xFFE9C77A),
+                                strokeWidth = 2.dp
+                            ) else Text("Load more songs", color = Color(0xFFE9C77A))
                         }
                     }
                 }
