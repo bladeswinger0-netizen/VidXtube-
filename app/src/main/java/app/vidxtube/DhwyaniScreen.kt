@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -232,7 +231,7 @@ internal fun DhwyaniScreen(
                         Text("Songs you save will live here.", color = Color(0xFFAAA2B9))
                     }
                 } else LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(savedTracks, key = AudioLibraryEntity::videoId) { saved ->
@@ -272,7 +271,7 @@ internal fun DhwyaniScreen(
                 }
             }
             else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(tracks, key = AudioTrack::videoId) { track ->
