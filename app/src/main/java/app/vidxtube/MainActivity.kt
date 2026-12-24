@@ -2051,7 +2051,7 @@ private fun VidXtubeApp(
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
-                                Destination.DHWYANI -> DhwyaniScreen(onPlay = { track ->
+                                Destination.DHWYANI -> DhwyaniScreen(database = database, onPlay = { track ->
                                     val video = Video(
                                         id = track.videoId,
                                         title = track.title,
