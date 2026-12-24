@@ -78,6 +78,7 @@ import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsRepository
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioRepeatMode
+import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.model.AudioArtist
 import app.vidxtube.core.model.AudioPlaylist
 import app.vidxtube.core.model.SearchContinuation
@@ -91,6 +92,7 @@ internal fun DhwyaniScreen(
     database: VidXtubeDatabase,
     repeatMode: AudioRepeatMode,
     shuffleEnabled: Boolean,
+    shuffleOrder: List<Int>,
     onRepeatModeChange: (AudioRepeatMode) -> Unit,
     onShuffleChange: (Boolean) -> Unit,
     onPlay: (List<AudioTrack>, Int) -> Unit,
@@ -981,10 +983,24 @@ internal fun DhwyaniScreen(
                             val currentIndex = queuedTracks.indexOfFirst {
                                 it.videoId == activeController.currentMediaItem?.mediaId
                             }
+                            val activeShuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
+                            val previousIndex = AudioQueuePolicy.previousIndex(
+                                queueSize = queuedTracks.size,
+                                currentIndex = currentIndex,
+                                currentPositionMs = activeController.currentPosition,
+                                shuffleOrder = activeShuffleOrder
+                            )
+                            val nextIndex = AudioQueuePolicy.nextIndex(
+                                queueSize = queuedTracks.size,
+                                currentIndex = currentIndex,
+                                repeatMode = repeatMode,
+                                shuffleOrder = activeShuffleOrder
+                            )
                             TextButton(
+                                enabled = previousIndex != null,
                                 onClick = {
-                                    if (activeController.currentPosition > 3_000L) activeController.seekTo(0L)
-                                    else if (currentIndex > 0) playTracks(queuedTracks, currentIndex - 1)
+                                    if (previousIndex == currentIndex) activeController.seekTo(0L)
+                                    else previousIndex?.let { playTracks(queuedTracks, it) }
                                 }
                             ) { Text("Previous", color = Color(0xFFB9AEC8)) }
                             TextButton(onClick = {
@@ -993,8 +1009,8 @@ internal fun DhwyaniScreen(
                                 Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
                             }
                             TextButton(
-                                enabled = currentIndex >= 0 && currentIndex < queuedTracks.lastIndex,
-                                onClick = { if (currentIndex >= 0 && currentIndex < queuedTracks.lastIndex) playTracks(queuedTracks, currentIndex + 1) }
+                                enabled = nextIndex != null,
+                                onClick = { nextIndex?.let { playTracks(queuedTracks, it) } }
                             ) { Text("Next", color = Color(0xFFB9AEC8)) }
                         }
                     }
