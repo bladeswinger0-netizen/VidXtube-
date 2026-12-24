@@ -710,7 +710,32 @@ private fun VidXtubeApp(
 
     SideEffect { onClosePlayerChanged(::closePlayer) }
 
-    fun openVideo(video: Video, requestedResumePositionMs: Long? = null, isAutomaticRefresh: Boolean = false, autoplayItemsForVideo: List<Video>? = null) {
+    fun openVideo(
+        video: Video,
+        requestedResumePositionMs: Long? = null,
+        isAutomaticRefresh: Boolean = false,
+        autoplayItemsForVideo: List<Video>? = null,
+        isAutoplayTransition: Boolean = false
+    ) {
+        fun skipUnavailableAutoplayItem(message: String) {
+            if (!isAutoplayTransition) {
+                playbackError = message
+                return
+            }
+            val failedIndex = autoplayItems.indexOfFirst { it.id == video.id }
+            val following = if (failedIndex >= 0) autoplayItems.getOrNull(failedIndex + 1) else null
+            if (following != null) {
+                queueMessage = "Skipping an unavailable video and continuing."
+                openVideo(following, autoplayItemsForVideo = autoplayItems, isAutoplayTransition = true)
+            } else {
+                val queued = playQueue.firstOrNull()
+                if (queued != null) {
+                    playQueue = playQueue.drop(1)
+                    queueMessage = "Continuing with the next queued video."
+                    openVideo(queued, isAutoplayTransition = true)
+                } else playbackError = message
+            }
+        }
         if (autoplayItemsForVideo != null) {
             autoplayListIsExplicit = true
             autoplayItems = autoplayItemsForVideo.distinctBy(Video::id)
@@ -847,21 +872,22 @@ private fun VidXtubeApp(
                             streamHeaders = selectedStream?.httpHeaders.orEmpty()
                             streamAudioHeaders = selectedStream?.audioHeaders.orEmpty()
                             if (playable == null) {
-                                playbackError = "The extractor returned no playable video stream."
+                                skipUnavailableAutoplayItem("The extractor returned no playable video stream.")
                             }
                         }
                     }
                     is ResolveOutcome.Failed -> {
-                        if (requestId == playbackRequest) playbackError = outcome.message
+                        if (requestId == playbackRequest) skipUnavailableAutoplayItem(outcome.message)
                     }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
                 if (requestId == playbackRequest) {
-                    playbackError = exception.localizedMessage
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "Video extraction failed unexpectedly."
+                    skipUnavailableAutoplayItem(
+                        exception.localizedMessage?.takeIf { it.isNotBlank() }
+                            ?: "Video extraction failed unexpectedly."
+                    )
                 }
             } finally {
                 if (requestId == playbackRequest) resolving = false
@@ -897,11 +923,11 @@ private fun VidXtubeApp(
         }
     }
 
-    fun playQueuedAt(index: Int) {
+    fun playQueuedAt(index: Int, isAutoplayTransition: Boolean = false) {
         if (!queueLoaded) return
         val next = playQueue.getOrNull(index) ?: return
         playQueue = playQueue.filterIndexed { itemIndex, _ -> itemIndex != index }
-        openVideo(next)
+        openVideo(next, isAutoplayTransition = isAutoplayTransition)
     }
 
     fun moveQueuedToNext(index: Int) {
@@ -913,7 +939,7 @@ private fun VidXtubeApp(
         queueMessage = "Moved to the front of the queue."
     }
 
-    fun playNext() = playQueuedAt(0)
+    fun playNext(isAutoplayTransition: Boolean = false) = playQueuedAt(0, isAutoplayTransition)
 
     fun playFromList(video: Video, items: List<Video>) {
         openVideo(video, autoplayItemsForVideo = items)
@@ -935,13 +961,13 @@ private fun VidXtubeApp(
         // queue/list refreshes can invalidate an index without changing playback.
         val nextFromList = AutoplayQueuePolicy.nextVideo(autoplayItems, currentVideoId, autoplayIndex)
         if (nextFromList != null) {
-            openVideo(nextFromList, autoplayItemsForVideo = autoplayItems)
+            openVideo(nextFromList, autoplayItemsForVideo = autoplayItems, isAutoplayTransition = true)
             return
         }
         // Do not silently fall back to the original search/playlist list when
         // the current video's recommendation rail is empty or exhausted.
         if (recommendationsOwnUpNext) {
-            if (playQueue.isNotEmpty()) playNext()
+            if (playQueue.isNotEmpty()) playNext(isAutoplayTransition = true)
             return
         }
 
@@ -973,9 +999,9 @@ private fun VidXtubeApp(
                     autoplayItems = combined
                     autoplayIndex = combined.indexOfFirst { it.id == currentVideoId }
                     if (nextVideo != null) {
-                        openVideo(nextVideo, autoplayItemsForVideo = combined)
+                        openVideo(nextVideo, autoplayItemsForVideo = combined, isAutoplayTransition = true)
                     } else if (playQueue.isNotEmpty()) {
-                        playNext()
+                        playNext(isAutoplayTransition = true)
                     } else if (continuation != null) {
                         playbackError = "More playlist items are available; continue playback from the playlist."
                     }
@@ -984,7 +1010,7 @@ private fun VidXtubeApp(
                 } catch (exception: Exception) {
                     if (requestAtEnd == playbackRequest && selectedVideo?.id == currentVideoId) {
                         playbackError = exception.message ?: "The next playlist page could not be loaded."
-                        if (playQueue.isNotEmpty()) playNext()
+                        if (playQueue.isNotEmpty()) playNext(isAutoplayTransition = true)
                     }
                 } finally {
                     playlistLoadingMore = false
@@ -1017,9 +1043,9 @@ private fun VidXtubeApp(
                     autoplayItems = combined
                     autoplayIndex = combined.indexOfFirst { it.id == currentVideoId }
                     if (nextVideo != null) {
-                        openVideo(nextVideo, autoplayItemsForVideo = combined)
+                        openVideo(nextVideo, autoplayItemsForVideo = combined, isAutoplayTransition = true)
                     } else if (playQueue.isNotEmpty()) {
-                        playNext()
+                        playNext(isAutoplayTransition = true)
                     } else if (continuation != null) {
                         playbackError = "More search results are available; continue playback from the results."
                     }
@@ -1028,7 +1054,7 @@ private fun VidXtubeApp(
                 } catch (exception: Exception) {
                     if (requestAtEnd == playbackRequest && selectedVideo?.id == currentVideoId) {
                         playbackError = exception.message ?: "More search results could not be loaded."
-                        if (playQueue.isNotEmpty()) playNext()
+                        if (playQueue.isNotEmpty()) playNext(isAutoplayTransition = true)
                     }
                 } finally {
                     loadingMoreSearch = false
@@ -1036,7 +1062,7 @@ private fun VidXtubeApp(
             }
             return
         }
-        if (playQueue.isNotEmpty()) playNext()
+        if (playQueue.isNotEmpty()) playNext(isAutoplayTransition = true)
     }
 
     // Activity-lifetime observer owns STATE_ENDED across watch and floating surfaces.
