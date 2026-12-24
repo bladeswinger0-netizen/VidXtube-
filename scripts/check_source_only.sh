@@ -53,6 +53,8 @@ assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_t
 if grep -Fq 'setUseTextureView(true)' "$APP"; then echo 'FAIL: PlayerView has no runtime surface-type setter'; exit 1; fi
 assert_contains "$APP" 'initialLeft = miniPlayerOnLeft'
 assert_contains "$APP" 'onCornerChanged = { miniPlayerOnLeft = it }'
+assert_contains "$APP" 'onEnded = ::handleVideoEnded'
+assert_contains "$APP" 'if (state == Player.STATE_ENDED && !endedHandled)'
 assert_contains "$APP" 'onSelectStream'
 assert_contains "$APP" 'sponsorCategoriesExpanded'
 assert_contains "$APP" 'val minY = with(density) { 12.dp.toPx() }'
