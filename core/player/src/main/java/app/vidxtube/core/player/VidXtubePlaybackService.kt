@@ -26,6 +26,8 @@ class VidXtubePlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
+    private val audioEffects = DhwyaniAudioEffects()
+    private var requestedAudioPreset = "FLAT"
     private val skippedSegments = mutableSetOf<Int>()
     private val checkpointPrefs by lazy { getSharedPreferences("vidxsrot_playback_checkpoint", MODE_PRIVATE) }
     private val checkpointTicker = object : Runnable {
@@ -77,6 +79,8 @@ class VidXtubePlaybackService : MediaSessionService() {
                 setHandleAudioBecomingNoisy(true)
             }
         player = exo
+        requestedAudioPreset = getSharedPreferences("dhwyani_audio_engine", MODE_PRIVATE)
+            .getString(PlaybackCommands.EXTRA_AUDIO_PRESET, "FLAT") ?: "FLAT"
         exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // Persist pause/play transitions immediately; the periodic ticker
@@ -90,6 +94,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_READY) applyAudioPreset()
                 if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
                     // Never resurrect a completed item after the service process
                     // is reclaimed. Autoplay may immediately install the next item.
@@ -131,6 +136,14 @@ class VidXtubePlaybackService : MediaSessionService() {
             player?.let { active ->
                 if (active.isPlaying) active.pause() else if (active.currentMediaItem != null) active.play()
             }
+            return START_NOT_STICKY
+        }
+        if (commandIntent?.action == PlaybackCommands.ACTION_SET_AUDIO_PRESET) {
+            requestedAudioPreset = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_PRESET)
+                ?.uppercase()?.takeIf { it in DhwyaniAudioEffects.PRESETS } ?: "FLAT"
+            getSharedPreferences("dhwyani_audio_engine", MODE_PRIVATE).edit()
+                .putString(PlaybackCommands.EXTRA_AUDIO_PRESET, requestedAudioPreset).apply()
+            applyAudioPreset()
             return START_NOT_STICKY
         }
         if (commandIntent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
@@ -197,6 +210,11 @@ class VidXtubePlaybackService : MediaSessionService() {
             mainHandler.post(checkpointTicker)
         }
         return if (player?.currentMediaItem != null) START_STICKY else START_NOT_STICKY
+    }
+
+    private fun applyAudioPreset() {
+        val sessionId = player?.audioSessionId ?: 0
+        if (sessionId > 0) audioEffects.attach(sessionId, requestedAudioPreset)
     }
 
     private fun persistCheckpointPosition() {
@@ -315,6 +333,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         if (clearCheckpoint) checkpointPrefs.edit().clear().apply()
         sponsorSegments = emptyList()
         skippedSegments.clear()
+        audioEffects.release()
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
         session?.release(); session = null
         player?.release(); player = null
