@@ -1,5 +1,7 @@
 # Swarlyx — Dual-Experience Product and Architecture
 
+**Swarlyx tagline:** “Your Sound. Your World. Unbound.”
+
 ## Product direction
 
 VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
