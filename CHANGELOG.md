@@ -99,3 +99,9 @@
 ## Verification note
 
 No Android Gradle build or device run was possible in the packaging workspace. This changelog records source changes, not claims of runtime success.
+
+
+### Playback checkpoint lifecycle durability
+- Flush the live playback position and playWhenReady synchronously when the task is removed, rather than relying on the two-second checkpoint ticker's previous write.
+- Flush once more before service teardown releases ExoPlayer, while keeping periodic checkpoint writes asynchronous.
+- This closes the short lifecycle window where a swipe-away or service teardown could otherwise restore an older resume position or stale play/pause intent.
