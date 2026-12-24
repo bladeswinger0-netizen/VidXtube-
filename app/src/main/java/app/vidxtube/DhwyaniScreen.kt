@@ -32,7 +32,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -605,7 +605,7 @@ internal fun DhwyaniScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(38.dp))
+                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(38.dp))
                         Column(Modifier.weight(1f)) {
                             Text(collection.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(collection.creatorName ?: if (searchCategory == "albums") "YouTube Music album" else "YouTube Music playlist",
