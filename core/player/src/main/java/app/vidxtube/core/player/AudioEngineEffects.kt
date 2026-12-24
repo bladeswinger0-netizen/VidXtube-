@@ -17,20 +17,7 @@ internal class AudioEngineEffects(sessionId: Int) {
     private val virtualizer: Virtualizer? = runCatching { Virtualizer(0, sessionId) }.getOrNull()
 
     fun apply(preset: AudioEnginePreset) {
-        equalizer?.let { effect ->
-            runCatching {
-                val range = effect.bandLevelRange
-                val minimum = range.getOrNull(0)?.toInt() ?: -1_500
-                val maximum = range.getOrNull(1)?.toInt() ?: 1_500
-                for (index in 0 until effect.numberOfBands.toInt()) {
-                    val centerHz = (effect.getCenterFreq(index.toShort()) / 1_000).coerceAtLeast(1)
-                    val gain = gainAtFrequency(preset.gainsMillibels, centerHz)
-                        .coerceIn(minimum, maximum)
-                    effect.setBandLevel(index.toShort(), gain.toShort())
-                }
-                effect.enabled = true
-            }
-        }
+        applyBandGains(preset.gainsMillibels)
         bassBoost?.let { effect ->
             runCatching {
                 effect.setStrength(preset.bassBoostStrength.coerceIn(0, 350).toShort())
@@ -41,6 +28,30 @@ internal class AudioEngineEffects(sessionId: Int) {
             runCatching {
                 effect.setStrength(preset.virtualizerStrength.coerceIn(0, 250).toShort())
                 effect.enabled = preset.virtualizerStrength > 0
+            }
+        }
+    }
+
+    /** Applies five user-controlled bands and disables profile-only enhancements. */
+    fun applyCustom(gainsMillibels: List<Int>) {
+        require(gainsMillibels.size == 5) { "Custom EQ requires five bands" }
+        applyBandGains(gainsMillibels.map { it.coerceIn(-600, 600) })
+        runCatching { bassBoost?.enabled = false }
+        runCatching { virtualizer?.enabled = false }
+    }
+
+    private fun applyBandGains(gains: List<Int>) {
+        equalizer?.let { effect ->
+            runCatching {
+                val range = effect.bandLevelRange
+                val minimum = range.getOrNull(0)?.toInt() ?: -1_500
+                val maximum = range.getOrNull(1)?.toInt() ?: 1_500
+                for (index in 0 until effect.numberOfBands.toInt()) {
+                    val centerHz = (effect.getCenterFreq(index.toShort()) / 1_000).coerceAtLeast(1)
+                    val gain = gainAtFrequency(gains, centerHz).coerceIn(minimum, maximum)
+                    effect.setBandLevel(index.toShort(), gain.toShort())
+                }
+                effect.enabled = true
             }
         }
     }
