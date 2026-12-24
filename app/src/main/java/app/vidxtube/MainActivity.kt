@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -307,6 +308,7 @@ private fun VidXtubeApp(
     onFullscreenChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val watchPageListState = rememberLazyListState()
     val uiState = remember(context) { context.getSharedPreferences("vidxsrot_ui_state", android.content.Context.MODE_PRIVATE) }
     var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.getBoolean("search_open", false)) }
@@ -424,6 +426,12 @@ private fun VidXtubeApp(
     }
     LaunchedEffect(inPipMode) {
         if (inPipMode) {
+            // The watch page is a LazyColumn. If the user scrolled below the video,
+            // its SurfaceView can be off-screen when Android shrinks this Activity
+            // into PiP. Bring the persistent video item back into the PiP viewport.
+            if (selectedVideo != null && playerExpanded) {
+                watchPageListState.scrollToItem(0)
+            }
             returnToSearchAfterPip = searchOpen
             playerExpanded = true
             if (playerFullscreen) {
@@ -1276,7 +1284,8 @@ private fun VidXtubeApp(
                 selectedVideo != null && playerExpanded -> {
                     val video = selectedVideo!!
                     LazyColumn(
-                        Modifier.fillMaxSize().padding(padding),
+                        state = watchPageListState,
+                        modifier = Modifier.fillMaxSize().padding(padding),
                         contentPadding = PaddingValues(bottom = 28.dp)
                     ) {
                         item {
