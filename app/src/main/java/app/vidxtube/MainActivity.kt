@@ -930,6 +930,7 @@ private fun VidXtubeApp(
             }
         }
         if (!isAutomaticRefresh) audioOnlyMode = audioOnlyRequested
+        if (!isAutomaticRefresh) currentPlaybackPlayWhenReady = playWhenReady
         if (autoplayItemsForVideo != null) {
             autoplayListIsExplicit = true
             autoplayItems = autoplayItemsForVideo.distinctBy(Video::id)
