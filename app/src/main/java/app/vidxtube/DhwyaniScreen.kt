@@ -21,12 +21,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -71,6 +73,8 @@ import app.vidxtube.core.database.AudioPlaylistTrackEntity
 import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
+import app.vidxtube.core.network.LyricsRepository
+import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioArtist
 import app.vidxtube.core.model.AudioPlaylist
@@ -94,6 +98,11 @@ internal fun DhwyaniScreen(
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsLoading by remember { mutableStateOf(false) }
+    var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
+    var lyricsError by remember { mutableStateOf<String?>(null) }
+    val lyricsRepository = remember { LyricsRepository() }
 
     DisposableEffect(context) {
         val token = SessionToken(
@@ -724,6 +733,33 @@ internal fun DhwyaniScreen(
             ?.takeIf(String::isNotBlank)
         val playingArtist = activeController?.mediaMetadata?.artist?.toString()
             ?.takeIf(String::isNotBlank)
+
+        fun loadLyrics() {
+            val title = playingTitle ?: return
+            val artist = playingArtist
+            val duration = durationMs
+            scope.launch {
+                lyricsLoading = true
+                lyricsError = null
+                lyricsDocument = null
+                try {
+                    lyricsDocument = lyricsRepository.findLyrics(title, artist, duration)
+                    if (lyricsDocument == null) lyricsError = "No matching lyrics were found for this track."
+                    else lyricsOpen = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
+                        ?: "Lyrics could not be retrieved."
+                } finally {
+                    lyricsLoading = false
+                }
+            }
+        }
+
+        val activeLyricIndex = lyricsDocument?.lines?.indexOfLast {
+            it.timestampMs != null && it.timestampMs <= positionMs
+        } ?: -1
         if (activeController?.currentMediaItem != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().clickable { nowPlayingOpen = true },
@@ -837,6 +873,42 @@ internal fun DhwyaniScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = ::loadLyrics, enabled = !lyricsLoading) {
+                                Text(if (lyricsLoading) "Finding lyrics…" else "Find lyrics",
+                                    color = Color(0xFFE9C77A))
+                            }
+                            if (lyricsDocument != null) {
+                                TextButton(onClick = { lyricsOpen = !lyricsOpen }) {
+                                    Text(if (lyricsOpen) "Hide" else "Show lyrics",
+                                        color = Color(0xFFB9AEC8))
+                                }
+                            }
+                        }
+                        lyricsError?.let {
+                            Text(it, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (lyricsOpen && lyricsDocument != null) {
+                            Text(
+                                if (lyricsDocument!!.isSynced) "SYNCED LYRICS · LRCLIB" else "LYRICS · LRCLIB",
+                                color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall
+                            )
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                itemsIndexed(lyricsDocument!!.lines) { index, line ->
+                                    Text(
+                                        line.text,
+                                        color = if (lyricsDocument!!.isSynced && index == activeLyricIndex)
+                                            Color(0xFFFFE6AE) else Color(0xFFB9AEC8),
+                                        fontWeight = if (lyricsDocument!!.isSynced && index == activeLyricIndex)
+                                            FontWeight.Bold else FontWeight.Normal,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                        }
                         if (durationMs > 0L) {
                             Slider(
                                 value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
