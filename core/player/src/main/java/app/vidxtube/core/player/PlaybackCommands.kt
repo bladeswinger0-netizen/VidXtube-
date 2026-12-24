@@ -11,6 +11,8 @@ object PlaybackCommands {
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
     const val ACTION_PIP_PLAY_PAUSE = "app.vidxtube.action.PIP_PLAY_PAUSE"
     const val ACTION_PIP_STOP = "app.vidxtube.action.PIP_STOP"
+    const val ACTION_SET_AUDIO_ENGINE_PRESET = "app.vidxtube.action.SET_AUDIO_ENGINE_PRESET"
+    const val EXTRA_AUDIO_ENGINE_PRESET = "audio_engine_preset"
     const val ACTION_SET_AUDIO_PRESET = "app.vidxtube.action.SET_AUDIO_PRESET"
     const val EXTRA_SPONSOR_SEGMENTS = "sponsor_segments"
     const val EXTRA_MEDIA_URI = "media_uri"
