@@ -253,7 +253,10 @@ class MainActivity : ComponentActivity() {
 
     private val activityPlaybackListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-            if (mediaItem != null) lastEndedMediaId = null
+            if (mediaItem != null) {
+                lastEndedMediaId = null
+                if (pendingEndedMediaId != mediaItem.mediaId) pendingEndedMediaId = null
+            }
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState != Player.STATE_ENDED) return
@@ -323,10 +326,11 @@ class MainActivity : ComponentActivity() {
                 onClosePlayerChanged = { closePlayerCallback = it },
                 onPlaybackEndedChanged = { callback ->
                 playbackEndedCallback = callback
-                if (callback != null && pendingEndedMediaId != null) {
+                if (pendingEndedMediaId != null &&
+                    pipController?.currentMediaItem?.mediaId == pendingEndedMediaId) {
                     pendingEndedMediaId = null
-                    callback.invoke()
-                }
+                    callback()
+                } else pendingEndedMediaId = null
             },
                 onFullscreenChanged = ::setPlayerFullscreen
             )
@@ -915,14 +919,11 @@ private fun VidXtubeApp(
         openVideo(video, autoplayItemsForVideo = items)
     }
 
-    // PiP must be entered only after the LazyColumn has brought the existing
-    // PlayerView into the visible window and Compose has committed that layout.
+    // PiP now owns an Activity-root surface, so the watch list does not need to
+    // jump to the top. Preserve the user's exact scroll position on return.
     val enterPictureInPictureSafely: () -> Unit = {
         scope.launch {
-            if (selectedVideo != null && playerExpanded) {
-                watchPageListState.scrollToItem(0)
-                withFrameNanos { }
-            }
+            withFrameNanos { }
             onPopOut()
         }
     }
