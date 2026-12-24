@@ -271,7 +271,7 @@ internal fun SwarlyxScreen(
         lyricsOpen = false
     }
 
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var artists by remember { mutableStateOf(emptyList<AudioArtist>()) }
     var collections by remember { mutableStateOf(emptyList<AudioPlaylist>()) }
@@ -283,7 +283,7 @@ internal fun SwarlyxScreen(
     var artistLoading by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
-    var searched by remember { mutableStateOf(false) }
+    var searched by rememberSaveable { mutableStateOf(false) }
     var continuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }

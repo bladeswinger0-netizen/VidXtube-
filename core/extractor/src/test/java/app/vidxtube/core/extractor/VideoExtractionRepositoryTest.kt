@@ -54,6 +54,85 @@ class VideoExtractionRepositoryTest {
 
 
     @Test
+    fun audioOnlyResolutionUsesFallbackWhenPrimarySucceedsWithoutAudioFormats() = runBlocking {
+        val video = app.vidxtube.core.model.Video(
+            "id", "title", null, null, null, null,
+            url = "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        val primary = FakeProvider("newpipe", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.test/video.mp4", "video/mp4", 720, 1_000_000L, false
+            )),
+            "newpipe"
+        ))
+        val fallback = FakeProvider("yt-dlp", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.test/audio.m4a", "audio/mp4", null, 128_000L, true
+            )),
+            "yt-dlp"
+        ))
+
+        val result = VideoExtractionRepository(primary, fallback).resolveAudioOnly(video.url)
+
+        assertTrue(result is ResolveOutcome.Resolved)
+        assertTrue((result as ResolveOutcome.Resolved).streams.any { it.isAudioOnly })
+        assertEquals(1, primary.calls)
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test
+    fun audioOnlyResolutionDoesNotCallFallbackWhenPrimaryHasAudio() = runBlocking {
+        val video = app.vidxtube.core.model.Video(
+            "id", "title", null, null, null, null,
+            url = "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        val primary = FakeProvider("newpipe", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.test/audio.webm", "audio/webm", null, 160_000L, true
+            )),
+            "newpipe"
+        ))
+        val fallback = FakeProvider("yt-dlp", ResolveOutcome.Failed("must not run", false))
+
+        val result = VideoExtractionRepository(primary, fallback).resolveAudioOnly(video.url)
+
+        assertTrue(result is ResolveOutcome.Resolved)
+        assertEquals(1, primary.calls)
+        assertEquals(0, fallback.calls)
+    }
+
+    @Test
+    fun audioOnlyResolutionFailsClearlyWhenNeitherProviderReturnsAudio() = runBlocking {
+        val video = app.vidxtube.core.model.Video(
+            "id", "title", null, null, null, null,
+            url = "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        val primary = FakeProvider("newpipe", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.test/video.mp4", "video/mp4", 720, 1_000_000L, false
+            )),
+            "newpipe"
+        ))
+        val fallback = FakeProvider("yt-dlp", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.test/merged.mp4", "video/mp4", 720, 1_000_000L, false
+            )),
+            "yt-dlp"
+        ))
+
+        val result = VideoExtractionRepository(primary, fallback).resolveAudioOnly(video.url)
+
+        assertTrue(result is ResolveOutcome.Failed)
+        assertTrue((result as ResolveOutcome.Failed).message.contains("No genuine audio-only stream"))
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test
     fun thrownTransportFailureUsesFallback() = runBlocking {
         val primary = object : ExtractionProvider {
             override val id = "primary"

@@ -1044,7 +1044,11 @@ private fun VidXtubeApp(
                         ))
                     }
                 }
-                when (val outcome = extractionRepository.resolve(video.url)) {
+                when (val outcome = if (audioOnlyMode) {
+                    extractionRepository.resolveAudioOnly(video.url)
+                } else {
+                    extractionRepository.resolve(video.url)
+                }) {
                     is ResolveOutcome.Resolved -> {
                         if (requestId == playbackRequest) {
                             selectedVideo = outcome.video
@@ -1694,9 +1698,8 @@ private fun VidXtubeApp(
                 playWhenReady = currentPlaybackPlayWhenReady
             )
         }
+        // Keep each personality's own navigation context intact while its shell is hidden.
         experienceMode = if (enteringSwarlyx) ExperienceMode.MUSIC else ExperienceMode.VIDEO
-        searchOpen = false
-        aboutOpen = false
     }
 
     MaterialTheme(colorScheme = scheme) {

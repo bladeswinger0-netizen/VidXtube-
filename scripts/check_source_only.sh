@@ -20,6 +20,7 @@ required=(
   core/sabr/src/main/java/app/vidxtube/core/sabr/protocol/UmpPartReader.kt
   core/sabr/src/test/java/app/vidxtube/core/sabr/protocol/UmpPartReaderTest.kt
   core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt
+  core/network/src/test/java/app/vidxtube/core/network/LyricsRepositoryTest.kt
 )
 for file in "${required[@]}"; do
   test -s "$file" || { echo "FAIL: missing or empty $file"; exit 1; }
@@ -91,6 +92,7 @@ if grep -Fq 'installedVersion(context)' app/src/main/java/app/vidxtube/AboutScre
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
 assert_contains "$APP" 'PlaybackCommands.play'
 assert_contains "$APP" 'Playback belongs to the shared app coordinator'
+assert_contains "$APP" 'extractionRepository.resolveAudioOnly(video.url)'
 assert_contains "$APP" 'livePositionMs, wasPlaying ->'
 assert_contains "$APP" 'resumePositionMs = livePositionMs.coerceAtLeast(0L)'
 assert_contains "$APP" 'currentPlaybackPositionMs = resumePositionMs'
@@ -240,7 +242,10 @@ assert_contains "$EXTRACT" 'info.subtitles'
 assert_contains "$PLAYER" 'setSubtitleConfigurations'
 assert_contains "$EXTRACT" 'info.relatedItems.asSequence()'
 assert_contains "$EXTRACT" 'class YtDlpFallbackProvider'
+assert_contains "core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt" 'audioOnlyResolutionUsesFallbackWhenPrimarySucceedsWithoutAudioFormats'
+assert_contains "core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt" 'audioOnlyResolutionFailsClearlyWhenNeitherProviderReturnsAudio'
 assert_contains "$EXTRACT" 'getInfo'
+assert_contains "$EXTRACT" 'suspend fun resolveAudioOnly(url: String)'
 assert_contains "$EXTRACT" '--no-playlist'
 assert_contains "$DB" 'MIGRATION_1_2'
 assert_contains "$DB" 'MIGRATION_2_3'

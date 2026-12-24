@@ -57,6 +57,50 @@ class VideoExtractionRepository(
             }
         }
     }
+
+    suspend fun resolveAudioOnly(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
+        suspend fun attempt(provider: ExtractionProvider): ResolveOutcome = try {
+            provider.resolve(url)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            ResolveOutcome.Failed(error.message ?: error.javaClass.simpleName, error is IOException)
+        }
+
+        fun hasAudioOnly(outcome: ResolveOutcome): Boolean =
+            (outcome as? ResolveOutcome.Resolved)?.streams?.any {
+                it.isAudioOnly && it.url.isNotBlank()
+            } == true
+
+        val primaryResult = attempt(primary)
+        if (hasAudioOnly(primaryResult)) return@withContext primaryResult
+
+        val secondary = fallback ?: return@withContext when (primaryResult) {
+            is ResolveOutcome.Resolved -> ResolveOutcome.Failed(
+                "The primary extractor did not return a genuine audio-only stream.", false
+            )
+            is ResolveOutcome.Failed -> primaryResult
+        }
+
+        // Audio-only mode must try the configured fallback even when the primary
+        // provider returned video successfully but omitted audio-only formats.
+        val fallbackResult = attempt(secondary)
+        if (hasAudioOnly(fallbackResult)) return@withContext fallbackResult
+
+        val primaryMessage = when (primaryResult) {
+            is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
+            is ResolveOutcome.Failed -> primaryResult.message
+        }
+        val fallbackMessage = when (fallbackResult) {
+            is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
+            is ResolveOutcome.Failed -> fallbackResult.message
+        }
+        ResolveOutcome.Failed(
+            "Audio-only resolution failed. ${primary.id}: $primaryMessage ${secondary.id}: $fallbackMessage",
+            (fallbackResult as? ResolveOutcome.Failed)?.retryable ?: false
+        )
+    }
+
 }
 
 /** NewPipe-backed resolver with progressive, HLS and paired DASH renditions. */
