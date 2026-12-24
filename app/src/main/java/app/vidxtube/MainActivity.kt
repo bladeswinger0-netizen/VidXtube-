@@ -1664,12 +1664,15 @@ private fun VidXtubeApp(
     fun switchExperience() {
         val enteringSwarlyx = destination != Destination.SWARLYX
         val current = selectedVideo
-        if (current != null && (enteringSwarlyx != audioOnlyMode)) {
+        // Entering Swarlyx is a presentation transformation, not a new play request.
+        // Keep the current MediaSession item and live playhead untouched. Only an
+        // audio-only YouTube Music item needs a video rendition when returning to Peak.
+        if (!enteringSwarlyx && current != null && audioOnlyMode) {
             openVideo(
                 video = current,
                 requestedResumePositionMs = currentPlaybackPositionMs,
                 autoplayItemsForVideo = autoplayItems.takeIf { it.isNotEmpty() },
-                audioOnlyRequested = enteringSwarlyx
+                audioOnlyRequested = false
             )
         }
         destination = if (enteringSwarlyx) Destination.SWARLYX else Destination.HOME
@@ -2242,6 +2245,10 @@ private fun VidXtubeApp(
                                                 audioOnlyRequested = true
                                             )
                                         }
+                                    },
+                                    onPlaybackSnapshot = { positionMs, playWhenReady ->
+                                        currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
+                                        onPlaybackPlayingChanged(playWhenReady)
                                     }
                                 )
                             }
