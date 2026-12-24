@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -103,6 +104,12 @@ interface VidXtubeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveAudioQueue(items: List<AudioQueueEntity>)
+
+    @Transaction
+    suspend fun replaceAudioQueue(items: List<AudioQueueEntity>) {
+        clearAudioQueue()
+        if (items.isNotEmpty()) saveAudioQueue(items)
+    }
 
     @Query("DELETE FROM audio_queue")
     suspend fun clearAudioQueue()
