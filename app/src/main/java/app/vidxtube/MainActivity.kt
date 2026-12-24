@@ -1663,6 +1663,7 @@ private fun VidXtubeApp(
                                     storyboard = storyboardPreview,
                                     artist = video.channelName,
                                     artworkUri = video.thumbnailUrl,
+                                    audioOnlyMode = audioOnlyMode,
                                     startPlayback = !attachToExistingSession,
                                     onPlayingChanged = onPlaybackPlayingChanged,
                                     onProgress = { position, duration ->
@@ -2880,6 +2881,7 @@ private fun PlayerSurface(
     storyboard: StoryboardPreview?,
     artist: String?,
     artworkUri: String?,
+    audioOnlyMode: Boolean,
     startPlayback: Boolean,
     onPlayingChanged: (Boolean) -> Unit,
     onProgress: (Long, Long) -> Unit,
