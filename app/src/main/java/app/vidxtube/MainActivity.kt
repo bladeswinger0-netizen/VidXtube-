@@ -1552,6 +1552,22 @@ private fun VidXtubeApp(
         outlineVariant = Color(0xFF30223F)
     )
 
+    fun switchExperience() {
+        val enteringDhwyani = destination != Destination.DHWYANI
+        val current = selectedVideo
+        if (current != null && (enteringDhwyani != audioOnlyMode)) {
+            openVideo(
+                video = current,
+                requestedResumePositionMs = currentPlaybackPositionMs,
+                autoplayItemsForVideo = autoplayItems.takeIf { it.isNotEmpty() },
+                audioOnlyRequested = enteringDhwyani
+            )
+        }
+        destination = if (enteringDhwyani) Destination.DHWYANI else Destination.HOME
+        searchOpen = false
+        aboutOpen = false
+    }
+
     MaterialTheme(colorScheme = scheme) {
         Scaffold(
             containerColor = scheme.background,
@@ -1576,11 +1592,7 @@ private fun VidXtubeApp(
                         }
                     },
                     actions = {
-                        IconButton(onClick = {
-                            destination = if (destination == Destination.DHWYANI) Destination.HOME else Destination.DHWYANI
-                            searchOpen = false
-                            aboutOpen = false
-                        }) {
+                        IconButton(onClick = ::switchExperience) {
                             Icon(Icons.Default.MusicNote, contentDescription = if (destination == Destination.DHWYANI) "Switch to VidxSrot" else "Transform to Dhwyani")
                         }
                         IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
@@ -1610,7 +1622,7 @@ private fun VidXtubeApp(
                         NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
                         NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
                         NavigationBarItem(destination == Destination.LIBRARY, { destination = Destination.LIBRARY; searchOpen = false }, { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Library") })
-                        NavigationBarItem(destination == Destination.DHWYANI, { destination = Destination.DHWYANI; searchOpen = false }, { Icon(Icons.Default.MusicNote, null) }, label = { Text("Dhwyani") })
+                        NavigationBarItem(destination == Destination.DHWYANI, { if (destination != Destination.DHWYANI) switchExperience() }, { Icon(Icons.Default.MusicNote, null) }, label = { Text("Dhwyani") })
                     }
                 }
             }
