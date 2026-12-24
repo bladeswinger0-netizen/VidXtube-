@@ -820,7 +820,12 @@ private fun VidXtubeApp(
             val following = if (failedIndex >= 0) autoplayItems.getOrNull(failedIndex + 1) else null
             if (following != null) {
                 queueMessage = "Skipping an unavailable video and continuing."
-                openVideo(following, autoplayItemsForVideo = autoplayItems, isAutoplayTransition = true)
+                openVideo(
+                    following,
+                    autoplayItemsForVideo = autoplayItems,
+                    isAutoplayTransition = true,
+                    audioOnlyRequested = audioOnlyRequested
+                )
             } else {
                 val queued = playQueue.firstOrNull()
                 if (queued != null) {
@@ -1058,7 +1063,12 @@ private fun VidXtubeApp(
         // queue/list refreshes can invalidate an index without changing playback.
         val nextFromList = AutoplayQueuePolicy.nextVideo(autoplayItems, currentVideoId, autoplayIndex)
         if (nextFromList != null) {
-            openVideo(nextFromList, autoplayItemsForVideo = autoplayItems, isAutoplayTransition = true)
+            openVideo(
+                nextFromList,
+                autoplayItemsForVideo = autoplayItems,
+                isAutoplayTransition = true,
+                audioOnlyRequested = audioOnlyMode
+            )
             return
         }
         // The recommendation rail is the Up Next source after a direct video
@@ -2052,17 +2062,26 @@ private fun VidXtubeApp(
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
-                                Destination.DHWYANI -> DhwyaniScreen(database = database, onPlay = { track ->
-                                    val video = Video(
-                                        id = track.videoId,
-                                        title = track.title,
-                                        channelId = track.artistId,
-                                        channelName = track.artistName,
-                                        thumbnailUrl = track.artworkUrl,
-                                        durationSeconds = track.durationMs?.div(1_000L),
-                                        url = track.watchUrl
-                                    )
-                                    openVideo(video, autoplayItemsForVideo = listOf(video), audioOnlyRequested = true)
+                                Destination.DHWYANI -> DhwyaniScreen(database = database, onPlay = { tracks, selectedIndex ->
+                                    val videos = tracks.map { track ->
+                                        Video(
+                                            id = track.videoId,
+                                            title = track.title,
+                                            channelId = track.artistId,
+                                            channelName = track.artistName,
+                                            thumbnailUrl = track.artworkUrl,
+                                            durationSeconds = track.durationMs?.div(1_000L),
+                                            url = track.watchUrl
+                                        )
+                                    }
+                                    val selected = videos.getOrNull(selectedIndex)
+                                    if (selected != null) {
+                                        openVideo(
+                                            selected,
+                                            autoplayItemsForVideo = videos,
+                                            audioOnlyRequested = true
+                                        )
+                                    }
                                 })
                             }
                         }
