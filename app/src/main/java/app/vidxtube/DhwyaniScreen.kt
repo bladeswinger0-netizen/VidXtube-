@@ -248,6 +248,7 @@ internal fun DhwyaniScreen(
     var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
     var createPlaylistOpen by remember { mutableStateOf(false) }
+    var clearHistoryConfirm by remember { mutableStateOf(false) }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
@@ -614,6 +615,14 @@ internal fun DhwyaniScreen(
                 }
             }
             historyOpen -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${historyTracks.size} recently played", color = Color(0xFFAAA2B9))
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        onClick = { clearHistoryConfirm = true },
+                        enabled = historyTracks.isNotEmpty()
+                    ) { Text("Clear history", color = Color(0xFFB9AEC8)) }
+                }
                 if (historyTracks.isEmpty()) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         Text("Your listening history is empty.", color = Color(0xFFAAA2B9))
@@ -973,6 +982,26 @@ internal fun DhwyaniScreen(
                 }
             }
         }
+        if (clearHistoryConfirm) {
+            AlertDialog(
+                onDismissRequest = { clearHistoryConfirm = false },
+                containerColor = Color(0xFF171120),
+                title = { Text("Clear listening history?", color = Color.White) },
+                text = { Text("This removes Dhwyani's local listening history from this device.", color = Color(0xFFB9AEC8)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        scope.launch { database.dao().clearAudioHistory() }
+                        clearHistoryConfirm = false
+                    }) { Text("Clear", color = Color(0xFFE9C77A)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { clearHistoryConfirm = false }) {
+                        Text("Cancel", color = Color(0xFFB9AEC8))
+                    }
+                }
+            )
+        }
+
         if (createPlaylistOpen) {
             AlertDialog(
                 onDismissRequest = { createPlaylistOpen = false },
