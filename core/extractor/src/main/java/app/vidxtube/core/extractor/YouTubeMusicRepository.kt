@@ -115,7 +115,7 @@ class YouTubeMusicRepository {
         query: String,
         filter: String,
         continuation: SearchContinuation?
-    ): org.schabi.newpipe.extractor.InfoItemsPage<InfoItem> {
+    ): org.schabi.newpipe.extractor.ListExtractor.InfoItemsPage<InfoItem> {
         val cleanQuery = query.trim()
         require(cleanQuery.isNotEmpty()) { "Music search query cannot be empty" }
         NewPipeRuntime.initialize()
