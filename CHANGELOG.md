@@ -1,3 +1,9 @@
+## Swarlyx shared playback coordinator — 2026-12-25
+- Moved the Media3 play command out of the video-only `PlayerSurface` and into the app-level playback coordinator, so audio selections can reach the service even when the video surface is intentionally absent.
+- Kept the video surface responsible for rendering and controller attachment, not for owning whether a selected item starts playback.
+- Added source-integrity checks that require the shared coordinator path and prevent the video surface call site from starting a duplicate command.
+- Renamed the draft PR to **VidxSrot ⇄ Swarlyx of Dhwyani** and clarified the two-personality product requirements. Full UI transformation and end-to-end device playback validation remain in progress.
+
 ## Dhwyani queue durability — 2026-12-25
 - Fixed sticky playback-service recovery to preserve the checkpointed `playWhenReady` intent. A session the viewer deliberately paused now remains paused after process/service recreation instead of being silently resumed.
 - Made playlist append ordering transactional: allocating the next sort position and inserting a track now share one Room transaction, preventing concurrent additions from colliding on the unique playlist/order index.
