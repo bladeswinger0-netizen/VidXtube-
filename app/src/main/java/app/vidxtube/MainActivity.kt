@@ -626,7 +626,7 @@ private fun VidXtubeApp(
             context.applicationContext,
             VidXtubeDatabase::class.java,
             "vidxtube-local.db"
-        ).addMigrations(VidXtubeDatabase.MIGRATION_1_2, VidXtubeDatabase.MIGRATION_2_3).build()
+        ).addMigrations(VidXtubeDatabase.MIGRATION_1_2, VidXtubeDatabase.MIGRATION_2_3, VidXtubeDatabase.MIGRATION_3_4).build()
     }
 
     val searchRepository = remember { YouTubeSearchRepository() }
