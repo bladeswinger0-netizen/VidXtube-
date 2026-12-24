@@ -5,6 +5,10 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +35,23 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+
+
+@Composable
+fun VidxSrotBrandMark(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = Color(0xFF080411),
+        border = BorderStroke(1.dp, Color(0xFF59432F))
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_vidxsrot_peak_foreground),
+            contentDescription = "VidxSrot : Peak app icon",
+            modifier = Modifier.fillMaxSize().padding(3.dp)
+        )
+    }
+}
 
 private val discoveryTopics = listOf(
     "Music", "Gaming", "News", "Technology", "Movies", "Sports",
@@ -82,17 +103,7 @@ fun HomeScreen(
                     )
                     Text("Home", style = MaterialTheme.typography.headlineMedium)
                 }
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Text(
-                        "V",
-                        Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
+                VidxSrotBrandMark(modifier = Modifier.size(58.dp))
             }
         }
         item {

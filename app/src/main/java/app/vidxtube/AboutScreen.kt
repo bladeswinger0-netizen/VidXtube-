@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import app.vidxtube.feature.home.VidxSrotBrandMark
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,8 +68,11 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
                             color = Color(0xFFD5C9E2), style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Text("VidxSrot : Peak", color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    VidxSrotBrandMark(modifier = Modifier.size(52.dp))
+                    Text("VidxSrot : Peak", color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                }
                 Text("A focused YouTube video experience, shaped around the way you discover, watch and continue.",
                     color = Color(0xFFE4DCEB), style = MaterialTheme.typography.bodyLarge)
                 Text("THINK INDEPENDENTLY. ARCHITECT INTELLIGENTLY. BUILD BEYOND EXPECTATIONS.",
