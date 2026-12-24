@@ -122,4 +122,29 @@ interface VidXtubeDao {
 
     @Query("DELETE FROM audio_history")
     suspend fun clearAudioHistory()
+
+
+    @Query("SELECT * FROM audio_playlists ORDER BY createdAt DESC")
+    fun observeAudioPlaylists(): Flow<List<AudioPlaylistEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun createAudioPlaylist(playlist: AudioPlaylistEntity)
+
+    @Query("DELETE FROM audio_playlists WHERE playlistId = :playlistId")
+    suspend fun deleteAudioPlaylist(playlistId: String)
+
+    @Query("SELECT * FROM audio_playlist_tracks WHERE playlistId = :playlistId ORDER BY sortOrder ASC")
+    fun observeAudioPlaylistTracks(playlistId: String): Flow<List<AudioPlaylistTrackEntity>>
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM audio_playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun nextAudioPlaylistSortOrder(playlistId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addAudioPlaylistTrack(track: AudioPlaylistTrackEntity): Long
+
+    @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId AND videoId = :videoId")
+    suspend fun removeAudioPlaylistTrack(playlistId: String, videoId: String)
+
+    @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun clearAudioPlaylistTracks(playlistId: String)
 }
