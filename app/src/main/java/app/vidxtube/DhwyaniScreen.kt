@@ -649,12 +649,6 @@ internal fun DhwyaniScreen(
                     }
                 }
             }
-            loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFFE9C77A))
-            }
-            error != null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text(error.orEmpty(), color = Color(0xFFC7BED4), style = MaterialTheme.typography.bodyMedium)
-            }
             activeArtist != null -> {
                 Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -712,6 +706,12 @@ internal fun DhwyaniScreen(
                         }
                     }
                 }
+            }
+            loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color(0xFFE9C77A))
+            }
+            error != null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text(error.orEmpty(), color = Color(0xFFC7BED4), style = MaterialTheme.typography.bodyMedium)
             }
             searchCategory == "artists" && searched -> LazyColumn(
                 modifier = Modifier.weight(1f),
