@@ -1,7 +1,7 @@
 package app.vidxtube.core.model
 
 /**
- * Pure queue navigation rules shared by the Dhwyani UI and playback lifecycle.
+ * Pure queue navigation rules shared by the Swarlyx UI and playback lifecycle.
  * Shuffle order is explicit so callers can persist and restore it deterministically.
  */
 object AudioQueuePolicy {

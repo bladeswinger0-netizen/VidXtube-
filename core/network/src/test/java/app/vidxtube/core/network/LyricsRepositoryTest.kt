@@ -26,6 +26,20 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun treatsOutOfRangeSecondsAsUntimedInsteadOfInventingAPlaybackPosition() {
+        val lines = LyricsRepository.parseLrcLines("[00:99.00]Malformed timestamp")
+        assertEquals(1, lines.size)
+        assertEquals(null, lines.single().timestampMs)
+        assertEquals("Malformed timestamp", lines.single().text)
+    }
+
+    @Test
+    fun preservesMillisecondPrecisionForThreeDigitFractions() {
+        val lines = LyricsRepository.parseLrcLines("[01:02.345]Precise line")
+        assertEquals(62_345L, lines.single().timestampMs)
+    }
+
+    @Test
     fun preservesUntimedLinesWithoutInventingTimestamps() {
         val lines = LyricsRepository.parseLrcLines("[00:01.00]Timed\nUn-timed")
 

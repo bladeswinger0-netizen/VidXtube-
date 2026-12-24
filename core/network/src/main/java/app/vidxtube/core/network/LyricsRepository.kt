@@ -87,8 +87,12 @@ class LyricsRepository(
                     else sequenceOf(LyricLine(null, text))
                 } else {
                     val text = TIMESTAMP.replace(line, "").trim()
+                    val validMatches = matches.filter { match ->
+                        match.groupValues[2].toLongOrNull()?.let { it in 0L..59L } == true
+                    }
                     if (text.isEmpty()) emptySequence()
-                    else matches.asSequence().map { match ->
+                    else if (validMatches.isEmpty()) sequenceOf(LyricLine(null, text))
+                    else validMatches.asSequence().map { match ->
                         val minutes = match.groupValues[1].toLong()
                         val seconds = match.groupValues[2].toLong()
                         val fractionText = match.groupValues[3]

@@ -111,10 +111,10 @@ assert_contains "$APP" 'database.dao().getHistoryItem(video.id)'
 assert_contains "$APP" 'QueueItemEntity'
 assert_contains "$PLAYER" 'MediaSession.Builder'
 assert_contains "$PLAYER" 'val resumePosition = requestedPosition'
-assert_contains "$PLAYER" 'saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true, resumePosition)'
+assert_contains "$PLAYER" 'saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)'
 assert_contains "$PLAYER" 'private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean, positionMs: Long)'
 assert_contains "$PLAYER" '.putLong("position_ms", positionMs.coerceAtLeast(0L))'
-recipe_line="$(grep -n 'saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true, resumePosition)' "$PLAYER" | cut -d: -f1)"
+recipe_line="$(grep -n 'saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)' "$PLAYER" | cut -d: -f1)"
 source_line="$(grep -n 'activePlayer.setMediaSource(source, resumePosition)' "$PLAYER" | cut -d: -f1)"
 test -n "$recipe_line" && test -n "$source_line" && test "$recipe_line" -lt "$source_line" || {
   echo 'FAIL: replacement checkpoint recipe must be committed before preparing the new media source'; exit 1
@@ -124,6 +124,8 @@ if grep -Fq 'activePlayer.currentPosition' "$PLAYER"; then
 fi
 assert_contains "$PLAYER" '.putBoolean("was_playing", wasPlaying)'
 assert_contains "$PLAYER" 'checkpointPrefs.getBoolean("was_playing", true)'
+assert_contains "$PLAYER" 'override fun onPlayWhenReadyChanged('
+assert_contains "$PLAYER" 'val requestedPlayWhenReady = restoredWasPlaying'
 assert_contains "$PLAYER" 'private fun persistCheckpointPosition(commitToDisk: Boolean = false)'
 assert_contains "$PLAYER" 'if (commitToDisk) editor.commit() else editor.apply()'
 assert_contains "$PLAYER" 'persistCheckpointPosition(commitToDisk = true)'

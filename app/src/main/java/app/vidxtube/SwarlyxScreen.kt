@@ -1017,21 +1017,31 @@ internal fun SwarlyxScreen(
             val title = playingTitle ?: return
             val artist = playingArtist
             val duration = durationMs
+            val requestedMediaId = activeController?.currentMediaItem?.mediaId ?: return
             scope.launch {
                 lyricsLoading = true
                 lyricsError = null
                 lyricsDocument = null
                 try {
-                    lyricsDocument = lyricsRepository.findLyrics(title, artist, duration)
-                    if (lyricsDocument == null) lyricsError = "No matching lyrics were found for this track."
-                    else lyricsOpen = true
+                    val result = lyricsRepository.findLyrics(title, artist, duration)
+                    // A slow response for the previous song must never overwrite the
+                    // lyrics panel after the MediaSession has advanced to another item.
+                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                        lyricsDocument = result
+                        if (result == null) lyricsError = "No matching lyrics were found for this track."
+                        else lyricsOpen = true
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
-                        ?: "Lyrics could not be retrieved."
+                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                        lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
+                            ?: "Lyrics could not be retrieved."
+                    }
                 } finally {
-                    lyricsLoading = false
+                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                        lyricsLoading = false
+                    }
                 }
             }
         }
