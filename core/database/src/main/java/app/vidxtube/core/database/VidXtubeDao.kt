@@ -130,6 +130,15 @@ interface VidXtubeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun createAudioPlaylist(playlist: AudioPlaylistEntity)
 
+    @Transaction
+    suspend fun createAudioPlaylistWithTrack(
+        playlist: AudioPlaylistEntity,
+        track: AudioPlaylistTrackEntity
+    ): Long {
+        createAudioPlaylist(playlist)
+        return addAudioPlaylistTrack(track.copy(playlistId = playlist.playlistId, sortOrder = 0))
+    }
+
     @Query("DELETE FROM audio_playlists WHERE playlistId = :playlistId")
     suspend fun deleteAudioPlaylist(playlistId: String)
 
@@ -141,6 +150,17 @@ interface VidXtubeDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addAudioPlaylistTrack(track: AudioPlaylistTrackEntity): Long
+
+    /**
+     * Allocate the next order and insert under one Room transaction. Without
+     * this boundary, concurrent adds can both observe the same MAX(sortOrder)
+     * and collide with the playlist/order unique index.
+     */
+    @Transaction
+    suspend fun addAudioPlaylistTrackToEnd(track: AudioPlaylistTrackEntity): Long {
+        val nextOrder = nextAudioPlaylistSortOrder(track.playlistId)
+        return addAudioPlaylistTrack(track.copy(sortOrder = nextOrder))
+    }
 
     @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId AND videoId = :videoId")
     suspend fun removeAudioPlaylistTrack(playlistId: String, videoId: String)
