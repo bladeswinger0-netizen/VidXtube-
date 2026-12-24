@@ -1,3 +1,8 @@
+## Dhwyani queue durability — 2026-12-25
+
+- Made track selection wait for the Room queue replacement to commit before starting playback, so a fast process death cannot restore the previous queue while the newly selected track is already playing.
+- Queue-save failures now remain visible in the Dhwyani screen and do not silently start playback with stale persisted queue state; coroutine cancellation is still propagated.
+
 ## Rendition selector and watch-page refinement — 2026-12-24
 
 - Replaced two-column quality chips with full-width selectable rendition rows. Resolution is visually primary; frame rate, delivery protocol, separate-audio status and codec are secondary metadata.
