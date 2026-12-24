@@ -2938,9 +2938,9 @@ private fun PlayerSurface(
         }
     }
 
-    DisposableEffect(streamUrl, audioUrl, videoMimeType, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri) {
+    DisposableEffect(streamUrl, audioUrl, videoMimeType, title, mediaId, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri, audioOnlyMode) {
         if (startPlayback) {
-            PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri, videoMimeType)
+            PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri, videoMimeType, audioOnlyMode)
         }
         val token = SessionToken(context.applicationContext,
             ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
