@@ -2260,6 +2260,7 @@ private fun VidXtubeApp(
                                     resumePositionMs = livePositionMs.coerceAtLeast(0L)
                                     currentPlaybackPositionMs = resumePositionMs
                                     attachToExistingSession = true
+                                    onPlaybackPlayingChanged(wasPlaying)
                                     playerExpanded = true
                                 },
                                 onEnded = ::handleVideoEnded,
