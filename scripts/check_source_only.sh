@@ -78,7 +78,7 @@ assert_contains "$APP" 'private val activityPlaybackListener = object : Player.L
 assert_contains "$APP" 'if (playbackState != Player.STATE_ENDED) return'
 assert_contains "$APP" 'attachPictureInPictureSurface(activeController)'
 assert_contains "$APP" 'pipSurfaceCallback = surfaceCallback'
-assert_contains "$APP" 'holder.addCallback(surfaceCallback)'
+assert_contains "$APP" 'holder?.addCallback(surfaceCallback)'
 assert_contains "$APP" 'enterPlayerPictureInPicture()'
 assert_contains "$APP" 'holder::removeCallback'
 assert_contains "$APP" 'schedulePictureInPictureRetry'
