@@ -1,5 +1,16 @@
 package app.vidxtube
 
+import android.content.ComponentName
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import app.vidxtube.core.player.VidXtubePlaybackService
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,12 +44,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +78,43 @@ internal fun DhwyaniScreen(
 ) {
     val repository = remember { YouTubeMusicRepository() }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val token = SessionToken(
+            context.applicationContext,
+            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java)
+        )
+        val future: ListenableFuture<MediaController> =
+            MediaController.Builder(context.applicationContext, token).buildAsync()
+        future.addListener({
+            runCatching { controller = future.get() }
+        }, java.util.concurrent.Executor { command ->
+            Handler(Looper.getMainLooper()).post(command)
+        })
+        onDispose { MediaController.releaseFuture(future) }
+    }
+
+    val activeController = controller
+    DisposableEffect(activeController) {
+        val listener = activeController?.let { player ->
+            object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    isPlaying = playing
+                }
+                override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                    isPlaying = player.isPlaying
+                }
+            }.also {
+                isPlaying = player.isPlaying
+                player.addListener(it)
+            }
+        }
+        onDispose { if (listener != null) activeController?.removeListener(listener) }
+    }
     var query by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var loading by remember { mutableStateOf(false) }
@@ -293,6 +343,71 @@ internal fun DhwyaniScreen(
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }
+        }
+
+        val playingTitle = activeController?.mediaMetadata?.title?.toString()
+            ?.takeIf(String::isNotBlank)
+        val playingArtist = activeController?.mediaMetadata?.artist?.toString()
+            ?.takeIf(String::isNotBlank)
+        if (activeController?.currentMediaItem != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { nowPlayingOpen = true },
+                color = Color(0xFF21172E),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null,
+                        tint = Color(0xFFE9C77A), modifier = Modifier.size(34.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(playingTitle ?: "Now playing", color = Color.White,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.SemiBold)
+                        Text(playingArtist ?: "YouTube audio", color = Color(0xFFAAA2B9),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton(onClick = {
+                        if (activeController.isPlaying) activeController.pause() else activeController.play()
+                    }) {
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = Color(0xFFE9C77A))
+                    }
+                }
+            }
+        }
+        if (nowPlayingOpen && activeController?.currentMediaItem != null) {
+            AlertDialog(
+                onDismissRequest = { nowPlayingOpen = false },
+                containerColor = Color(0xFF171120),
+                title = {
+                    Text(playingTitle ?: "Now playing", color = Color.White,
+                        style = MaterialTheme.typography.titleLarge)
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                        Text("Playing through Dhwyani's shared media session.",
+                            color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (activeController.isPlaying) activeController.pause() else activeController.play()
+                    }) {
+                        Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { nowPlayingOpen = false }) {
+                        Text("Close", color = Color(0xFFB9AEC8))
+                    }
+                }
+            )
         }
     }
 }
