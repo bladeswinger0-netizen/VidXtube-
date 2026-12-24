@@ -1081,7 +1081,9 @@ private fun VidXtubeApp(
     }
 
     fun handleVideoEnded() {
-        if (!autoplayEnabled) return
+        // Dhwyani owns its own repeat/shuffle queue. The VidxSrot video-autoplay
+        // preference must never disable audio repeat-one/repeat-all or audio queue advance.
+        if (!audioOnlyMode && !autoplayEnabled) return
         val currentVideoId = selectedVideo?.id ?: return
         // Resolve against the current video ID as well as the cached index:
         // queue/list refreshes can invalidate an index without changing playback.
