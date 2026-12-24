@@ -268,16 +268,18 @@ class VidXtubePlaybackService : MediaSessionService() {
         return values.takeIf { it.size == 5 && it.all { gain -> gain in -600..600 } }
     }
 
-    private fun persistCheckpointPosition() {
+    private fun persistCheckpointPosition(commitToDisk: Boolean = false) {
         val active = player ?: return
         if (active.currentMediaItem == null ||
             active.playbackState == androidx.media3.common.Player.STATE_ENDED) return
-        checkpointPrefs.edit()
+        val editor = checkpointPrefs.edit()
             .putLong("position_ms", active.currentPosition.coerceAtLeast(0L))
             // playWhenReady represents user intent; isPlaying also becomes false
             // transiently while buffering, seeking, or waiting for a network response.
             .putBoolean("was_playing", active.playWhenReady)
-            .apply()
+        // Periodic writes stay asynchronous. Lifecycle boundaries synchronously
+        // flush the final position and play intent before Android reclaims the process.
+        if (commitToDisk) editor.commit() else editor.apply()
     }
 
     private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean) {
@@ -314,6 +316,9 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // The last ticker may be up to two seconds old when the user swipes the
+        // task away. Flush the live position and playWhenReady before returning.
+        persistCheckpointPosition(commitToDisk = true)
         val active = player
         if (active?.currentMediaItem != null &&
             active.playbackState != androidx.media3.common.Player.STATE_IDLE &&
@@ -394,6 +399,8 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        // Capture the final live state before stopAndRelease stops/releases ExoPlayer.
+        persistCheckpointPosition(commitToDisk = true)
         stopAndRelease(clearCheckpoint = false)
         super.onDestroy()
     }
