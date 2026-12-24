@@ -199,6 +199,7 @@ private enum class Destination(val label: String) {
     HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library")
 }
 
+@UnstableApi
 class MainActivity : ComponentActivity() {
     private var playbackActive = false
     private var playbackIsPlaying = false
