@@ -2419,7 +2419,7 @@ private fun FloatingMiniPlayer(
 private fun streamPrimaryLabel(stream: StreamVariant): String {
     if (stream.isAudioOnly) return "Audio only"
     val height = stream.height
-    return StreamVariantSelector.standardQualityHeight(height)?.let { "${it}p" }
+    return StreamVariantSelector.standardQualityLabel(height)
         ?: if (stream.deliveryType == app.vidxtube.core.model.DeliveryType.HLS) "Auto · HLS" else "Auto · DASH"
 }
 
@@ -2733,9 +2733,6 @@ private fun PlayerSurface(
                         useController = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         setKeepContentOnPlayerReset(true)
-                        // Media3 1.11 makes the Compose + AndroidView SurfaceView sync workaround opt-in.
-                        // Enable it so the same video surface remains correctly composed during PiP resize.
-                        setEnableComposeSurfaceSyncWorkaround(true)
                         setResizeMode(if (fullScreen && !inPipMode) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
@@ -2770,7 +2767,6 @@ private fun PlayerSurface(
                 },
                 update = { view ->
                     if (view.player !== activeController) view.player = activeController
-                    view.setEnableComposeSurfaceSyncWorkaround(true)
                     view.setResizeMode(if (fullScreen && !inPipMode) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
                     view.setOnClickListener { controlsVisible = !controlsVisible }
