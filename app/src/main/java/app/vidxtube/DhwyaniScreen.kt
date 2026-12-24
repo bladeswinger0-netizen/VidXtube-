@@ -1277,7 +1277,7 @@ private fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
                     }
                     if (connection.responseCode !in 200..299 ||
                         connection.contentLengthLong > 6L * 1024L * 1024L) null
-                    else connection.inputStream.use(BitmapFactory::decodeStream)
+                    else connection.inputStream.use { stream -> BitmapFactory.decodeStream(stream) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
