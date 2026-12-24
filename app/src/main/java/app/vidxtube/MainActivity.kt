@@ -239,7 +239,7 @@ private fun formatDuration(value: Number): String {
 }
 
 private enum class Destination(val label: String) {
-    HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library"), DHWYANI("Dhwyani")
+    HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library"), SWARLYX("Swarlyx")
 }
 
 @UnstableApi
@@ -1147,7 +1147,7 @@ private fun VidXtubeApp(
     }
 
     fun handleVideoEnded() {
-        // Dhwyani owns its own repeat/shuffle queue. The VidxSrot video-autoplay
+        // Swarlyx owns its own repeat/shuffle queue. The VidxSrot video-autoplay
         // preference must never disable audio repeat-one/repeat-all or audio queue advance.
         if (!audioOnlyMode && !autoplayEnabled) return
         val currentVideoId = selectedVideo?.id ?: return
@@ -1662,17 +1662,17 @@ private fun VidXtubeApp(
     )
 
     fun switchExperience() {
-        val enteringDhwyani = destination != Destination.DHWYANI
+        val enteringSwarlyx = destination != Destination.SWARLYX
         val current = selectedVideo
-        if (current != null && (enteringDhwyani != audioOnlyMode)) {
+        if (current != null && (enteringSwarlyx != audioOnlyMode)) {
             openVideo(
                 video = current,
                 requestedResumePositionMs = currentPlaybackPositionMs,
                 autoplayItemsForVideo = autoplayItems.takeIf { it.isNotEmpty() },
-                audioOnlyRequested = enteringDhwyani
+                audioOnlyRequested = enteringSwarlyx
             )
         }
-        destination = if (enteringDhwyani) Destination.DHWYANI else Destination.HOME
+        destination = if (enteringSwarlyx) Destination.SWARLYX else Destination.HOME
         searchOpen = false
         aboutOpen = false
     }
@@ -1681,13 +1681,13 @@ private fun VidXtubeApp(
         Scaffold(
             containerColor = scheme.background,
             topBar = {
-                if (!inPipMode && !playerFullscreen && !(selectedVideo != null && playerExpanded && destination != Destination.DHWYANI)) TopAppBar(
+                if (!inPipMode && !playerFullscreen && !(selectedVideo != null && playerExpanded && destination != Destination.SWARLYX)) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (aboutOpen) "About VidxSrot" else if (destination == Destination.DHWYANI) "DHWYANI" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(if (aboutOpen) "About VidxSrot" else if (destination == Destination.SWARLYX) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
-                                Text(if (destination == Destination.DHWYANI) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
+                                Text(if (destination == Destination.SWARLYX) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -1702,7 +1702,7 @@ private fun VidXtubeApp(
                     },
                     actions = {
                         IconButton(onClick = ::switchExperience) {
-                            Icon(Icons.Default.MusicNote, contentDescription = if (destination == Destination.DHWYANI) "Switch to VidxSrot" else "Transform to Dhwyani")
+                            Icon(Icons.Default.MusicNote, contentDescription = if (destination == Destination.SWARLYX) "Switch to VidxSrot" else "Transform to Swarlyx")
                         }
                         IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
                             Icon(Icons.Default.Info, contentDescription = "About VidxSrot")
@@ -1721,7 +1721,7 @@ private fun VidXtubeApp(
                 )
             },
             bottomBar = {
-                if (!inPipMode && !playerFullscreen && !aboutOpen && (selectedVideo == null || !playerExpanded || destination == Destination.DHWYANI)) {
+                if (!inPipMode && !playerFullscreen && !aboutOpen && (selectedVideo == null || !playerExpanded || destination == Destination.SWARLYX)) {
                     NavigationBar(
                         containerColor = scheme.surface,
                         contentColor = scheme.onSurface,
@@ -1731,14 +1731,14 @@ private fun VidXtubeApp(
                         NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
                         NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
                         NavigationBarItem(destination == Destination.LIBRARY, { destination = Destination.LIBRARY; searchOpen = false }, { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Library") })
-                        NavigationBarItem(destination == Destination.DHWYANI, { if (destination != Destination.DHWYANI) switchExperience() }, { Icon(Icons.Default.MusicNote, null) }, label = { Text("Dhwyani") })
+                        NavigationBarItem(destination == Destination.SWARLYX, { if (destination != Destination.SWARLYX) switchExperience() }, { Icon(Icons.Default.MusicNote, null) }, label = { Text("Swarlyx") })
                     }
                 }
             }
         ) { padding ->
             when {
                 aboutOpen -> AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))
-                selectedVideo != null && playerExpanded && destination != Destination.DHWYANI -> {
+                selectedVideo != null && playerExpanded && destination != Destination.SWARLYX -> {
                     val video = selectedVideo!!
                     LazyColumn(
                         state = watchPageListState,
@@ -2188,7 +2188,7 @@ private fun VidXtubeApp(
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
-                                Destination.DHWYANI -> DhwyaniScreen(
+                                Destination.SWARLYX -> SwarlyxScreen(
                                     database = database,
                                     repeatMode = audioRepeatMode,
                                     shuffleEnabled = audioShuffleEnabled,
