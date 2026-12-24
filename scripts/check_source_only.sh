@@ -104,6 +104,11 @@ assert_contains "$PLAYER" 'val resumePosition = requestedPosition'
 assert_contains "$PLAYER" 'saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true, resumePosition)'
 assert_contains "$PLAYER" 'private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean, positionMs: Long)'
 assert_contains "$PLAYER" '.putLong("position_ms", positionMs.coerceAtLeast(0L))'
+recipe_line="$(grep -n 'saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true, resumePosition)' "$PLAYER" | cut -d: -f1)"
+source_line="$(grep -n 'activePlayer.setMediaSource(source, resumePosition)' "$PLAYER" | cut -d: -f1)"
+test -n "$recipe_line" && test -n "$source_line" && test "$recipe_line" -lt "$source_line" || {
+  echo 'FAIL: replacement checkpoint recipe must be committed before preparing the new media source'; exit 1
+}
 if grep -Fq 'activePlayer.currentPosition' "$PLAYER"; then
   echo 'FAIL: stream replacement must honor the explicit captured resume position'; exit 1
 fi
