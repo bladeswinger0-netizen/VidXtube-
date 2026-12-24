@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -77,8 +76,6 @@ import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsRepository
-import app.vidxtube.core.network.LyricsRepository
-import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioArtist
 import app.vidxtube.core.model.AudioPlaylist
@@ -102,15 +99,11 @@ internal fun DhwyaniScreen(
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
-    var lyrics by remember { mutableStateOf<LyricsDocument?>(null) }
-    var lyricsLoading by remember { mutableStateOf(false) }
-    var lyricsError by remember { mutableStateOf<String?>(null) }
     val lyricsRepository = remember { LyricsRepository() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
-    val lyricsRepository = remember { LyricsRepository() }
 
     DisposableEffect(context) {
         val token = SessionToken(
@@ -180,28 +173,10 @@ internal fun DhwyaniScreen(
 
     val currentMediaId = activeController?.currentMediaItem?.mediaId
     LaunchedEffect(currentMediaId) {
-        lyrics = null
+        lyricsDocument = null
         lyricsError = null
         lyricsLoading = false
-    }
-
-    fun findLyrics() {
-        val title = activeController?.mediaMetadata?.title?.toString()?.takeIf(String::isNotBlank)
-            ?: return
-        val artist = activeController?.mediaMetadata?.artist?.toString()?.takeIf(String::isNotBlank)
-        scope.launch {
-            lyricsLoading = true
-            lyricsError = null
-            try {
-                lyrics = lyricsRepository.findLyrics(title, artist, durationMs)
-                if (lyrics == null) lyricsError = "No lyrics were found for this track."
-            } catch (failure: Exception) {
-                lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
-                    ?: "Lyrics could not be loaded."
-            } finally {
-                lyricsLoading = false
-            }
-        }
+        lyricsOpen = false
     }
 
     var query by remember { mutableStateOf("") }
@@ -961,39 +936,6 @@ internal fun DhwyaniScreen(
                         }
                         Text("Playing through Dhwyani's shared media session.",
                             color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
-                        if (lyrics == null) {
-                            TextButton(onClick = ::findLyrics, enabled = !lyricsLoading) {
-                                if (lyricsLoading) CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp), color = Color(0xFFE9C77A), strokeWidth = 2.dp
-                                ) else Text("Find lyrics", color = Color(0xFFE9C77A))
-                            }
-                            lyricsError?.let { Text(it, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall) }
-                        } else {
-                            val document = lyrics!!
-                            Text(
-                                if (document.isSynced) "SYNCED LYRICS" else "PLAIN LYRICS · NOT SYNCED",
-                                color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
-                                    .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                val activeLine = if (document.isSynced) {
-                                    document.lines.indexOfLast { it.timestampMs != null && it.timestampMs <= positionMs }
-                                } else -1
-                                document.lines.forEachIndexed { index, line ->
-                                    Text(
-                                        line.text,
-                                        color = if (index == activeLine) Color(0xFFFFE6AE) else Color(0xFFB9AEC8),
-                                        fontWeight = if (index == activeLine) FontWeight.Bold else FontWeight.Normal,
-                                        style = if (index == activeLine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
-                                    )
-                                }
-                            }
-                            Text("Lyrics via LRCLIB", color = Color(0xFF827A91), style = MaterialTheme.typography.labelSmall)
-                        }
                     }
                 },
                 confirmButton = {
