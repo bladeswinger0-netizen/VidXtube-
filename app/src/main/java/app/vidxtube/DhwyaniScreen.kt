@@ -1,6 +1,17 @@
 package app.vidxtube
 
 import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import java.net.HttpURLConnection
+import java.net.URL
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.material.icons.filled.Pause
@@ -846,16 +857,7 @@ internal fun DhwyaniScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier.size(52.dp)
-                                .background(
-                                    Brush.linearGradient(listOf(Color(0xFF7654A8), Color(0xFF28203A))),
-                                    RoundedCornerShape(12.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFFFE6AE))
-                        }
+                        AudioArtwork(track.artworkUrl, Modifier.size(52.dp))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(track.title, color = Color.White, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
@@ -1242,6 +1244,56 @@ internal fun DhwyaniScreen(
     }
 }
 
+
+
+private object AudioArtworkMemoryCache : LruCache<String, Bitmap>(12 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int =
+        (value.byteCount / 1024).coerceAtLeast(1)
+}
+
+@Composable
+private fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = url) {
+        value = url?.let(AudioArtworkMemoryCache::get)
+        if (value == null && !url.isNullOrBlank() && url.startsWith("https://")) {
+            val loaded = withContext(Dispatchers.IO) {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 5_000
+                        readTimeout = 7_000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "VidxSrot-Peak/1.0 Android")
+                        setRequestProperty("Referer", "https://www.youtube.com/")
+                    }
+                    if (connection.responseCode !in 200..299 ||
+                        connection.contentLengthLong > 6L * 1024L * 1024L) null
+                    else connection.inputStream.use(BitmapFactory::decodeStream)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+            if (loaded != null) {
+                AudioArtworkMemoryCache.put(url, loaded)
+                value = loaded
+            }
+        }
+    }
+    Surface(modifier, color = Color(0xFF28203A), shape = RoundedCornerShape(12.dp)) {
+        if (bitmap != null) {
+            Image(bitmap!!.asImageBitmap(), contentDescription = "Album artwork",
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFFFE6AE))
+            }
+        }
+    }
+}
 
 private fun formatDhwyaniTime(milliseconds: Long): String {
     val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1_000L)
