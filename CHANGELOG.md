@@ -1,3 +1,8 @@
+## Swarlyx brand identity — 2026-12-25
+- Selected the final Swarlyx tagline: **“Your Sound. Your World. Unbound.”**
+- Applied it to the Swarlyx music-shell masthead and About screen, and recorded it in the product architecture document.
+- Kept the VidxSrot : Peak tagline unchanged.
+
 ## Mini-player playhead continuity — 2026-12-25
 - When the floating mini-player is tapped to expand, capture the live position and playWhenReady intent directly from its connected MediaController before the mini-player leaves composition.
 - Restore that live playhead into the watch-page state and mark the surface as an attachment to the existing service-owned session, preventing a stale UI checkpoint from being treated as a new playback start position.
