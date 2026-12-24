@@ -1,3 +1,9 @@
+## Mini-player playhead continuity — 2026-12-25
+- When the floating mini-player is tapped to expand, capture the live position and playWhenReady intent directly from its connected MediaController before the mini-player leaves composition.
+- Restore that live playhead into the watch-page state and mark the surface as an attachment to the existing service-owned session, preventing a stale UI checkpoint from being treated as a new playback start position.
+- Preserve the current play/pause indicator during the transition; the service-owned player remains the playback owner and is not intentionally restarted on expansion.
+- Added source-integrity assertions for the live-position handoff. Actual gesture/reopen continuity still requires Android device verification.
+
 ## Swarlyx shared playback coordinator — 2026-12-25
 - Moved the Media3 play command out of the video-only `PlayerSurface` and into the app-level playback coordinator, so audio selections can reach the service even when the video surface is intentionally absent.
 - Kept the video surface responsible for rendering and controller attachment, not for owning whether a selected item starts playback.
