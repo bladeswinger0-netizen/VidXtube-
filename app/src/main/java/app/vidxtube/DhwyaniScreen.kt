@@ -1061,7 +1061,7 @@ internal fun DhwyaniScreen(
                         ) {
                             AudioEnginePreset.entries.forEach { preset ->
                                 FilterChip(
-                                    selected = audioEnginePreset == preset,
+                                    selected = !customEqActive && audioEnginePreset == preset,
                                     onClick = {
                                         audioEnginePreset = preset
                                         customEqActive = false
