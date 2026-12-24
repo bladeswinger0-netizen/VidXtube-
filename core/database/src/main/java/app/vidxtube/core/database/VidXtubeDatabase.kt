@@ -8,8 +8,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [SubscriptionEntity::class, FeedItemEntity::class, WatchHistoryEntity::class,
         PlaylistEntity::class, PlaylistVideoEntity::class, SavedVideoEntity::class, QueueItemEntity::class,
-        AudioLibraryEntity::class, AudioQueueEntity::class, AudioHistoryEntity::class],
-    version = 4,
+        AudioLibraryEntity::class, AudioQueueEntity::class, AudioHistoryEntity::class,
+        AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class],
+    version = 5,
     exportSchema = true
 )
 abstract class VidXtubeDatabase : RoomDatabase() {
@@ -20,6 +21,14 @@ abstract class VidXtubeDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS playback_queue (videoId TEXT NOT NULL, title TEXT NOT NULL, channelId TEXT, channelName TEXT, thumbnailUrl TEXT, durationSeconds INTEGER, videoUrl TEXT NOT NULL, queueOrder INTEGER NOT NULL, PRIMARY KEY(videoId))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_playback_queue_queueOrder ON playback_queue(queueOrder)")
+            }
+        }
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS audio_playlists (playlistId TEXT NOT NULL, name TEXT NOT NULL, createdAt INTEGER NOT NULL, PRIMARY KEY(playlistId))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_audio_playlists_createdAt ON audio_playlists(createdAt)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS audio_playlist_tracks (playlistId TEXT NOT NULL, videoId TEXT NOT NULL, title TEXT NOT NULL, artistName TEXT, artistId TEXT, artworkUrl TEXT, durationMs INTEGER, watchUrl TEXT NOT NULL, sortOrder INTEGER NOT NULL, PRIMARY KEY(playlistId, videoId), FOREIGN KEY(playlistId) REFERENCES audio_playlists(playlistId) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_audio_playlist_tracks_playlistId_sortOrder ON audio_playlist_tracks(playlistId, sortOrder)")
             }
         }
         val MIGRATION_3_4 = object : Migration(3, 4) {
