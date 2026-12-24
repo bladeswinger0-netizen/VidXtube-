@@ -85,4 +85,31 @@ interface VidXtubeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun savePlaybackQueue(items: List<QueueItemEntity>)
+
+    @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")
+    fun observeAudioLibrary(): Flow<List<AudioLibraryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAudioTrack(item: AudioLibraryEntity)
+
+    @Query("DELETE FROM audio_library WHERE videoId = :videoId")
+    suspend fun removeAudioTrack(videoId: String)
+
+    @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
+    suspend fun getAudioQueue(): List<AudioQueueEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAudioQueue(items: List<AudioQueueEntity>)
+
+    @Query("DELETE FROM audio_queue")
+    suspend fun clearAudioQueue()
+
+    @Query("SELECT * FROM audio_history ORDER BY playedAt DESC LIMIT :limit")
+    fun observeAudioHistory(limit: Int = 100): Flow<List<AudioHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun recordAudioHistory(item: AudioHistoryEntity)
+
+    @Query("DELETE FROM audio_history")
+    suspend fun clearAudioHistory()
 }
