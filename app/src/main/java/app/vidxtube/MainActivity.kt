@@ -378,15 +378,21 @@ class MainActivity : ComponentActivity() {
     private fun enterPlayerPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) return
         if (isInPictureInPictureMode || isFinishing) return
-        var active = pipController
+        val active = pipController
         if (active == null) {
             val future = pipControllerFuture ?: return
             if (!pendingPipEntry) {
                 pendingPipEntry = true
                 future.addListener({
                     pendingPipEntry = false
-                    active = runCatching { future.get() }.getOrNull()
-                    if (active != null && !isFinishing && !isInPictureInPictureMode) enterPlayerPictureInPicture()
+                    val connected = runCatching { future.get() }.getOrNull()
+                    if (connected != null && pipController == null) {
+                        pipController = connected
+                        connected.addListener(activityPlaybackListener)
+                    }
+                    if (connected != null && !isFinishing && !isDestroyed && !isInPictureInPictureMode) {
+                        enterPlayerPictureInPicture()
+                    }
                 }, java.util.concurrent.Executor { command -> Handler(Looper.getMainLooper()).post(command) })
             }
             return
