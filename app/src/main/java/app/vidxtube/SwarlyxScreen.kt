@@ -519,13 +519,13 @@ internal fun SwarlyxScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "A different way to feel every sound.",
+                "Your Sound. Your World. Unbound.",
                 color = Color(0xFFF8F2FF),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                "Your YouTube music space",
+                "A dedicated YouTube music experience",
                 color = Color(0xFFAAA2B9),
                 style = MaterialTheme.typography.bodyMedium
             )
