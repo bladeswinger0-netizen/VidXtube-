@@ -30,6 +30,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     private var audioEffectsSessionId: Int = 0
     private var audioOnlyActive: Boolean = false
     private var audioEnginePreset: AudioEnginePreset = AudioEnginePreset.FLAT
+    private var customEqGains: List<Int>? = null
     private val audioEnginePrefs by lazy { getSharedPreferences("dhwyani_audio_engine", MODE_PRIVATE) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
@@ -85,6 +86,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
         player = exo
         audioEnginePreset = AudioEnginePreset.fromId(audioEnginePrefs.getString("preset", AudioEnginePreset.FLAT.name))
+        customEqGains = parseCustomEq(audioEnginePrefs.getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null))
         exo.addAudioListener(object : AudioListener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 syncAudioEffects(audioSessionId)
@@ -138,8 +140,20 @@ class VidXtubePlaybackService : MediaSessionService() {
             audioEnginePreset = AudioEnginePreset.fromId(
                 commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET)
             )
-            audioEnginePrefs.edit().putString("preset", audioEnginePreset.name).apply()
+            customEqGains = null
+            audioEnginePrefs.edit().putString("preset", audioEnginePreset.name)
+                .remove(PlaybackCommands.EXTRA_CUSTOM_EQ).apply()
             applyAudioPreset()
+            return START_NOT_STICKY
+        }
+        if (commandIntent?.action == PlaybackCommands.ACTION_SET_CUSTOM_EQ) {
+            val gains = parseCustomEq(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CUSTOM_EQ))
+            if (gains != null) {
+                customEqGains = gains
+                audioEnginePrefs.edit()
+                    .putString(PlaybackCommands.EXTRA_CUSTOM_EQ, gains.joinToString(",")).apply()
+                applyAudioPreset()
+            }
             return START_NOT_STICKY
         }
         val restoredWasPlaying = if (intent == null && commandIntent != null) checkpointPrefs.getBoolean("was_playing", true) else null
@@ -244,8 +258,13 @@ class VidXtubePlaybackService : MediaSessionService() {
             audioEffectsSessionId = 0
             return
         }
-        audioEffects?.apply(audioEnginePreset)
+        customEqGains?.let { audioEffects?.applyCustom(it) } ?: audioEffects?.apply(audioEnginePreset)
     }
+    private fun parseCustomEq(encoded: String?): List<Int>? {
+        val values = encoded?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
+        return values.takeIf { it.size == 5 && it.all { gain -> gain in -600..600 } }
+    }
+
     private fun persistCheckpointPosition() {
         val active = player ?: return
         if (active.currentMediaItem == null ||
