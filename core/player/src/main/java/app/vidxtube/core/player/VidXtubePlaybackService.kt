@@ -154,7 +154,12 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
             return START_NOT_STICKY
         }
-        val restoredWasPlaying = if (intent == null && commandIntent != null) checkpointPrefs.getBoolean("was_playing", true) else null
+        // A sticky service restart has no fresh command intent. Preserve the
+        // checkpoint's playWhenReady value so an intentionally paused session
+        // remains paused after the stream recipe is rebuilt.
+        val restoredWasPlaying = if (intent == null && commandIntent != null) {
+            checkpointPrefs.getBoolean("was_playing", true)
+        } else null
         if (commandIntent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
             commandIntent?.action == PlaybackCommands.ACTION_PIP_STOP) {
             stopAndRelease()
@@ -189,7 +194,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 true
             )
             syncAudioEffects()
-            saveCheckpointRecipe(commandIntent)
+            saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true)
             val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
             val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
                 activePlayer.currentPosition
@@ -275,10 +280,10 @@ class VidXtubePlaybackService : MediaSessionService() {
             .apply()
     }
 
-    private fun saveCheckpointRecipe(source: Intent) {
+    private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean) {
         val editor = checkpointPrefs.edit().clear()
             .putLong("position_ms", source.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L))
-            .putBoolean("was_playing", true)
+            .putBoolean("was_playing", wasPlaying)
         listOf(
             PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
             PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
