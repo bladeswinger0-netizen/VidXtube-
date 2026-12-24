@@ -1,4 +1,7 @@
 ## Dhwyani queue durability — 2026-12-25
+- Made playlist append ordering transactional: allocating the next sort position and inserting a track now share one Room transaction, preventing concurrent additions from colliding on the unique playlist/order index.
+- Added an atomic create-playlist-with-first-track operation, with visible error handling for failed playlist additions and creation.
+- Added source-integrity assertions for both transactional DAO operations and their Dhwyani call sites.
 - Serialized Dhwyani enqueue, play-selection and removal read-modify-write operations with one screen-scoped mutex, and made removal read the latest persisted queue rather than a potentially stale UI snapshot.
 - Added guarded error reporting for queue enqueue/removal failures and source checks for all three serialized mutation paths.
 
