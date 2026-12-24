@@ -300,7 +300,12 @@ class MainActivity : ComponentActivity() {
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         view.bringToFront()
         pipPlayerView = view
-        return view.isAttachedToWindow
+        // Do not enter PiP merely because the PlayerView is attached. SurfaceView
+        // creates its producer asynchronously; entering before its Surface is valid
+        // can leave the PiP window audio-only until the Activity is reopened.
+        val surfaceReady = (view.videoSurfaceView as? android.view.SurfaceView)
+            ?.holder?.surface?.isValid == true
+        return view.isAttachedToWindow && surfaceReady
     }
 
     private fun detachPictureInPictureSurface() {
