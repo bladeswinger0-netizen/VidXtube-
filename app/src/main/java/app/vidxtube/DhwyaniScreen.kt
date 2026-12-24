@@ -283,33 +283,30 @@ internal fun DhwyaniScreen(
             loadingMore = true
             error = null
             try {
-                val page = when {
-                    activeCollection != null -> repository.loadPlaylistTracks(activeCollection!!.sourceUrl, next)
-                    searchCategory == "artists" -> repository.searchArtists(query.trim(), next).let { null }
-                    searchCategory == "albums" -> repository.searchAlbums(query.trim(), next).let { null }
-                    searchCategory == "playlists" -> repository.searchPlaylists(query.trim(), next).let { null }
-                    else -> repository.searchSongs(query.trim(), next)
-                }
-                if (page != null) {
+                if (activeCollection != null) {
+                    val page = repository.loadPlaylistTracks(activeCollection!!.sourceUrl, next)
                     tracks = (tracks + page.tracks).distinctBy(AudioTrack::videoId)
                     continuation = page.continuation
-                } else {
-                    when (searchCategory) {
-                        "artists" -> {
-                            val nextPage = repository.searchArtists(query.trim(), next)
-                            artists = (artists + nextPage.artists).distinctBy(AudioArtist::id)
-                            continuation = nextPage.continuation
-                        }
-                        "albums" -> {
-                            val nextPage = repository.searchAlbums(query.trim(), next)
-                            collections = (collections + nextPage.playlists).distinctBy(AudioPlaylist::id)
-                            continuation = nextPage.continuation
-                        }
-                        "playlists" -> {
-                            val nextPage = repository.searchPlaylists(query.trim(), next)
-                            collections = (collections + nextPage.playlists).distinctBy(AudioPlaylist::id)
-                            continuation = nextPage.continuation
-                        }
+                } else when (searchCategory) {
+                    "artists" -> {
+                        val page = repository.searchArtists(query.trim(), next)
+                        artists = (artists + page.artists).distinctBy(AudioArtist::id)
+                        continuation = page.continuation
+                    }
+                    "albums" -> {
+                        val page = repository.searchAlbums(query.trim(), next)
+                        collections = (collections + page.playlists).distinctBy(AudioPlaylist::id)
+                        continuation = page.continuation
+                    }
+                    "playlists" -> {
+                        val page = repository.searchPlaylists(query.trim(), next)
+                        collections = (collections + page.playlists).distinctBy(AudioPlaylist::id)
+                        continuation = page.continuation
+                    }
+                    else -> {
+                        val page = repository.searchSongs(query.trim(), next)
+                        tracks = (tracks + page.tracks).distinctBy(AudioTrack::videoId)
+                        continuation = page.continuation
                     }
                 }
             } catch (cancelled: CancellationException) {
