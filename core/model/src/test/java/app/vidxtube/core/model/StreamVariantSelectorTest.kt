@@ -10,9 +10,13 @@ class StreamVariantSelectorTest {
 
     @Test fun nonStandardSourceHeightsMapToStandardQualityTiers() {
         assertEquals(1440, StreamVariantSelector.standardQualityHeight(1608))
-        assertEquals(1080, StreamVariantSelector.standardQualityHeight(1080))
-        assertEquals(720, StreamVariantSelector.standardQualityHeight(720))
+        assertEquals("1440p", StreamVariantSelector.standardQualityLabel(1608))
+        assertEquals("1080p", StreamVariantSelector.standardQualityLabel(1080))
+        assertEquals("720p", StreamVariantSelector.standardQualityLabel(720))
+        assertEquals(null, StreamVariantSelector.standardQualityHeight(120))
+        assertEquals(null, StreamVariantSelector.standardQualityLabel(120))
         assertEquals(null, StreamVariantSelector.standardQualityHeight(null))
+        assertEquals(null, StreamVariantSelector.standardQualityLabel(null))
     }
 
     @Test fun qualityOptionsShowAutoAndOneBestRenditionPerTier() {
