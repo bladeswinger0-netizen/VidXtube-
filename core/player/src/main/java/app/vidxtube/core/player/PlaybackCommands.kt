@@ -23,13 +23,14 @@ object PlaybackCommands {
     const val EXTRA_CAPTIONS = "captions_json"
     const val EXTRA_ARTIST = "media_artist"
     const val EXTRA_ARTWORK_URI = "media_artwork_uri"
+    const val EXTRA_AUDIO_ONLY = "audio_only_mode"
 
     fun play(
         context: Context, uri: String, title: String, mediaId: String,
         audioUri: String? = null, startPositionMs: Long = 0L,
         videoHeaders: Map<String, String> = emptyMap(), audioHeaders: Map<String, String> = emptyMap(),
         captions: List<CaptionTrack> = emptyList(), artist: String? = null, artworkUri: String? = null,
-        videoMimeType: String? = null
+        videoMimeType: String? = null, audioOnly: Boolean = false
     ) {
         val intent = Intent(context, VidXtubePlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
@@ -42,6 +43,7 @@ object PlaybackCommands {
             putExtra(EXTRA_AUDIO_HEADERS, org.json.JSONObject(audioHeaders).toString())
             putExtra(EXTRA_ARTIST, artist)
             putExtra(EXTRA_ARTWORK_URI, artworkUri)
+            putExtra(EXTRA_AUDIO_ONLY, audioOnly)
             putExtra(EXTRA_CAPTIONS, org.json.JSONArray().apply {
                 captions.forEach { track -> put(org.json.JSONObject().apply {
                     put("url", track.url); put("mime", track.mimeType); put("language", track.languageTag)
