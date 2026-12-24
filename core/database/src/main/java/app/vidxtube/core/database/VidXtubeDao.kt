@@ -98,6 +98,9 @@ interface VidXtubeDao {
     @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
     suspend fun getAudioQueue(): List<AudioQueueEntity>
 
+    @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
+    fun observeAudioQueue(): Flow<List<AudioQueueEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveAudioQueue(items: List<AudioQueueEntity>)
 
