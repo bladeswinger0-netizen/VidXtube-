@@ -69,7 +69,7 @@ import app.vidxtube.core.model.SearchContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 internal fun DhwyaniScreen(
     database: VidXtubeDatabase,
