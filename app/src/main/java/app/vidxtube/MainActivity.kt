@@ -253,6 +253,7 @@ class MainActivity : ComponentActivity() {
     private var pipControllerFuture: ListenableFuture<MediaController>? = null
     private var pipController: MediaController? = null
     private var pipPlayerView: PlayerView? = null
+    private var pipSurfaceCallback: android.view.SurfaceHolder.Callback? = null
     // Use the exact MediaController that owns the in-app PlayerView. A second
     // controller can clear the shared session's video output during the PiP handoff.
     private var pipSurfaceController: MediaController? = null
@@ -301,6 +302,22 @@ class MainActivity : ComponentActivity() {
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         view.bringToFront()
         pipPlayerView = view
+        // SurfaceView readiness is event-driven. Retry immediately when Android
+        // creates the producer instead of relying only on a short polling window.
+        val surfaceCallback = object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                runOnUiThread {
+                    if (pipPlayerView !== view || isFinishing || isDestroyed || isInPictureInPictureMode) return@runOnUiThread
+                    pipEntryRetry?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
+                    pipEntryRetry = null
+                    enterPlayerPictureInPicture()
+                }
+            }
+            override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) = Unit
+        }
+        pipSurfaceCallback = surfaceCallback
+        (view.videoSurfaceView as? android.view.SurfaceView)?.holder?.addCallback(surfaceCallback)
         // Do not enter PiP merely because the PlayerView is attached. SurfaceView
         // creates its producer asynchronously; entering before its Surface is valid
         // can leave the PiP window audio-only until the Activity is reopened.
@@ -311,6 +328,10 @@ class MainActivity : ComponentActivity() {
 
     private fun detachPictureInPictureSurface() {
         val view = pipPlayerView ?: return
+        (view.videoSurfaceView as? android.view.SurfaceView)?.holder?.let { holder ->
+            pipSurfaceCallback?.let(holder::removeCallback)
+        }
+        pipSurfaceCallback = null
         view.player = null
         (view.parent as? FrameLayout)?.removeView(view)
         pipPlayerView = null
