@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
-import androidx.media3.common.AudioListener
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -19,16 +18,12 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import app.vidxtube.core.model.AudioEnginePreset
 
 /** One long-lived player/session owner. UI surfaces only attach a MediaController. */
 @UnstableApi
 class VidXtubePlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
-    private var audioEffects: AudioEngineEffects? = null
-    private var audioEnginePreset: AudioEnginePreset = AudioEnginePreset.FLAT
-    private val audioEnginePrefs by lazy { getSharedPreferences("dhwyani_audio_engine", MODE_PRIVATE) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
     private val skippedSegments = mutableSetOf<Int>()
@@ -82,16 +77,6 @@ class VidXtubePlaybackService : MediaSessionService() {
                 setHandleAudioBecomingNoisy(true)
             }
         player = exo
-        audioEnginePreset = AudioEnginePreset.fromId(audioEnginePrefs.getString("preset", AudioEnginePreset.FLAT.name))
-        exo.addAudioListener(object : AudioListener {
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                audioEffects?.release()
-                audioEffects = null
-                if (audioSessionId > 0) {
-                    audioEffects = AudioEngineEffects(audioSessionId).also { it.apply(audioEnginePreset) }
-                }
-            }
-        })
         exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // Persist pause/play transitions immediately; the periodic ticker
@@ -136,14 +121,6 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         val commandIntent = intent ?: restoreCheckpointIntent()
-        if (commandIntent?.action == PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET) {
-            audioEnginePreset = AudioEnginePreset.fromId(
-                commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET)
-            )
-            audioEnginePrefs.edit().putString("preset", audioEnginePreset.name).apply()
-            audioEffects?.apply(audioEnginePreset)
-            return START_NOT_STICKY
-        }
         val restoredWasPlaying = if (intent == null && commandIntent != null) checkpointPrefs.getBoolean("was_playing", true) else null
         if (commandIntent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
             commandIntent?.action == PlaybackCommands.ACTION_PIP_STOP) {
@@ -338,8 +315,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         if (clearCheckpoint) checkpointPrefs.edit().clear().apply()
         sponsorSegments = emptyList()
         skippedSegments.clear()
-        audioEffects?.release()
-        audioEffects = null
+        audioEffects.release()
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
         session?.release(); session = null
         player?.release(); player = null
