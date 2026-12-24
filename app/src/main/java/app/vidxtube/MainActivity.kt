@@ -14,6 +14,7 @@ import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
+import android.widget.FrameLayout
 import android.os.Build
 import android.util.Rational
 import android.util.LruCache
@@ -203,6 +204,49 @@ class MainActivity : ComponentActivity() {
     private var playbackIsPlaying = false
     private var pipModeCallback: ((Boolean) -> Unit)? = null
     private var closePlayerCallback: (() -> Unit)? = null
+    private var playbackEndedCallback: (() -> Unit)? = null
+    private var lastEndedMediaId: String? = null
+    private var pipControllerFuture: ListenableFuture<MediaController>? = null
+    private var pipController: MediaController? = null
+    private var pipPlayerView: PlayerView? = null
+
+    private val activityPlaybackListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            if (mediaItem?.mediaId != lastEndedMediaId) lastEndedMediaId = null
+        }
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState != Player.STATE_ENDED) return
+            val mediaId = pipController?.currentMediaItem?.mediaId ?: return
+            if (mediaId == lastEndedMediaId) return
+            lastEndedMediaId = mediaId
+            playbackEndedCallback?.invoke()
+        }
+    }
+
+    private fun attachPictureInPictureSurface() {
+        val active = pipController ?: return
+        val root = findViewById<FrameLayout>(android.R.id.content) ?: return
+        if (pipPlayerView != null) return
+        val view = (LayoutInflater.from(this).inflate(R.layout.player_view_texture, root, false) as PlayerView).apply {
+            player = active
+            useController = false
+            setKeepContentOnPlayerReset(true)
+            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            setShutterBackgroundColor(android.graphics.Color.BLACK)
+            setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+            setEnableComposeSurfaceSyncWorkaround(true)
+        }
+        root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        view.bringToFront()
+        pipPlayerView = view
+    }
+
+    private fun detachPictureInPictureSurface() {
+        val view = pipPlayerView ?: return
+        view.player = null
+        (view.parent as? FrameLayout)?.removeView(view)
+        pipPlayerView = null
+    }
 
     private fun setPlayerFullscreen(enabled: Boolean) {
         requestedOrientation = if (enabled) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -215,6 +259,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val token = SessionToken(applicationContext, ComponentName(applicationContext, VidXtubePlaybackService::class.java))
+        pipControllerFuture = MediaController.Builder(applicationContext, token).buildAsync().also { future ->
+            future.addListener({
+                runCatching { pipController = future.get().also { it.addListener(activityPlaybackListener) } }
+            }, java.util.concurrent.Executor { command -> Handler(Looper.getMainLooper()).post(command) })
+        }
         setContent {
             var inPipMode by remember { mutableStateOf(false) }
             pipModeCallback = { inPipMode = it }
@@ -229,6 +279,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onPopOut = ::enterPlayerPictureInPicture,
                 onClosePlayerChanged = { closePlayerCallback = it },
+                onPlaybackEndedChanged = { playbackEndedCallback = it },
                 onFullscreenChanged = ::setPlayerFullscreen
             )
         }
@@ -275,10 +326,19 @@ class MainActivity : ComponentActivity() {
     private fun enterPlayerPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !playbackActive) return
         if (isInPictureInPictureMode || isFinishing) return
-        // Keep the existing Activity and service-owned MediaController attached
-        // to one PlayerView. The Compose watch page hides its chrome in PiP mode,
-        // leaving the same 16:9 video surface for Android to resize.
+        // Attach a stable Activity-root video surface before Android resizes the window.
+        attachPictureInPictureSurface()
+        if (pipPlayerView == null) return
         enterPictureInPictureMode(pictureInPictureParams())
+    }
+
+    override fun onDestroy() {
+        detachPictureInPictureSurface()
+        pipController?.removeListener(activityPlaybackListener)
+        pipController = null
+        pipControllerFuture?.let { MediaController.releaseFuture(it) }
+        pipControllerFuture = null
+        super.onDestroy()
     }
 
     override fun onStop() {
@@ -293,6 +353,7 @@ class MainActivity : ComponentActivity() {
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (!isInPictureInPictureMode) detachPictureInPictureSurface()
         pipModeCallback?.invoke(isInPictureInPictureMode)
     }
 }
@@ -306,6 +367,7 @@ private fun VidXtubeApp(
     onPlaybackPlayingChanged: (Boolean) -> Unit,
     onPopOut: () -> Unit,
     onClosePlayerChanged: (() -> Unit) -> Unit,
+    onPlaybackEndedChanged: (() -> Unit) -> Unit,
     onFullscreenChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -863,6 +925,9 @@ private fun VidXtubeApp(
         }
         if (playQueue.isNotEmpty()) playNext()
     }
+
+    // Activity-lifetime observer owns STATE_ENDED across watch and floating surfaces.
+    SideEffect { onPlaybackEndedChanged(::handleVideoEnded) }
 
     fun toggleSubscription(video: Video) {
         val channelId = video.channelId ?: return
@@ -2297,17 +2362,10 @@ private fun FloatingMiniPlayer(
         onDispose { MediaController.releaseFuture(future) }
     }
     val active = controller
-    var endedHandled by remember(mediaId) { mutableStateOf(false) }
-    DisposableEffect(active, onEnded) {
+    DisposableEffect(active) {
         val listener = active?.let { player ->
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_ENDED && !endedHandled) {
-                        endedHandled = true
-                        onEnded()
-                    }
-                }
             }.also {
                 isPlaying = player.isPlaying
                 player.addListener(it)
@@ -2715,22 +2773,6 @@ private fun PlayerSurface(
         }
     }
 
-    var endedHandled by remember(streamUrl, audioUrl) { mutableStateOf(false) }
-    DisposableEffect(activeController, onEnded) {
-        val listener = if (activeController == null) null else object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && !endedHandled) {
-                    endedHandled = true
-                    onProgress(activeController.currentPosition,
-                        activeController.duration.takeIf { it > 0L } ?: 0L)
-                    onEnded()
-                }
-            }
-        }
-        if (listener != null) activeController?.addListener(listener)
-        onDispose { if (listener != null) activeController?.removeListener(listener) }
-    }
-
     val total = durationMs.coerceAtLeast(0L)
     val displayedPosition = if (scrubbing) scrubPosition.toLong() else positionMs
     Box(
@@ -2782,7 +2824,12 @@ private fun PlayerSurface(
                     }
                 },
                 update = { view ->
-                    if (view.player !== activeController) view.player = activeController
+                    if (inPipMode) {
+                        if (view.player != null) view.player = null
+                    } else if (view.player !== activeController) {
+                        view.player = null
+                        view.player = activeController
+                    }
                     view.setEnableComposeSurfaceSyncWorkaround(true)
                     view.setResizeMode(if (fullScreen && !inPipMode) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)

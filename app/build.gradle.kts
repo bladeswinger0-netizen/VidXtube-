@@ -15,8 +15,8 @@ android {
         applicationId = "app.vidxtube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.4-peak"
+        versionCode = 8
+        versionName = "1.0.5-peak"
     }
     buildFeatures { compose = true }
     compileOptions {
