@@ -103,7 +103,7 @@ import kotlinx.coroutines.sync.withLock
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
-internal fun DhwyaniScreen(
+internal fun SwarlyxScreen(
     database: VidXtubeDatabase,
     repeatMode: AudioRepeatMode,
     shuffleEnabled: Boolean,
@@ -513,7 +513,7 @@ internal fun DhwyaniScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 18.dp)) {
             Text(
-                "DHWYANI",
+                "SWARLYX",
                 color = Color(0xFFE9C77A),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
@@ -1039,7 +1039,7 @@ internal fun DhwyaniScreen(
                 onDismissRequest = { clearHistoryConfirm = false },
                 containerColor = Color(0xFF171120),
                 title = { Text("Clear listening history?", color = Color.White) },
-                text = { Text("This removes Dhwyani's local listening history from this device.", color = Color(0xFFB9AEC8)) },
+                text = { Text("This removes Swarlyx's local listening history from this device.", color = Color(0xFFB9AEC8)) },
                 confirmButton = {
                     TextButton(onClick = {
                         scope.launch { database.dao().clearAudioHistory() }
@@ -1266,14 +1266,14 @@ internal fun DhwyaniScreen(
                                 }
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(formatDhwyaniTime(positionMs), color = Color(0xFFAAA2B9),
+                                Text(formatSwarlyxTime(positionMs), color = Color(0xFFAAA2B9),
                                     style = MaterialTheme.typography.labelSmall)
                                 Spacer(Modifier.weight(1f))
-                                Text(formatDhwyaniTime(durationMs), color = Color(0xFFAAA2B9),
+                                Text(formatSwarlyxTime(durationMs), color = Color(0xFFAAA2B9),
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        Text("Playing through Dhwyani's shared media session.",
+                        Text("Playing through Swarlyx's shared media session.",
                             color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
                     }
                 },
@@ -1401,7 +1401,7 @@ private fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
     }
 }
 
-private fun formatDhwyaniTime(milliseconds: Long): String {
+private fun formatSwarlyxTime(milliseconds: Long): String {
     val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1_000L)
     return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
 }
