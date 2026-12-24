@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vidxtube.core.database.AudioHistoryEntity
 import app.vidxtube.core.database.AudioQueueEntity
+import app.vidxtube.core.database.AudioPlaylistEntity
+import app.vidxtube.core.database.AudioPlaylistTrackEntity
 import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
@@ -140,12 +144,35 @@ internal fun DhwyaniScreen(
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
+    var playlistsOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
+    var newPlaylistName by remember { mutableStateOf("") }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
     val historyEntities by database.dao().observeAudioHistory().collectAsState(initial = emptyList())
+    val audioPlaylists by database.dao().observeAudioPlaylists().collectAsState(initial = emptyList())
+    val playlistTrackEntities by database.dao().observeAudioPlaylistTracks(selectedPlaylistId.orEmpty()).collectAsState(initial = emptyList())
+    val selectedPlaylistTracks = remember(playlistTrackEntities) {
+        playlistTrackEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }
+    }
     val historyTracks = remember(historyEntities) { historyEntities.map { AudioTrack(it.videoId, it.title, it.artistName, null, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
+
+    fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
+        scope.launch {
+            val order = database.dao().nextAudioPlaylistSortOrder(playlistId)
+            database.dao().addAudioPlaylistTrack(
+                AudioPlaylistTrackEntity(
+                    playlistId = playlistId, videoId = track.videoId, title = track.title,
+                    artistName = track.artistName, artistId = track.artistId, artworkUrl = track.artworkUrl,
+                    durationMs = track.durationMs, watchUrl = track.watchUrl, sortOrder = order
+                )
+            )
+            trackToAdd = null
+        }
+    }
 
     fun playTracks(source: List<AudioTrack>, selectedIndex: Int) {
         val queue = source.distinctBy(AudioTrack::videoId)
@@ -255,15 +282,20 @@ internal fun DhwyaniScreen(
             keyboardActions = KeyboardActions(onSearch = { search() })
         )
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !libraryOpen && !queueOpen && !historyOpen, onClick = { libraryOpen = false; queueOpen = false; historyOpen = false }, label = { Text("Discover") })
-            FilterChip(selected = libraryOpen, onClick = { libraryOpen = true; queueOpen = false; historyOpen = false }, label = { Text("Your library") })
-            FilterChip(selected = queueOpen, onClick = { queueOpen = true; libraryOpen = false; historyOpen = false }, label = { Text("Queue") })
-            FilterChip(selected = historyOpen, onClick = { historyOpen = true; libraryOpen = false; queueOpen = false }, label = { Text("History") })
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(selected = !libraryOpen && !queueOpen && !historyOpen && !playlistsOpen, onClick = { libraryOpen = false; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Discover") })
+            FilterChip(selected = libraryOpen, onClick = { libraryOpen = true; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Library") })
+            FilterChip(selected = queueOpen, onClick = { queueOpen = true; libraryOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Queue") })
+            FilterChip(selected = historyOpen, onClick = { historyOpen = true; libraryOpen = false; queueOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("History") })
+            FilterChip(selected = playlistsOpen, onClick = { playlistsOpen = true; historyOpen = false; libraryOpen = false; queueOpen = false; selectedPlaylistId = null }, label = { Text("Playlists") })
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (queueOpen) "UP NEXT" else if (historyOpen) "RECENTLY PLAYED" else if (libraryOpen) "SAVED SONGS" else "SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
+            Text(if (playlistsOpen) "YOUR PLAYLISTS" else if (queueOpen) "UP NEXT" else if (historyOpen) "RECENTLY PLAYED" else if (libraryOpen) "SAVED SONGS" else "SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.weight(1f))
             Text("Powered by YouTube Music search", color = Color(0xFF827A91),
@@ -271,6 +303,76 @@ internal fun DhwyaniScreen(
         }
 
         when {
+            playlistsOpen -> {
+                if (selectedPlaylistId == null) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${audioPlaylists.size} playlists", color = Color(0xFFAAA2B9))
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { trackToAdd = null; newPlaylistName = "" }) {
+                                Text("New playlist", color = Color(0xFFE9C77A))
+                            }
+                        }
+                        if (audioPlaylists.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text("Create a playlist to organise your music.", color = Color(0xFFAAA2B9))
+                            }
+                        } else LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(audioPlaylists, key = AudioPlaylistEntity::playlistId) { playlist ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                        .clickable { selectedPlaylistId = playlist.playlistId }
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A))
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text(playlist.name, color = Color.White, maxLines = 1)
+                                        Text("Open playlist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick = { scope.launch { database.dao().deleteAudioPlaylist(playlist.playlistId) } }) {
+                                        Text("Delete", color = Color(0xFFB9AEC8))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(Modifier.weight(1f)) {
+                        TextButton(onClick = { selectedPlaylistId = null }) { Text("← All playlists", color = Color(0xFFE9C77A)) }
+                        if (selectedPlaylistTracks.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text("This playlist is empty.", color = Color(0xFFAAA2B9))
+                            }
+                        } else LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(selectedPlaylistTracks, key = AudioTrack::videoId) { track ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                        .clickable { playTracks(selectedPlaylistTracks, selectedPlaylistTracks.indexOfFirst { it.videoId == track.videoId }) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, color = Color.White, maxLines = 1)
+                                        Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                    }
+                                    TextButton(onClick = { scope.launch { database.dao().removeAudioPlaylistTrack(selectedPlaylistId!!, track.videoId) } }) {
+                                        Text("Remove", color = Color(0xFFB9AEC8))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             historyOpen -> {
                 if (historyTracks.isEmpty()) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -411,6 +513,9 @@ internal fun DhwyaniScreen(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall)
                         }
+                        IconButton(onClick = { trackToAdd = track; newPlaylistName = "" }) {
+                            Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = Color(0xFFB9AEC8))
+                        }
                         IconButton(onClick = {
                             scope.launch {
                                 if (track.videoId in savedIds) database.dao().removeAudioTrack(track.videoId)
@@ -481,6 +586,47 @@ internal fun DhwyaniScreen(
                 }
             }
         }
+        if (playlistsOpen && trackToAdd != null) {
+            AlertDialog(
+                onDismissRequest = { trackToAdd = null },
+                containerColor = Color(0xFF171120),
+                title = { Text("Add to playlist", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(trackToAdd?.title.orEmpty(), color = Color(0xFFB9AEC8), maxLines = 1)
+                        OutlinedTextField(
+                            value = newPlaylistName,
+                            onValueChange = { newPlaylistName = it },
+                            singleLine = true,
+                            label = { Text("New playlist name") }
+                        )
+                        TextButton(
+                            enabled = newPlaylistName.isNotBlank(),
+                            onClick = {
+                                val name = newPlaylistName.trim()
+                                val track = trackToAdd ?: return@TextButton
+                                scope.launch {
+                                    val id = java.util.UUID.randomUUID().toString()
+                                    database.dao().createAudioPlaylist(AudioPlaylistEntity(id, name, System.currentTimeMillis()))
+                                    addTrackToPlaylist(id, track)
+                                }
+                            }
+                        ) { Text("Create and add", color = Color(0xFFE9C77A)) }
+                        audioPlaylists.forEach { playlist ->
+                            TextButton(onClick = {
+                                trackToAdd?.let { addTrackToPlaylist(playlist.playlistId, it) }
+                            }) {
+                                Text(playlist.name, color = Color(0xFFDDD4E8))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { trackToAdd = null }) { Text("Close", color = Color(0xFFB9AEC8)) }
+                }
+            )
+        }
+
         if (nowPlayingOpen && activeController?.currentMediaItem != null) {
             AlertDialog(
                 onDismissRequest = { nowPlayingOpen = false },
