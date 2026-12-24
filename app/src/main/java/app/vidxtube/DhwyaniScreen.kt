@@ -366,6 +366,17 @@ internal fun DhwyaniScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            FilterChip(selected = searchCategory == "songs", onClick = { searchCategory = "songs"; activeCollection = null }, label = { Text("Songs") })
+            FilterChip(selected = searchCategory == "artists", onClick = { searchCategory = "artists"; activeCollection = null }, label = { Text("Artists") })
+            FilterChip(selected = searchCategory == "albums", onClick = { searchCategory = "albums"; activeCollection = null }, label = { Text("Albums") })
+            FilterChip(selected = searchCategory == "playlists", onClick = { searchCategory = "playlists"; activeCollection = null }, label = { Text("Playlists") })
+        }
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             FilterChip(selected = !libraryOpen && !queueOpen && !historyOpen && !playlistsOpen, onClick = { libraryOpen = false; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Discover") })
             FilterChip(selected = libraryOpen, onClick = { libraryOpen = true; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Library") })
             FilterChip(selected = queueOpen, onClick = { queueOpen = true; libraryOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Queue") })
@@ -549,6 +560,65 @@ internal fun DhwyaniScreen(
             }
             error != null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(error.orEmpty(), color = Color(0xFFC7BED4), style = MaterialTheme.typography.bodyMedium)
+            }
+            searchCategory == "artists" && searched -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(artists, key = AudioArtist::id) { artist ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                            .clickable { query = artist.name; searchCategory = "songs"; search() }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(38.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(artist.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("YouTube Music artist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { query = artist.name; searchCategory = "songs"; search() }) {
+                            Text("Songs", color = Color(0xFFE9C77A))
+                        }
+                    }
+                }
+                if (continuation != null) item {
+                    TextButton(onClick = ::loadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (loadingMore) "Loading…" else "Load more artists", color = Color(0xFFE9C77A))
+                    }
+                }
+            }
+            (searchCategory == "albums" || searchCategory == "playlists") && searched -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(collections, key = AudioPlaylist::id) { collection ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                            .clickable { openCollection(collection) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(38.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(collection.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(collection.creatorName ?: if (searchCategory == "albums") "YouTube Music album" else "YouTube Music playlist",
+                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { openCollection(collection) }) {
+                            Text("Open", color = Color(0xFFE9C77A))
+                        }
+                    }
+                }
+                if (continuation != null) item {
+                    TextButton(onClick = ::loadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (loadingMore) "Loading…" else "Load more", color = Color(0xFFE9C77A))
+                    }
+                }
             }
             !searched -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
