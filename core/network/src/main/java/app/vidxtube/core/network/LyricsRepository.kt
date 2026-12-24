@@ -58,7 +58,7 @@ class LyricsRepository(
                 val synced = json.optString("syncedLyrics").takeIf(String::isNotBlank)
                 val plain = json.optString("plainLyrics").takeIf(String::isNotBlank)
                 val lines = synced?.let(::parseLrcLines)
-                    ?.takeIf(List<LyricLine>::isNotEmpty)
+                    ?.takeIf { it.isNotEmpty() }
                     ?: plain?.lineSequence()
                         ?.map(String::trim)
                         ?.filter(String::isNotEmpty)
