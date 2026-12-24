@@ -1,6 +1,7 @@
 package app.vidxtube
 
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.material.icons.filled.Pause
@@ -78,6 +79,7 @@ import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsRepository
 import app.vidxtube.core.model.AudioTrack
+import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.model.AudioArtist
@@ -104,6 +106,14 @@ internal fun DhwyaniScreen(
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     var controller by remember { mutableStateOf<MediaController?>(null) }
+    var audioEnginePreset by rememberSaveable {
+        mutableStateOf(
+            AudioEnginePreset.fromId(
+                context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+                    .getString("preset", AudioEnginePreset.FLAT.name)
+            )
+        )
+    }
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
@@ -224,6 +234,17 @@ internal fun DhwyaniScreen(
     }
     val historyTracks = remember(historyEntities) { historyEntities.map { AudioTrack(it.videoId, it.title, it.artistName, null, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
+
+    fun setAudioEnginePreset(preset: AudioEnginePreset) {
+        audioEnginePreset = preset
+        context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+            .edit().putString("preset", preset.name).apply()
+        context.startService(
+            Intent(context, VidXtubePlaybackService::class.java)
+                .setAction(PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET)
+                .putExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET, preset.name)
+        )
+    }
 
     fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
         scope.launch {
@@ -1047,6 +1068,19 @@ internal fun DhwyaniScreen(
                                     },
                                     label = { Text(label) }
                                 )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Sound profile", color = Color(0xFFB9AEC8),
+                                style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = {
+                                val next = AudioEnginePreset.entries[
+                                    (audioEnginePreset.ordinal + 1) % AudioEnginePreset.entries.size
+                                ]
+                                setAudioEnginePreset(next)
+                            }) {
+                                Text(audioEnginePreset.title, color = Color(0xFFE9C77A))
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
