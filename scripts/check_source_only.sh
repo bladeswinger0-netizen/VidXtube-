@@ -33,6 +33,26 @@ PLAYER=core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackServic
 EXTRACT=core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
 DB=core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
 COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
+DHWYANI=app/src/main/java/app/vidxtube/DhwyaniScreen.kt
+
+# Selecting a Dhwyani track must not race ahead of its durable queue update.
+python3 - <<'PY'
+from pathlib import Path
+source = Path("app/src/main/java/app/vidxtube/DhwyaniScreen.kt").read_text(encoding="utf-8")
+start = source.index("fun playTracks(")
+end = source.index("\n    fun search()", start)
+block = source[start:end]
+assert block.index("database.dao().replaceAudioQueue") < block.index("onPlay(queue, index)"), (
+    "Dhwyani must persist its replacement queue before starting the selected track"
+)
+assert "catch (cancelled: CancellationException)" in block, (
+    "Dhwyani queue persistence must propagate coroutine cancellation"
+)
+assert "The audio queue could not be saved" in block, (
+    "Dhwyani must surface queue persistence failures"
+)
+print("PASS: Dhwyani queue is committed before playback starts")
+PY
 
 assert_contains "$APP" 'MediaController.Builder'
 assert_contains "$APP" 'AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))'
