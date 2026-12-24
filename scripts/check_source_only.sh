@@ -51,7 +51,31 @@ assert "catch (cancelled: CancellationException)" in block, (
 assert "The audio queue could not be saved" in block, (
     "Dhwyani must surface queue persistence failures"
 )
-print("PASS: Dhwyani queue is committed before playback starts")
+assert "val audioQueueMutex = remember { Mutex() }" in source, (
+    "Dhwyani queue mutations must share a composition-scoped mutex"
+)
+enqueue_start = source.index("fun enqueueTrack(")
+play_start = source.index("fun playTracks(", enqueue_start)
+enqueue_block = source[enqueue_start:play_start]
+assert "audioQueueMutex.withLock" in enqueue_block, (
+    "Dhwyani enqueue must serialize its read-modify-write operation"
+)
+assert "database.dao().getAudioQueue()" in enqueue_block, (
+    "Dhwyani enqueue must read the latest persisted queue while holding the lock"
+)
+remove_start = source.index("TextButton(\\n                                enabled = queued.videoId")
+remove_end = source.index(") { Text(\\"Remove\\"", remove_start)
+remove_block = source[remove_start:remove_end]
+assert "audioQueueMutex.withLock" in remove_block, (
+    "Dhwyani queue removal must serialize its read-modify-write operation"
+)
+assert "database.dao().getAudioQueue()" in remove_block, (
+    "Dhwyani queue removal must not filter a stale Compose snapshot"
+)
+assert "onQueueChanged(queue)" in block, (
+    "Dhwyani must publish the exact queue snapshot that was persisted before playback"
+)
+print("PASS: Dhwyani queue persistence, playback ordering, and mutation serialization")
 PY
 
 assert_contains "$APP" 'MediaController.Builder'
