@@ -6,6 +6,13 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
@@ -39,17 +46,77 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun VidxSrotBrandMark(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = Color(0xFF080411),
-        border = BorderStroke(1.dp, Color(0xFF59432F))
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_vidxsrot_peak_foreground),
-            contentDescription = "VidxSrot : Peak app icon",
-            modifier = Modifier.fillMaxSize().padding(3.dp)
-        )
+    val motion = rememberInfiniteTransition(label = "vidxsrot-brand-motion")
+    val phase by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3_200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "brand-phase"
+    )
+    val orbitAngle by motion.animateFloat(
+        initialValue = -28f,
+        targetValue = 332f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12_000, easing = LinearEasing)
+        ),
+        label = "brand-orbit"
+    )
+    val lift = kotlin.math.sin(phase * Math.PI).toFloat()
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val radius = size.minDimension * 0.47f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF9A55FF).copy(alpha = 0.16f + lift * 0.13f),
+                        Color(0xFFFFC45C).copy(alpha = 0.07f + lift * 0.05f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = radius * 1.45f
+                ),
+                radius = radius * 1.45f,
+                center = center
+            )
+            drawCircle(
+                color = Color(0xFFB78B52).copy(alpha = 0.42f + lift * 0.18f),
+                radius = radius * 0.91f,
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
+            drawArc(
+                color = Color(0xFFC49AFF).copy(alpha = 0.72f),
+                startAngle = orbitAngle,
+                sweepAngle = 74f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius * 0.98f, center.y - radius * 0.98f),
+                size = Size(radius * 1.96f, radius * 1.96f),
+                style = Stroke(width = 1.35.dp.toPx())
+            )
+        }
+        Surface(
+            modifier = Modifier.fillMaxSize(0.82f),
+            shape = CircleShape,
+            color = Color(0xFF080411),
+            border = BorderStroke(1.dp, Color(0xFF59432F))
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_vidxsrot_peak_foreground),
+                contentDescription = "VidxSrot : Peak app icon",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .graphicsLayer {
+                        translationY = -lift * 1.8.dp.toPx()
+                        rotationZ = (lift - 0.5f) * 1.4f
+                    }
+            )
+        }
     }
 }
 
