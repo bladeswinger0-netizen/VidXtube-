@@ -566,7 +566,7 @@ private fun VidXtubeApp(
     var searchNotice by remember { mutableStateOf<String?>(null) }
     var hasSearched by rememberSaveable { mutableStateOf(uiState.getBoolean("has_searched", searchOpen && activeSearchQuery.isNotBlank())) }
     var selectedVideo by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("selected_video", null)).firstOrNull()) }
-    var audioOnlyMode by rememberSaveable { mutableStateOf(false) }
+    var audioOnlyMode by rememberSaveable { mutableStateOf(uiState.getBoolean("audio_only_mode", false)) }
     var attachToExistingSession by remember { mutableStateOf(false) }
     var playbackSessionChecked by remember { mutableStateOf(false) }
     var restoredPlaybackAttemptedId by remember { mutableStateOf<String?>(null) }
@@ -649,7 +649,7 @@ private fun VidXtubeApp(
         if (searchOpen && activeSearchQuery.isNotBlank()) hasSearched = true
     }
     LaunchedEffect(
-        destination, searchOpen, query, activeSearchQuery, hasSearched, results,
+        destination, searchOpen, query, activeSearchQuery, hasSearched, results, audioOnlyMode,
         selectedVideo, relatedVideos, autoplayItems, autoplayIndex,
         autoplayListIsExplicit, recommendationsOwnUpNext, playerExpanded,
         watchPageListState.firstVisibleItemIndex, watchPageListState.firstVisibleItemScrollOffset
@@ -667,6 +667,7 @@ private fun VidXtubeApp(
             .putInt("autoplay_index", autoplayIndex)
             .putBoolean("autoplay_explicit", autoplayListIsExplicit)
             .putBoolean("recommendations_own_up_next", recommendationsOwnUpNext)
+            .putBoolean("audio_only_mode", audioOnlyMode)
             .putBoolean("player_expanded", playerExpanded)
             .putInt("watch_scroll_index", watchPageListState.firstVisibleItemIndex)
             .putInt("watch_scroll_offset", watchPageListState.firstVisibleItemScrollOffset)
@@ -999,7 +1000,7 @@ private fun VidXtubeApp(
             val wasExpanded = playerExpanded
             val savedOrder = autoplayItems
             val preserveExplicitOrder = autoplayListIsExplicit
-            openVideo(restored, autoplayItemsForVideo = if (preserveExplicitOrder) savedOrder else null)
+            openVideo(restored, autoplayItemsForVideo = if (preserveExplicitOrder) savedOrder else null, audioOnlyRequested = audioOnlyMode)
             playerExpanded = wasExpanded
         }
     }
