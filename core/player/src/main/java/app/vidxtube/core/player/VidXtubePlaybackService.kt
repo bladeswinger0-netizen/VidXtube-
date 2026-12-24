@@ -147,6 +147,13 @@ class VidXtubePlaybackService : MediaSessionService() {
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
             val activePlayer = player ?: return START_NOT_STICKY
+            val audioOnly = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
+            activePlayer.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                    .setContentType(if (audioOnly) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                true
+            )
             saveCheckpointRecipe(commandIntent)
             val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
             val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
@@ -164,6 +171,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
                 putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
                 putString(PlaybackCommands.EXTRA_CAPTIONS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+                putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnly)
             }
             metadataBuilder.setExtras(sessionExtras)
             val metadata = metadataBuilder.build()
@@ -212,7 +220,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
             PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
             PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
-            PlaybackCommands.EXTRA_ARTWORK_URI
+            PlaybackCommands.EXTRA_ARTWORK_URI, PlaybackCommands.EXTRA_AUDIO_ONLY
         ).forEach { key -> source.getStringExtra(key)?.let { editor.putString(key, it) } }
         editor.apply()
     }
@@ -226,8 +234,9 @@ class VidXtubePlaybackService : MediaSessionService() {
                 PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
                 PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
                 PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
-                PlaybackCommands.EXTRA_ARTWORK_URI
+                PlaybackCommands.EXTRA_ARTWORK_URI, PlaybackCommands.EXTRA_AUDIO_ONLY
             ).forEach { key -> checkpointPrefs.getString(key, null)?.let { putExtra(key, it) } }
+            putExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, checkpointPrefs.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
             putExtra(PlaybackCommands.EXTRA_START_POSITION, checkpointPrefs.getLong("position_ms", 0L))
         }
     }
