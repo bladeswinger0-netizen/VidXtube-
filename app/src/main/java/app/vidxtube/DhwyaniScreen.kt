@@ -68,6 +68,7 @@ internal fun DhwyaniScreen(
     var query by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
     var continuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -101,9 +102,9 @@ internal fun DhwyaniScreen(
 
     fun loadMore() {
         val next = continuation ?: return
-        if (loading) return
+        if (loading || loadingMore) return
         scope.launch {
-            loading = true
+            loadingMore = true
             error = null
             try {
                 val page = repository.searchSongs(query.trim(), next)
@@ -115,7 +116,7 @@ internal fun DhwyaniScreen(
                 error = failure.localizedMessage?.takeIf(String::isNotBlank)
                     ?: "More music results could not be loaded."
             } finally {
-                loading = false
+                loadingMore = false
             }
         }
     }
@@ -279,10 +280,10 @@ internal fun DhwyaniScreen(
                     item {
                         TextButton(
                             onClick = ::loadMore,
-                            enabled = !loading,
+                            enabled = !loadingMore,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                         ) {
-                            if (loading) CircularProgressIndicator(
+                            if (loadingMore) CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 color = Color(0xFFE9C77A),
                                 strokeWidth = 2.dp
