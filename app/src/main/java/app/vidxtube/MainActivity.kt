@@ -565,6 +565,7 @@ private fun VidXtubeApp(
     var searchNotice by remember { mutableStateOf<String?>(null) }
     var hasSearched by rememberSaveable { mutableStateOf(uiState.getBoolean("has_searched", searchOpen && activeSearchQuery.isNotBlank())) }
     var selectedVideo by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("selected_video", null)).firstOrNull()) }
+    var audioOnlyMode by rememberSaveable { mutableStateOf(false) }
     var attachToExistingSession by remember { mutableStateOf(false) }
     var playbackSessionChecked by remember { mutableStateOf(false) }
     var restoredPlaybackAttemptedId by remember { mutableStateOf<String?>(null) }
@@ -827,6 +828,7 @@ private fun VidXtubeApp(
                 } else playbackError = message
             }
         }
+        if (!isAutomaticRefresh) audioOnlyMode = audioOnlyRequested
         if (autoplayItemsForVideo != null) {
             autoplayListIsExplicit = true
             autoplayItems = autoplayItemsForVideo.distinctBy(Video::id)
@@ -952,9 +954,9 @@ private fun VidXtubeApp(
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
                             streamVariants = outcome.streams.filter {
-                                it.url.isNotBlank() && (if (audioOnlyRequested) it.isAudioOnly else !it.isAudioOnly)
+                                it.url.isNotBlank() && (if (audioOnlyMode) it.isAudioOnly else !it.isAudioOnly)
                             }
-                            selectedStreamIndex = if (audioOnlyRequested) {
+                            selectedStreamIndex = if (audioOnlyMode) {
                                 streamVariants.indices.maxByOrNull { streamVariants[it].bitrate ?: 0L } ?: -1
                             } else StreamVariantSelector.selectIndex(streamVariants, preferredStreamHeight)
                             val selectedStream = streamVariants.getOrNull(selectedStreamIndex)
@@ -965,7 +967,7 @@ private fun VidXtubeApp(
                             streamHeaders = selectedStream?.httpHeaders.orEmpty()
                             streamAudioHeaders = selectedStream?.audioHeaders.orEmpty()
                             if (playable == null) {
-                                skipUnavailableAutoplayItem(if (audioOnlyRequested) "No genuine audio-only stream was returned for this track." else "The extractor returned no playable video stream.")
+                                skipUnavailableAutoplayItem(if (audioOnlyMode) "No genuine audio-only stream was returned for this track." else "The extractor returned no playable video stream.")
                             }
                         }
                     }
