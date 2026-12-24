@@ -180,19 +180,15 @@ class YouTubeMusicRepository {
         }
         NewPipeRuntime.initialize()
         val service = ServiceList.YouTube
-        val tabHandler = if (continuation != null) {
-            service.channelTabLHFactory.fromUrl(continuation.url)
-        } else {
-            val info = ChannelInfo.getInfo(service, channelUrl)
-            val musicTab = info.tabs.firstOrNull { handler ->
-                val filter = handler.contentFilters.joinToString(" ").lowercase()
-                val path = handler.url.substringBefore('?').substringAfterLast('/').lowercase()
-                filter.contains("video") || filter.contains("song") ||
-                    filter.contains("release") || path in setOf("videos", "songs", "releases", "singles")
-            } ?: info.tabs.firstOrNull()
-                ?: error("This artist has no public music catalogue.")
-            service.channelTabLHFactory.fromUrl(musicTab.url)
-        }
+        val info = ChannelInfo.getInfo(service, channelUrl)
+        val musicTab = info.tabs.firstOrNull { handler ->
+            val filter = handler.contentFilters.joinToString(" ").lowercase()
+            val path = handler.url.substringBefore('?').substringAfterLast('/').lowercase()
+            filter.contains("video") || filter.contains("song") ||
+                filter.contains("release") || path in setOf("videos", "songs", "releases", "singles")
+        } ?: info.tabs.firstOrNull()
+            ?: error("This artist has no public music catalogue.")
+        val tabHandler = service.channelTabLHFactory.fromUrl(musicTab.url)
         val page = if (continuation == null) {
             val info = ChannelTabInfo.getInfo(service, tabHandler)
             AudioSearchPage(
