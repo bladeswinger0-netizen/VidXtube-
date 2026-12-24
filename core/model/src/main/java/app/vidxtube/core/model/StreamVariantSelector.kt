@@ -14,9 +14,13 @@ object StreamVariantSelector {
      * the exact rendition returned by the provider.
      */
     fun standardQualityHeight(height: Int?): Int? {
-        val actualHeight = height?.takeIf { it > 0 } ?: return null
-        return standardQualityHeights.firstOrNull { actualHeight >= it } ?: 144
+        val actualHeight = height?.takeIf { it >= 144 } ?: return null
+        return standardQualityHeights.firstOrNull { actualHeight >= it }
     }
+
+    /** User-facing label for a familiar tier; never exposes extractor-specific heights. */
+    fun standardQualityLabel(height: Int?): String? =
+        standardQualityHeight(height)?.let { "${it}p" }
 
     /**
      * Returns the adaptive Auto option followed by one best rendition per
