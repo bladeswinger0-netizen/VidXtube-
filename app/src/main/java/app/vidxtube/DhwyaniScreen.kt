@@ -193,6 +193,10 @@ internal fun DhwyaniScreen(
     var collections by remember { mutableStateOf(emptyList<AudioPlaylist>()) }
     var searchCategory by rememberSaveable { mutableStateOf("songs") }
     var activeCollection by remember { mutableStateOf<AudioPlaylist?>(null) }
+    var activeArtist by remember { mutableStateOf<AudioArtist?>(null) }
+    var artistTracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
+    var artistContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var artistLoading by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
@@ -318,6 +322,50 @@ internal fun DhwyaniScreen(
                     ?: "This YouTube Music collection could not be opened."
             } finally {
                 loading = false
+            }
+        }
+    }
+
+    fun openArtist(artist: AudioArtist) {
+        activeArtist = artist
+        artistTracks = emptyList()
+        artistContinuation = null
+        artistLoading = true
+        error = null
+        scope.launch {
+            try {
+                val page = repository.loadArtistTracks(artist.channelUrl)
+                artistTracks = page.tracks
+                artistContinuation = page.continuation
+                if (artistTracks.isEmpty()) error = "No public tracks were returned for this artist."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "This artist's catalogue could not be loaded."
+            } finally {
+                artistLoading = false
+            }
+        }
+    }
+
+    fun loadMoreArtistTracks() {
+        val artist = activeArtist ?: return
+        val next = artistContinuation ?: return
+        if (artistLoading || loadingMore) return
+        scope.launch {
+            loadingMore = true
+            try {
+                val page = repository.loadArtistTracks(artist.channelUrl, next)
+                artistTracks = (artistTracks + page.tracks).distinctBy(AudioTrack::videoId)
+                artistContinuation = page.continuation
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "More artist tracks could not be loaded."
+            } finally {
+                loadingMore = false
             }
         }
     }
@@ -607,6 +655,64 @@ internal fun DhwyaniScreen(
             error != null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(error.orEmpty(), color = Color(0xFFC7BED4), style = MaterialTheme.typography.bodyMedium)
             }
+            activeArtist != null -> {
+                Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { activeArtist = null; artistTracks = emptyList(); artistContinuation = null; error = null }) {
+                            Text("← Artists", color = Color(0xFFE9C77A))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = { if (artistTracks.isNotEmpty()) playTracks(artistTracks, 0) },
+                            enabled = artistTracks.isNotEmpty()
+                        ) { Text("Play all", color = Color(0xFFE9C77A)) }
+                    }
+                    Text(activeArtist?.name.orEmpty(), color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Artist catalogue · YouTube", color = Color(0xFFAAA2B9),
+                        style = MaterialTheme.typography.bodySmall)
+                    when {
+                        artistLoading && artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Color(0xFFE9C77A))
+                        }
+                        error != null && artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text(error.orEmpty(), color = Color(0xFFC7BED4))
+                        }
+                        artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text("No public tracks are available for this artist.", color = Color(0xFFAAA2B9))
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(artistTracks, key = AudioTrack::videoId) { track ->
+                                Row(
+                                    Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(14.dp))
+                                        .clickable { playTracks(artistTracks, artistTracks.indexOfFirst { it.videoId == track.videoId }) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(Icons.Default.MusicNote, contentDescription = null,
+                                        tint = Color(0xFFE9C77A), modifier = Modifier.size(34.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(track.artistName ?: activeArtist?.name.orEmpty(), color = Color(0xFFAAA2B9),
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    IconButton(onClick = { trackToAdd = track; newPlaylistName = "" }) {
+                                        Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = Color(0xFFB9AEC8))
+                                    }
+                                }
+                            }
+                            if (artistContinuation != null) item {
+                                TextButton(onClick = ::loadMoreArtistTracks, enabled = !loadingMore,
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (loadingMore) "Loading…" else "Load more tracks", color = Color(0xFFE9C77A))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             searchCategory == "artists" && searched -> LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -615,7 +721,7 @@ internal fun DhwyaniScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                            .clickable { query = artist.name; searchCategory = "songs"; search() }
+                            .clickable { openArtist(artist) }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -625,8 +731,8 @@ internal fun DhwyaniScreen(
                             Text(artist.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("YouTube Music artist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(onClick = { query = artist.name; searchCategory = "songs"; search() }) {
-                            Text("Songs", color = Color(0xFFE9C77A))
+                        TextButton(onClick = { openArtist(artist) }) {
+                            Text("Explore", color = Color(0xFFE9C77A))
                         }
                     }
                 }
