@@ -786,7 +786,7 @@ internal fun DhwyaniScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(38.dp))
+                        AudioArtwork(artist.artworkUrl, Modifier.size(48.dp))
                         Column(Modifier.weight(1f)) {
                             Text(artist.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("YouTube Music artist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
@@ -815,7 +815,7 @@ internal fun DhwyaniScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(38.dp))
+                        AudioArtwork(collection.artworkUrl, Modifier.size(48.dp))
                         Column(Modifier.weight(1f)) {
                             Text(collection.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(collection.creatorName ?: if (searchCategory == "albums") "YouTube Music album" else "YouTube Music playlist",
@@ -1054,7 +1054,16 @@ internal fun DhwyaniScreen(
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AudioArtwork(activeController.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
+                                Modifier.size(104.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                                Text("NOW PLAYING", color = Color(0xFF8F879E),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                         Text("SOUND PROFILE · DEVICE DSP", color = Color(0xFFE9C77A),
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Row(
