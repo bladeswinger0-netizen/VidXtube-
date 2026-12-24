@@ -298,15 +298,26 @@ internal fun DhwyaniScreen(
         val index = queue.indexOfFirst { it.videoId == source.getOrNull(selectedIndex)?.videoId }
         if (queue.isEmpty() || index < 0) return
         scope.launch {
-            database.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
-                AudioQueueEntity(
-                    videoId = track.videoId, title = track.title, artistName = track.artistName,
-                    artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
-                    watchUrl = track.watchUrl, queueOrder = order
-                )
-            })
+            error = null
+            try {
+                // Commit the new ordered queue before starting playback. Otherwise a
+                // fast process death can restore the previous queue while the new
+                // track is already playing.
+                database.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
+                    AudioQueueEntity(
+                        videoId = track.videoId, title = track.title, artistName = track.artistName,
+                        artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                        watchUrl = track.watchUrl, queueOrder = order
+                    )
+                })
+                onPlay(queue, index)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The audio queue could not be saved. Playback was not started."
+            }
         }
-        onPlay(queue, index)
     }
 
     fun search() {
