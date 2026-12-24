@@ -31,12 +31,14 @@ class StreamVariantSelectorTest {
             stream(1440, 60),
             stream(1080, 60),
             stream(1080, 30),
-            stream(720, 30)
+            stream(720, 30),
+            stream(120, 30)
         )
         val options = StreamVariantSelector.qualityOptionIndices(streams)
         assertEquals(listOf(0, 1, 3, 4, 6), options)
         assertEquals(listOf(2160, 1440, 1080, 720),
             options.drop(1).map { StreamVariantSelector.standardQualityHeight(streams[it].height) })
+        assertEquals(false, options.any { streams[it].height == 120 })
     }
 
     @Test fun exactResolutionIsPreservedAfterRefresh() {
