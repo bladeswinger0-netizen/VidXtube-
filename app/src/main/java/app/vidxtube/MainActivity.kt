@@ -850,6 +850,27 @@ private fun VidXtubeApp(
                 playbackError = message
                 return
             }
+            if (audioOnlyRequested) {
+                val failedIndex = audioQueueItems.indexOfFirst { it.id == video.id }
+                val order = audioShuffleOrder.takeIf { audioShuffleEnabled }?.takeIf { candidate ->
+                    candidate.size == audioQueueItems.size &&
+                        candidate.toSet() == audioQueueItems.indices.toSet()
+                } ?: audioQueueItems.indices.toList()
+                val position = order.indexOf(failedIndex)
+                val followingIndex = order.getOrNull(position + 1)
+                    ?: if (audioRepeatMode == AudioRepeatMode.ALL) order.firstOrNull() else null
+                val following = followingIndex?.let(audioQueueItems::getOrNull)
+                if (following != null) {
+                    queueMessage = "Skipping an unavailable audio track."
+                    openVideo(
+                        following,
+                        autoplayItemsForVideo = autoplayItems,
+                        isAutoplayTransition = true,
+                        audioOnlyRequested = true
+                    )
+                } else playbackError = message
+                return
+            }
             val failedIndex = autoplayItems.indexOfFirst { it.id == video.id }
             val following = if (failedIndex >= 0) autoplayItems.getOrNull(failedIndex + 1) else null
             if (following != null) {
@@ -858,7 +879,7 @@ private fun VidXtubeApp(
                     following,
                     autoplayItemsForVideo = autoplayItems,
                     isAutoplayTransition = true,
-                    audioOnlyRequested = audioOnlyRequested
+                    audioOnlyRequested = false
                 )
             } else {
                 val queued = playQueue.firstOrNull()
