@@ -112,6 +112,7 @@ internal fun SwarlyxScreen(
     onShuffleChange: (Boolean) -> Unit,
     onQueueChanged: (List<AudioTrack>) -> Unit,
     onPlay: (List<AudioTrack>, Int) -> Unit,
+    onPlaybackSnapshot: (positionMs: Long, playWhenReady: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { YouTubeMusicRepository() }
@@ -218,6 +219,7 @@ internal fun SwarlyxScreen(
         while (true) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
+            onPlaybackSnapshot(positionMs, player.playWhenReady)
             delay(500L)
         }
     }
