@@ -2889,7 +2889,10 @@ private fun FloatingMiniPlayer(
                         }
                     )
                 } else {
-                    Box(Modifier.fillMaxSize().clickable(onClick = onExpand),
+                    Box(Modifier.fillMaxSize().clickable {
+                        val live = active
+                        onExpand(live?.currentPosition?.coerceAtLeast(0L) ?: 0L, live?.playWhenReady == true)
+                    },
                         contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Color(0xFFE7B66B))
                         Text("Connecting video…", color = Color.White,
