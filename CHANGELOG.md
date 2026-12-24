@@ -105,3 +105,9 @@ No Android Gradle build or device run was possible in the packaging workspace. T
 - Flush the live playback position and playWhenReady synchronously when the task is removed, rather than relying on the two-second checkpoint ticker's previous write.
 - Flush once more before service teardown releases ExoPlayer, while keeping periodic checkpoint writes asynchronous.
 - This closes the short lifecycle window where a swipe-away or service teardown could otherwise restore an older resume position or stale play/pause intent.
+
+
+### Restored playback experience consistency
+- Rehydrate audio-only versus video experience from the active MediaSession item's service-owned extras when reconnecting after Activity/process recreation.
+- Keep the saved UI preference as a compatibility fallback when older sessions have no experience metadata.
+- This prevents a restored audio-only stream from being rebound using a stale video-mode preference (or vice versa), while preserving the existing queue and resume checkpoint.
