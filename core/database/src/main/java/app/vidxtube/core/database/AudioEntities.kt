@@ -41,3 +41,29 @@ data class AudioHistoryEntity(
     val watchUrl: String,
     val playedAt: Long
 )
+
+/** A user-created, device-local audio playlist. */
+@Entity(tableName = "audio_playlists", indices = [Index("createdAt")])
+data class AudioPlaylistEntity(
+    @PrimaryKey val playlistId: String,
+    val name: String,
+    val createdAt: Long
+)
+
+/** Track metadata is copied locally; playback always re-resolves the canonical watch URL. */
+@Entity(
+    tableName = "audio_playlist_tracks",
+    primaryKeys = ["playlistId", "videoId"],
+    indices = [Index(value = ["playlistId", "sortOrder"], unique = true)]
+)
+data class AudioPlaylistTrackEntity(
+    val playlistId: String,
+    val videoId: String,
+    val title: String,
+    val artistName: String?,
+    val artistId: String?,
+    val artworkUrl: String?,
+    val durationMs: Long?,
+    val watchUrl: String,
+    val sortOrder: Int
+)
