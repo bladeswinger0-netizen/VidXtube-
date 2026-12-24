@@ -19,16 +19,21 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.vidxtube.core.database.AudioHistoryEntity
+import app.vidxtube.core.database.AudioLibraryEntity
+import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.model.AudioTrack
 import kotlinx.coroutines.CancellationException
@@ -49,6 +57,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun DhwyaniScreen(
+    database: VidXtubeDatabase,
     onPlay: (AudioTrack) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -59,6 +68,9 @@ internal fun DhwyaniScreen(
     var loading by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var libraryOpen by rememberSaveable { mutableStateOf(false) }
+    val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
+    val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
 
     fun search() {
         val term = query.trim()
@@ -123,8 +135,13 @@ internal fun DhwyaniScreen(
             keyboardActions = KeyboardActions(onSearch = { search() })
         )
 
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !libraryOpen, onClick = { libraryOpen = false }, label = { Text("Discover") })
+            FilterChip(selected = libraryOpen, onClick = { libraryOpen = true }, label = { Text("Your library") })
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
+            Text(if (libraryOpen) "SAVED SONGS" else "SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.weight(1f))
             Text("Powered by YouTube Music search", color = Color(0xFF827A91),
@@ -132,6 +149,35 @@ internal fun DhwyaniScreen(
         }
 
         when {
+            libraryOpen -> {
+                if (savedTracks.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("Songs you save will live here.", color = Color(0xFFAAA2B9))
+                    }
+                } else LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(savedTracks, key = AudioLibraryEntity::videoId) { saved ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                .clickable { onPlay(AudioTrack(saved.videoId, saved.title, saved.artistName, saved.artistId, saved.artworkUrl, saved.durationMs, saved.watchUrl)) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(36.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                            }
+                            IconButton(onClick = { scope.launch { database.dao().removeAudioTrack(saved.videoId) } }) {
+                                Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
+                            }
+                        }
+                    }
+                }
+            }
             loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color(0xFFE9C77A))
             }
@@ -156,7 +202,16 @@ internal fun DhwyaniScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                            .clickable { onPlay(track) }
+                            .clickable {
+                                scope.launch {
+                                    database.dao().recordAudioHistory(AudioHistoryEntity(
+                                        videoId = track.videoId, title = track.title, artistName = track.artistName,
+                                        artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                                        watchUrl = track.watchUrl, playedAt = System.currentTimeMillis()
+                                    ))
+                                }
+                                onPlay(track)
+                            }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -178,8 +233,20 @@ internal fun DhwyaniScreen(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        Icon(Icons.Default.PlayArrow, contentDescription = "Play ${track.title}",
-                            tint = Color(0xFFE9C77A))
+                        IconButton(onClick = {
+                            scope.launch {
+                                if (track.videoId in savedIds) database.dao().removeAudioTrack(track.videoId)
+                                else database.dao().saveAudioTrack(AudioLibraryEntity(
+                                    videoId = track.videoId, title = track.title, artistName = track.artistName,
+                                    artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                                    watchUrl = track.watchUrl, savedAt = System.currentTimeMillis()
+                                ))
+                            }
+                        }) {
+                            Icon(if (track.videoId in savedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (track.videoId in savedIds) "Remove from library" else "Save to library",
+                                tint = Color(0xFFE9C77A))
+                        }
                     }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
