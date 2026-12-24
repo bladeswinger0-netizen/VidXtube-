@@ -252,6 +252,9 @@ class MainActivity : ComponentActivity() {
     private var pipControllerFuture: ListenableFuture<MediaController>? = null
     private var pipController: MediaController? = null
     private var pipPlayerView: PlayerView? = null
+    // Use the exact MediaController that owns the in-app PlayerView. A second
+    // controller can clear the shared session's video output during the PiP handoff.
+    private var pipSurfaceController: MediaController? = null
 
     private val activityPlaybackListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
@@ -273,7 +276,11 @@ class MainActivity : ComponentActivity() {
     private fun attachPictureInPictureSurface(active: MediaController): Boolean {
         val root = findViewById<FrameLayout>(android.R.id.content) ?: return false
         pipPlayerView?.let { existing ->
-            if (existing.isAttachedToWindow) return true
+            if (existing.isAttachedToWindow) {
+                val surfaceReady = (existing.videoSurfaceView as? android.view.SurfaceView)
+                    ?.holder?.surface?.isValid == true
+                return surfaceReady
+            }
             existing.player = null
             (existing.parent as? FrameLayout)?.removeView(existing)
             pipPlayerView = null
@@ -286,6 +293,9 @@ class MainActivity : ComponentActivity() {
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+            // Keep Media3's SurfaceView synchronized with the Compose-hosted window
+            // during PiP bounds changes; the PiP layout uses a real SurfaceView.
+            setEnableComposeSurfaceSyncWorkaround(true)
         }
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         view.bringToFront()
@@ -330,6 +340,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onPopOut = ::enterPlayerPictureInPicture,
+            onPipSurfaceControllerChanged = { pipSurfaceController = it },
                 onClosePlayerChanged = { closePlayerCallback = it },
                 onPlaybackEndedChanged = { callback ->
                 playbackEndedCallback = callback
@@ -422,7 +433,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         // Capture a stable, non-null controller outside the async callback above.
-        val activeController = pipController ?: return
+        val activeController = pipSurfaceController ?: run {
+            schedulePictureInPictureRetry()
+            return
+        }
         // Stream startup and MediaController delivery can race the user's PiP tap.
         // Retry briefly instead of silently dropping the PiP request or opening an empty window.
         if (activeController.currentMediaItem == null || activeController.playbackState == Player.STATE_IDLE) {
@@ -445,6 +459,7 @@ class MainActivity : ComponentActivity() {
         detachPictureInPictureSurface()
         pipController?.removeListener(activityPlaybackListener)
         pipController = null
+        pipSurfaceController = null
         pipControllerFuture?.let { MediaController.releaseFuture(it) }
         pipControllerFuture = null
         super.onDestroy()
@@ -477,7 +492,8 @@ private fun VidXtubeApp(
     onPopOut: () -> Unit,
     onClosePlayerChanged: (() -> Unit) -> Unit,
     onPlaybackEndedChanged: (() -> Unit) -> Unit,
-    onFullscreenChanged: (Boolean) -> Unit
+    onFullscreenChanged: (Boolean) -> Unit,
+    onPipSurfaceControllerChanged: (MediaController?) -> Unit
 ) {
     val context = LocalContext.current
     val uiState = remember(context) { context.getSharedPreferences("vidxsrot_ui_state", android.content.Context.MODE_PRIVATE) }
@@ -1640,6 +1656,7 @@ private fun VidXtubeApp(
                                         playerExpanded = false
                                     },
                                     onPopOut = enterPictureInPictureSafely,
+                                    onControllerChanged = onPipSurfaceControllerChanged,
                                     onDismiss = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; closePlayer() },
                                     inPipMode = inPipMode,
                                     fullScreen = playerFullscreen,
@@ -2810,7 +2827,8 @@ private fun PlayerSurface(
     onDismiss: () -> Unit,
     inPipMode: Boolean,
     fullScreen: Boolean,
-    onToggleFullscreen: (Boolean) -> Unit
+    onToggleFullscreen: (Boolean) -> Unit,
+    onControllerChanged: (MediaController?) -> Unit
 ) {
     val context = LocalContext.current
     var controller by remember(streamUrl, audioUrl) { mutableStateOf<MediaController?>(null) }
@@ -2867,6 +2885,7 @@ private fun PlayerSurface(
         future.addListener({
             try {
                 controller = future.get()
+                onControllerChanged(controller)
             } catch (error: Exception) {
                 connectionError = error.cause?.localizedMessage
                     ?: error.localizedMessage
@@ -2875,7 +2894,10 @@ private fun PlayerSurface(
         }, java.util.concurrent.Executor { command ->
             Handler(Looper.getMainLooper()).post(command)
         })
-        onDispose { MediaController.releaseFuture(future) }
+        onDispose {
+            onControllerChanged(null)
+            MediaController.releaseFuture(future)
+        }
     }
 
     LaunchedEffect(subtitleView, subtitleTextScale, subtitleHighContrast) {
@@ -3010,9 +3032,10 @@ private fun PlayerSurface(
                     }
                 },
                 update = { view ->
-                    if (inPipMode) {
-                        if (view.player != null) view.player = null
-                    } else if (view.player !== activeController) {
+                    // Do not clear this controller when PiP starts. The dedicated PiP
+                    // PlayerView takes over the same session's video output; clearing
+                    // it here can clear the newly attached PiP surface as well.
+                    if (view.player !== activeController) {
                         view.player = null
                         view.player = activeController
                     }
