@@ -46,11 +46,11 @@ internal class DhwyaniAudioEffects {
             eq.enabled = true
         }
         runCatching {
-            bassBoost?.setStrength(if (normalized == "BASS") 650 else 0)
+            bassBoost?.setStrength((if (normalized == "BASS") 650 else 0).toShort())
             bassBoost?.enabled = normalized == "BASS"
         }
         runCatching {
-            virtualizer?.setStrength(if (normalized == "SPATIAL") 450 else 0)
+            virtualizer?.setStrength((if (normalized == "SPATIAL") 450 else 0).toShort())
             virtualizer?.enabled = normalized == "SPATIAL"
         }
     }
