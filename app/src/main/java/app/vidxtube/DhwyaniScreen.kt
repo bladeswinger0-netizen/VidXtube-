@@ -268,15 +268,22 @@ internal fun DhwyaniScreen(
 
     fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
         scope.launch {
-            val order = database.dao().nextAudioPlaylistSortOrder(playlistId)
-            database.dao().addAudioPlaylistTrack(
-                AudioPlaylistTrackEntity(
-                    playlistId = playlistId, videoId = track.videoId, title = track.title,
-                    artistName = track.artistName, artistId = track.artistId, artworkUrl = track.artworkUrl,
-                    durationMs = track.durationMs, watchUrl = track.watchUrl, sortOrder = order
+            try {
+                database.dao().addAudioPlaylistTrackToEnd(
+                    AudioPlaylistTrackEntity(
+                        playlistId = playlistId, videoId = track.videoId, title = track.title,
+                        artistName = track.artistName, artistId = track.artistId, artworkUrl = track.artworkUrl,
+                        durationMs = track.durationMs, watchUrl = track.watchUrl, sortOrder = 0
+                    )
                 )
-            )
-            trackToAdd = null
+                trackToAdd = null
+                error = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The track could not be added to this playlist."
+            }
         }
     }
 
@@ -1097,9 +1104,25 @@ internal fun DhwyaniScreen(
                                 val name = newPlaylistName.trim()
                                 val track = trackToAdd ?: return@TextButton
                                 scope.launch {
-                                    val id = java.util.UUID.randomUUID().toString()
-                                    database.dao().createAudioPlaylist(AudioPlaylistEntity(id, name, System.currentTimeMillis()))
-                                    addTrackToPlaylist(id, track)
+                                    try {
+                                        val id = java.util.UUID.randomUUID().toString()
+                                        database.dao().createAudioPlaylistWithTrack(
+                                            AudioPlaylistEntity(id, name, System.currentTimeMillis()),
+                                            AudioPlaylistTrackEntity(
+                                                playlistId = id, videoId = track.videoId, title = track.title,
+                                                artistName = track.artistName, artistId = track.artistId,
+                                                artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                                                watchUrl = track.watchUrl, sortOrder = 0
+                                            )
+                                        )
+                                        trackToAdd = null
+                                        error = null
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (exception: Exception) {
+                                        error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                                            ?: "The playlist could not be created with this track."
+                                    }
                                 }
                             }
                         ) { Text("Create and add", color = Color(0xFFE9C77A)) }
