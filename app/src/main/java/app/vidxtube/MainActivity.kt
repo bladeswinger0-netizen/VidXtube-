@@ -670,7 +670,7 @@ private fun VidXtubeApp(
     }
     LaunchedEffect(
         destination, searchOpen, query, activeSearchQuery, hasSearched, results, audioOnlyMode,
-        audioRepeatMode, audioShuffleEnabled,
+        audioRepeatMode, audioShuffleEnabled, audioShuffleOrder,
         selectedVideo, relatedVideos, autoplayItems, autoplayIndex,
         autoplayListIsExplicit, recommendationsOwnUpNext, playerExpanded,
         watchPageListState.firstVisibleItemIndex, watchPageListState.firstVisibleItemScrollOffset
