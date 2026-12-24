@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -100,6 +101,7 @@ internal fun DhwyaniScreen(
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsRepository = remember { LyricsRepository() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
@@ -768,6 +770,11 @@ internal fun DhwyaniScreen(
         val activeLyricIndex = lyricsDocument?.lines?.indexOfLast {
             it.timestampMs != null && it.timestampMs <= positionMs
         } ?: -1
+        LaunchedEffect(activeLyricIndex, lyricsOpen) {
+            if (lyricsOpen && activeLyricIndex >= 0) {
+                lyricsListState.animateScrollToItem(activeLyricIndex)
+            }
+        }
         if (activeController?.currentMediaItem != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().clickable { nowPlayingOpen = true },
@@ -902,6 +909,7 @@ internal fun DhwyaniScreen(
                                 color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall
                             )
                             LazyColumn(
+                                state = lyricsListState,
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
