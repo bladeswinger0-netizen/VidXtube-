@@ -1916,14 +1916,16 @@ private fun VidXtubeApp(
                     }
                     if (selectedVideo != null && !playerExpanded && !inPipMode) {
                         val miniVideo = selectedVideo!!
-                        FloatingMiniPlayer(
-                            mediaId = miniVideo.id,
-                            initialLeft = miniPlayerOnLeft,
-                            onCornerChanged = { miniPlayerOnLeft = it },
-                            onExpand = { playerExpanded = true },
-                            onEnded = ::handleVideoEnded,
-                            onClose = ::closePlayer
-                        )
+                        key(surfaceRebindVersion) {
+                            FloatingMiniPlayer(
+                                mediaId = miniVideo.id,
+                                initialLeft = miniPlayerOnLeft,
+                                onCornerChanged = { miniPlayerOnLeft = it },
+                                onExpand = { playerExpanded = true },
+                                onEnded = ::handleVideoEnded,
+                                onClose = ::closePlayer
+                            )
+                        }
                     }
                 }
             }
