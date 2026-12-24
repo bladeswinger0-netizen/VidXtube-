@@ -11,6 +11,7 @@ object PlaybackCommands {
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
     const val ACTION_PIP_PLAY_PAUSE = "app.vidxtube.action.PIP_PLAY_PAUSE"
     const val ACTION_PIP_STOP = "app.vidxtube.action.PIP_STOP"
+    const val ACTION_SET_AUDIO_PRESET = "app.vidxtube.action.SET_AUDIO_PRESET"
     const val EXTRA_SPONSOR_SEGMENTS = "sponsor_segments"
     const val EXTRA_MEDIA_URI = "media_uri"
     const val EXTRA_VIDEO_MIME_TYPE = "video_mime_type"
@@ -24,6 +25,7 @@ object PlaybackCommands {
     const val EXTRA_ARTIST = "media_artist"
     const val EXTRA_ARTWORK_URI = "media_artwork_uri"
     const val EXTRA_AUDIO_ONLY = "audio_only_mode"
+    const val EXTRA_AUDIO_PRESET = "audio_preset"
 
     fun play(
         context: Context, uri: String, title: String, mediaId: String,
@@ -52,6 +54,13 @@ object PlaybackCommands {
             }.toString())
         }
         context.startForegroundService(intent)
+    }
+
+    fun setAudioPreset(context: Context, preset: String) {
+        val normalized = preset.uppercase().takeIf { it in DhwyaniAudioEffects.PRESETS } ?: "FLAT"
+        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+            .setAction(ACTION_SET_AUDIO_PRESET)
+            .putExtra(EXTRA_AUDIO_PRESET, normalized))
     }
 
     fun updateSponsorSegments(context: Context, segments: List<Pair<Double, Double>>) {
