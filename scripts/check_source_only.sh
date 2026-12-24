@@ -43,7 +43,10 @@ assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'A² PRESENTS'
 assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Watch Without Limits. Discover Without Boundaries.'
 assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'Watch Without Limits. Discover Without Boundaries.'
 assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Privacy & data'
-assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'installedVersion(context)'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Technology & acknowledgements'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'SponsorBlock, DeArrow and Return YouTube Dislike'
+if grep -Fqi 'AI-assisted development' app/src/main/java/app/vidxtube/AboutScreen.kt; then echo 'FAIL: removed AI-assisted wording has returned'; exit 1; fi
+if grep -Fq 'installedVersion(context)' app/src/main/java/app/vidxtube/AboutScreen.kt; then echo 'FAIL: application details must remain omitted from About'; exit 1; fi
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
 assert_contains "$APP" 'PlaybackCommands.play'
 assert_contains "$APP" 'enterPictureInPictureMode(pictureInPictureParams())'
