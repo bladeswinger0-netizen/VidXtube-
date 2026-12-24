@@ -118,7 +118,7 @@ internal fun DhwyaniScreen(
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
-    var audioPreset by rememberSaveable { mutableStateOf("FLAT") }
+    var audioPreset by rememberSaveable { mutableStateOf(context.getSharedPreferences("dhwyani_audio_engine", 0).getString("preset", AudioEnginePreset.FLAT.name) ?: AudioEnginePreset.FLAT.name) }
     val lyricsRepository = remember { LyricsRepository() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsListState = rememberLazyListState()
@@ -1056,17 +1056,14 @@ internal fun DhwyaniScreen(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            listOf(
-                                "FLAT" to "Flat", "BASS" to "Bass", "VOCAL" to "Vocal",
-                                "TREBLE" to "Treble", "ACOUSTIC" to "Acoustic", "SPATIAL" to "Spatial"
-                            ).forEach { (value, label) ->
+                            AudioEnginePreset.entries.forEach { preset ->
                                 FilterChip(
-                                    selected = audioPreset == value,
+                                    selected = audioPreset == preset.name,
                                     onClick = {
-                                        audioPreset = value
-                                        PlaybackCommands.setAudioPreset(context, value)
+                                        audioPreset = preset.name
+                                        PlaybackCommands.setAudioEnginePreset(context, preset)
                                     },
-                                    label = { Text(label) }
+                                    label = { Text(preset.title) }
                                 )
                             }
                         }
