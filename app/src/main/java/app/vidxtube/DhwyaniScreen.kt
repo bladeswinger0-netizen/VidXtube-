@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vidxtube.core.database.AudioHistoryEntity
+import app.vidxtube.core.database.AudioQueueEntity
 import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
@@ -73,7 +74,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DhwyaniScreen(
     database: VidXtubeDatabase,
-    onPlay: (AudioTrack) -> Unit,
+    onPlay: (List<AudioTrack>, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { YouTubeMusicRepository() }
@@ -123,8 +124,27 @@ internal fun DhwyaniScreen(
     var continuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
+    val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
     val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
+
+    fun playTracks(source: List<AudioTrack>, selectedIndex: Int) {
+        val queue = source.distinctBy(AudioTrack::videoId)
+        val index = queue.indexOfFirst { it.videoId == source.getOrNull(selectedIndex)?.videoId }
+        if (queue.isEmpty() || index < 0) return
+        scope.launch {
+            database.dao().saveAudioQueue(queue.mapIndexed { order, track ->
+                AudioQueueEntity(
+                    videoId = track.videoId, title = track.title, artistName = track.artistName,
+                    artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                    watchUrl = track.watchUrl, queueOrder = order
+                )
+            })
+        }
+        onPlay(queue, index)
+    }
 
     fun search() {
         val term = query.trim()
@@ -213,12 +233,13 @@ internal fun DhwyaniScreen(
         )
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !libraryOpen, onClick = { libraryOpen = false }, label = { Text("Discover") })
-            FilterChip(selected = libraryOpen, onClick = { libraryOpen = true }, label = { Text("Your library") })
+            FilterChip(selected = !libraryOpen && !queueOpen, onClick = { libraryOpen = false; queueOpen = false }, label = { Text("Discover") })
+            FilterChip(selected = libraryOpen, onClick = { libraryOpen = true; queueOpen = false }, label = { Text("Your library") })
+            FilterChip(selected = queueOpen, onClick = { queueOpen = true; libraryOpen = false }, label = { Text("Queue") })
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (libraryOpen) "SAVED SONGS" else "SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
+            Text(if (queueOpen) "UP NEXT" else if (libraryOpen) "SAVED SONGS" else "SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.weight(1f))
             Text("Powered by YouTube Music search", color = Color(0xFF827A91),
@@ -226,6 +247,43 @@ internal fun DhwyaniScreen(
         }
 
         when {
+            queueOpen -> {
+                if (queuedTracks.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("Your listening queue is empty.", color = Color(0xFFAAA2B9))
+                    }
+                } else LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(queuedTracks, key = AudioTrack::videoId) { queued ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                .clickable { playTracks(queuedTracks, queuedTracks.indexOfFirst { it.videoId == queued.videoId }) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(30.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(queued.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(queued.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                            }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    database.dao().clearAudioQueue()
+                                    val remaining = queuedTracks.filterNot { it.videoId == queued.videoId }
+                                    database.dao().saveAudioQueue(remaining.mapIndexed { order, track ->
+                                        AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
+                                            track.artworkUrl, track.durationMs, track.watchUrl, order)
+                                    })
+                                }
+                            }) { Text("Remove", color = Color(0xFFB9AEC8)) }
+                        }
+                    }
+                }
+            }
             libraryOpen -> {
                 if (savedTracks.isEmpty()) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -238,7 +296,7 @@ internal fun DhwyaniScreen(
                     items(savedTracks, key = AudioLibraryEntity::videoId) { saved ->
                         Row(
                             modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                                .clickable { onPlay(AudioTrack(saved.videoId, saved.title, saved.artistName, saved.artistId, saved.artworkUrl, saved.durationMs, saved.watchUrl)) }
+                                .clickable { playTracks(savedTracks.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }, savedTracks.indexOfFirst { it.videoId == saved.videoId }) }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -287,7 +345,7 @@ internal fun DhwyaniScreen(
                                         watchUrl = track.watchUrl, playedAt = System.currentTimeMillis()
                                     ))
                                 }
-                                onPlay(track)
+                                playTracks(tracks, tracks.indexOfFirst { it.videoId == track.videoId })
                             }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
