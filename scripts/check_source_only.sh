@@ -62,8 +62,8 @@ assert_contains "$APP" 'onCornerChanged = { miniPlayerOnLeft = it }'
 assert_contains "$APP" 'onEnded = ::handleVideoEnded'
 assert_contains "$APP" 'private val activityPlaybackListener = object : Player.Listener'
 assert_contains "$APP" 'if (playbackState != Player.STATE_ENDED) return'
-assert_contains "$APP" 'attachPictureInPictureSurface()'
-assert_contains "$APP" 'onPlaybackEndedChanged = { playbackEndedCallback = it }'
+assert_contains "$APP" 'attachPictureInPictureSurface(active)'
+assert_contains "$APP" 'onPlaybackEndedChanged = { callback ->'
 assert_contains "$APP" 'if (inPipMode) {
                         if (view.player != null) view.player = null
                     }'
