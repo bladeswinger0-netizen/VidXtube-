@@ -1,6 +1,5 @@
 package app.vidxtube
 
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +28,6 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun AboutScreen(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     Column(
         modifier = modifier.verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 18.dp),
@@ -118,6 +116,3 @@ private fun AboutSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
-private fun openExternal(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-}
