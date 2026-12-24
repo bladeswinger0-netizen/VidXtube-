@@ -1743,6 +1743,7 @@ private fun VidXtubeApp(
                             initialLeft = miniPlayerOnLeft,
                             onCornerChanged = { miniPlayerOnLeft = it },
                             onExpand = { playerExpanded = true },
+                            onEnded = ::handleVideoEnded,
                             onClose = ::closePlayer
                         )
                     }
@@ -2275,6 +2276,7 @@ private fun FloatingMiniPlayer(
     initialLeft: Boolean,
     onCornerChanged: (Boolean) -> Unit,
     onExpand: () -> Unit,
+    onEnded: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -2295,10 +2297,17 @@ private fun FloatingMiniPlayer(
         onDispose { MediaController.releaseFuture(future) }
     }
     val active = controller
-    DisposableEffect(active) {
+    var endedHandled by remember(mediaId) { mutableStateOf(false) }
+    DisposableEffect(active, onEnded) {
         val listener = active?.let { player ->
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_ENDED && !endedHandled) {
+                        endedHandled = true
+                        onEnded()
+                    }
+                }
             }.also {
                 isPlaying = player.isPlaying
                 player.addListener(it)
