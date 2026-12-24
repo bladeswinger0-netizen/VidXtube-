@@ -194,11 +194,13 @@ class VidXtubePlaybackService : MediaSessionService() {
                 true
             )
             syncAudioEffects()
-            saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true)
             val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
-            val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
-                activePlayer.currentPosition
-            } else requestedPosition
+            // The caller supplies the position captured from the failing/replaced stream.
+            // Reusing currentPosition for the same mediaId can silently jump to zero after
+            // an expired URL has put ExoPlayer into an error/reset state.
+            val resumePosition = requestedPosition
+            // Commit the exact replacement position with the new recipe before prepare().
+            saveCheckpointRecipe(commandIntent, restoredWasPlaying ?: true, resumePosition)
             val metadataBuilder = MediaMetadata.Builder().setTitle(title)
             artist?.let(metadataBuilder::setArtist)
             artworkUri?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
@@ -282,9 +284,9 @@ class VidXtubePlaybackService : MediaSessionService() {
         if (commitToDisk) editor.commit() else editor.apply()
     }
 
-    private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean) {
+    private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean, positionMs: Long) {
         val editor = checkpointPrefs.edit().clear()
-            .putLong("position_ms", source.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L))
+            .putLong("position_ms", positionMs.coerceAtLeast(0L))
             .putBoolean("was_playing", wasPlaying)
         listOf(
             PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
