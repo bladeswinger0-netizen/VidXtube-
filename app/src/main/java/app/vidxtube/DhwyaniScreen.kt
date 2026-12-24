@@ -10,6 +10,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.vidxtube.core.player.VidXtubePlaybackService
+import app.vidxtube.core.player.PlaybackCommands
 import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,6 +108,7 @@ internal fun DhwyaniScreen(
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
+    var audioPreset by rememberSaveable { mutableStateOf("FLAT") }
     val lyricsRepository = remember { LyricsRepository() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsListState = rememberLazyListState()
@@ -1027,6 +1029,26 @@ internal fun DhwyaniScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                        Text("SOUND PROFILE · DEVICE DSP", color = Color(0xFFE9C77A),
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            listOf(
+                                "FLAT" to "Flat", "BASS" to "Bass", "VOCAL" to "Vocal",
+                                "TREBLE" to "Treble", "ACOUSTIC" to "Acoustic", "SPATIAL" to "Spatial"
+                            ).forEach { (value, label) ->
+                                FilterChip(
+                                    selected = audioPreset == value,
+                                    onClick = {
+                                        audioPreset = value
+                                        PlaybackCommands.setAudioPreset(context, value)
+                                    },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = ::loadLyrics, enabled = !lyricsLoading) {
                                 Text(if (lyricsLoading) "Finding lyrics…" else "Find lyrics",
