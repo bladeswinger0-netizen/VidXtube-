@@ -2,6 +2,7 @@ package app.vidxtube.core.database
 
 import androidx.room.Entity
 import androidx.room.Index
+import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 
 /** Canonical YouTube identity only; never persist expiring media stream URLs. */
@@ -54,6 +55,12 @@ data class AudioPlaylistEntity(
 @Entity(
     tableName = "audio_playlist_tracks",
     primaryKeys = ["playlistId", "videoId"],
+    foreignKeys = [ForeignKey(
+        entity = AudioPlaylistEntity::class,
+        parentColumns = ["playlistId"],
+        childColumns = ["playlistId"],
+        onDelete = ForeignKey.CASCADE
+    )],
     indices = [Index(value = ["playlistId", "sortOrder"], unique = true)]
 )
 data class AudioPlaylistTrackEntity(
