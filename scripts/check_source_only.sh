@@ -77,7 +77,7 @@ assert_contains "$APP" 'var settingsTab by remember(mediaId)'
 assert_contains "$APP" 'rememberSaveable'
 assert_contains "$APP" 'putBoolean("search_open", searchOpen)'
 assert_contains "$APP" 'val enterPictureInPictureSafely: () -> Unit'
-assert_contains "$APP" 'Preserve watch list scroll position across PiP'
+assert_contains "$APP" 'exact scroll position on return'
 assert_contains "$APP" 'withFrameNanos { }'
 if grep -Fq 'returnToSearchAfterPip' "$APP"; then echo 'FAIL: PiP return still collapses the watch page'; exit 1; fi
 if grep -Fq 'Text("Minimise")' "$APP" || grep -Fq 'Text("Now playing")' "$APP" || grep -Fq 'Text("Close")' "$APP"; then
