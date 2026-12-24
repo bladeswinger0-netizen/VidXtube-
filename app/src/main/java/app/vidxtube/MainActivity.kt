@@ -100,6 +100,7 @@ import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
 import app.vidxtube.core.extractor.YouTubeSearchRepository
+import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
@@ -235,7 +236,7 @@ private fun formatDuration(value: Number): String {
 }
 
 private enum class Destination(val label: String) {
-    HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library")
+    HOME("Home"), EXPLORE("Explore"), SUBSCRIPTIONS("Subscriptions"), LIBRARY("Library"), DHWYANI("Dhwyani")
 }
 
 @UnstableApi
@@ -804,7 +805,8 @@ private fun VidXtubeApp(
         requestedResumePositionMs: Long? = null,
         isAutomaticRefresh: Boolean = false,
         autoplayItemsForVideo: List<Video>? = null,
-        isAutoplayTransition: Boolean = false
+        isAutoplayTransition: Boolean = false,
+        audioOnlyRequested: Boolean = false
     ) {
         fun skipUnavailableAutoplayItem(message: String) {
             if (!isAutoplayTransition) {
@@ -950,9 +952,11 @@ private fun VidXtubeApp(
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
                             streamVariants = outcome.streams.filter {
-                                !it.isAudioOnly && it.url.isNotBlank()
+                                it.url.isNotBlank() && (if (audioOnlyRequested) it.isAudioOnly else !it.isAudioOnly)
                             }
-                            selectedStreamIndex = StreamVariantSelector.selectIndex(streamVariants, preferredStreamHeight)
+                            selectedStreamIndex = if (audioOnlyRequested) {
+                                streamVariants.indices.maxByOrNull { streamVariants[it].bitrate ?: 0L } ?: -1
+                            } else StreamVariantSelector.selectIndex(streamVariants, preferredStreamHeight)
                             val selectedStream = streamVariants.getOrNull(selectedStreamIndex)
                             val playable = selectedStream?.url
                             streamUrl = playable
@@ -961,7 +965,7 @@ private fun VidXtubeApp(
                             streamHeaders = selectedStream?.httpHeaders.orEmpty()
                             streamAudioHeaders = selectedStream?.audioHeaders.orEmpty()
                             if (playable == null) {
-                                skipUnavailableAutoplayItem("The extractor returned no playable video stream.")
+                                skipUnavailableAutoplayItem(if (audioOnlyRequested) "No genuine audio-only stream was returned for this track." else "The extractor returned no playable video stream.")
                             }
                         }
                     }
@@ -1533,13 +1537,13 @@ private fun VidXtubeApp(
         Scaffold(
             containerColor = scheme.background,
             topBar = {
-                if (!inPipMode && !playerFullscreen && !(selectedVideo != null && playerExpanded)) TopAppBar(
+                if (!inPipMode && !playerFullscreen && !(selectedVideo != null && playerExpanded && destination != Destination.DHWYANI)) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (aboutOpen) "About VidxSrot" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(if (aboutOpen) "About VidxSrot" else if (destination == Destination.DHWYANI) "DHWYANI" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
-                                Text("WATCH WITHOUT THE NOISE",
+                                Text(if (destination == Destination.DHWYANI) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -1553,6 +1557,13 @@ private fun VidXtubeApp(
                         }
                     },
                     actions = {
+                        IconButton(onClick = {
+                            destination = if (destination == Destination.DHWYANI) Destination.HOME else Destination.DHWYANI
+                            searchOpen = false
+                            aboutOpen = false
+                        }) {
+                            Icon(Icons.Default.MusicNote, contentDescription = if (destination == Destination.DHWYANI) "Switch to VidxSrot" else "Transform to Dhwyani")
+                        }
                         IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
                             Icon(Icons.Default.Info, contentDescription = "About VidxSrot")
                         }
@@ -1570,7 +1581,7 @@ private fun VidXtubeApp(
                 )
             },
             bottomBar = {
-                if (!inPipMode && !playerFullscreen && !aboutOpen && (selectedVideo == null || !playerExpanded)) {
+                if (!inPipMode && !playerFullscreen && !aboutOpen && (selectedVideo == null || !playerExpanded || destination == Destination.DHWYANI)) {
                     NavigationBar(
                         containerColor = scheme.surface,
                         contentColor = scheme.onSurface,
@@ -1580,13 +1591,14 @@ private fun VidXtubeApp(
                         NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
                         NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
                         NavigationBarItem(destination == Destination.LIBRARY, { destination = Destination.LIBRARY; searchOpen = false }, { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Library") })
+                        NavigationBarItem(destination == Destination.DHWYANI, { destination = Destination.DHWYANI; searchOpen = false }, { Icon(Icons.Default.MusicNote, null) }, label = { Text("Dhwyani") })
                     }
                 }
             }
         ) { padding ->
             when {
                 aboutOpen -> AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))
-                selectedVideo != null && playerExpanded -> {
+                selectedVideo != null && playerExpanded && destination != Destination.DHWYANI -> {
                     val video = selectedVideo!!
                     LazyColumn(
                         state = watchPageListState,
@@ -2035,6 +2047,18 @@ private fun VidXtubeApp(
                                 Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
+                                Destination.DHWYANI -> DhwyaniScreen(onPlay = { track ->
+                                    val video = Video(
+                                        id = track.videoId,
+                                        title = track.title,
+                                        channelId = track.artistId,
+                                        channelName = track.artistName,
+                                        thumbnailUrl = track.artworkUrl,
+                                        durationSeconds = track.durationMs?.div(1_000L),
+                                        url = track.watchUrl
+                                    )
+                                    openVideo(video, autoplayItemsForVideo = listOf(video), audioOnlyRequested = true)
+                                })
                             }
                         }
                     }
