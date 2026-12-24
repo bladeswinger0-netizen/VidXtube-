@@ -73,6 +73,14 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        AboutSection(title = "SWARLYX") {
+            Text("Your Sound. Your World. Unbound.",
+                color = Color(0xFFFFD48A), style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold)
+            Text("A dedicated YouTube music experience with its own discovery, library, playlists, queue and immersive listening controls.",
+                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+        }
+
         AboutSection(title = "A² PRESENTS") {
             Text("A² Presents is an independent creative and technology initiative focused on turning original ideas into purposeful digital experiences.",
                 color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
