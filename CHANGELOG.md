@@ -111,3 +111,9 @@ No Android Gradle build or device run was possible in the packaging workspace. T
 - Rehydrate audio-only versus video experience from the active MediaSession item's service-owned extras when reconnecting after Activity/process recreation.
 - Keep the saved UI preference as a compatibility fallback when older sessions have no experience metadata.
 - This prevents a restored audio-only stream from being rebound using a stale video-mode preference (or vice versa), while preserving the existing queue and resume checkpoint.
+
+### Playback recovery — explicit resume position
+- Stream refresh now treats the position captured by the failing player as authoritative, even when the replacement stream keeps the same YouTube media ID.
+- The playback service no longer substitutes a potentially reset ExoPlayer position after an expired URL failure.
+- The checkpoint recipe is written with the exact replacement position before the new media source is prepared, closing the short crash window before the periodic checkpoint ticker runs.
+- Source-only checks guard the explicit-position path and reject reintroduction of the stale same-media-ID position override.
