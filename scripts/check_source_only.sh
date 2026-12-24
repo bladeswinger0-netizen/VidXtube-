@@ -33,46 +33,46 @@ PLAYER=core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackServic
 EXTRACT=core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
 DB=core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
 COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
-DHWYANI=app/src/main/java/app/vidxtube/DhwyaniScreen.kt
+SWARLYX=app/src/main/java/app/vidxtube/SwarlyxScreen.kt
 
-# Selecting a Dhwyani track must not race ahead of its durable queue update.
+# Selecting a Swarlyx track must not race ahead of its durable queue update.
 python3 - <<'PY'
 from pathlib import Path
-source = Path("app/src/main/java/app/vidxtube/DhwyaniScreen.kt").read_text(encoding="utf-8")
+source = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
 start = source.index("fun playTracks(")
 end = source.index("\n    fun search()", start)
 block = source[start:end]
 assert block.index("database.dao().replaceAudioQueue") < block.index("onPlay(queue, index)"), (
-    "Dhwyani must persist its replacement queue before starting the selected track"
+    "Swarlyx must persist its replacement queue before starting the selected track"
 )
 assert "catch (cancelled: CancellationException)" in block, (
-    "Dhwyani queue persistence must propagate coroutine cancellation"
+    "Swarlyx queue persistence must propagate coroutine cancellation"
 )
 assert "The audio queue could not be saved" in block, (
-    "Dhwyani must surface queue persistence failures"
+    "Swarlyx must surface queue persistence failures"
 )
 assert "val audioQueueMutex = remember { Mutex() }" in source, (
-    "Dhwyani queue mutations must share a composition-scoped mutex"
+    "Swarlyx queue mutations must share a composition-scoped mutex"
 )
 enqueue_start = source.index("fun enqueueTrack(")
 play_start = source.index("fun playTracks(", enqueue_start)
 enqueue_block = source[enqueue_start:play_start]
 assert "audioQueueMutex.withLock" in enqueue_block, (
-    "Dhwyani enqueue must serialize its read-modify-write operation"
+    "Swarlyx enqueue must serialize its read-modify-write operation"
 )
 assert "database.dao().getAudioQueue()" in enqueue_block, (
-    "Dhwyani enqueue must read the latest persisted queue while holding the lock"
+    "Swarlyx enqueue must read the latest persisted queue while holding the lock"
 )
 assert source.count("audioQueueMutex.withLock") >= 3, (
-    "Dhwyani enqueue, play-selection, and removal must share the queue mutex"
+    "Swarlyx enqueue, play-selection, and removal must share the queue mutex"
 )
 assert "val remaining = database.dao().getAudioQueue()" in source, (
-    "Dhwyani queue removal must read the latest persisted queue, not a stale Compose snapshot"
+    "Swarlyx queue removal must read the latest persisted queue, not a stale Compose snapshot"
 )
 assert "onQueueChanged(queue)" in block, (
-    "Dhwyani must publish the exact queue snapshot that was persisted before playback"
+    "Swarlyx must publish the exact queue snapshot that was persisted before playback"
 )
-print("PASS: Dhwyani queue persistence, playback ordering, and mutation serialization")
+print("PASS: Swarlyx queue persistence, playback ordering, and mutation serialization")
 PY
 
 assert_contains "$APP" 'MediaController.Builder'
@@ -249,8 +249,8 @@ assert_contains "$DAO" 'suspend fun addAudioPlaylistTrackToEnd('
 assert_contains "$DAO" 'val nextOrder = nextAudioPlaylistSortOrder(track.playlistId)'
 assert_contains "$DAO" 'return addAudioPlaylistTrack(track.copy(sortOrder = nextOrder))'
 assert_contains "$DAO" '@Transaction'
-assert_contains "$DHWYANI" 'database.dao().addAudioPlaylistTrackToEnd('
-assert_contains "$DHWYANI" 'database.dao().createAudioPlaylistWithTrack('
+assert_contains "$SWARLYX" 'database.dao().addAudioPlaylistTrackToEnd('
+assert_contains "$SWARLYX" 'database.dao().createAudioPlaylistWithTrack('
 assert_contains "$COMM" 'sponsorSegments'
 assert_contains "$COMM" 'deArrowBranding'
 assert_contains "$COMM" 'deArrowThumbnailUrl'
