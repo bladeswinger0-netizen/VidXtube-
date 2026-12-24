@@ -1030,8 +1030,9 @@ private fun VidXtubeApp(
             openVideo(nextFromList, autoplayItemsForVideo = autoplayItems, isAutoplayTransition = true)
             return
         }
-        // Do not silently fall back to the original search/playlist list when
-        // the current video's recommendation rail is empty or exhausted.
+        // The recommendation rail is the Up Next source after a direct video
+        // open or when the user chooses a recommendation. Never switch sources
+        // to unrelated search results just because that rail is exhausted.
         if (recommendationsOwnUpNext) {
             if (playQueue.isNotEmpty()) playNext(isAutoplayTransition = true)
             return
@@ -1084,7 +1085,7 @@ private fun VidXtubeApp(
             }
             return
         }
-        if (searchOpen && activeSearchQuery.isNotBlank() &&
+        if (!autoplayListIsExplicit && searchOpen && activeSearchQuery.isNotBlank() &&
             results.any { it.id == currentVideoId } &&
             searchContinuation != null && !loadingMoreSearch) {
             val continuationAtEnd = searchContinuation ?: return
@@ -1898,8 +1899,8 @@ private fun VidXtubeApp(
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { playFromList(suggestion, relatedVideos) })
-                                            Column(Modifier.weight(1f).clickable { playFromList(suggestion, relatedVideos) }) {
+                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { playFromList(suggestion, listOfNotNull(selectedVideo) + relatedVideos) })
+                                            Column(Modifier.weight(1f).clickable { playFromList(suggestion, listOfNotNull(selectedVideo) + relatedVideos) }) {
                                                 Text(suggestion.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                                                 Text(suggestion.channelName ?: "Recommended video",
                                                     style = MaterialTheme.typography.bodySmall,
@@ -1987,7 +1988,7 @@ private fun VidXtubeApp(
                             Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp),
                             query, { query = it }, ::submitSearch, loading, results, playlistResults, channelResults,
                             error, searchNotice, hasSearched, playQueue.size, queueMessage,
-                            { playFromList(it, results) }, ::enqueueVideo, ::openPlaylist, ::openChannel,
+                            { openVideo(it) }, ::enqueueVideo, ::openPlaylist, ::openChannel,
                             searchContinuation != null, loadingMoreSearch, ::loadMoreSearch,
                             playlistSearchContinuation != null, loadingMorePlaylistSearch, ::loadMorePlaylistSearch,
                             channelSearchContinuation != null, loadingMoreChannelSearch, ::loadMoreChannelSearch
