@@ -7,6 +7,7 @@ on:
       - vidxtube-reconstruction-20261221
       - vidxtube-peak-player-upgrade-20261221
       - vidxsrot-peak-20261221
+      - dhwyani-dual-experience-20261224
   pull_request:
     branches:
       - main
