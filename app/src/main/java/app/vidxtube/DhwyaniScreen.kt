@@ -95,6 +95,7 @@ internal fun DhwyaniScreen(
     shuffleOrder: List<Int>,
     onRepeatModeChange: (AudioRepeatMode) -> Unit,
     onShuffleChange: (Boolean) -> Unit,
+    onQueueChanged: (List<AudioTrack>) -> Unit,
     onPlay: (List<AudioTrack>, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -233,6 +234,24 @@ internal fun DhwyaniScreen(
                 )
             )
             trackToAdd = null
+        }
+    }
+
+    fun enqueueTrack(track: AudioTrack) {
+        scope.launch {
+            val current = database.dao().getAudioQueue().map {
+                AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+            }
+            if (current.any { it.videoId == track.videoId }) return@launch
+            val updated = current + track
+            database.dao().replaceAudioQueue(updated.mapIndexed { order, item ->
+                AudioQueueEntity(
+                    videoId = item.videoId, title = item.title, artistName = item.artistName,
+                    artistId = item.artistId, artworkUrl = item.artworkUrl, durationMs = item.durationMs,
+                    watchUrl = item.watchUrl, queueOrder = order
+                )
+            })
+            onQueueChanged(updated)
         }
     }
 
@@ -607,15 +626,19 @@ internal fun DhwyaniScreen(
                                 Text(queued.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(queued.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
                             }
-                            TextButton(onClick = {
-                                scope.launch {
-                                    val remaining = queuedTracks.filterNot { it.videoId == queued.videoId }
-                                    database.dao().replaceAudioQueue(remaining.mapIndexed { order, track ->
-                                        AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
-                                            track.artworkUrl, track.durationMs, track.watchUrl, order)
-                                    })
+                            TextButton(
+                                enabled = queued.videoId != activeController?.currentMediaItem?.mediaId,
+                                onClick = {
+                                    scope.launch {
+                                        val remaining = queuedTracks.filterNot { it.videoId == queued.videoId }
+                                        database.dao().replaceAudioQueue(remaining.mapIndexed { order, track ->
+                                            AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
+                                                track.artworkUrl, track.durationMs, track.watchUrl, order)
+                                        })
+                                        onQueueChanged(remaining)
+                                    }
                                 }
-                            }) { Text("Remove", color = Color(0xFFB9AEC8)) }
+                            ) { Text("Remove", color = Color(0xFFB9AEC8)) }
                         }
                     }
                 }
@@ -816,6 +839,9 @@ internal fun DhwyaniScreen(
                         }
                         IconButton(onClick = { trackToAdd = track; newPlaylistName = "" }) {
                             Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = Color(0xFFB9AEC8))
+                        }
+                        IconButton(onClick = { enqueueTrack(track) }) {
+                            Icon(Icons.Default.MusicNote, contentDescription = "Add to queue", tint = Color(0xFFB9AEC8))
                         }
                         IconButton(onClick = {
                             scope.launch {
