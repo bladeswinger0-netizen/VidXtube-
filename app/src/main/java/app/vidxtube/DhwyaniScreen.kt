@@ -1046,7 +1046,10 @@ internal fun DhwyaniScreen(
                             AudioEnginePreset.entries.forEach { preset ->
                                 FilterChip(
                                     selected = audioEnginePreset == preset,
-                                    onClick = { setAudioEnginePreset(preset) },
+                                    onClick = {
+                                        audioEnginePreset = preset
+                                        PlaybackCommands.setAudioEnginePreset(context, preset)
+                                    },
                                     label = { Text(preset.title) }
                                 )
                             }
