@@ -255,6 +255,7 @@ internal fun DhwyaniScreen(
 
     fun openCollection(collection: AudioPlaylist) {
         activeCollection = collection
+        searchCategory = "songs"
         scope.launch {
             loading = true
             error = null
