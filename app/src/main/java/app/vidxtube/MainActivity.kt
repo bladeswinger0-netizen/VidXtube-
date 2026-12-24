@@ -575,7 +575,13 @@ private fun VidXtubeApp(
         }.getOrDefault(AudioRepeatMode.OFF))
     }
     var audioShuffleEnabled by rememberSaveable { mutableStateOf(uiState.getBoolean("audio_shuffle_enabled", false)) }
-    var audioShuffleOrder by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var audioShuffleOrder by rememberSaveable {
+        mutableStateOf(
+            uiState.getString("audio_shuffle_order", "").orEmpty()
+                .split(',')
+                .mapNotNull(String::toIntOrNull)
+        )
+    }
     var attachToExistingSession by remember { mutableStateOf(false) }
     var playbackSessionChecked by remember { mutableStateOf(false) }
     var restoredPlaybackAttemptedId by remember { mutableStateOf<String?>(null) }
@@ -685,6 +691,7 @@ private fun VidXtubeApp(
             .putBoolean("audio_only_mode", audioOnlyMode)
             .putString("audio_repeat_mode", audioRepeatMode.name)
             .putBoolean("audio_shuffle_enabled", audioShuffleEnabled)
+            .putString("audio_shuffle_order", audioShuffleOrder.joinToString(","))
             .putBoolean("player_expanded", playerExpanded)
             .putInt("watch_scroll_index", watchPageListState.firstVisibleItemIndex)
             .putInt("watch_scroll_offset", watchPageListState.firstVisibleItemScrollOffset)
