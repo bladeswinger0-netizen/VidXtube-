@@ -1816,10 +1816,10 @@ private fun VidXtubeApp(
                                                                     )
                                                                 }
                                                             },
-                                                            onPlaybackSnapshot = { positionMs, playWhenReady ->
+                                                            onPlaybackSnapshot = { positionMs, playWhenReady, isPlaying ->
                                                                 currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
                                                                 currentPlaybackPlayWhenReady = playWhenReady
-                                                                onPlaybackPlayingChanged(playWhenReady)
+                                                                onPlaybackPlayingChanged(isPlaying)
                                                             },
                                                             modifier = shellModifier
                                                             )
