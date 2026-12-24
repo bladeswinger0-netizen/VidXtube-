@@ -295,9 +295,10 @@ assert "audioOnlyRequested = false" in handoff
 assert "enteringSwarlyx != audioOnlyMode" not in handoff, (
     "Experience changes must not unconditionally replace the current Media3 item"
 )
-assert "onPlaybackSnapshot = { positionMs, playWhenReady ->" in main
+assert "onPlaybackSnapshot = { positionMs, playWhenReady, isPlaying ->" in main
 assert "currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)" in main
 assert "currentPlaybackPlayWhenReady = playWhenReady" in main
+assert "onPlaybackPlayingChanged(isPlaying)" in main
 commands = Path("core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt").read_text(encoding="utf-8")
 service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
 assert "EXTRA_PLAY_WHEN_READY" in commands
