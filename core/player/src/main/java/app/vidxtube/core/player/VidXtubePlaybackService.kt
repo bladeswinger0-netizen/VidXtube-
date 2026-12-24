@@ -365,7 +365,6 @@ class VidXtubePlaybackService : MediaSessionService() {
         audioEffects?.release()
         audioEffects = null
         audioEffectsSessionId = 0
-        audioEffects.release()
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
         session?.release(); session = null
         player?.release(); player = null
