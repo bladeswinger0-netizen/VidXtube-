@@ -87,12 +87,11 @@ class VidXtubePlaybackService : MediaSessionService() {
         player = exo
         audioEnginePreset = AudioEnginePreset.fromId(audioEnginePrefs.getString("preset", AudioEnginePreset.FLAT.name))
         customEqGains = parseCustomEq(audioEnginePrefs.getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null))
-        exo.addAudioListener(object : AudioListener {
+        exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 syncAudioEffects(audioSessionId)
             }
-        })
-        exo.addListener(object : androidx.media3.common.Player.Listener {
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // Persist pause/play transitions immediately; the periodic ticker
                 // remains a safety net while playback is active.
