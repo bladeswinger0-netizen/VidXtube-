@@ -7,6 +7,7 @@ required=(
   scripts/apk_inventory.py
   settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
   app/src/main/java/app/vidxtube/MainActivity.kt
+  app/src/main/java/app/vidxtube/AboutScreen.kt
   app/src/main/res/layout/player_view_texture.xml
   app/src/main/res/layout/player_view_pip.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
@@ -34,6 +35,10 @@ DB=core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
 COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
 
 assert_contains "$APP" 'MediaController.Builder'
+assert_contains "$APP" 'AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'A² PRESENTS'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Privacy & data'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'installedVersion(context)'
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
 assert_contains "$APP" 'PlaybackCommands.play'
 assert_contains "$APP" 'enterPictureInPictureMode(pictureInPictureParams())'

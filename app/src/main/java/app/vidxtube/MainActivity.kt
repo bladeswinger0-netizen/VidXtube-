@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -510,6 +511,7 @@ private fun VidXtubeApp(
         mutableStateOf(Destination.values().firstOrNull { it.name == uiState.getString("destination", null) } ?: Destination.HOME)
     }
     var searchOpen by rememberSaveable { mutableStateOf(uiState.getBoolean("search_open", false)) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var activeSearchQuery by rememberSaveable { mutableStateOf(uiState.getString("last_search_query", "").orEmpty()) }
     var restoredSearchQuery by remember { mutableStateOf("") }
@@ -1190,8 +1192,9 @@ private fun VidXtubeApp(
         }
     }
 
-    BackHandler(enabled = playerFullscreen || selectedVideo != null || selectedPlaylist != null || browsingChannel != null) {
+    BackHandler(enabled = aboutOpen || playerFullscreen || selectedVideo != null || selectedPlaylist != null || browsingChannel != null) {
         when {
+            aboutOpen -> aboutOpen = false
             playerFullscreen -> { playerFullscreen = false; onFullscreenChanged(false) }
             selectedVideo != null -> if (playerExpanded) playerExpanded = false else closePlayer()
             selectedPlaylist != null -> {
@@ -1512,7 +1515,7 @@ private fun VidXtubeApp(
                 if (!inPipMode && !playerFullscreen && !(selectedVideo != null && playerExpanded)) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(if (aboutOpen) "About VidxSrot" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
                                 Text("WATCH WITHOUT THE NOISE",
@@ -1522,11 +1525,16 @@ private fun VidXtubeApp(
                         }
                     },
                     navigationIcon = {
-                        if (browsingChannel != null) {
+                        if (aboutOpen) {
+                            TextButton(onClick = { aboutOpen = false }) { Text("Back") }
+                        } else if (browsingChannel != null) {
                             TextButton(onClick = { browsingChannel = null; browsingChannelProfile = null; browsingChannelTab = null; browsingChannelVideos = emptyList(); browsingChannelPlaylists = emptyList(); browsingChannelContinuation = null; browsingChannelError = null }) { Text("Back") }
                         }
                     },
                     actions = {
+                        IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
+                            Icon(Icons.Default.Info, contentDescription = "About VidxSrot")
+                        }
                         IconButton(onClick = {
                             searchOpen = !searchOpen
                             if (!searchOpen) {
@@ -1541,7 +1549,7 @@ private fun VidXtubeApp(
                 )
             },
             bottomBar = {
-                if (!inPipMode && !playerFullscreen && (selectedVideo == null || !playerExpanded)) {
+                if (!inPipMode && !playerFullscreen && !aboutOpen && (selectedVideo == null || !playerExpanded)) {
                     NavigationBar(
                         containerColor = scheme.surface,
                         contentColor = scheme.onSurface,
@@ -1556,6 +1564,7 @@ private fun VidXtubeApp(
             }
         ) { padding ->
             when {
+                aboutOpen -> AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))
                 selectedVideo != null && playerExpanded -> {
                     val video = selectedVideo!!
                     LazyColumn(
