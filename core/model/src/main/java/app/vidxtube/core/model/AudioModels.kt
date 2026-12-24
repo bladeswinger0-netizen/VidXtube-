@@ -64,3 +64,13 @@ data class AudioQueueSnapshot(
         }
     }
 }
+
+data class AudioArtistSearchPage(
+    val artists: List<AudioArtist>,
+    val continuation: SearchContinuation?
+)
+
+data class AudioPlaylistSearchPage(
+    val playlists: List<AudioPlaylist>,
+    val continuation: SearchContinuation?
+)
