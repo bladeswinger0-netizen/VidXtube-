@@ -818,6 +818,34 @@ private fun VidXtubeApp(
         }
     }
 
+    // Playback belongs to the shared app coordinator, not to a particular UI surface.
+    // Swarlyx intentionally does not compose the video PlayerSurface, so starting media
+    // from that surface silently prevented every music selection from reaching Media3.
+    LaunchedEffect(
+        streamUrl, streamAudioUrl, streamMimeType, selectedVideo?.id, resumePositionMs,
+        streamHeaders, streamAudioHeaders, captionTracks, audioOnlyMode, attachToExistingSession
+    ) {
+        val media = selectedVideo
+        val uri = streamUrl
+        if (media != null && uri != null && !attachToExistingSession) {
+            PlaybackCommands.play(
+                context.applicationContext,
+                uri,
+                media.title,
+                media.id,
+                streamAudioUrl,
+                resumePositionMs,
+                streamHeaders,
+                streamAudioHeaders,
+                captionTracks,
+                media.channelName,
+                media.thumbnailUrl,
+                streamMimeType,
+                audioOnlyMode
+            )
+        }
+    }
+
     fun closePlayer() {
         // Invalidate any in-flight extraction so a late result cannot reopen playback.
         playbackRequest += 1
@@ -1772,7 +1800,7 @@ private fun VidXtubeApp(
                                     artist = video.channelName,
                                     artworkUri = video.thumbnailUrl,
                                     audioOnlyMode = audioOnlyMode,
-                                    startPlayback = !attachToExistingSession,
+                                    startPlayback = false, // shared coordinator starts both video and audio experiences
                                     onPlayingChanged = onPlaybackPlayingChanged,
                                     onProgress = { position, duration ->
                                         currentPlaybackPositionMs = position.coerceAtLeast(0L)
