@@ -1,3 +1,70 @@
+## Rendition selector and watch-page refinement — 2026-12-24
+
+- Replaced two-column quality chips with full-width selectable rendition rows. Resolution is visually primary; frame rate, delivery protocol, separate-audio status and codec are secondary metadata.
+- Reduced the creator row's vertical weight by removing its redundant card wrapper and tightening the subscription action.
+- Collapsed the detailed manual queue by default; the watch page now shows a compact Up next summary and autoplay control, with reorder/remove actions available when the viewer opens the queue.
+- Reduced fullscreen control chrome to an icon action and moved chapter navigation into the Playback settings sheet.
+- Bumped app version to 1.0.2-peak (versionCode 5) while preserving application ID app.vidxtube.
+
+## Video-first player and single-surface PiP correction — 2026-12-24
+
+- Removed the second PiP Activity and enter Android PiP directly from the existing watch Activity, retaining the service-owned MediaController and its attached video surface.
+- Kept the watch Activity's PiP-mode chrome suppression, so the native PiP window contains the existing 16:9 video rather than a duplicate app screen.
+- Replaced the tall playback dock with a compact timeline and transport row; secondary chapter/caption controls remain accessible through settings.
+- Automated source checks now reject reintroduction of a second registered PiP Activity and require the single-Activity PiP path.
+- Physical-device PiP rendering and stream playback still require target-device verification.
+
+## Focused watch and player UX — 2026-12-23
+
+- Removed redundant watch-mode chrome and labels; the video gets more screen space and the in-player X remains the close affordance.
+- Rebuilt player settings as a compact Playback / Captions / Enhance control centre with quality and speed chips, subtitle language/appearance controls and expandable SponsorBlock categories.
+- English captions are the default when available, unless the viewer has saved another language or explicitly turned captions off.
+- Changed both main and floating Media3 surfaces to SurfaceView for the PiP video composition path; device confirmation remains necessary.
+- Made the floating mini-player freely draggable across the app's usable content bounds rather than snapping between two corners.
+- Persisted the search query and open state, restored search results after activity recreation and returned to the search beneath the floating mini-player after PiP; search order is Videos, Playlists, Channels.
+
+## Ultra Pro Max player interaction pass — 2026-12-23
+
+- Reworked the playback dock with a compact two-row layout, violet accent, rounded translucent surface and animated control transitions.
+- Added a dedicated scrollable player-settings sheet for playback speed, caption language, high-contrast captions and subtitle sizing; settings persist through the existing preference store.
+- Made the displayed real related-video recommendations the Up Next sequence, filtering the current video and duplicate IDs before playback.
+- Prevented an empty/exhausted recommendation rail from silently reverting to the original search or playlist sequence; a manually queued item can still play next.
+
+- Added auto-hiding playback controls: while playing, the timeline and transport/settings overlays fade out after 4.5 seconds; tapping the video restores them, and pausing keeps controls visible.
+- Kept fullscreen, caption, chapter, seek, speed and hold-to-2× controls available through the same player surface; mini-player remains attached to the service-owned MediaController.
+- Added source-integrity assertions for the new control visibility and auto-hide behavior. CI and device validation are tracked separately.
+
+## Premium Home and watch experience — 2026-12-23
+
+- Replaced the Home feed's generic play-icon placeholder with thumbnail-led 16:9 video cards using the user's real cached subscription-feed entries.
+- Added creator identity and source publication date to each Home card; no synthetic views, comments or ranking metadata are introduced.
+- Added a bounded in-memory thumbnail cache and guarded HTTP loading with timeouts and cancellation propagation.
+- Preserved the current visible feed ordering when a Home card starts playback, so the existing autoplay-next policy continues to follow the displayed list.
+- Extracted the watch-page creator identity/subscribe row into a reusable feature component. Device-level visual and playback validation remains outstanding.
+
+## Batch 5 — Final hardening and release preparation — 2026-12-23
+
+- Corrected Termux build guidance to require Android SDK Platform 37.1 and Build Tools 37.0.0, matching the actual compile SDK; targetSdk remains 36.
+- Added the isolated `:core:sabr` UMP framing module and its bounded decoder/tests to project structure and source-integrity checks. This remains protocol groundwork, not SABR playback support.
+- Enabled source structure/security checks in CI before Gradle tests and lint.
+- Added a retained release runtime dependency-graph artifact for compliance review; it is explicitly not represented as a complete SBOM.
+- Kept Gradle dependency metadata verification enabled and documented the two narrowly scoped trusted-artifact exceptions.
+- Preserved unsigned release output and explicit physical-device, native-runtime, license/SBOM and signing gates.
+
+## Batch 4 — Complete app experience — 2026-12-22
+
+- Search video, playlist and channel result types independently; partial extractor failures are surfaced without hiding successful results.
+- Added one-tap subscribe/unsubscribe directly from channel profiles, backed by the existing local Room subscription store and RSS feed.
+- Combined channel playlists and videos into one scrollable paged feed so playlist-only and mixed channel tabs remain accessible on smaller screens.
+- Preserved existing video/playlist/channel continuation handling, queue order, and playback continuity.
+
+## 1.0.0-peak — VidxSrot : Peak brand and launcher identity — 2026-12-21
+
+- Rebranded the Android launcher as **VidxSrot : Peak**.
+- Added an original gold-and-violet V/play/orbit/infinity launcher mark with adaptive-icon support.
+- Advanced the app version to `1.0.0-peak` (version code 3) while preserving application ID `app.vidxtube` for update compatibility.
+- Updated the media-session fallback title and project documentation to use the new product identity.
+
 ## 0.2.0 Power upgrade integration — 2026-12-21
 - Fixed SponsorBlock hash-prefix response handling by matching the exact video ID and skip action.
 - Added defensive timestamp validation, supported category filtering, DeArrow title marker cleanup and regression tests.

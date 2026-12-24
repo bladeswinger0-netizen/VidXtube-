@@ -15,8 +15,8 @@ android {
         applicationId = "app.vidxtube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0-dev"
+        versionCode = 9
+        versionName = "1.0.6-peak"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -48,6 +48,7 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.session)
     implementation(libs.media3.ui)
     implementation(libs.okhttp)

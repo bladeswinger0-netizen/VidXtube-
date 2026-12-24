@@ -1,5 +1,6 @@
 package app.vidxtube.core.player
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +27,16 @@ class VidXtubePlaybackService : MediaSessionService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
     private val skippedSegments = mutableSetOf<Int>()
+    private val checkpointPrefs by lazy { getSharedPreferences("vidxsrot_playback_checkpoint", MODE_PRIVATE) }
+    private val checkpointTicker = object : Runnable {
+        override fun run() {
+            val active = player
+            if (active?.currentMediaItem != null) {
+                persistCheckpointPosition()
+                mainHandler.postDelayed(this, 2_000L)
+            }
+        }
+    }
     private val sponsorTicker = object : Runnable {
         override fun run() {
             val active = player
@@ -56,6 +67,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 "Origin" to "https://www.youtube.com"
             ))
         val exo = ExoPlayer.Builder(this)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
             .build().apply {
                 setAudioAttributes(
@@ -67,46 +79,100 @@ class VidXtubePlaybackService : MediaSessionService() {
         player = exo
         exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Persist pause/play transitions immediately; the periodic ticker
+                // remains a safety net while playback is active.
+                // isPlaying is false during buffering even when playback is still
+                // requested. Persist playWhenReady so process recovery resumes the
+                // user's intent rather than accidentally restoring a buffering video paused.
+                persistCheckpointPosition()
                 mainHandler.removeCallbacks(sponsorTicker)
                 if (isPlaying) mainHandler.post(sponsorTicker)
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
+                    // Never resurrect a completed item after the service process
+                    // is reclaimed. Autoplay may immediately install the next item.
+                    mainHandler.removeCallbacks(checkpointTicker)
+                    checkpointPrefs.edit().clear().apply()
+                }
+            }
+
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int
+            ) {
+                if (mediaItem != null) persistCheckpointPosition()
+            }
         })
-        session = MediaSession.Builder(this, exo).build()
+        val activityIntent = Intent().setClassName(this, "app.vidxtube.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        session = MediaSession.Builder(this, exo)
+            .setSessionActivity(sessionActivity)
+            .build()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS) {
+        val commandIntent = intent ?: restoreCheckpointIntent()
+        val restoredWasPlaying = if (intent == null && commandIntent != null) checkpointPrefs.getBoolean("was_playing", true) else null
+        if (commandIntent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
+            commandIntent?.action == PlaybackCommands.ACTION_PIP_STOP) {
             stopAndRelease()
             return START_NOT_STICKY
         }
-        if (intent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
-            sponsorSegments = parseSegments(intent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
+        if (commandIntent?.action == PlaybackCommands.ACTION_PIP_PLAY_PAUSE) {
+            player?.let { active ->
+                if (active.isPlaying) active.pause() else if (active.currentMediaItem != null) active.play()
+            }
+            return START_NOT_STICKY
+        }
+        if (commandIntent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
+            sponsorSegments = parseSegments(commandIntent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
             skippedSegments.clear()
             return START_NOT_STICKY
         }
-        val videoUri = intent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
+        val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
         if (!videoUri.isNullOrBlank()) {
-            val audioUri = intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
-            val title = intent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidXtube"
-            val artist = intent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
-            val artworkUri = intent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
+            val audioUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
+            val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
+            val artist = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
+            val artworkUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            val mediaId = intent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
+            val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
             val activePlayer = player ?: return START_NOT_STICKY
-            val requestedPosition = intent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
+            saveCheckpointRecipe(commandIntent)
+            val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
             val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
                 activePlayer.currentPosition
             } else requestedPosition
             val metadataBuilder = MediaMetadata.Builder().setTitle(title)
             artist?.let(metadataBuilder::setArtist)
             artworkUri?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
+            // Keep the complete stream recipe with the MediaItem so a newly
+            // created Activity can reattach without silently dropping DASH audio
+            // or the extractor's per-resource request headers.
+            val sessionExtras = android.os.Bundle().apply {
+                putString(PlaybackCommands.EXTRA_AUDIO_URI, audioUri)
+                putString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE))
+                putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+                putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+                putString(PlaybackCommands.EXTRA_CAPTIONS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+            }
+            metadataBuilder.setExtras(sessionExtras)
             val metadata = metadataBuilder.build()
-            val captions = parseCaptions(intent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+            val captions = parseCaptions(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
             val videoItem = MediaItem.Builder().setMediaId(mediaId).setUri(videoUri)
+                .apply { commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }
                 .setMediaMetadata(metadata).setSubtitleConfigurations(captions).build()
-            val videoHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
-            val audioHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+            val videoHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+            val audioHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
             val videoFactory = httpFactory(videoHeaders)
             if (audioUri == null) {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
@@ -118,18 +184,64 @@ class VidXtubePlaybackService : MediaSessionService() {
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
             }
             activePlayer.prepare()
-            activePlayer.playWhenReady = true
+            activePlayer.playWhenReady = restoredWasPlaying ?: true
+            mainHandler.removeCallbacks(checkpointTicker)
+            mainHandler.post(checkpointTicker)
         }
-        return START_NOT_STICKY
+        return if (player?.currentMediaItem != null) START_STICKY else START_NOT_STICKY
+    }
+
+    private fun persistCheckpointPosition() {
+        val active = player ?: return
+        if (active.currentMediaItem == null ||
+            active.playbackState == androidx.media3.common.Player.STATE_ENDED) return
+        checkpointPrefs.edit()
+            .putLong("position_ms", active.currentPosition.coerceAtLeast(0L))
+            // playWhenReady represents user intent; isPlaying also becomes false
+            // transiently while buffering, seeking, or waiting for a network response.
+            .putBoolean("was_playing", active.playWhenReady)
+            .apply()
+    }
+
+    private fun saveCheckpointRecipe(source: Intent) {
+        val editor = checkpointPrefs.edit().clear()
+            .putLong("position_ms", source.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L))
+            .putBoolean("was_playing", true)
+        listOf(
+            PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
+            PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
+            PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
+            PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
+            PlaybackCommands.EXTRA_ARTWORK_URI
+        ).forEach { key -> source.getStringExtra(key)?.let { editor.putString(key, it) } }
+        editor.apply()
+    }
+
+    private fun restoreCheckpointIntent(): Intent? {
+        val uri = checkpointPrefs.getString(PlaybackCommands.EXTRA_MEDIA_URI, null)
+            ?.takeIf(String::isNotBlank) ?: return null
+        return Intent(this, VidXtubePlaybackService::class.java).apply {
+            listOf(
+                PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
+                PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
+                PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
+                PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
+                PlaybackCommands.EXTRA_ARTWORK_URI
+            ).forEach { key -> checkpointPrefs.getString(key, null)?.let { putExtra(key, it) } }
+            putExtra(PlaybackCommands.EXTRA_START_POSITION, checkpointPrefs.getLong("position_ms", 0L))
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val active = player
-        if (active?.playWhenReady == true && active.playbackState != androidx.media3.common.Player.STATE_IDLE) {
-            // Keep the media session alive when the user removes the task while
-            // audio/video playback is active.
+        if (active?.currentMediaItem != null &&
+            active.playbackState != androidx.media3.common.Player.STATE_IDLE &&
+            active.playbackState != androidx.media3.common.Player.STATE_ENDED) {
+            // Keep both playing and intentionally paused sessions alive. The
+            // notification/session remains the owner until the user explicitly
+            // dismisses playback or the system reclaims the process.
             return
         }
         super.onTaskRemoved(rootIntent)
@@ -183,8 +295,14 @@ class VidXtubePlaybackService : MediaSessionService() {
         (start * 1000.0).toLong() to (end * 1000.0).toLong()
     }.sortedBy { it.first }
 
-    private fun stopAndRelease() {
+    private fun stopAndRelease(clearCheckpoint: Boolean = true) {
+        player?.currentMediaItem?.let { active ->
+            checkpointPrefs.edit().putLong("position_ms", player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+                .putBoolean("was_playing", player?.playWhenReady == true).apply()
+        }
         mainHandler.removeCallbacks(sponsorTicker)
+        mainHandler.removeCallbacks(checkpointTicker)
+        if (clearCheckpoint) checkpointPrefs.edit().clear().apply()
         sponsorSegments = emptyList()
         skippedSegments.clear()
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
@@ -194,7 +312,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        stopAndRelease()
+        stopAndRelease(clearCheckpoint = false)
         super.onDestroy()
     }
 }

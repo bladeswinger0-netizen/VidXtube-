@@ -15,15 +15,15 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 | Background player / notification | Service-owned Media3 player and MediaSession | Implemented in source; notification/task-removal tests pending |
 | Playback speed | Media3 native controller settings | Basic platform UI only; custom speed presets/gestures not implemented |
 | Hold/swipe gesture controller | No equivalent custom overlay yet | Not implemented |
-| Captions | NewPipe VTT/SRT/TTML subtitle configurations exposed to Media3 native selector | Basic source integration; styling/bilingual/transcript export not implemented |
-| SponsorBlock auto skip | Hash-prefix response is filtered by exact video ID; skip-action and range validation; configurable category argument; service-owned skip ticker | Core matching bug fixed and parser regression tests added; category UI, voting, submit UI and timeline markers remain unimplemented |
-| DeArrow title | DeArrow title API lookup on watch page | Partial; thumbnail replacement, quality handling, retry/backoff and voting not implemented |
-| Return YouTube Dislike | Dislike count lookup/display | Partial; voting and like-ratio UI not implemented |
+| Captions | NewPipe VTT/SRT/TTML subtitle tracks, persistent language/size/high-contrast controls, bounded transcript fetch and clipboard export | Single active subtitle track; bilingual simultaneous captions and advanced per-language styling remain unimplemented |
+| SponsorBlock auto skip | Exact-video hash-prefix filtering, skip-action/range validation, persisted enable switch and per-category preferences, service-owned skip ticker | Core controls and category preferences implemented; voting, segment submission and timeline markers remain unimplemented |
+| DeArrow title and thumbnail | Community title selection plus timestamp-based DeArrow thumbnail retrieval in the watch page | Title and thumbnail replacement implemented; candidate voting, retry/backoff and advanced quality selection remain unimplemented |
+| Return YouTube Dislike | Likes, dislikes and computed like-ratio display | Read-only stats implemented; voting remains unimplemented |
 | Related videos | NewPipe related items mapped to watch-page recommendations | Implemented in source; upstream availability varies |
 | Channel uploads / subscriptions | Public RSS subscriptions and manual feed refresh | Implemented in source; WorkManager background refresh not implemented |
 | Personalized home feed | Topic discovery and search; no private YouTube ranking | Not equivalent to YouTube personalized feed |
 | Feed thumbnail scrubbing / chapter preview | Not reconstructed | Not implemented |
-| Channel search | Search across YouTube; no channel-scoped filter yet | Not implemented |
+| Channel search and pages | Dedicated channel search with continuation; full channel metadata, avatar/banner, Videos/Shorts/Live/Playlists/About/Community tabs, tab paging and RSS fallback | Public channel tabs and videos/playlists implemented where NewPipe exposes them; Community posts are not exposed by the public extractor |
 | Casting | No casting subsystem | Not implemented |
 | Comments / Niconico overlay | No comments client or overlay | Not implemented |
 | Local library / playlists | Saved, history/resume, create/add/browse/play playlists | Implemented in source; full backup/restore not implemented |
@@ -35,3 +35,10 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 3. Add custom caption settings and playback gesture controls.
 4. Add channel pages, channel search and broader discovery/feed paging.
 5. Evaluate casting and advanced feed/Shorts features as independent modules.
+
+
+## Batch 4 experience upgrades
+
+- Channel results now open a richer YouTube channel profile with channel metadata, description, avatar/banner and extractor-provided tabs. Videos, Shorts, Live and Playlists tabs load page-by-page; playlist entries open in the existing playlist browser. RSS remains a fallback when channel-tab extraction is unavailable.
+- Caption tracks can be fetched with a strict 3 MiB response limit and exported as readable text to the device clipboard. VTT, SRT and TTML parsing have unit coverage; the export action uses the first available caption track.
+- Search, playlist and channel continuations remain opaque and are only requested when the user asks for another page. The app does not claim access to personalized or private YouTube feeds.

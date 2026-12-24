@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
    <configuration>
-      <verify-metadata>false</verify-metadata>
+      <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
+         <trust group="androidx.media3" name="media3-exoplayer-dash" version="1.11.1" reason="Exact DASH playback module from the official Google Maven repository; artifact is pinned to the Media3 version already used by the app." />
          <trust group="com.android.tools.build" name="aapt2" version="9.3.1-15703166" reason="Exact Android resource compiler artifact; checksum unavailable from current upstream metadata."/>
       </trusted-artifacts>
    </configuration>

@@ -1,7 +1,9 @@
 package app.vidxtube.core.extractor
 
 import app.vidxtube.core.model.ResolveOutcome
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +50,42 @@ class VideoExtractionRepositoryTest {
         val result = VideoExtractionRepository(primary, fallback).resolve(video.url)
         assertTrue(result is ResolveOutcome.Resolved)
         assertEquals(1, fallback.calls)
+    }
+
+
+    @Test
+    fun thrownTransportFailureUsesFallback() = runBlocking {
+        val primary = object : ExtractionProvider {
+            override val id = "primary"
+            override suspend fun resolve(url: String): ResolveOutcome {
+                throw IOException("connection reset")
+            }
+        }
+        val video = app.vidxtube.core.model.Video(
+            "id", "title", null, null, null, null, url = "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        val fallback = FakeProvider("fallback", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.example/video.mp4", "video/mp4", 720, 1_000_000, false
+            )),
+            "yt-dlp"
+        ))
+        assertTrue(VideoExtractionRepository(primary, fallback).resolve(video.url) is ResolveOutcome.Resolved)
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun cancellationIsNeverConvertedIntoFallback() = runBlocking {
+        val primary = object : ExtractionProvider {
+            override val id = "primary"
+            override suspend fun resolve(url: String): ResolveOutcome {
+                throw CancellationException("caller cancelled")
+            }
+        }
+        val fallback = FakeProvider("fallback", ResolveOutcome.Failed("must not run", false))
+        VideoExtractionRepository(primary, fallback).resolve("https://www.youtube.com/watch?v=abcdefghijk")
+        Unit // JUnit 4 test methods must compile to void.
     }
 
     @Test

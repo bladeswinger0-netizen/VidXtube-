@@ -4,14 +4,21 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 required=(
+  scripts/apk_inventory.py
   settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
   app/src/main/java/app/vidxtube/MainActivity.kt
+  app/src/main/java/app/vidxtube/AboutScreen.kt
+  app/src/main/res/layout/player_view_texture.xml
+  app/src/main/res/layout/player_view_pip.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
   core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
   core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
   core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
   core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
+  core/sabr/build.gradle.kts
+  core/sabr/src/main/java/app/vidxtube/core/sabr/protocol/UmpPartReader.kt
+  core/sabr/src/test/java/app/vidxtube/core/sabr/protocol/UmpPartReaderTest.kt
   core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt
 )
 for file in "${required[@]}"; do
@@ -28,9 +35,23 @@ DB=core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
 COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
 
 assert_contains "$APP" 'MediaController.Builder'
+assert_contains "$APP" 'AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))'
+assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'VidxSrotBrandMark(modifier = Modifier.size(58.dp))'
+assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'ic_vidxsrot_peak_foreground'
+assert_contains 'app/src/main/java/app/vidxtube/AboutScreen.kt' 'VidxSrotBrandMark(modifier = Modifier.size(52.dp))'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'A² PRESENTS'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Watch Without Limits. Discover Without Boundaries.'
+assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'Watch Without Limits. Discover Without Boundaries.'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Privacy & data'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'Technology & acknowledgements'
+assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'SponsorBlock, DeArrow and Return YouTube Dislike'
+if grep -Fqi 'AI-assisted development' app/src/main/java/app/vidxtube/AboutScreen.kt; then echo 'FAIL: removed AI-assisted wording has returned'; exit 1; fi
+if grep -Fq 'installedVersion(context)' app/src/main/java/app/vidxtube/AboutScreen.kt; then echo 'FAIL: application details must remain omitted from About'; exit 1; fi
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
 assert_contains "$APP" 'PlaybackCommands.play'
-assert_contains "$APP" 'enterPictureInPictureMode'
+assert_contains "$APP" 'enterPictureInPictureMode(pictureInPictureParams())'
+assert_contains "$APP" 'onPictureInPictureModeChanged'
+if grep -Fq 'PipPlayerActivity' app/src/main/AndroidManifest.xml; then echo 'FAIL: duplicate PiP activity remains registered'; exit 1; fi
 assert_contains "$APP" 'collapseOnDownSwipe'
 assert_contains "$APP" 'database.dao().getHistoryItem(video.id)'
 assert_contains "$APP" 'QueueItemEntity'
@@ -38,10 +59,106 @@ assert_contains "$PLAYER" 'MediaSession.Builder'
 assert_contains "$PLAYER" 'MergingMediaSource'
 assert_contains "$PLAYER" 'sponsorTicker'
 assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
-assert_contains "$APP" 'MiniPlayerControls(mediaId'
+assert_contains "$APP" 'private fun FloatingMiniPlayer('
+assert_contains "$APP" 'inflate(R.layout.player_view_texture, null, false)'
+assert_contains "$APP" 'R.layout.player_view_texture'
+assert_contains "$APP" 'R.layout.player_view_pip'
+assert_contains "$APP" 'encodeVideoSnapshot(results)'
+assert_contains "$APP" 'decodeVideoSnapshot(uiState.getString("watch_results", null))'
+assert_contains "$APP" 'surfaceRebindVersion += 1'
+assert_contains "$APP" 'key(surfaceRebindVersion) {'
+assert_contains "$APP" 'pendingEndedMediaId'
+assert_contains "$APP" 'setEnableComposeSurfaceSyncWorkaround(true)'
+assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="surface_view"'
+if grep -Fq 'setUseTextureView(true)' "$APP"; then echo 'FAIL: PlayerView has no runtime surface-type setter'; exit 1; fi
+assert_contains "$APP" 'initialLeft = miniPlayerOnLeft'
+assert_contains "$APP" 'onCornerChanged = { miniPlayerOnLeft = it }'
+assert_contains "$APP" 'onEnded = ::handleVideoEnded'
+assert_contains "$APP" 'isAutoplayTransition: Boolean = false'
+assert_contains "$APP" 'skipUnavailableAutoplayItem'
+assert_contains "$APP" 'Skipping an unavailable video and continuing.'
+assert_contains "$APP" 'private val activityPlaybackListener = object : Player.Listener'
+assert_contains "$APP" 'if (playbackState != Player.STATE_ENDED) return'
+assert_contains "$APP" 'attachPictureInPictureSurface(activeController)'
+assert_contains "$APP" 'pipSurfaceCallback = surfaceCallback'
+assert_contains "$APP" 'holder?.addCallback(surfaceCallback)'
+assert_contains "$APP" 'enterPlayerPictureInPicture()'
+assert_contains "$APP" 'holder::removeCallback'
+assert_contains "$APP" 'schedulePictureInPictureRetry'
+assert_contains "$APP" 'pipEntryRetryCount >= 12'
+assert_contains "$APP" 'onPlaybackEndedChanged = { callback ->'
+assert_contains "$APP" 'private var pipSurfaceController: MediaController? = null'
+assert_contains "$APP" 'onControllerChanged(controller)'
+assert_contains "$APP" 'val activeController = pipSurfaceController'
+assert_contains "$APP" 'val surfaceReady = (view.videoSurfaceView as? android.view.SurfaceView)'
+assert_contains 'app/src/main/res/layout/player_view_pip.xml' 'app:surface_type="surface_view"'
+assert_contains "$APP" 'Do not clear this controller when PiP starts.'
+assert_contains "$APP" 'onSelectStream'
+assert_contains "$APP" 'sponsorCategoriesExpanded'
+assert_contains "$APP" 'val minY = with(density) { 12.dp.toPx() }'
+assert_contains "$APP" 'dragY = (dragY + amount.y).coerceIn(minY, maxY)'
+assert_contains "$APP" 'onCornerChanged(dragX < (minX + maxX) / 2f)'
+assert_contains "$APP" 'startsWith("en-", ignoreCase = true)'
+assert_contains "$APP" 'var settingsTab by remember(mediaId)'
+assert_contains "$APP" 'rememberSaveable'
+assert_contains "$APP" 'putBoolean("search_open", searchOpen)'
+assert_contains "$APP" 'val enterPictureInPictureSafely: () -> Unit'
+assert_contains "$APP" 'exact scroll position on return'
+assert_contains "$APP" 'withFrameNanos { }'
+if grep -Fq 'returnToSearchAfterPip' "$APP"; then echo 'FAIL: PiP return still collapses the watch page'; exit 1; fi
+if grep -Fq 'Text("Minimise")' "$APP" || grep -Fq 'Text("Now playing")' "$APP" || grep -Fq 'Text("Close")' "$APP"; then
+  echo 'FAIL: redundant player header actions or status text remain visible'; exit 1
+fi
+if grep -Fq 'Video quality ·' "$APP"; then
+  echo 'FAIL: video quality is exposed outside player settings'; exit 1
+fi
+assert_contains "$APP" 'setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)'
+assert_contains "$APP" 'fullScreen && !inPipMode'
+assert_contains "$APP" 'onToggleFullscreen'
+assert_contains "$APP" 'Compact, video-first transport'
+assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="surface_view"'
+assert_contains "$APP" 'StreamVariantSelector.qualityOptionIndices(streamVariants).forEach { index ->'
+assert_contains "$APP" 'streamPrimaryLabel(variant)'
+assert_contains "$APP" 'StreamVariantSelector.standardQualityLabel(height)'
+assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'nonStandardSourceHeightsMapToStandardQualityTiers'
+assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'qualityOptionsShowAutoAndOneBestRenditionPerTier'
+assert_contains "$APP" 'StreamVariantSelector.standardQualityLabel(height)'
+assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'standardQualityLabel(1608)'
+assert_contains "$APP" 'streamDetailLabel(variant)'
+assert_contains "$APP" 'var queueExpanded by rememberSaveable'
+assert_contains "$APP" 'if (queueExpanded)'
+if grep -Fq 'streamVariants.chunked(2)' "$APP"; then echo 'FAIL: cramped two-column quality chips remain'; exit 1; fi
+assert_contains "$APP" 'var controlsVisible by remember(mediaId)'
+assert_contains "$APP" 'delay(4_500L)'
+assert_contains "$APP" 'setOnClickListener { controlsVisible = !controlsVisible }'
+assert_contains "$APP" 'ModalBottomSheet('
+assert_contains "$APP" 'PLAYER CONTROL'
+assert_contains "$APP" 'Playback speed'
+assert_contains "$APP" 'High-contrast style'
+assert_contains "$APP" 'AnimatedVisibility('
+assert_contains "$APP" 'verticalScroll(rememberScrollState())'
+assert_contains "$APP" 'var autoplayListIsExplicit by remember { mutableStateOf(uiState.getBoolean("autoplay_explicit", false)) }'
+assert_contains "$APP" 'autoplayListIsExplicit = true'
+assert_contains "$APP" 'if (!autoplayListIsExplicit) {'
+assert_contains "$APP" 'autoplayItems = (listOf(outcome.video) + relatedVideos).distinctBy(Video::id)'
+assert_contains "core/model/src/test/java/app/vidxtube/core/model/AutoplayQueuePolicyTest.kt" 'returnsTheNextItemInVisibleOrder'
+assert_contains "$APP" 'var recommendationsOwnUpNext by remember { mutableStateOf(uiState.getBoolean("recommendations_own_up_next", false)) }'
+assert_contains "$APP" '{ openVideo(it) }, ::enqueueVideo, ::openPlaylist, ::openChannel,'
+assert_contains "$APP" 'playFromList(suggestion, listOfNotNull(selectedVideo) + relatedVideos)'
+assert_contains "$APP" 'if (!autoplayListIsExplicit && searchOpen && activeSearchQuery.isNotBlank()'
+assert_contains "core/model/src/test/java/app/vidxtube/core/model/AutoplayQueuePolicyTest.kt" 'recommendationRailContinuesAfterTheTappedRecommendationInRailOrder'
+assert_contains "$APP" 'The recommendation rail is the Up Next source'
+assert_contains "$APP" 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE'
+assert_contains "$APP" 'WindowInsetsCompat.Type.systemBars()'
 assert_contains "$APP" 'Recommended for this video'
 assert_contains "$APP" 'captionTracks'
 assert_contains "$APP" 'PlaylistVideoEntity'
+videos_line="$(grep -n 'Text("VIDEOS ·' "$APP" | head -n1 | cut -d: -f1)"
+playlists_line="$(grep -n 'Text("PLAYLISTS ·' "$APP" | head -n1 | cut -d: -f1)"
+channels_line="$(grep -n 'Text("CHANNELS ·' "$APP" | head -n1 | cut -d: -f1)"
+test -n "$videos_line" && test -n "$playlists_line" && test -n "$channels_line" &&
+  test "$videos_line" -lt "$playlists_line" && test "$playlists_line" -lt "$channels_line" ||
+  { echo 'FAIL: search sections must be videos, playlists, channels'; exit 1; }
 assert_contains "$EXTRACT" 'info.videoOnlyStreams'
 assert_contains "$EXTRACT" 'info.audioStreams'
 assert_contains "$EXTRACT" 'info.subtitles'
@@ -53,10 +170,21 @@ assert_contains "$EXTRACT" '--no-playlist'
 assert_contains "$DB" 'MIGRATION_1_2'
 assert_contains "$DB" 'MIGRATION_2_3'
 assert_contains "$COMM" 'sponsorSegments'
-assert_contains "$COMM" 'deArrowTitle'
+assert_contains "$COMM" 'deArrowBranding'
+assert_contains "$COMM" 'deArrowThumbnailUrl'
+assert_contains "$COMM" 'cleanDeArrowTitle'
 assert_contains "$COMM" 'returnDislike'
-assert_contains "$COMM" 'entry.optString("videoID") != requestedVideoId'
+assert_contains "$COMM" 'returnedVideoId != requestedVideoId'
+assert_contains "$COMM" 'Json.parseToJsonElement(payload).jsonArray'
+assert_contains "$COMM" 'action != "skip"'
+assert_contains "$COMM" 'if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) continue'
+assert_contains "core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt" 'sponsorResponseFiltersOtherVideosAndNonSkipActions'
+assert_contains "core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt" 'sponsorResponseRejectsInvalidRangesAndSortsValidSegments'
 assert_contains "$COMM" 'parseSponsorSegments'
+SABR=core/sabr/src/main/java/app/vidxtube/core/sabr/protocol/UmpPartReader.kt
+assert_contains "$SABR" 'DEFAULT_MAX_PART_BYTES = 64 * 1024 * 1024'
+assert_contains "$SABR" 'DEFAULT_MAX_PARTS = 4096'
+assert_contains "core/sabr/src/test/java/app/vidxtube/core/sabr/protocol/UmpPartReaderTest.kt" 'decodesCompactIntegerWidthBoundaries'
 test -s core/community/src/test/java/app/vidxtube/core/community/CommunityApiTest.kt
 
 # Ensure old API-1 database installations have a migration path and no destructive fallback.

@@ -9,8 +9,11 @@ import app.vidxtube.core.model.CaptionTrack
 object PlaybackCommands {
     const val ACTION_STOP_AND_DISMISS = "app.vidxtube.action.STOP_AND_DISMISS"
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
+    const val ACTION_PIP_PLAY_PAUSE = "app.vidxtube.action.PIP_PLAY_PAUSE"
+    const val ACTION_PIP_STOP = "app.vidxtube.action.PIP_STOP"
     const val EXTRA_SPONSOR_SEGMENTS = "sponsor_segments"
     const val EXTRA_MEDIA_URI = "media_uri"
+    const val EXTRA_VIDEO_MIME_TYPE = "video_mime_type"
     const val EXTRA_AUDIO_URI = "audio_uri"
     const val EXTRA_TITLE = "media_title"
     const val EXTRA_MEDIA_ID = "media_id"
@@ -25,10 +28,12 @@ object PlaybackCommands {
         context: Context, uri: String, title: String, mediaId: String,
         audioUri: String? = null, startPositionMs: Long = 0L,
         videoHeaders: Map<String, String> = emptyMap(), audioHeaders: Map<String, String> = emptyMap(),
-        captions: List<CaptionTrack> = emptyList(), artist: String? = null, artworkUri: String? = null
+        captions: List<CaptionTrack> = emptyList(), artist: String? = null, artworkUri: String? = null,
+        videoMimeType: String? = null
     ) {
         val intent = Intent(context, VidXtubePlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
+            putExtra(EXTRA_VIDEO_MIME_TYPE, videoMimeType)
             putExtra(EXTRA_AUDIO_URI, audioUri)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_MEDIA_ID, mediaId)

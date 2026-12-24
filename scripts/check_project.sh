@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 bash scripts/check_source_only.sh
-for module in app core/model core/network core/extractor core/player core/database core/community feature/home feature/watch; do
+for module in app core/model core/network core/extractor core/player core/database core/community core/sabr feature/home feature/watch; do
   test -s "$module/build.gradle.kts" || { echo "FAIL: missing module build file: $module"; exit 1; }
 done
 if ! command -v gradle >/dev/null 2>&1; then

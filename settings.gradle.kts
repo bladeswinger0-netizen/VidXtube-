@@ -9,6 +9,6 @@ dependencyResolutionManagement {
         maven("https://jitpack.io")
     }
 }
-rootProject.name = "VidXtube"
+rootProject.name = "VidxSrot-Peak"
 include(":app", ":core:model", ":core:network", ":core:extractor", ":core:player",
-        ":core:database", ":core:community", ":feature:home", ":feature:watch")
+        ":core:database", ":core:community", ":core:sabr", ":feature:home", ":feature:watch")
