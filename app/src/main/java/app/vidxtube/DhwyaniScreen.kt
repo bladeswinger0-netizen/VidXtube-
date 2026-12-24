@@ -98,6 +98,8 @@ import app.vidxtube.core.model.SearchContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
@@ -114,6 +116,9 @@ internal fun DhwyaniScreen(
 ) {
     val repository = remember { YouTubeMusicRepository() }
     val scope = rememberCoroutineScope()
+    // Serialize queue read-modify-write operations so rapid user actions cannot
+    // commit stale snapshots over newer enqueue, play-selection, or removal work.
+    val audioQueueMutex = remember { Mutex() }
     val context = androidx.compose.ui.platform.LocalContext.current
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var audioEnginePreset by rememberSaveable {
@@ -277,19 +282,28 @@ internal fun DhwyaniScreen(
 
     fun enqueueTrack(track: AudioTrack) {
         scope.launch {
-            val current = database.dao().getAudioQueue().map {
-                AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+            try {
+                audioQueueMutex.withLock {
+                    val current = database.dao().getAudioQueue().map {
+                        AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                    }
+                    if (current.any { it.videoId == track.videoId }) return@withLock
+                    val updated = current + track
+                    database.dao().replaceAudioQueue(updated.mapIndexed { order, item ->
+                        AudioQueueEntity(
+                            videoId = item.videoId, title = item.title, artistName = item.artistName,
+                            artistId = item.artistId, artworkUrl = item.artworkUrl, durationMs = item.durationMs,
+                            watchUrl = item.watchUrl, queueOrder = order
+                        )
+                    })
+                    onQueueChanged(updated)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The track could not be added to the audio queue."
             }
-            if (current.any { it.videoId == track.videoId }) return@launch
-            val updated = current + track
-            database.dao().replaceAudioQueue(updated.mapIndexed { order, item ->
-                AudioQueueEntity(
-                    videoId = item.videoId, title = item.title, artistName = item.artistName,
-                    artistId = item.artistId, artworkUrl = item.artworkUrl, durationMs = item.durationMs,
-                    watchUrl = item.watchUrl, queueOrder = order
-                )
-            })
-            onQueueChanged(updated)
         }
     }
 
@@ -300,17 +314,21 @@ internal fun DhwyaniScreen(
         scope.launch {
             error = null
             try {
-                // Commit the new ordered queue before starting playback. Otherwise a
-                // fast process death can restore the previous queue while the new
-                // track is already playing.
-                database.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
-                    AudioQueueEntity(
-                        videoId = track.videoId, title = track.title, artistName = track.artistName,
-                        artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
-                        watchUrl = track.watchUrl, queueOrder = order
-                    )
-                })
-                onPlay(queue, index)
+                audioQueueMutex.withLock {
+                    // Commit the new ordered queue before starting playback. Otherwise a
+                    // fast process death can restore the previous queue while the new
+                    // track is already playing. Keep playback start inside the lock so
+                    // another queue mutation cannot overtake this selected queue.
+                    database.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
+                        AudioQueueEntity(
+                            videoId = track.videoId, title = track.title, artistName = track.artistName,
+                            artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                            watchUrl = track.watchUrl, queueOrder = order
+                        )
+                    })
+                    onQueueChanged(queue)
+                    onPlay(queue, index)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
@@ -687,12 +705,28 @@ internal fun DhwyaniScreen(
                                 enabled = queued.videoId != activeController?.currentMediaItem?.mediaId,
                                 onClick = {
                                     scope.launch {
-                                        val remaining = queuedTracks.filterNot { it.videoId == queued.videoId }
-                                        database.dao().replaceAudioQueue(remaining.mapIndexed { order, track ->
-                                            AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
-                                                track.artworkUrl, track.durationMs, track.watchUrl, order)
-                                        })
-                                        onQueueChanged(remaining)
+                                        try {
+                                            audioQueueMutex.withLock {
+                                                // Read the latest persisted queue under the same lock;
+                                                // the displayed snapshot may already be stale.
+                                                val remaining = database.dao().getAudioQueue()
+                                                    .filterNot { it.videoId == queued.videoId }
+                                                    .map { item ->
+                                                        AudioTrack(item.videoId, item.title, item.artistName,
+                                                            item.artistId, item.artworkUrl, item.durationMs, item.watchUrl)
+                                                    }
+                                                database.dao().replaceAudioQueue(remaining.mapIndexed { order, track ->
+                                                    AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
+                                                        track.artworkUrl, track.durationMs, track.watchUrl, order)
+                                                })
+                                                onQueueChanged(remaining)
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (exception: Exception) {
+                                            error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                                                ?: "The track could not be removed from the audio queue."
+                                        }
                                     }
                                 }
                             ) { Text("Remove", color = Color(0xFFB9AEC8)) }
