@@ -41,6 +41,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +70,7 @@ import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.SearchContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
@@ -82,6 +84,8 @@ internal fun DhwyaniScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+    var positionMs by remember { mutableStateOf(0L) }
+    var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(context) {
@@ -116,6 +120,15 @@ internal fun DhwyaniScreen(
         }
         onDispose { if (listener != null) activeController?.removeListener(listener) }
     }
+    LaunchedEffect(controller) {
+        val player = controller ?: return@LaunchedEffect
+        while (true) {
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+            durationMs = player.duration.takeIf { it > 0L } ?: 0L
+            delay(500L)
+        }
+    }
+
     var query by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var loading by remember { mutableStateOf(false) }
@@ -448,15 +461,44 @@ internal fun DhwyaniScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                        if (durationMs > 0L) {
+                            Slider(
+                                value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
+                                onValueChange = { fraction ->
+                                    activeController.seekTo((fraction * durationMs).toLong())
+                                    positionMs = (fraction * durationMs).toLong()
+                                }
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(formatDhwyaniTime(positionMs), color = Color(0xFFAAA2B9),
+                                    style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.weight(1f))
+                                Text(formatDhwyaniTime(durationMs), color = Color(0xFFAAA2B9),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                         Text("Playing through Dhwyani's shared media session.",
                             color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        if (activeController.isPlaying) activeController.pause() else activeController.play()
-                    }) {
-                        Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val currentIndex = queuedTracks.indexOfFirst {
+                            it.videoId == activeController.currentMediaItem?.mediaId
+                        }
+                        TextButton(
+                            enabled = currentIndex > 0,
+                            onClick = { if (currentIndex > 0) playTracks(queuedTracks, currentIndex - 1) }
+                        ) { Text("Previous", color = Color(0xFFB9AEC8)) }
+                        TextButton(onClick = {
+                            if (activeController.isPlaying) activeController.pause() else activeController.play()
+                        }) {
+                            Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                        }
+                        TextButton(
+                            enabled = currentIndex >= 0 && currentIndex < queuedTracks.lastIndex,
+                            onClick = { if (currentIndex >= 0 && currentIndex < queuedTracks.lastIndex) playTracks(queuedTracks, currentIndex + 1) }
+                        ) { Text("Next", color = Color(0xFFB9AEC8)) }
                     }
                 },
                 dismissButton = {
@@ -467,4 +509,10 @@ internal fun DhwyaniScreen(
             )
         }
     }
+}
+
+
+private fun formatDhwyaniTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1_000L)
+    return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
 }
