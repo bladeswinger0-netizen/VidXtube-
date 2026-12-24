@@ -1,4 +1,5 @@
 ## Dhwyani queue durability — 2026-12-25
+- Fixed sticky playback-service recovery to preserve the checkpointed `playWhenReady` intent. A session the viewer deliberately paused now remains paused after process/service recreation instead of being silently resumed.
 - Made playlist append ordering transactional: allocating the next sort position and inserting a track now share one Room transaction, preventing concurrent additions from colliding on the unique playlist/order index.
 - Added an atomic create-playlist-with-first-track operation, with visible error handling for failed playlist additions and creation.
 - Added source-integrity assertions for both transactional DAO operations and their Dhwyani call sites.
