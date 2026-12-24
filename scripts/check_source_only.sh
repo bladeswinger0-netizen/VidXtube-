@@ -130,7 +130,7 @@ assert_contains "$APP" '{ openVideo(it) }, ::enqueueVideo, ::openPlaylist, ::ope
 assert_contains "$APP" 'playFromList(suggestion, listOfNotNull(selectedVideo) + relatedVideos)'
 assert_contains "$APP" 'if (!autoplayListIsExplicit && searchOpen && activeSearchQuery.isNotBlank()'
 assert_contains "core/model/src/test/java/app/vidxtube/core/model/AutoplayQueuePolicyTest.kt" 'recommendationRailContinuesAfterTheTappedRecommendationInRailOrder'
-assert_contains "$APP" 'Never switch sources to unrelated search results just because that rail is exhausted.'
+assert_contains "$APP" 'The recommendation rail is the Up Next source'
 assert_contains "$APP" 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE'
 assert_contains "$APP" 'WindowInsetsCompat.Type.systemBars()'
 assert_contains "$APP" 'Recommended for this video'
