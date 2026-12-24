@@ -15,6 +15,7 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import java.net.URI
 
@@ -159,6 +160,43 @@ class YouTubeMusicRepository {
             trackCount = item.streamCount.takeIf { it >= 0L }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
             sourceUrl = "https://www.youtube.com/playlist?list=$id"
         )
+    }
+
+    suspend fun loadPlaylistTracks(
+        url: String,
+        continuation: SearchContinuation? = null
+    ): AudioSearchPage = withContext(Dispatchers.IO) {
+        val uri = URI(url)
+        require(uri.scheme.equals("https", ignoreCase = true)) { "Music playlist URL must use HTTPS" }
+        require(uri.host?.lowercase() in setOf("youtube.com", "www.youtube.com", "music.youtube.com")) {
+            "Music playlist must belong to YouTube"
+        }
+        require(uri.path == "/playlist" || uri.path == "/watch") { "URL is not a YouTube playlist" }
+        require(uri.rawQuery.orEmpty().split('&').any {
+            it.substringBefore('=') == "list" && it.substringAfter('=', "").isNotBlank()
+        }) { "Music playlist URL has no list identifier" }
+        NewPipeRuntime.initialize()
+        val page = if (continuation == null) {
+            val extractor = ServiceList.YouTube.getPlaylistExtractor(url)
+            extractor.fetchPage()
+            val info = PlaylistInfo.getInfo(extractor)
+            AudioSearchPage(
+                tracks = info.relatedItems.filterIsInstance<StreamInfoItem>()
+                    .mapNotNull(::toAudioTrack).distinctBy(AudioTrack::videoId),
+                continuation = info.nextPage.toAudioContinuation()
+            )
+        } else {
+            val next = PlaylistInfo.getMoreItems(
+                ServiceList.YouTube, url, Page(continuation.url, continuation.token)
+            )
+            AudioSearchPage(
+                tracks = next.items.filterIsInstance<StreamInfoItem>()
+                    .mapNotNull(::toAudioTrack).distinctBy(AudioTrack::videoId),
+                continuation = next.nextPage.toAudioContinuation()
+                    .takeUnless { it == continuation }
+            )
+        }
+        page
     }
 
     suspend fun searchMusicVideos(
