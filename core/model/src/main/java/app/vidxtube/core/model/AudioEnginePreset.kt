@@ -13,9 +13,9 @@ enum class AudioEnginePreset(
     FLAT("Flat", listOf(0, 0, 0, 0, 0)),
     BASS("Bass", listOf(550, 350, 0, -100, -150), bassBoostStrength = 220),
     VOCAL("Vocal", listOf(-150, 100, 450, 300, -100)),
-    BRIGHT("Bright", listOf(-100, 0, 150, 350, 450)),
-    WARM("Warm", listOf(350, 200, -100, 0, -100)),
-    SPACIOUS("Spacious", listOf(0, 100, 150, 100, 0), virtualizerStrength = 180);
+    TREBLE("Treble", listOf(-100, 0, 150, 350, 450)),
+    ACOUSTIC("Acoustic", listOf(350, 200, -100, 0, -100)),
+    SPATIAL("Spatial", listOf(0, 100, 150, 100, 0), virtualizerStrength = 180);
 
     companion object {
         fun fromId(id: String?): AudioEnginePreset =
