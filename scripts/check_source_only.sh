@@ -90,6 +90,9 @@ if grep -Fqi 'AI-assisted development' app/src/main/java/app/vidxtube/AboutScree
 if grep -Fq 'installedVersion(context)' app/src/main/java/app/vidxtube/AboutScreen.kt; then echo 'FAIL: application details must remain omitted from About'; exit 1; fi
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
 assert_contains "$APP" 'PlaybackCommands.play'
+assert_contains "$APP" 'audioOnlyMode = extras?.getBoolean('
+assert_contains "$APP" 'PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnlyMode'
+assert_contains "$PLAYER" 'putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnly)'
 assert_contains "$APP" 'enterPictureInPictureMode(pictureInPictureParams())'
 assert_contains "$APP" 'onPictureInPictureModeChanged'
 if grep -Fq 'PipPlayerActivity' app/src/main/AndroidManifest.xml; then echo 'FAIL: duplicate PiP activity remains registered'; exit 1; fi
