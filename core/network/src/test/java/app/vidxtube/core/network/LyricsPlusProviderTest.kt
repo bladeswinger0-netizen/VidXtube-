@@ -101,6 +101,22 @@ class LyricsPlusProviderTest {
     }
 
     @Test
+    fun doesNotCreateFallbackWordIntervalsBeyondDurationTolerance() {
+        val boundaryWord = """
+            {"type":"Word","metadata":{"title":"Hello","artist":"Adele","totalDuration":"295.123"},
+             "lyrics":[{"time":300000,"text":"tail boundary","syllabus":[
+               {"time":300000,"duration":100000,"text":"tail "},
+               {"time":310000,"text":"boundary"}
+             ]}]}
+        """.trimIndent()
+        val result = LyricsPlusProvider.parsePayload(boundaryWord, "Hello", "Adele", 295_000L)
+        assertNotNull(result)
+        val words = result?.lines?.single()?.words.orEmpty()
+        assertEquals(listOf("tail "), words.map { it.text })
+        assertEquals(310_000L, words.single().endTimeMs)
+    }
+
+    @Test
     fun cachedLyricsPlusPayloadCanBeRehydrated() {
         val document = LyricsRepository().parseCachedLyrics(
             "Hello", "Adele", LyricsPlusProvider.CACHE_PREFIX + payload, "LyricsPlus", true

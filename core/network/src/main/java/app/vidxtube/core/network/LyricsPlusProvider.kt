@@ -141,17 +141,16 @@ internal class LyricsPlusProvider(
                 parsed.any { line -> line.timestampMs != null || line.words.any { it.startTimeMs >= 0L } }
             val normalizedLines = parsed.map { line ->
                 if (line.words.isEmpty()) line else {
-                    val words = line.words.mapIndexed { wordIndex, word ->
+                    val words = line.words.mapIndexedNotNull { wordIndex, word ->
                         val nextStart = line.words.getOrNull(wordIndex + 1)?.startTimeMs
                         val fallbackEnd = nextStart ?: if (word.startTimeMs <= Long.MAX_VALUE - 500L) {
                             word.startTimeMs + 500L
                         } else Long.MAX_VALUE
-                        word.copy(
-                            endTimeMs = maxOf(
-                                word.startTimeMs,
-                                word.endTimeMs.takeIf { it > word.startTimeMs } ?: fallbackEnd
-                            )
-                        )
+                        val candidateEnd =
+                            word.endTimeMs.takeIf { it > word.startTimeMs } ?: fallbackEnd
+                        val boundedEnd = durationLimit?.let { minOf(candidateEnd, it) } ?: candidateEnd
+                        if (boundedEnd <= word.startTimeMs) null
+                        else word.copy(endTimeMs = boundedEnd)
                     }
                     line.copy(words = words)
                 }
