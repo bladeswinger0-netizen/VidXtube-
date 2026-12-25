@@ -343,7 +343,11 @@ class VidXtubePlaybackService : MediaSessionService() {
             ?: audioEffects?.apply(audioEnginePreset, preampMillibels)
     }
     private fun parseCustomEq(encoded: String?): List<Int>? {
-        val values = encoded?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
+        // Reject the entire persisted curve if any token is malformed. Silently
+        // dropping a token can shift band positions and produce an unintended EQ.
+        val tokens = encoded?.split(',') ?: return null
+        if (tokens.size != 10) return null
+        val values = tokens.map { token -> token.trim().toIntOrNull() ?: return null }
         return AudioEqualizerBands.normalize(values)
     }
 
