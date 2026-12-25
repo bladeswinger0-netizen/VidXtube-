@@ -730,8 +730,8 @@ for case in ('parsesSyllableTimedTtmlAndPreservesSpanWhitespace',
              'parsesKugouLrcFallbackWithoutInventingWordTiming',
              'rejectsLyricsOutsideRequestedRecordingDuration'):
     assert case in tests, f"Missing Better Lyrics regression test: {case}"
-assert 'LyricsLineFtsEntity::class' in database and 'version = 7' in database
-assert 'MIGRATION_6_7' in database
+assert 'LyricsLineFtsEntity::class' in database and 'version = 8' in database
+assert 'MIGRATION_6_7' in database and 'MIGRATION_7_8' in database
 main_activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text()
 assert "VidXtubeDatabase.MIGRATION_6_7" in main_activity, "Lyrics FTS migration must be registered on database open"
 assert 'searchCachedLyrics(matchQuery' in dao

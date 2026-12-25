@@ -279,17 +279,6 @@ internal fun SwarlyxScreen(
     }
 
     val activeController = controller
-    LaunchedEffect(activeController, repeatMode) {
-        activeController?.repeatMode = if (
-            AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)
-        ) {
-            Player.REPEAT_MODE_ONE
-        } else {
-            // Repeat-all is managed by the queue's staged successor. Repeating
-            // the whole Media3 playlist could replay a stale queue snapshot.
-            Player.REPEAT_MODE_OFF
-        }
-    }
     DisposableEffect(activeController, onTrackTransition) {
         val listener = activeController?.let { player ->
             object : Player.Listener {
@@ -447,6 +436,17 @@ internal fun SwarlyxScreen(
     var clearHistoryConfirm by remember { mutableStateOf(false) }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
+    LaunchedEffect(activeController, repeatMode) {
+        activeController?.repeatMode = if (
+            AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)
+        ) {
+            Player.REPEAT_MODE_ONE
+        } else {
+            // Repeat-all is managed by the queue's staged successor. Repeating
+            // the whole Media3 playlist could replay a stale queue snapshot.
+            Player.REPEAT_MODE_OFF
+        }
+    }
     // Rehydrate the app-level playback coordinator from Room whenever Swarlyx
     // enters composition or its persisted queue changes. Without this handoff,
     // process restoration can leave audio auto-advance with an empty in-memory queue.
