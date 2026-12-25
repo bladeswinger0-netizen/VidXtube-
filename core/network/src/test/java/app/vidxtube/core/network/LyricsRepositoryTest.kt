@@ -37,6 +37,15 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun parsesPlainLyricsWithoutInventingTimestamps() {
+        val lines = LyricsRepository.parsePlainLines("First line\n\nSecond line")
+
+        assertEquals(listOf("First line", "Second line"), lines.map { it.text })
+        assertEquals(listOf(null, null), lines.map { it.timestampMs })
+        assertEquals(false, lines.any { it.words.isNotEmpty() })
+    }
+
+    @Test
     fun parsesAndSortsSyncedLyrics() {
         val lines = LyricsRepository.parseLrcLines(
             "[00:02.50]Second line\n[00:01.20]First line"
