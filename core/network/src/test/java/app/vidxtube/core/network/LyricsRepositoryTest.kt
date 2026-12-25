@@ -190,4 +190,23 @@ class LyricsRepositoryTest {
         assertEquals(10_000L, document?.lines?.single()?.words?.single()?.startTimeMs)
     }
 
+
+    @Test
+    fun seekingForwardAndBackwardRecomputesLineAndWordHighlightsFromThePlayhead() {
+        val lines = LyricsRepository.parseLrcLines(
+            "[00:01.00]<00:01.00>First <00:01.50>line\\n" +
+                "[00:03.00]<00:03.00>Second <00:03.50>line"
+        )
+
+        // A seek is a discontinuous playhead update, not an incremental lyric step.
+        assertEquals(0, LyricsTimeline.activeLineIndex(lines, 1_700L))
+        assertEquals(1, LyricsTimeline.activeWordIndex(lines[0], 1_700L))
+        assertEquals(1, LyricsTimeline.activeLineIndex(lines, 3_700L))
+        assertEquals(1, LyricsTimeline.activeWordIndex(lines[1], 3_700L))
+        assertEquals(0, LyricsTimeline.activeLineIndex(lines, 1_200L))
+        assertEquals(0, LyricsTimeline.activeWordIndex(lines[0], 1_200L))
+        assertEquals(-1, LyricsTimeline.activeLineIndex(lines, 500L))
+        assertEquals(-1, LyricsTimeline.activeWordIndex(lines[0], 500L))
+    }
+
 }
