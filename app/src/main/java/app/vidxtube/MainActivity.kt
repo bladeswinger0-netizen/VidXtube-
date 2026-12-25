@@ -1840,23 +1840,27 @@ private fun VidXtubeApp(
                                                             },
                                                             onRecoverableStreamError = { positionMs ->
                                                                 val current = selectedVideo
-                                                                if (current == null || !audioOnlyMode) {
+                                                                if (current == null) {
                                                                     false
                                                                 } else if (autoRefreshAttemptedVideoId != current.id) {
+                                                                    // Expiring signed URLs affect both video and audio renditions.
+                                                                    // Re-extract once before stepping through alternate renditions.
                                                                     autoRefreshAttemptedVideoId = current.id
                                                                     autoRefreshAttemptCount = 1
                                                                     openVideo(
                                                                         current,
                                                                         positionMs,
                                                                         isAutomaticRefresh = true,
-                                                                        audioOnlyRequested = true,
+                                                                        audioOnlyRequested = audioOnlyMode,
                                                                         playWhenReady = currentPlaybackPlayWhenReady
                                                                     )
                                                                     true
                                                                 } else {
-                                                                    val fallbackIndex = AudioStreamSelector.fallbackIndex(
-                                                                        streamVariants, selectedStreamIndex
-                                                                    )
+                                                                    val fallbackIndex = if (audioOnlyMode) {
+                                                                        AudioStreamSelector.fallbackIndex(streamVariants, selectedStreamIndex)
+                                                                    } else {
+                                                                        StreamVariantSelector.fallbackIndex(streamVariants, selectedStreamIndex)
+                                                                    }
                                                                     val fallback = fallbackIndex?.let(streamVariants::getOrNull)
                                                                     if (autoRefreshAttemptCount < 3 && fallbackIndex != null && fallback != null) {
                                                                         autoRefreshAttemptCount += 1
@@ -1865,9 +1869,9 @@ private fun VidXtubeApp(
                                                                         currentPlaybackPositionMs = resumePositionMs
                                                                         streamUrl = fallback.url
                                                                         streamMimeType = fallback.mimeType
-                                                                        streamAudioUrl = null
+                                                                        streamAudioUrl = fallback.audioUrl
                                                                         streamHeaders = fallback.httpHeaders
-                                                                        streamAudioHeaders = emptyMap()
+                                                                        streamAudioHeaders = fallback.audioHeaders
                                                                         true
                                                                     } else false
                                                                 }
