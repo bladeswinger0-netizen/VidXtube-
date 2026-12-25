@@ -200,7 +200,6 @@ internal fun SwarlyxScreen(
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsRepository = remember { LyricsRepository() }
-    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
@@ -292,7 +291,6 @@ internal fun SwarlyxScreen(
         lyricsDocument = null
         lyricsError = null
         lyricsLoading = false
-        lyricsOpen = false
     }
 
     var query by rememberSaveable { mutableStateOf("") }
@@ -636,13 +634,12 @@ internal fun SwarlyxScreen(
 
     // Swarlyx owns its own in-shell navigation. Handle Back here before the
     // Activity-level VidxSrot handler so nested music destinations unwind first.
-    val hasSwarlyxBackStack = nowPlayingOpen || lyricsOpen || selectedPlaylistId != null ||
+    val hasSwarlyxBackStack = nowPlayingOpen || selectedPlaylistId != null ||
         activeArtist != null || activeCollection != null ||
         libraryOpen || queueOpen || historyOpen || playlistsOpen
     BackHandler(enabled = hasSwarlyxBackStack) {
         when {
             nowPlayingOpen -> nowPlayingOpen = false
-            lyricsOpen -> lyricsOpen = false
             selectedPlaylistId != null -> selectedPlaylistId = null
             activeArtist != null -> {
                 activeArtist = null
@@ -1150,7 +1147,6 @@ internal fun SwarlyxScreen(
                     if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
                         lyricsDocument = result
                         if (result == null) lyricsError = "No matching lyrics were found for this track."
-                        else lyricsOpen = true
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -1178,8 +1174,8 @@ internal fun SwarlyxScreen(
         val activeLyricIndex = lyricsDocument?.let { document ->
             LyricsTimeline.activeLineIndex(document.lines, positionMs)
         } ?: -1
-        LaunchedEffect(activeLyricIndex, lyricsOpen) {
-            if (lyricsOpen && activeLyricIndex >= 0) {
+        LaunchedEffect(activeLyricIndex, nowPlayingOpen) {
+            if (nowPlayingOpen && activeLyricIndex >= 0) {
                 lyricsListState.animateScrollToItem(activeLyricIndex)
             }
         }
