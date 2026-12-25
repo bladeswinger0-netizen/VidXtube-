@@ -2,10 +2,13 @@ package app.vidxtube.core.network
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 data class LyricWord(
@@ -29,63 +32,153 @@ data class LyricsDocument(
 )
 
 /**
- * Lyrics lookup sends only track metadata to LRCLIB; no account identifier,
- * playback history or listening telemetry is sent. Enhanced LRC word timestamps
- * are retained when providers supply them, without inventing word timings.
+ * Lyrics lookup is metadata-only: it sends the current track title, artist and
+ * duration, never an account identifier, playback history or listening telemetry.
+ *
+ * Provider order:
+ * 1. LRCLIB exact lookup (best chance of synced/word-timed LRC).
+ * 2. LRCLIB search, accepting only a title/artist match and a close duration.
+ * 3. Lyrics.ovh plain-text fallback when artist metadata is available.
+ *
+ * Successful documents are cached in memory for this app process. Provider
+ * timestamps are preserved; word timings are never fabricated.
  */
 class LyricsRepository(
     private val client: OkHttpClient = defaultClient()
 ) {
+    private val cache = ConcurrentHashMap<String, LyricsDocument>()
+
     suspend fun findLyrics(
         trackName: String,
         artistName: String?,
         durationMs: Long?
     ): LyricsDocument? = withContext(Dispatchers.IO) {
         val title = trackName.trim().takeIf(String::isNotEmpty) ?: return@withContext null
-        val artist = artistName?.trim()?.takeIf(String::isNotEmpty) ?: return@withContext null
-        val url = "https://lrclib.net/api/get".toHttpUrl().newBuilder()
+        val artist = artistName?.trim()?.takeIf(String::isNotEmpty)
+        val duration = durationMs?.takeIf { it > 0L }
+        val cacheKey = listOf(normalize(title), normalize(artist.orEmpty()), duration?.toString().orEmpty())
+            .joinToString("|")
+        cache[cacheKey]?.let { return@withContext it }
+
+        val exactUrl = "https://lrclib.net/api/get".toHttpUrl().newBuilder()
             .addQueryParameter("track_name", title)
-            .addQueryParameter("artist_name", artist)
-            .apply {
-                durationMs?.takeIf { it > 0L }?.let {
-                    addQueryParameter("duration", ((it + 500L) / 1_000L).toString())
-                }
-            }
+            .apply { artist?.let { addQueryParameter("artist_name", it) } }
+            .apply { duration?.let { addQueryParameter("duration", ((it + 500L) / 1_000L).toString()) } }
             .build()
+        val exact = requestText(exactUrl)?.let { body ->
+            runCatching { parseLrclibDocument(JSONObject(body), title, artist.orEmpty()) }.getOrNull()
+        }
+        if (exact != null) {
+            cache[cacheKey] = exact
+            return@withContext exact
+        }
+
+        val searchQuery = listOfNotNull(title, artist).joinToString(" ")
+        val searchUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
+            .addQueryParameter("q", searchQuery)
+            .build()
+        val searched = requestText(searchUrl)?.let { body ->
+            runCatching {
+                chooseSearchMatch(JSONArray(body), title, artist, duration)
+            }.getOrNull()
+        }
+        if (searched != null) {
+            cache[cacheKey] = searched
+            return@withContext searched
+        }
+
+        val plain = artist?.let { findPlainLyrics(it, title) }
+        if (plain != null) cache[cacheKey] = plain
+        plain
+    }
+
+    private fun chooseSearchMatch(
+        results: JSONArray,
+        requestedTitle: String,
+        requestedArtist: String?,
+        requestedDurationMs: Long?
+    ): LyricsDocument? {
+        val titleKey = normalize(requestedTitle)
+        val artistKey = requestedArtist?.let(::normalize)
+        val candidates = (0 until results.length()).mapNotNull { index ->
+            val item = results.optJSONObject(index) ?: return@mapNotNull null
+            val candidateTitle = item.optString("trackName").trim()
+            val candidateArtist = item.optString("artistName").trim()
+            if (candidateTitle.isBlank() || normalize(candidateTitle) != titleKey) return@mapNotNull null
+            if (!artistKey.isNullOrBlank() && normalize(candidateArtist) != artistKey) return@mapNotNull null
+            val candidateDuration = item.optDouble("duration", Double.NaN)
+                .takeIf { it.isFinite() && it > 0.0 }
+                ?.let { (it * 1_000.0).toLong() }
+            if (requestedDurationMs != null && candidateDuration != null &&
+                kotlin.math.abs(candidateDuration - requestedDurationMs) > 15_000L
+            ) return@mapNotNull null
+            item
+        }
+        val best = candidates.firstOrNull { it.optString("syncedLyrics").isNotBlank() }
+            ?: candidates.firstOrNull { it.optString("plainLyrics").isNotBlank() }
+            ?: return null
+        return parseLrclibDocument(best, requestedTitle, requestedArtist.orEmpty())
+    }
+
+    private fun findPlainLyrics(artist: String, title: String): LyricsDocument? {
+        val url = "https://api.lyrics.ovh/v1".toHttpUrl().newBuilder()
+            .addPathSegment(artist)
+            .addPathSegment(title)
+            .build()
+        val body = requestText(url) ?: return null
+        val lyrics = runCatching { JSONObject(body).optString("lyrics").trim() }.getOrNull()
+            ?.takeIf(String::isNotBlank) ?: return null
+        return LyricsDocument(
+            trackName = title,
+            artistName = artist,
+            lines = parsePlainLines(lyrics),
+            isSynced = false,
+            provider = "Lyrics.ovh"
+        )
+    }
+
+    private fun requestText(url: HttpUrl): String? {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "Swarlyx/1.1 (Android lyrics lookup)")
             .get()
             .build()
-        runCatching {
+        return try {
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val body = response.body?.string()?.takeIf(String::isNotBlank)
-                    ?: return@withContext null
-                val json = JSONObject(body)
-                val synced = json.optString("syncedLyrics").takeIf(String::isNotBlank)
-                val plain = json.optString("plainLyrics").takeIf(String::isNotBlank)
-                val lines = synced?.let(::parseLrcLines)
-                    ?.takeIf { it.isNotEmpty() }
-                    ?: plain?.lineSequence()
-                        ?.map(String::trim)
-                        ?.filter(String::isNotEmpty)
-                        ?.map { LyricLine(null, it) }
-                        ?.toList()
-                    ?: return@withContext null
-                LyricsDocument(
-                    trackName = json.optString("trackName").ifBlank { title },
-                    artistName = json.optString("artistName").ifBlank { artist },
-                    lines = lines,
-                    isSynced = synced != null && lines.any { it.timestampMs != null }
-                )
+                if (!response.isSuccessful) null
+                else response.body?.string()?.takeIf(String::isNotBlank)
             }
-        }.getOrNull()
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+
+    private fun parseLrclibDocument(
+        json: JSONObject,
+        fallbackTitle: String,
+        fallbackArtist: String
+    ): LyricsDocument? {
+        val synced = json.optString("syncedLyrics").takeIf(String::isNotBlank)
+        val plain = json.optString("plainLyrics").takeIf(String::isNotBlank)
+        val lines = synced?.let(::parseLrcLines)?.takeIf { it.isNotEmpty() }
+            ?: plain?.let(::parsePlainLines)?.takeIf { it.isNotEmpty() }
+            ?: return null
+        return LyricsDocument(
+            trackName = json.optString("trackName").ifBlank { fallbackTitle },
+            artistName = json.optString("artistName").ifBlank { fallbackArtist },
+            lines = lines,
+            isSynced = synced != null && lines.any { it.timestampMs != null },
+            provider = "LRCLIB"
+        )
     }
 
     companion object {
         private val TIMESTAMP = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
         private val WORD_TIMESTAMP = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>""")
+
+        private fun normalize(value: String): String =
+            value.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
+                .replace(Regex("""\s+"""), " ")
 
         private fun isValidTimestamp(match: MatchResult): Boolean =
             match.groupValues[2].toLongOrNull()?.let { it in 0L..59L } == true
@@ -102,6 +195,10 @@ class LyricsRepository(
             }
             return (minutes * 60L + seconds) * 1_000L + fractionMs
         }
+
+        internal fun parsePlainLines(source: String): List<LyricLine> =
+            source.lineSequence().map(String::trim).filter(String::isNotEmpty)
+                .map { LyricLine(null, it) }.toList()
 
         internal fun parseLrcLines(source: String): List<LyricLine> =
             source.lineSequence().flatMap { line ->
