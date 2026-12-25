@@ -1,5 +1,7 @@
 package app.vidxtube
 
+import androidx.activity.compose.BackHandler
+
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -565,6 +567,35 @@ internal fun SwarlyxScreen(
                     ?: "More music results could not be loaded."
             } finally {
                 loadingMore = false
+            }
+        }
+    }
+
+    // Swarlyx owns its own in-shell navigation. Handle Back here before the
+    // Activity-level VidxSrot handler so nested music destinations unwind first.
+    val hasSwarlyxBackStack = nowPlayingOpen || lyricsOpen || selectedPlaylistId != null ||
+        activeArtist != null || activeCollection != null ||
+        libraryOpen || queueOpen || historyOpen || playlistsOpen
+    BackHandler(enabled = hasSwarlyxBackStack) {
+        when {
+            nowPlayingOpen -> nowPlayingOpen = false
+            lyricsOpen -> lyricsOpen = false
+            selectedPlaylistId != null -> selectedPlaylistId = null
+            activeArtist != null -> {
+                activeArtist = null
+                artistTracks = emptyList()
+                artistContinuation = null
+            }
+            activeCollection != null -> {
+                activeCollection = null
+                continuation = null
+            }
+            libraryOpen || queueOpen || historyOpen || playlistsOpen -> {
+                libraryOpen = false
+                queueOpen = false
+                historyOpen = false
+                playlistsOpen = false
+                selectedPlaylistId = null
             }
         }
     }

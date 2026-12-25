@@ -431,4 +431,15 @@ assert "onQueueChanged(queuedTracks)" in queue_block
 print("PASS: persisted Swarlyx queue is rehydrated into the playback coordinator")
 PY
 
+
+python3 - <<'PY'
+from pathlib import Path
+music = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+handler = music.split("val hasSwarlyxBackStack", 1)[1].split("Column(\n        modifier = modifier.fillMaxSize()", 1)[0]
+for state in ("nowPlayingOpen", "lyricsOpen", "selectedPlaylistId", "activeArtist", "activeCollection", "libraryOpen", "queueOpen", "historyOpen", "playlistsOpen"):
+    assert state in handler, f"Swarlyx back stack omits {state}"
+assert "BackHandler(enabled = hasSwarlyxBackStack)" in music
+print("PASS: Swarlyx nested destinations unwind through their own BackHandler")
+PY
+
 echo 'PASS: source structure and required integrations are present'
