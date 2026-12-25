@@ -28,7 +28,8 @@ data class LyricsDocument(
     val artistName: String,
     val lines: List<LyricLine>,
     val isSynced: Boolean,
-    val provider: String = "LRCLIB"
+    val provider: String = "LRCLIB",
+    val rawLyrics: String? = null
 )
 
 /**
@@ -133,7 +134,8 @@ class LyricsRepository(
             artistName = artist,
             lines = parsePlainLines(lyrics),
             isSynced = false,
-            provider = "Lyrics.ovh"
+            provider = "Lyrics.ovh",
+            rawLyrics = lyrics
         )
     }
 
@@ -153,6 +155,27 @@ class LyricsRepository(
         }
     }
 
+    /** Rehydrates provider text from Room without requiring a network request. */
+    fun parseCachedLyrics(
+        trackName: String,
+        artistName: String,
+        rawLyrics: String,
+        provider: String,
+        isSynced: Boolean
+    ): LyricsDocument? {
+        val text = rawLyrics.trim().takeIf(String::isNotEmpty) ?: return null
+        val lines = if (isSynced) parseLrcLines(text) else parsePlainLines(text)
+        if (lines.isEmpty()) return null
+        return LyricsDocument(
+            trackName = trackName,
+            artistName = artistName,
+            lines = lines,
+            isSynced = isSynced && lines.any { it.timestampMs != null },
+            provider = provider,
+            rawLyrics = text
+        )
+    }
+
     private fun parseLrclibDocument(
         json: JSONObject,
         fallbackTitle: String,
@@ -168,7 +191,8 @@ class LyricsRepository(
             artistName = json.optString("artistName").ifBlank { fallbackArtist },
             lines = lines,
             isSynced = synced != null && lines.any { it.timestampMs != null },
-            provider = "LRCLIB"
+            provider = "LRCLIB",
+            rawLyrics = synced ?: plain
         )
     }
 

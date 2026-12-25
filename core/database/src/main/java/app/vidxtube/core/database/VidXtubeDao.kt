@@ -124,6 +124,15 @@ interface VidXtubeDao {
     suspend fun clearAudioHistory()
 
 
+    @Query("SELECT * FROM lyrics_cache WHERE videoId = :videoId LIMIT 1")
+    suspend fun getLyricsCache(videoId: String): LyricsCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveLyricsCache(item: LyricsCacheEntity)
+
+    @Query("UPDATE lyrics_cache SET userOffsetMs = :offsetMs WHERE videoId = :videoId")
+    suspend fun updateLyricsOffset(videoId: String, offsetMs: Long)
+
     @Query("SELECT * FROM audio_playlists ORDER BY createdAt DESC")
     fun observeAudioPlaylists(): Flow<List<AudioPlaylistEntity>>
 

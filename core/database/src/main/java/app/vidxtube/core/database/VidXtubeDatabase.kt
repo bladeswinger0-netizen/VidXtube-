@@ -9,8 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [SubscriptionEntity::class, FeedItemEntity::class, WatchHistoryEntity::class,
         PlaylistEntity::class, PlaylistVideoEntity::class, SavedVideoEntity::class, QueueItemEntity::class,
         AudioLibraryEntity::class, AudioQueueEntity::class, AudioHistoryEntity::class,
-        AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class],
-    version = 5,
+        AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class, LyricsCacheEntity::class],
+    version = 6,
     exportSchema = true
 )
 abstract class VidXtubeDatabase : RoomDatabase() {
@@ -21,6 +21,12 @@ abstract class VidXtubeDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS playback_queue (videoId TEXT NOT NULL, title TEXT NOT NULL, channelId TEXT, channelName TEXT, thumbnailUrl TEXT, durationSeconds INTEGER, videoUrl TEXT NOT NULL, queueOrder INTEGER NOT NULL, PRIMARY KEY(videoId))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_playback_queue_queueOrder ON playback_queue(queueOrder)")
+            }
+        }
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS lyrics_cache (videoId TEXT NOT NULL, trackName TEXT NOT NULL, artistName TEXT NOT NULL, rawLyrics TEXT NOT NULL, provider TEXT NOT NULL, isSynced INTEGER NOT NULL, userOffsetMs INTEGER NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, PRIMARY KEY(videoId))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_lyrics_cache_updatedAt ON lyrics_cache(updatedAt)")
             }
         }
         val MIGRATION_4_5 = object : Migration(4, 5) {

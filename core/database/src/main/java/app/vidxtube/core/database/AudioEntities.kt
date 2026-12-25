@@ -43,6 +43,19 @@ data class AudioHistoryEntity(
     val playedAt: Long
 )
 
+/** Device-local lyrics cache. Stores provider text, never expiring stream URLs. */
+@Entity(tableName = "lyrics_cache", indices = [Index("updatedAt")])
+data class LyricsCacheEntity(
+    @PrimaryKey val videoId: String,
+    val trackName: String,
+    val artistName: String,
+    val rawLyrics: String,
+    val provider: String,
+    val isSynced: Boolean,
+    val userOffsetMs: Long = 0L,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 /** A user-created, device-local audio playlist. */
 @Entity(tableName = "audio_playlists", indices = [Index("createdAt")])
 data class AudioPlaylistEntity(

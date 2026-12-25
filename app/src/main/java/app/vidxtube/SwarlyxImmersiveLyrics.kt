@@ -55,12 +55,17 @@ internal fun SwarlyxImmersiveLyricsDialog(
     player: Player,
     loading: Boolean,
     error: String?,
+    initialOffsetMs: Long,
+    onOffsetChange: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     var playheadMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
-    var userOffsetMs by rememberSaveable(trackId) { mutableLongStateOf(0L) }
+    var userOffsetMs by rememberSaveable(trackId) { mutableLongStateOf(initialOffsetMs.coerceIn(-500L, 500L)) }
+    LaunchedEffect(trackId, initialOffsetMs) {
+        userOffsetMs = initialOffsetMs.coerceIn(-500L, 500L)
+    }
     var userIsScrolling by remember { mutableStateOf(false) }
 
     // 20 Hz clock: no UI ticker or second player is introduced.
@@ -205,13 +210,16 @@ internal fun SwarlyxImmersiveLyricsDialog(
                 )
                 Slider(
                     value = userOffsetMs.toFloat(),
-                    onValueChange = { value -> userOffsetMs = (value / 50f).roundToInt() * 50L },
+                    onValueChange = { value ->
+                        userOffsetMs = (value / 50f).roundToInt() * 50L
+                        onOffsetChange(userOffsetMs)
+                    },
                     valueRange = -500f..500f,
                     steps = 19,
                     enabled = document?.isSynced == true
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { userOffsetMs = 0L }, enabled = userOffsetMs != 0L) {
+                    TextButton(onClick = { userOffsetMs = 0L; onOffsetChange(0L) }, enabled = userOffsetMs != 0L) {
                         Text("RESET SYNC", color = Color(0xFFB9AEC8))
                     }
                     Spacer(Modifier.weight(1f))

@@ -1,3 +1,12 @@
+# Changelog
+
+## Swarlyx offline lyrics cache and persistent sync — 2026-12-25
+- Added a Room-backed lyrics cache keyed by canonical YouTube video ID, storing provider text and source metadata rather than expiring stream URLs.
+- Swarlyx restores cached lyrics immediately and refreshes from the provider when connectivity is available; a failed refresh does not discard cached lyrics.
+- Persisted each track's manual karaoke sync offset across shell changes and app restarts.
+- Added Room migration 5→6 without destructive fallback and tests confirming cached enhanced LRC preserves genuine word timing while plain lyrics remain untimed.
+- Full-text lyric search remains a separate follow-up; this batch delivers offline retrieval and durable sync calibration, not FTS.
+
 ## Swarlyx brand identity — 2026-12-25
 - Selected the final Swarlyx tagline: **“Your Sound. Your World. Unbound.”**
 - Applied it to the Swarlyx music-shell masthead and About screen, and recorded it in the product architecture document.

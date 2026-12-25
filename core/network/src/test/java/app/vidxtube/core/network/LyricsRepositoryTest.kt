@@ -5,6 +5,27 @@ import org.junit.Test
 
 class LyricsRepositoryTest {
     @Test
+    fun cachedEnhancedLyricsRestoreRealWordTimestamps() {
+        val document = LyricsRepository().parseCachedLyrics(
+            "Track", "Artist",
+            "[00:10.00]<00:10.00>Hello <00:10.45>world",
+            "LRCLIB", true
+        )
+        assertEquals(true, document?.isSynced)
+        assertEquals(listOf(10_000L, 10_450L), document?.lines?.single()?.words?.map { it.startTimeMs })
+    }
+
+    @Test
+    fun cachedPlainLyricsRemainUntimed() {
+        val document = LyricsRepository().parseCachedLyrics(
+            "Track", "Artist", "First line\nSecond line", "Lyrics.ovh", false
+        )
+        assertEquals(false, document?.isSynced)
+        assertEquals(listOf(null, null), document?.lines?.map { it.timestampMs })
+        assertEquals(emptyList<LyricWord>(), document?.lines?.flatMap { it.words })
+    }
+
+    @Test
     fun parsesEnhancedLrcWordTimestampsAndBuildsReadableLine() {
         val line = LyricsRepository.parseLrcLines(
             "[00:10.00]<00:10.00>Hello <00:10.45>beautiful <00:11.10>world"

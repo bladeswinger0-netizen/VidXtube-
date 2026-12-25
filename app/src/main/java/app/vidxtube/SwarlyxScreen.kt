@@ -93,6 +93,7 @@ import app.vidxtube.core.database.AudioHistoryEntity
 import app.vidxtube.core.database.AudioQueueEntity
 import app.vidxtube.core.database.AudioPlaylistEntity
 import app.vidxtube.core.database.AudioPlaylistTrackEntity
+import app.vidxtube.core.database.LyricsCacheEntity
 import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
@@ -211,6 +212,7 @@ internal fun SwarlyxScreen(
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
+    var lyricOffsetMs by remember { mutableStateOf(0L) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var radioLoading by remember { mutableStateOf(false) }
@@ -297,6 +299,7 @@ internal fun SwarlyxScreen(
     val currentMediaId = activeController?.currentMediaItem?.mediaId
     LaunchedEffect(currentMediaId) {
         lyricsDocument = null
+        lyricOffsetMs = 0L
         lyricsError = null
         lyricsLoading = false
     }
@@ -1150,17 +1153,45 @@ internal fun SwarlyxScreen(
                 lyricsError = null
                 lyricsDocument = null
                 try {
+                    val cached = database.dao().getLyricsCache(requestedMediaId)
+                    if (cached != null) {
+                        val cachedDocument = lyricsRepository.parseCachedLyrics(
+                            cached.trackName, cached.artistName, cached.rawLyrics,
+                            cached.provider, cached.isSynced
+                        )
+                        if (cachedDocument != null && activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                            lyricsDocument = cachedDocument
+                            lyricOffsetMs = cached.userOffsetMs.coerceIn(-500L, 500L)
+                        }
+                    }
                     val result = lyricsRepository.findLyrics(title, artist, duration)
                     // A slow response for the previous song must never overwrite the
                     // lyrics panel after the MediaSession has advanced to another item.
                     if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
-                        lyricsDocument = result
-                        if (result == null) lyricsError = "No matching lyrics were found for this track."
+                        if (result != null) {
+                            lyricsDocument = result
+                            lyricsError = null
+                            result.rawLyrics?.takeIf(String::isNotBlank)?.let { raw ->
+                                database.dao().saveLyricsCache(
+                                    LyricsCacheEntity(
+                                        videoId = requestedMediaId,
+                                        trackName = result.trackName,
+                                        artistName = result.artistName,
+                                        rawLyrics = raw,
+                                        provider = result.provider,
+                                        isSynced = result.isSynced,
+                                        userOffsetMs = lyricOffsetMs.coerceIn(-500L, 500L)
+                                    )
+                                )
+                            }
+                        } else if (lyricsDocument == null) {
+                            lyricsError = "No matching lyrics were found for this track."
+                        }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId && lyricsDocument == null) {
                         lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
                             ?: "Lyrics could not be retrieved."
                     }
@@ -1181,7 +1212,7 @@ internal fun SwarlyxScreen(
         }
 
         val activeLyricIndex = lyricsDocument?.let { document ->
-            LyricsTimeline.activeLineIndex(document.lines, positionMs)
+            LyricsTimeline.activeLineIndex(document.lines, positionMs, lyricOffsetMs)
         } ?: -1
         LaunchedEffect(activeLyricIndex, nowPlayingOpen) {
             if (nowPlayingOpen && activeLyricIndex >= 0) {
@@ -1664,6 +1695,16 @@ internal fun SwarlyxScreen(
                     player = lyricsPlayer,
                     loading = lyricsLoading,
                     error = lyricsError,
+                    initialOffsetMs = lyricOffsetMs,
+                    onOffsetChange = { offset ->
+                        lyricOffsetMs = offset.coerceIn(-500L, 500L)
+                        scope.launch {
+                            database.dao().updateLyricsOffset(
+                                currentMediaId ?: return@launch,
+                                lyricOffsetMs
+                            )
+                        }
+                    },
                     onDismiss = { lyricsFullScreenOpen = false }
                 )
             }

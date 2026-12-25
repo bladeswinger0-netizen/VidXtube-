@@ -65,7 +65,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 
 ### Lyrics and sound
 
-- User-initiated LRCLIB lookup using track title, artist and duration. No account identifier or listening history is sent.
+- Automatic LRCLIB lookup using track title, artist and duration, with Lyrics.ovh plain-text fallback. No account identifier or listening history is sent. Successful provider text is cached in Room by canonical video ID for offline retrieval, and per-track sync offsets persist locally.
 - LRC timestamp parsing, synced-line highlighting and automatic scrolling in Now Playing; plain lyrics are clearly shown as unsynced.
 - Full-screen immersive karaoke presentation with a 20 Hz shared Media3 playhead, word highlighting when provider word timestamps exist, tap-to-seek timed lines, scroll-aware auto-follow, and per-track in-session sync offset in 50 ms steps. The offset is a presentation adjustment; it does not rewrite provider timestamps or persist across app restarts.
 - Device-backed sound presets using Android Equalizer, BassBoost and Virtualizer when available.
