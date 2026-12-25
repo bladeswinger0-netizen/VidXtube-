@@ -125,8 +125,8 @@ internal fun SwarlyxImmersiveLyricsDialog(
                 Text(
                     when {
                         loading -> "FINDING LYRICS"
-                        document?.isSynced == true -> "LIVE SYNC · \${document.provider}"
-                        document != null -> "UNSYNCED TEXT · \${document.provider}"
+                        document?.isSynced == true -> "LIVE SYNC · ${document.provider}"
+                        document != null -> "UNSYNCED TEXT · ${document.provider}"
                         error != null -> "LYRICS UNAVAILABLE"
                         else -> "LYRICS"
                     },
@@ -154,7 +154,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                         ) {
                             itemsIndexed(
                                 document.lines,
-                                key = { index, line -> "\${index}_\${line.timestampMs ?: -1L}" }
+                                key = { index, line -> "${index}_${line.timestampMs ?: -1L}" }
                             ) { index, line ->
                                 val isActive = document.isSynced && index == activeIndex
                                 val activeWordIndex = LyricsTimeline.activeWordIndex(line, effectivePositionMs)
@@ -200,7 +200,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "SYNC OFFSET · \${if (userOffsetMs > 0L) "+" else ""}\${userOffsetMs} ms",
+                    "SYNC OFFSET · ${if (userOffsetMs > 0L) "+" else ""}${userOffsetMs} ms",
                     color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
