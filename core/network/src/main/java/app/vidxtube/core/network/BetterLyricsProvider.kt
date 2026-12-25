@@ -76,9 +76,17 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                 "/kugou/getLyrics" -> LyricsRepository.parseLrcLines(payload)
                 else -> return null
             }
-            val usable = lines.filter { line ->
-                line.text.isNotBlank() && (line.timestampMs == null ||
-                    line.timestampMs >= 0L && (requestedDurationMs == null || line.timestampMs <= requestedDurationMs + 15_000L))
+            val usable = lines.mapNotNull { line ->
+                val lineTime = line.timestampMs
+                if (line.text.isBlank() || (lineTime != null &&
+                    (lineTime < 0L || (requestedDurationMs != null && lineTime > requestedDurationMs + 15_000L)))) {
+                    return@mapNotNull null
+                }
+                val validWords = line.words.filter { word ->
+                    word.startTimeMs >= 0L && word.endTimeMs > word.startTimeMs &&
+                        (requestedDurationMs == null || word.startTimeMs <= requestedDurationMs + 15_000L)
+                }
+                line.copy(words = validWords)
             }
             if (usable.isEmpty()) return null
             if (score == null && requestedDurationMs == null) return null
@@ -148,14 +156,14 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                 if (lineText.isBlank() || creditLine.containsMatchIn(lineText) || key == titleKey || key == artistKey)
                     return@mapNotNull null
                 Pending(start, lineDuration, lineText, words)
-            }.sortedBy { it.start }
+            }.sortedBy { it.start }.toList()
             return pending.mapIndexed { index, line ->
                 val nextLine = pending.getOrNull(index + 1)?.start
                 val lineEnd = if (line.duration > 0L && line.start <= Long.MAX_VALUE - line.duration)
                     line.start + line.duration else nextLine ?: durationMs ?: line.start + 500L
                 val words = line.words.mapIndexed { wordIndex, word ->
                     if (word.endTimeMs > word.startTimeMs) word else {
-                        val end = line.words.getOrNull(wordIndex + 1)?.startTimeMs ?: nextLine ?: durationMs ?: (word.startTimeMs + 500L)
+                        val end = line.words.getOrNull(wordIndex + 1)?.startTimeMs ?: lineEnd
                         word.copy(endTimeMs = end.coerceAtLeast(word.startTimeMs + 1L))
                     }
                 }
