@@ -50,7 +50,7 @@ model = Path("core/model/src/main/java/app/vidxtube/core/model/AudioTrackMatchPo
 test = Path("core/model/src/test/java/app/vidxtube/core/model/AudioTrackMatchPolicyTest.kt").read_text(encoding="utf-8")
 resolved = activity.index("is ResolveOutcome.Resolved -> {")
 match = activity.index("AudioTrackMatchPolicy.evaluate(video, outcome.video)", resolved)
-stream_select = activity.index("streamVariants = outcome.streams.filter", match)
+stream_select = activity.index("streamVariants = if (audioOnlyMode)", match)
 assert match < stream_select, "Swarlyx must validate track identity before accepting stream variants"
 assert "if (requestId == playbackRequest && audioOnlyMode)" in activity[resolved:match]
 assert "DEFAULT_DURATION_TOLERANCE_SECONDS = 5L" in model
