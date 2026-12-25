@@ -764,3 +764,21 @@ assert 'ACTION_SET_AUDIO_SUCCESSOR' in service and 'ACTION_CLEAR_AUDIO_SUCCESSOR
 assert 'onMediaItemTransition' in screen and 'onTrackTransition(videoId)' in screen
 print('PASS: HTTPS-only successor validation, transition sync, and repeat edge cases')
 PY
+
+python3 - <<'PY'
+from pathlib import Path
+model = Path("core/model/src/main/java/app/vidxtube/core/model/BhavishyaPreferencePolicy.kt").read_text()
+tests = Path("core/model/src/test/java/app/vidxtube/core/model/BhavishyaPreferencePolicyTest.kt").read_text()
+db = Path("core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt").read_text()
+dao = Path("core/database/src/main/java/app/vidxtube/core/database/VidXtubeDao.kt").read_text()
+prefs = Path("app/src/main/java/app/vidxtube/PlaybackPreferences.kt").read_text()
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text()
+assert "enum class BhavishyaDomain" in model
+assert "enum class BhavishyaFeedback" in model
+assert "doesNotMixVideoAndAudio" in tests
+assert "MIGRATION_7_8" in db and "version = 8" in db
+assert "observeBhavishyaPreferences" in dao and "clearBhavishyaPreferences" in dao
+assert "bhavishyaEnabled" in prefs and "?: false" in prefs
+assert "VidXtubeDatabase.MIGRATION_7_8" in activity
+print("PASS: Bhavishya explicit-feedback foundation is domain-isolated, local-first and opt-in by default")
+PY
