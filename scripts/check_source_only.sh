@@ -225,15 +225,19 @@ assert_contains "$PLAYER" 'PlaybackCheckpointPolicy.canonicalMediaId('
 assert_contains "$PLAYER" '.putLong("position_ms", PlaybackCheckpointPolicy.positionMs(positionMs))'
 assert_contains "$PLAYER" 'private fun migrateLegacyStreamCheckpoint()'
 assert_contains "$PLAYER" 'editor.commit()'
-if grep -Fq '.putString(PlaybackCommands.EXTRA_MEDIA_URI' "$PLAYER"; then
-  echo 'FAIL: durable checkpoint must not persist expiring stream URLs'; exit 1
-fi
-if grep -Fq '.putString(PlaybackCommands.EXTRA_AUDIO_URI' "$PLAYER"; then
-  echo 'FAIL: durable checkpoint must not persist paired audio URLs'; exit 1
-fi
-if grep -Fq '.putString(PlaybackCommands.EXTRA_VIDEO_HEADERS' "$PLAYER" || grep -Fq '.putString(PlaybackCommands.EXTRA_AUDIO_HEADERS' "$PLAYER"; then
-  echo 'FAIL: durable checkpoint must not persist request headers'; exit 1
-fi
+python3 - <<'PY'
+from pathlib import Path
+service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+start = service.index("private fun saveCheckpointRecipe(")
+end = service.index("\\n    /**", start)
+recipe = service[start:end]
+for forbidden in ("EXTRA_MEDIA_URI", "EXTRA_AUDIO_URI", "EXTRA_VIDEO_HEADERS",
+                  "EXTRA_AUDIO_HEADERS", "EXTRA_CAPTIONS", "EXTRA_ARTWORK_URI"):
+    assert forbidden not in recipe, f"Durable checkpoint must not persist {forbidden}"
+assert "PlaybackCheckpointPolicy.canonicalMediaId(" in recipe
+assert "PlaybackCheckpointPolicy.positionMs(positionMs)" in recipe
+print("PASS: durable checkpoint stores canonical identity and intent, never expiring stream secrets")
+PY
 recipe_line="$(grep -n 'saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)' "$PLAYER" | cut -d: -f1)"
 source_line="$(grep -n 'activePlayer.setMediaSource(source, resumePosition)' "$PLAYER" | cut -d: -f1)"
 test -n "$recipe_line" && test -n "$source_line" && test "$recipe_line" -lt "$source_line" || {
