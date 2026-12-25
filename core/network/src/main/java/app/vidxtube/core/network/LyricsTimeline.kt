@@ -8,6 +8,11 @@ package app.vidxtube.core.network
  * out of order, so a malformed response cannot move highlighting backwards.
  */
 object LyricsTimeline {
+    fun activeWordIndex(line: LyricLine, positionMs: Long): Int {
+        val playhead = positionMs.coerceAtLeast(0L)
+        return line.words.indexOfLast { it.startTimeMs <= playhead && playhead < it.endTimeMs }
+    }
+
     fun activeLineIndex(lines: List<LyricLine>, positionMs: Long): Int {
         val playhead = positionMs.coerceAtLeast(0L)
         var activeIndex = -1
