@@ -365,4 +365,20 @@ assert "activePlayer.playWhenReady = requestedPlayWhenReady" in service
 print("PASS: paused/buffering playback intent is checkpointed before service recovery")
 PY
 
+python3 - <<'PY'
+from pathlib import Path
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+policy = Path("core/model/src/main/java/app/vidxtube/core/model/ExperienceHandoffPolicy.kt").read_text(encoding="utf-8")
+assert "ExperienceHandoffPolicy.decide(" in main
+assert "handoff.resolveVideoRendition" in main
+assert "handoff.resumePositionMs" in main
+assert "handoff.playWhenReady" in main
+assert "enteringMusic = enteringSwarlyx" in main
+assert "currentStreamIsAudioOnly = audioOnlyMode" in main
+assert "currentPositionMs = currentPlaybackPositionMs" in main
+assert "playWhenReady = currentPlaybackPlayWhenReady" in main
+assert "if (enteringMusic) false else currentStreamIsAudioOnly" in policy
+print("PASS: experience handoff decision is explicit and preserves live playback state")
+PY
+
 echo 'PASS: source structure and required integrations are present'

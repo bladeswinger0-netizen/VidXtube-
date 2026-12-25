@@ -105,6 +105,7 @@ import app.vidxtube.core.extractor.YouTubeSearchRepository
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioQueuePolicy
+import app.vidxtube.core.model.ExperienceHandoffPolicy
 import app.vidxtube.core.model.AudioStreamSelector
 import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
@@ -1687,16 +1688,21 @@ private fun VidXtubeApp(
     fun switchExperience() {
         val enteringSwarlyx = experienceMode != ExperienceMode.MUSIC
         val current = selectedVideo
-        // Entering Swarlyx is a presentation transformation, not a new play request.
-        // Keep the current MediaSession item and live playhead untouched. Only an
-        // audio-only YouTube Music item needs a video rendition when returning to Peak.
-        if (!enteringSwarlyx && current != null && audioOnlyMode) {
+        val handoff = ExperienceHandoffPolicy.decide(
+            enteringMusic = enteringSwarlyx,
+            currentStreamIsAudioOnly = audioOnlyMode,
+            currentPositionMs = currentPlaybackPositionMs,
+            playWhenReady = currentPlaybackPlayWhenReady
+        )
+        // Entering Swarlyx is presentation-only. Returning from a true audio-only
+        // stream requires resolving a video rendition at the exact live playhead.
+        if (!enteringSwarlyx && current != null && handoff.resolveVideoRendition) {
             openVideo(
                 video = current,
-                requestedResumePositionMs = currentPlaybackPositionMs,
+                requestedResumePositionMs = handoff.resumePositionMs,
                 autoplayItemsForVideo = autoplayItems.takeIf { it.isNotEmpty() },
                 audioOnlyRequested = false,
-                playWhenReady = currentPlaybackPlayWhenReady
+                playWhenReady = handoff.playWhenReady
             )
         }
         // Keep each personality's own navigation context intact while its shell is hidden.
