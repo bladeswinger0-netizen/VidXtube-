@@ -1178,15 +1178,17 @@ private fun VidXtubeApp(
         }
     }
 
-    // Resolve only the immediate Swarlyx successor while the current track is playing.
-    // The cached recipe is memory-only, identity-checked, and discarded when queue context changes.
+    // Resolve and install exactly one validated successor in the service-owned
+    // Media3 playlist. Stream URLs and request headers remain transient in memory.
     LaunchedEffect(
         audioOnlyMode, selectedVideo?.id, streamUrl, resolving, audioQueueItems,
         audioRepeatMode, audioShuffleEnabled, audioShuffleOrder, currentPlaybackPlayWhenReady
     ) {
         val current = selectedVideo
-        if (!audioOnlyMode || current == null || streamUrl.isNullOrBlank() || resolving || !currentPlaybackPlayWhenReady) {
+        if (!audioOnlyMode || current == null || streamUrl.isNullOrBlank() ||
+            resolving || !currentPlaybackPlayWhenReady) {
             preResolvedAudio = null
+            PlaybackCommands.clearAudioSuccessor(context.applicationContext)
             return@LaunchedEffect
         }
         val currentIndex = audioQueueItems.indexOfFirst { it.id == current.id }
@@ -1200,17 +1202,22 @@ private fun VidXtubeApp(
             ?.takeIf { it.id != current.id }
         if (nextTrack == null) {
             preResolvedAudio = null
+            PlaybackCommands.clearAudioSuccessor(context.applicationContext)
             return@LaunchedEffect
         }
         if (preResolvedAudio?.first == nextTrack.id) return@LaunchedEffect
         preResolvedAudio = null
+        // Invalidate the old successor before resolving a changed queue context.
+        PlaybackCommands.clearAudioSuccessor(context.applicationContext)
         try {
             val outcome = withTimeout(15_000L) {
                 extractionRepository.resolveAudioOnly(nextTrack.url)
             }
             val resolved = outcome as? ResolveOutcome.Resolved ?: return@LaunchedEffect
             if (!AudioTrackMatchPolicy.evaluate(nextTrack, resolved.video).accepted) return@LaunchedEffect
-            if (AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams).isEmpty()) return@LaunchedEffect
+            val candidates = AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams)
+            val stream = candidates.getOrNull(AudioStreamSelector.bestIndex(candidates))
+                ?: return@LaunchedEffect
             val latestIndex = audioQueueItems.indexOfFirst { it.id == current.id }
             val latestNext = AudioQueuePolicy.nextIndex(
                 queueSize = audioQueueItems.size,
@@ -1220,11 +1227,21 @@ private fun VidXtubeApp(
             )?.let(audioQueueItems::getOrNull)
             if (audioOnlyMode && selectedVideo?.id == current.id && latestNext?.id == nextTrack.id) {
                 preResolvedAudio = nextTrack.id to resolved
+                PlaybackCommands.setAudioSuccessor(
+                    context = context.applicationContext,
+                    mediaId = nextTrack.id,
+                    uri = stream.url,
+                    title = resolved.video.title,
+                    artist = resolved.video.channelName,
+                    artworkUri = resolved.video.thumbnailUrl,
+                    mimeType = stream.mimeType,
+                    headers = stream.httpHeaders
+                )
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // Prefetch is opportunistic. Normal selection still performs a fresh resolve.
+            // If pre-resolution fails, the normal end-of-item resolver remains the fallback.
         }
     }
 
@@ -1876,6 +1893,14 @@ private fun VidXtubeApp(
                                                                 currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
                                                                 currentPlaybackPlayWhenReady = playWhenReady
                                                                 onPlaybackPlayingChanged(isPlaying)
+                                                            },
+                                                            onTrackTransition = { mediaId ->
+                                                                audioQueueItems.firstOrNull { it.id == mediaId }?.let { track ->
+                                                                    selectedVideo = track
+                                                                    currentPlaybackPositionMs = 0L
+                                                                    autoRefreshAttemptedVideoId = null
+                                                                    autoRefreshAttemptCount = 0
+                                                                }
                                                             },
                                                             onRecoverableStreamError = { positionMs ->
                                                                 val current = selectedVideo

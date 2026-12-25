@@ -205,6 +205,7 @@ internal fun SwarlyxScreen(
     onQueueChanged: (List<AudioTrack>) -> Unit,
     onPlay: (List<AudioTrack>, Int) -> Unit,
     onPlaybackSnapshot: (positionMs: Long, playWhenReady: Boolean, isPlaying: Boolean) -> Unit,
+    onTrackTransition: (mediaId: String) -> Unit,
     onRecoverableStreamError: (positionMs: Long) -> Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -278,7 +279,7 @@ internal fun SwarlyxScreen(
     }
 
     val activeController = controller
-    DisposableEffect(activeController) {
+    DisposableEffect(activeController, onTrackTransition) {
         val listener = activeController?.let { player ->
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
@@ -304,6 +305,7 @@ internal fun SwarlyxScreen(
                 ) {
                     val item = mediaItem ?: return
                     val videoId = item.mediaId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return
+                    onTrackTransition(videoId)
                     val metadata = item.mediaMetadata
                     val title = metadata.title?.toString()?.takeIf(String::isNotBlank) ?: return
                     val artist = metadata.artist?.toString()?.takeIf(String::isNotBlank)

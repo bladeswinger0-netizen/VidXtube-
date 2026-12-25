@@ -10,6 +10,11 @@ import app.vidxtube.core.model.AudioEnginePreset
 object PlaybackCommands {
     const val ACTION_STOP_AND_DISMISS = "app.vidxtube.action.STOP_AND_DISMISS"
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
+    const val ACTION_SET_AUDIO_SUCCESSOR = "app.vidxtube.action.SET_AUDIO_SUCCESSOR"
+    const val ACTION_CLEAR_AUDIO_SUCCESSOR = "app.vidxtube.action.CLEAR_AUDIO_SUCCESSOR"
+    const val EXTRA_SUCCESSOR_URI = "audio_successor_uri"
+    const val EXTRA_SUCCESSOR_MIME = "audio_successor_mime"
+    const val EXTRA_SUCCESSOR_HEADERS = "audio_successor_headers"
     const val ACTION_PIP_PLAY_PAUSE = "app.vidxtube.action.PIP_PLAY_PAUSE"
     const val ACTION_PIP_STOP = "app.vidxtube.action.PIP_STOP"
     const val ACTION_SET_AUDIO_ENGINE_PRESET = "app.vidxtube.action.SET_AUDIO_ENGINE_PRESET"
@@ -62,6 +67,38 @@ object PlaybackCommands {
             }.toString())
         }
         context.startForegroundService(intent)
+    }
+
+    /**
+     * Installs one already-resolved Swarlyx successor in the service-owned Media3 playlist.
+     * Signed URLs and request headers travel only in this transient in-memory command.
+     */
+    fun setAudioSuccessor(
+        context: Context,
+        mediaId: String,
+        uri: String,
+        title: String,
+        artist: String?,
+        artworkUri: String?,
+        mimeType: String?,
+        headers: Map<String, String>
+    ) {
+        if (!AudioSuccessorPolicy.isEligible(mediaId, uri, null)) return
+        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+            .setAction(ACTION_SET_AUDIO_SUCCESSOR)
+            .putExtra(EXTRA_MEDIA_ID, mediaId)
+            .putExtra(EXTRA_SUCCESSOR_URI, uri)
+            .putExtra(EXTRA_TITLE, title)
+            .putExtra(EXTRA_ARTIST, artist)
+            .putExtra(EXTRA_ARTWORK_URI, artworkUri)
+            .putExtra(EXTRA_SUCCESSOR_MIME, mimeType)
+            .putExtra(EXTRA_SUCCESSOR_HEADERS, org.json.JSONObject(headers).toString()))
+    }
+
+    /** Discards the queued successor when Swarlyx's queue context changes. */
+    fun clearAudioSuccessor(context: Context) {
+        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+            .setAction(ACTION_CLEAR_AUDIO_SUCCESSOR))
     }
 
     fun setAudioEnginePreset(context: Context, preset: AudioEnginePreset) {

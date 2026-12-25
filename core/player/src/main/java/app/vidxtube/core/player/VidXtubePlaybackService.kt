@@ -157,6 +157,48 @@ class VidXtubePlaybackService : MediaSessionService() {
         // expiring stream URL: the Activity restores the canonical media ID and
         // asks the extractor for a fresh in-memory stream recipe.
         val commandIntent = intent ?: return START_NOT_STICKY
+        if (commandIntent.action == PlaybackCommands.ACTION_CLEAR_AUDIO_SUCCESSOR ||
+            commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_SUCCESSOR) {
+            val activePlayer = player ?: return START_NOT_STICKY
+            if (!audioOnlyActive || activePlayer.currentMediaItem == null) return START_NOT_STICKY
+            val insertIndex = AudioSuccessorPolicy.insertIndex(
+                activePlayer.currentMediaItemIndex, activePlayer.mediaItemCount
+            ) ?: return START_NOT_STICKY
+            if (insertIndex < activePlayer.mediaItemCount) {
+                activePlayer.removeMediaItems(insertIndex, activePlayer.mediaItemCount)
+            }
+            if (commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_SUCCESSOR) {
+                val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)
+                val uri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_URI)
+                if (AudioSuccessorPolicy.isEligible(mediaId, uri, activePlayer.currentMediaItem?.mediaId)) {
+                    val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)
+                        ?.takeIf(String::isNotBlank)
+                    if (title != null) {
+                        val metadataBuilder = MediaMetadata.Builder().setTitle(title)
+                        commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)
+                            ?.takeIf(String::isNotBlank)?.let(metadataBuilder::setArtist)
+                        commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
+                            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                            ?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
+                        metadataBuilder.setExtras(android.os.Bundle().apply {
+                            putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, true)
+                        })
+                        val item = MediaItem.Builder().setMediaId(mediaId!!).setUri(uri!!)
+                            .apply {
+                                commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_MIME)
+                                    ?.takeIf(String::isNotBlank)?.let { setMimeType(it) }
+                            }
+                            .setMediaMetadata(metadataBuilder.build()).build()
+                        val headers = parseHeaders(
+                            commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_HEADERS)
+                        )
+                        val source = DefaultMediaSourceFactory(httpFactory(headers)).createMediaSource(item)
+                        activePlayer.addMediaSource(insertIndex, source)
+                    }
+                }
+            }
+            return START_NOT_STICKY
+        }
         if (commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET) {
             audioEnginePreset = AudioEnginePreset.fromId(
                 commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET)
