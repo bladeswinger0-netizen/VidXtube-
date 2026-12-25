@@ -17,6 +17,22 @@ object AudioSuccessorPolicy {
         return secureHttpStream && id != currentMediaId
     }
 
+    /** Reuse a prefetched successor only while its source track and stream are unchanged. */
+    fun isCacheReusable(
+        cachedSourceMediaId: String?,
+        cachedSourceStreamUrl: String?,
+        cachedNextMediaId: String?,
+        currentMediaId: String?,
+        currentStreamUrl: String?,
+        nextMediaId: String?
+    ): Boolean =
+        !cachedSourceMediaId.isNullOrBlank() &&
+            !cachedSourceStreamUrl.isNullOrBlank() &&
+            !cachedNextMediaId.isNullOrBlank() &&
+            cachedSourceMediaId == currentMediaId &&
+            cachedSourceStreamUrl == currentStreamUrl &&
+            cachedNextMediaId == nextMediaId
+
     fun insertIndex(currentIndex: Int, mediaItemCount: Int): Int? =
         if (currentIndex >= 0 && currentIndex < mediaItemCount) currentIndex + 1 else null
 }

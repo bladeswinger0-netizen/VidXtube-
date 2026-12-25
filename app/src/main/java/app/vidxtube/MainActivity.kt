@@ -246,6 +246,13 @@ private fun formatDuration(value: Number): String {
     }
 }
 
+private data class PrefetchedAudioSuccessor(
+    val sourceMediaId: String,
+    val sourceStreamUrl: String,
+    val nextMediaId: String,
+    val resolved: ResolveOutcome.Resolved
+)
+
 private enum class ExperienceMode { VIDEO, MUSIC }
 
 private enum class Destination(val label: String) {
@@ -641,7 +648,7 @@ private fun VidXtubeApp(
     var queueSaveError by remember { mutableStateOf<String?>(null) }
     var playbackRequest by remember { mutableIntStateOf(0) }
     // One in-memory next-track recipe only; expiring stream URLs are never persisted.
-    var preResolvedAudio by remember { mutableStateOf<Pair<String, ResolveOutcome.Resolved>?>(null) }
+    var preResolvedAudio by remember { mutableStateOf<PrefetchedAudioSuccessor?>(null) }
     var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
     var currentPlaybackPlayWhenReady by rememberSaveable { mutableStateOf(true) }
     var autoRefreshAttemptedVideoId by remember { mutableStateOf<String?>(null) }
@@ -981,7 +988,7 @@ private fun VidXtubeApp(
         }
         playbackRequest += 1
         val requestId = playbackRequest
-        val prefetchedAudio = preResolvedAudio?.takeIf { audioOnlyRequested && it.first == video.id }
+        val prefetchedAudio = preResolvedAudio?.takeIf { audioOnlyRequested && it.nextMediaId == video.id }
         preResolvedAudio = null
         selectedVideo = video
         transcriptStatus = null
@@ -1067,7 +1074,7 @@ private fun VidXtubeApp(
                         ))
                     }
                 }
-                val outcome = prefetchedAudio?.second ?: if (audioOnlyMode) {
+                val outcome = prefetchedAudio?.resolved ?: if (audioOnlyMode) {
                     extractionRepository.resolveAudioOnly(video.url)
                 } else {
                     extractionRepository.resolve(video.url)
@@ -1183,6 +1190,7 @@ private fun VidXtubeApp(
         audioRepeatMode, audioShuffleEnabled, audioShuffleOrder, currentPlaybackPlayWhenReady
     ) {
         val current = selectedVideo
+        val sourceStreamUrl = streamUrl
         if (!audioOnlyMode || current == null || streamUrl.isNullOrBlank() ||
             resolving || !currentPlaybackPlayWhenReady) {
             preResolvedAudio = null
@@ -1203,7 +1211,14 @@ private fun VidXtubeApp(
             PlaybackCommands.clearAudioSuccessor(context.applicationContext)
             return@LaunchedEffect
         }
-        if (preResolvedAudio?.first == nextTrack.id) return@LaunchedEffect
+        if (AudioSuccessorPolicy.isCacheReusable(
+                preResolvedAudio?.sourceMediaId,
+                preResolvedAudio?.sourceStreamUrl,
+                preResolvedAudio?.nextMediaId,
+                current.id,
+                sourceStreamUrl,
+                nextTrack.id
+            )) return@LaunchedEffect
         preResolvedAudio = null
         // Invalidate the old successor before resolving a changed queue context.
         PlaybackCommands.clearAudioSuccessor(context.applicationContext)
@@ -1223,8 +1238,14 @@ private fun VidXtubeApp(
                 repeatMode = audioRepeatMode,
                 shuffleOrder = audioShuffleOrder.takeIf { audioShuffleEnabled }
             )?.let(audioQueueItems::getOrNull)
-            if (audioOnlyMode && selectedVideo?.id == current.id && latestNext?.id == nextTrack.id) {
-                preResolvedAudio = nextTrack.id to resolved
+            if (audioOnlyMode && selectedVideo?.id == current.id &&
+                streamUrl == sourceStreamUrl && latestNext?.id == nextTrack.id) {
+                preResolvedAudio = PrefetchedAudioSuccessor(
+                    sourceMediaId = current.id,
+                    sourceStreamUrl = sourceStreamUrl,
+                    nextMediaId = nextTrack.id,
+                    resolved = resolved
+                )
                 PlaybackCommands.setAudioSuccessor(
                     context = context.applicationContext,
                     mediaId = nextTrack.id,

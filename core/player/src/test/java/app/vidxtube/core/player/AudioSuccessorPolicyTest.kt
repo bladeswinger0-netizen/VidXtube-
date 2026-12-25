@@ -38,6 +38,25 @@ class AudioSuccessorPolicyTest {
         ))
     }
 
+    @Test fun invalidatesPrefetchWhenSourceTrackOrStreamChanges() {
+        assertTrue(AudioSuccessorPolicy.isCacheReusable(
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            "12345678901", "https://stream.example/current", "abcdefghijk"
+        ))
+        assertFalse(AudioSuccessorPolicy.isCacheReusable(
+            "12345678901", "https://stream.example/expired", "abcdefghijk",
+            "12345678901", "https://stream.example/refreshed", "abcdefghijk"
+        ))
+        assertFalse(AudioSuccessorPolicy.isCacheReusable(
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            "abcdefghijk", "https://stream.example/current", "12345678901"
+        ))
+        assertFalse(AudioSuccessorPolicy.isCacheReusable(
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            "12345678901", "https://stream.example/current", "lmnopqrstuv"
+        ))
+    }
+
     @Test fun insertsImmediatelyAfterCurrentItemOnlyForValidPlayerIndex() {
         assertEquals(1, AudioSuccessorPolicy.insertIndex(0, 1))
         assertEquals(4, AudioSuccessorPolicy.insertIndex(3, 5))
