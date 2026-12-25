@@ -109,6 +109,11 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    androidx.media3.common.Player.STATE_BUFFERING -> PlaybackDiagnostics.record(PlaybackDiagnosticEvent.BUFFERING)
+                    androidx.media3.common.Player.STATE_READY -> PlaybackDiagnostics.record(PlaybackDiagnosticEvent.READY)
+                    androidx.media3.common.Player.STATE_ENDED -> PlaybackDiagnostics.record(PlaybackDiagnosticEvent.ENDED)
+                }
                 if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
                     // Never resurrect a completed item after the service process
                     // is reclaimed. Autoplay may immediately install the next item.
@@ -121,7 +126,15 @@ class VidXtubePlaybackService : MediaSessionService() {
                 mediaItem: MediaItem?,
                 reason: Int
             ) {
-                if (mediaItem != null) persistCheckpointPosition()
+                if (mediaItem != null) {
+                    PlaybackDiagnostics.record(PlaybackDiagnosticEvent.MEDIA_TRANSITION)
+                    persistCheckpointPosition()
+                }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // Coarse event only: never retain exception text or media/request details.
+                PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
             }
         })
         val activityIntent = Intent().setClassName(this, "app.vidxtube.MainActivity")

@@ -3370,8 +3370,10 @@ private fun PlayerSurface(
                     if (state == Player.STATE_READY) playerError = null
                 }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
                     val recovered = StreamErrorClassifier.isRecoverable(error) &&
                         onRecoverableStreamError(active.currentPosition.coerceAtLeast(0L))
+                    if (recovered) PlaybackDiagnostics.record(PlaybackDiagnosticEvent.RECOVERY_REQUESTED)
                     if (!recovered) {
                         playerError = error.message?.takeIf { it.isNotBlank() }
                             ?: "Playback recovery failed. Try again or select a lower video quality."
