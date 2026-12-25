@@ -1190,8 +1190,8 @@ private fun VidXtubeApp(
         audioRepeatMode, audioShuffleEnabled, audioShuffleOrder, currentPlaybackPlayWhenReady
     ) {
         val current = selectedVideo
-        val sourceStreamUrl = streamUrl
-        if (!audioOnlyMode || current == null || streamUrl.isNullOrBlank() ||
+        val sourceStreamUrl = streamUrl?.takeIf(String::isNotBlank)
+        if (!audioOnlyMode || current == null || sourceStreamUrl == null ||
             resolving || !currentPlaybackPlayWhenReady) {
             preResolvedAudio = null
             PlaybackCommands.clearAudioSuccessor(context.applicationContext)
