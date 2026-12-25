@@ -12,10 +12,10 @@ class HttpRequestHeaderPolicyTest {
     }
 
     @Test fun rejectsHeaderInjectionAndInvalidNames() {
-        assertFalse(HttpRequestHeaderPolicy.isSafe("X-Test", "safe\\r\\nInjected: yes"))
+        assertFalse(HttpRequestHeaderPolicy.isSafe("X-Test", "safe\r\nInjected: yes"))
         assertFalse(HttpRequestHeaderPolicy.isSafe("Bad Header", "value"))
-        assertFalse(HttpRequestHeaderPolicy.isSafe("X-Test\\nInjected", "value"))
-        assertFalse(HttpRequestHeaderPolicy.isSafe("X-Test", "nul\\u0000value"))
+        assertFalse(HttpRequestHeaderPolicy.isSafe("X-Test\nInjected", "value"))
+        assertFalse(HttpRequestHeaderPolicy.isSafe("X-Test", "nul\u0000value"))
     }
 
     @Test fun rejectsHopByHopAndFramingHeadersCaseInsensitively() {
@@ -31,7 +31,7 @@ class HttpRequestHeaderPolicyTest {
                     "Referer" to "https://www.youtube.com/",
                     "Cookie" to "session=abc",
                     "Host" to "attacker.example",
-                    "X-Test" to "ok\\r\\nInjected: yes"
+                    "X-Test" to "ok\r\nInjected: yes"
                 )
             )
         )
