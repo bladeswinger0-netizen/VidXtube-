@@ -244,7 +244,8 @@ internal fun SwarlyxScreen(
     var customEqActive by remember {
         mutableStateOf(
             context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
-                .contains(PlaybackCommands.EXTRA_CUSTOM_EQ)
+                .getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null)
+                ?.let(AudioEqualizerBands::parseEncoded) != null
         )
     }
     var customEqExpanded by rememberSaveable { mutableStateOf(false) }
