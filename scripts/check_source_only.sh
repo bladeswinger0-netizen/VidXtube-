@@ -764,3 +764,15 @@ assert 'ACTION_SET_AUDIO_SUCCESSOR' in service and 'ACTION_CLEAR_AUDIO_SUCCESSOR
 assert 'onMediaItemTransition' in screen and 'onTrackTransition(videoId)' in screen
 print('PASS: HTTPS-only successor validation, transition sync, and repeat edge cases')
 PY
+
+python3 - <<'PY'
+from pathlib import Path
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text()
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text()
+assert "currentTrackId: String?" in screen
+assert "val liveTrackId = currentTrackId" in screen
+assert "it.videoId == liveTrackId" in screen
+assert "currentTrackId = selectedVideo?.id" in activity
+assert screen.count("it.videoId == liveTrackId") >= 2
+print("PASS: Swarlyx manual queue navigation uses Activity-owned current track identity")
+PY

@@ -204,6 +204,7 @@ internal fun SwarlyxScreen(
     onShuffleChange: (Boolean) -> Unit,
     onQueueChanged: (List<AudioTrack>) -> Unit,
     onPlay: (List<AudioTrack>, Int) -> Unit,
+    currentTrackId: String?,
     onPlaybackSnapshot: (positionMs: Long, playWhenReady: Boolean, isPlaying: Boolean) -> Unit,
     onTrackTransition: (mediaId: String) -> Unit,
     onRecoverableStreamError: (positionMs: Long) -> Boolean,
@@ -1816,8 +1817,12 @@ internal fun SwarlyxScreen(
                         radioMessage?.let {
                             Text(it, color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
                         }
+                        // The Activity's selected video is the canonical queue identity.
+                        // MediaController metadata can briefly lag during service handoffs.
+                        val liveTrackId = currentTrackId
+                            ?: activeController.currentMediaItem?.mediaId
                         val queueCurrentIndex = queuedTracks.indexOfFirst {
-                            it.videoId == activeController.currentMediaItem?.mediaId
+                            it.videoId == liveTrackId
                         }
                         val upNextIndex = AudioQueuePolicy.nextIndex(
                             queueSize = queuedTracks.size,
@@ -1883,7 +1888,7 @@ internal fun SwarlyxScreen(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val currentIndex = queuedTracks.indexOfFirst {
-                                it.videoId == activeController.currentMediaItem?.mediaId
+                                it.videoId == liveTrackId
                             }
                             val activeShuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
                             val previousIndex = AudioQueuePolicy.previousIndex(
