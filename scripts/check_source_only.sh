@@ -75,7 +75,33 @@ assert "val remaining = database.dao().getAudioQueue()" in source, (
 assert "onQueueChanged(queue)" in block, (
     "Swarlyx must publish the exact queue snapshot that was persisted before playback"
 )
-print("PASS: Swarlyx queue persistence, playback ordering, and mutation serialization")
+
+# Every audio queue handoff must preserve VidxSrot's independent video Up Next context.
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+audio_failure_start = activity.index("if (audioOnlyRequested) {")
+audio_failure_end = activity.index("val failedIndex = autoplayItems.indexOfFirst", audio_failure_start)
+audio_failure = activity[audio_failure_start:audio_failure_end]
+assert "updateAutoplayContext = false" in audio_failure, (
+    "Skipping an unavailable Swarlyx track must not replace VidxSrot's video Up Next state"
+)
+ended_start = activity.index("if (audioOnlyMode) {", activity.index("fun handleVideoEnded()"))
+ended_end = activity.index("} else {", ended_start)
+audio_ended = activity[ended_start:ended_end]
+assert "updateAutoplayContext = false" in audio_ended, (
+    "Natural Swarlyx queue advance must not replace VidxSrot's video Up Next state"
+)
+assert "autoplayItemsForVideo = autoplayItems" not in audio_failure + audio_ended, (
+    "Audio queue transitions must not pass the video autoplay list as their queue"
+)
+open_video_start = activity.index("fun openVideo(")
+open_video_end = activity.index("LaunchedEffect(playbackSessionChecked", open_video_start)
+open_video = activity[open_video_start:open_video_end]
+reset_guard = open_video.index("if (updateAutoplayContext && !isAutomaticRefresh)")
+reset_assignment = open_video.index("recommendationsOwnUpNext = false")
+assert reset_guard < reset_assignment, (
+    "Swarlyx track selection must preserve VidxSrot's recommendations-owned Up Next mode"
+)
+print("PASS: Swarlyx queue persistence, playback ordering, mutation serialization, and cross-queue isolation")
 PY
 
 assert_contains "$APP" 'MediaController.Builder'

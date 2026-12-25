@@ -919,9 +919,9 @@ private fun VidXtubeApp(
                     queueMessage = "Skipping an unavailable audio track."
                     openVideo(
                         following,
-                        autoplayItemsForVideo = autoplayItems,
                         isAutoplayTransition = true,
-                        audioOnlyRequested = true
+                        audioOnlyRequested = true,
+                        updateAutoplayContext = false
                     )
                 } else playbackError = message
                 return
@@ -960,8 +960,10 @@ private fun VidXtubeApp(
                 autoplayIndex = -1
             }
         }
-        if (!isAutomaticRefresh) {
+        if (updateAutoplayContext && !isAutomaticRefresh) {
             recommendationsOwnUpNext = false
+        }
+        if (!isAutomaticRefresh) {
             autoRefreshAttemptedVideoId = null
             autoRefreshAttemptCount = 0
         }
@@ -1194,9 +1196,9 @@ private fun VidXtubeApp(
             if (nextAudioTrack != null) {
                 openVideo(
                     nextAudioTrack,
-                    autoplayItemsForVideo = autoplayItems,
                     isAutoplayTransition = true,
-                    audioOnlyRequested = true
+                    audioOnlyRequested = true,
+                    updateAutoplayContext = false
                 )
             }
             // Audio queue exhaustion is terminal for this audio session. Never
