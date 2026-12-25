@@ -1580,6 +1580,10 @@ internal fun SwarlyxScreen(
         }
 
         if (nowPlayingOpen && activeController?.currentMediaItem != null) {
+            // Prefer Activity-owned identity; MediaController metadata can lag
+            // briefly while the service swaps or transitions MediaItems.
+            val liveTrackId = currentTrackId
+                ?: activeController.currentMediaItem?.mediaId
             AlertDialog(
                 onDismissRequest = ::closeNowPlaying,
                 containerColor = Color(0xFF171120),
@@ -1817,10 +1821,6 @@ internal fun SwarlyxScreen(
                         radioMessage?.let {
                             Text(it, color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
                         }
-                        // The Activity's selected video is the canonical queue identity.
-                        // MediaController metadata can briefly lag during service handoffs.
-                        val liveTrackId = currentTrackId
-                            ?: activeController.currentMediaItem?.mediaId
                         val queueCurrentIndex = queuedTracks.indexOfFirst {
                             it.videoId == liveTrackId
                         }

@@ -1864,7 +1864,6 @@ private fun VidXtubeApp(
                                                                     listOf(currentAudioIndex) + videos.indices.filter { it != currentAudioIndex }.shuffled()
                                                                 } else emptyList()
                                                             },
-                                                            currentTrackId = selectedVideo?.id,
                                                             onPlay = { tracks, selectedIndex ->
                                                                 val videos = tracks.map { track ->
                                                                     Video(
