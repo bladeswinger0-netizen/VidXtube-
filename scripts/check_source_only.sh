@@ -436,8 +436,9 @@ python3 - <<'PY'
 from pathlib import Path
 music = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
 handler = music.split("val hasSwarlyxBackStack", 1)[1].split("Column(\n        modifier = modifier.fillMaxSize()", 1)[0]
-for state in ("nowPlayingOpen", "lyricsOpen", "selectedPlaylistId", "activeArtist", "activeCollection", "libraryOpen", "queueOpen", "historyOpen", "playlistsOpen"):
+for state in ("nowPlayingOpen", "selectedPlaylistId", "activeArtist", "activeCollection", "libraryOpen", "queueOpen", "historyOpen", "playlistsOpen"):
     assert state in handler, f"Swarlyx back stack omits {state}"
+assert "lyricsOpen" not in handler, "Lyrics are part of Now Playing and must not create a phantom BackHandler destination"
 assert "BackHandler(enabled = hasSwarlyxBackStack)" in music
 print("PASS: Swarlyx nested destinations unwind through their own BackHandler")
 PY
