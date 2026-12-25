@@ -93,6 +93,8 @@ import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.CaptionStyleCompat
 import com.google.common.util.concurrent.ListenableFuture
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.PlaybackDiagnostics
+import app.vidxtube.core.player.PlaybackDiagnosticEvent
 import app.vidxtube.core.player.StreamErrorClassifier
 import app.vidxtube.core.player.VidXtubePlaybackService
 import app.vidxtube.core.community.CommunityApi
