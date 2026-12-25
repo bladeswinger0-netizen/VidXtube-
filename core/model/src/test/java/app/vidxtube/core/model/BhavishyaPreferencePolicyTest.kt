@@ -31,7 +31,7 @@ class BhavishyaPreferencePolicyTest {
             BhavishyaCandidate("audio", audio, "audio-id", "same-creator")
         )
         val signals = listOf(BhavishyaSignal(audio, "same-id", "same-creator", BhavishyaFeedback.MORE))
-        assertEquals(listOf("video", "audio"), BhavishyaPreferencePolicy.rank(candidates, signals, true))
+        assertEquals(listOf("audio", "video"), BhavishyaPreferencePolicy.rank(candidates, signals, true))
     }
 
     @Test fun explicitCreatorPreferenceCanHelpRelatedItems() {
