@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.vidxtube.core.model.AudioEnginePreset
+import app.vidxtube.core.model.AudioEqualizerBands
 
 /** One long-lived player/session owner. UI surfaces only attach a MediaController. */
 @UnstableApi
@@ -272,7 +273,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
     private fun parseCustomEq(encoded: String?): List<Int>? {
         val values = encoded?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
-        return values.takeIf { it.size == 5 && it.all { gain -> gain in -600..600 } }
+        return AudioEqualizerBands.normalize(values)
     }
 
     private fun persistCheckpointPosition(commitToDisk: Boolean = false) {

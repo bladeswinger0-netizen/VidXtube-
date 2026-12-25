@@ -69,7 +69,7 @@ object PlaybackCommands {
     }
 
     fun setCustomEqualizer(context: Context, gainsMillibels: List<Int>) {
-        require(gainsMillibels.size == 5)
+        require(gainsMillibels.size == 10)
         val encoded = gainsMillibels.joinToString(",") { it.coerceIn(-600, 600).toString() }
         context.startService(Intent(context, VidXtubePlaybackService::class.java)
             .setAction(ACTION_SET_CUSTOM_EQ)

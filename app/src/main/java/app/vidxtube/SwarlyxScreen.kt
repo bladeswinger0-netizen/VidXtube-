@@ -101,6 +101,7 @@ import app.vidxtube.core.network.LyricsRepository
 import app.vidxtube.core.network.LyricsTimeline
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioEnginePreset
+import app.vidxtube.core.model.AudioEqualizerBands
 import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.model.AudioRadioPolicy
@@ -184,8 +185,8 @@ internal fun SwarlyxScreen(
             context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
                 .getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null)
                 ?.split(',')?.mapNotNull(String::toIntOrNull)
-                ?.takeIf { it.size == 5 && it.all { gain -> gain in -600..600 } }
-                ?: listOf(0, 0, 0, 0, 0)
+                ?.let(AudioEqualizerBands::normalize)
+                ?: List(10) { 0 }
         )
     }
     var customEqActive by remember {
@@ -1361,7 +1362,7 @@ internal fun SwarlyxScreen(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { customEqExpanded = !customEqExpanded }) {
-                                Text(if (customEqExpanded) "Hide custom EQ" else "Open custom 5-band EQ",
+                                Text(if (customEqExpanded) "Hide custom EQ" else "Open custom 10-band EQ",
                                     color = Color(0xFFE9C77A))
                             }
                             Spacer(Modifier.weight(1f))
@@ -1370,7 +1371,7 @@ internal fun SwarlyxScreen(
                         }
                         if (customEqExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                listOf("60 Hz", "250 Hz", "1 kHz", "4 kHz", "16 kHz").forEachIndexed { index, label ->
+                                listOf("31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz").forEachIndexed { index, label ->
                                     Column {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(label, color = Color(0xFFB9AEC8),

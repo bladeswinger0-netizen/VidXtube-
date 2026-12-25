@@ -1,14 +1,14 @@
 package app.vidxtube.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioEnginePresetTest {
-    @Test fun everyProfileHasFiveReferenceBands() {
-        AudioEnginePreset.entries.forEach { assertEquals(5, it.gainsMillibels.size) }
+    @Test fun everyProfileHasTenReferenceBands() {
+        AudioEnginePreset.entries.forEach { assertEquals(10, it.gainsMillibels.size) }
     }
-
     @Test fun profilesStayWithinConservativeGainBounds() {
         AudioEnginePreset.entries.forEach { preset ->
             assertTrue(preset.gainsMillibels.all { it in -300..600 })
@@ -16,12 +16,35 @@ class AudioEnginePresetTest {
             assertTrue(preset.virtualizerStrength in 0..250)
         }
     }
-
     @Test fun unknownProfileFallsBackToFlat() {
         assertEquals(AudioEnginePreset.FLAT, AudioEnginePreset.fromId("unknown"))
     }
-
     @Test fun presetIdsAreCaseInsensitive() {
         assertEquals(AudioEnginePreset.VOCAL, AudioEnginePreset.fromId("vocal"))
+    }
+    @Test fun legacyFiveBandSettingsExpandToTenBands() {
+        val normalized = AudioEqualizerBands.normalize(listOf(0, 100, 200, 300, 400))
+        assertEquals(10, normalized?.size)
+        assertEquals(0, normalized?.first())
+        assertEquals(400, normalized?.last())
+        assertEquals(100, normalized?.get(3))
+    }
+    @Test fun invalidCustomCurvesAreRejected() {
+        assertNull(AudioEqualizerBands.normalize(listOf(0, 1, 2)))
+        assertNull(AudioEqualizerBands.normalize(List(10) { 700 }))
+    }
+    @Test fun frequencyInterpolationUsesLogarithmicAnchors() {
+        val gains = listOf(0, 100, 200, 300, 400, 500, 400, 300, 200, 100)
+        assertEquals(500, AudioEqualizerBands.gainAtFrequency(gains, 1_000))
+        assertEquals(0, AudioEqualizerBands.gainAtFrequency(gains, 1))
+    }
+    @Test fun headroomCompensationNeverLeavesPositiveBandGain() {
+        val safe = AudioEqualizerBands.applyHeadroom(listOf(100, 200, 300, 400, 500, 600, 500, 400, 300, 200))
+        assertEquals(0, safe.maxOrNull())
+        assertEquals(0, safe[5])
+        assertEquals(-500, safe.first())
+    }
+    @Test fun flatCurveNeedsNoHeadroomReduction() {
+        assertEquals(List(10) { 0 }, AudioEqualizerBands.applyHeadroom(List(10) { 0 }))
     }
 }
