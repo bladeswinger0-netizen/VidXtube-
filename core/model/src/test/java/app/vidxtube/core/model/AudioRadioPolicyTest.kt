@@ -69,7 +69,9 @@ class AudioRadioPolicyTest {
         )
         assertEquals(
             listOf("live00000001", "remix0000001", "cover0000001"),
-            AudioRadioPolicy.select(seed, emptyList(), candidates).map { it.videoId }
+            AudioRadioPolicy.select(
+                seed, emptyList(), candidates, maxTracksPerArtist = 3
+            ).map { it.videoId }
         )
     }
 
