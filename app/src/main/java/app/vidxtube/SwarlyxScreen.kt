@@ -1102,6 +1102,14 @@ internal fun SwarlyxScreen(
             }
         }
 
+        // Lyrics are a first-class part of Swarlyx playback: fetch them automatically
+        // whenever the MediaSession advances, without sending listening history or IDs.
+        LaunchedEffect(currentMediaId, playingTitle, playingArtist) {
+            if (!currentMediaId.isNullOrBlank() && !playingTitle.isNullOrBlank()) {
+                loadLyrics()
+            }
+        }
+
         val activeLyricIndex = lyricsDocument?.let { document ->
             LyricsTimeline.activeLineIndex(document.lines, positionMs)
         } ?: -1
@@ -1328,28 +1336,33 @@ internal fun SwarlyxScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = ::loadLyrics, enabled = !lyricsLoading) {
-                                Text(if (lyricsLoading) "Finding lyrics…" else "Find lyrics",
-                                    color = Color(0xFFE9C77A))
-                            }
-                            if (lyricsDocument != null) {
-                                TextButton(onClick = { lyricsOpen = !lyricsOpen }) {
-                                    Text(if (lyricsOpen) "Hide" else "Show lyrics",
-                                        color = Color(0xFFB9AEC8))
+                            Text("LYRICS", color = Color(0xFFE9C77A),
+                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                when {
+                                    lyricsLoading -> "Finding automatically…"
+                                    lyricsDocument?.isSynced == true -> "SYNCED"
+                                    lyricsDocument != null -> "PLAIN TEXT"
+                                    lyricsError != null -> "UNAVAILABLE"
+                                    else -> "AUTO"
+                                },
+                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall
+                            )
+                            if (lyricsError != null && !lyricsLoading) {
+                                TextButton(onClick = ::loadLyrics) {
+                                    Text("Retry", color = Color(0xFFE9C77A))
                                 }
                             }
                         }
-                        lyricsError?.let {
-                            Text(it, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (lyricsOpen && lyricsDocument != null) {
+                        if (lyricsDocument != null) {
                             Text(
-                                if (lyricsDocument!!.isSynced) "SYNCED LYRICS · LRCLIB" else "LYRICS · LRCLIB",
-                                color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall
+                                if (lyricsDocument!!.isSynced) "FOLLOWING THE SONG" else "LYRICS",
+                                color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall
                             )
                             LazyColumn(
                                 state = lyricsListState,
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 itemsIndexed(lyricsDocument!!.lines) { index, line ->
@@ -1363,6 +1376,12 @@ internal fun SwarlyxScreen(
                                     )
                                 }
                             }
+                        } else if (lyricsLoading) {
+                            Text("Looking for lyrics while your music plays.",
+                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                        } else if (lyricsError != null) {
+                            Text(lyricsError!!, color = Color(0xFFAAA2B9),
+                                style = MaterialTheme.typography.bodySmall)
                         }
                         if (durationMs > 0L) {
                             Slider(
@@ -1382,6 +1401,42 @@ internal fun SwarlyxScreen(
                         }
                         Text("Playing through Swarlyx's shared media session.",
                             color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
+                        val queueCurrentIndex = queuedTracks.indexOfFirst {
+                            it.videoId == activeController.currentMediaItem?.mediaId
+                        }
+                        val upNextIndex = AudioQueuePolicy.nextIndex(
+                            queueSize = queuedTracks.size,
+                            currentIndex = queueCurrentIndex,
+                            repeatMode = repeatMode,
+                            shuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
+                        )
+                        Text("UP NEXT", color = Color(0xFFE9C77A),
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        if (upNextIndex != null && upNextIndex in queuedTracks.indices) {
+                            val nextTrack = queuedTracks[upNextIndex]
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(Color(0xFF21172E), RoundedCornerShape(14.dp))
+                                    .clickable { playTracks(queuedTracks, upNextIndex) }
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                AudioArtwork(nextTrack.artworkUrl, Modifier.size(48.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(nextTrack.title, color = Color.White, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                    Text(nextTrack.artistName ?: "YouTube Music",
+                                        color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text("PLAY NEXT", color = Color(0xFFE9C77A),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        } else {
+                            Text("Your queue is clear. Add tracks to build what plays next.",
+                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 },
                 confirmButton = {
