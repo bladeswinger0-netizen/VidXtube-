@@ -19,12 +19,15 @@ object AudioEqualizerBands {
         require(gains.size == 10) { "Ten-band EQ requires ten gains" }
         return interpolate(gains, centerFrequenciesHz, frequencyHz)
     }
-    /** Reduces the whole curve by its largest boost, preserving its shape without digital clipping. */
-    fun applyHeadroom(gains: List<Int>): List<Int> {
+    /** Applies EQ peak compensation, then user-selected preamp attenuation. */
+    fun applyPreampAndHeadroom(gains: List<Int>, preampMillibels: Int): List<Int> {
         require(gains.size == 10) { "Ten-band EQ requires ten gains" }
         val headroom = gains.maxOrNull()?.coerceAtLeast(0) ?: 0
-        return gains.map { (it - headroom).coerceIn(-1_200, 0) }
+        val preamp = preampMillibels.coerceIn(-1_200, 0)
+        return gains.map { (it - headroom + preamp).coerceIn(-2_400, 0) }
     }
+    /** Reduces the whole curve by its largest boost, preserving its shape without digital clipping. */
+    fun applyHeadroom(gains: List<Int>): List<Int> = applyPreampAndHeadroom(gains, 0)
     private fun interpolate(gains: List<Int>, frequencies: List<Int>, targetHz: Int): Int {
         require(gains.size == frequencies.size)
         val target = targetHz.coerceIn(frequencies.first(), frequencies.last()).toDouble()

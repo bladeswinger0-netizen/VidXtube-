@@ -443,4 +443,8 @@ assert "BackHandler(enabled = hasSwarlyxBackStack)" in music
 print("PASS: Swarlyx nested destinations unwind through their own BackHandler")
 PY
 
+assert_contains "$SWARLYX" 'PREAMP · HEADROOM'
+assert_contains "$SWARLYX" 'PlaybackCommands.setAudioPreamp(context, preampMillibels)'
+assert_contains "$PLAYER" 'AudioEqualizerBands.applyPreampAndHeadroom(gains, preampMillibels)'
+assert_contains "$PLAYER" 'ACTION_SET_AUDIO_PREAMP'
 echo 'PASS: source structure and required integrations are present'

@@ -47,4 +47,16 @@ class AudioEnginePresetTest {
     @Test fun flatCurveNeedsNoHeadroomReduction() {
         assertEquals(List(10) { 0 }, AudioEqualizerBands.applyHeadroom(List(10) { 0 }))
     }
+    @Test fun preampOnlyAttenuatesAndPreservesAutomaticPeakHeadroom() {
+        val curve = listOf(100, 200, 300, 400, 500, 600, 500, 400, 300, 200)
+        val safe = AudioEqualizerBands.applyPreampAndHeadroom(curve, -300)
+        assertEquals(-300, safe.maxOrNull())
+        assertEquals(-800, safe.first())
+        assertTrue(safe.all { it <= 0 })
+    }
+    @Test fun preampIsClampedToSafeAttenuationRange() {
+        val flat = List(10) { 0 }
+        assertEquals(List(10) { -1_200 }, AudioEqualizerBands.applyPreampAndHeadroom(flat, -9_999))
+        assertEquals(flat, AudioEqualizerBands.applyPreampAndHeadroom(flat, 500))
+    }
 }

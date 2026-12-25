@@ -196,6 +196,12 @@ internal fun SwarlyxScreen(
         )
     }
     var customEqExpanded by rememberSaveable { mutableStateOf(false) }
+    var preampMillibels by rememberSaveable {
+        mutableStateOf(
+            context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+                .getInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0).coerceIn(-1_200, 0)
+        )
+    }
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
@@ -1400,6 +1406,27 @@ internal fun SwarlyxScreen(
                                     color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall)
                             }
                         }
+                        Text("PREAMP · HEADROOM", color = Color(0xFFE9C77A),
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Preamp attenuation", color = Color(0xFFB9AEC8),
+                                style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.weight(1f))
+                            Text("%+.1f dB".format(preampMillibels / 100.0),
+                                color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Slider(
+                            value = preampMillibels / 100f,
+                            onValueChange = { value ->
+                                preampMillibels = (value * 100f).toInt().coerceIn(-1_200, 0)
+                            },
+                            onValueChangeFinished = {
+                                PlaybackCommands.setAudioPreamp(context, preampMillibels)
+                            },
+                            valueRange = -12f..0f
+                        )
+                        Text("Attenuation is applied after automatic EQ peak compensation. It only affects Swarlyx audio.",
+                            color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("LYRICS", color = Color(0xFFE9C77A),
                                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)

@@ -11,8 +11,8 @@ internal class AudioEngineEffects(sessionId: Int) {
     private val equalizer: Equalizer? = runCatching { Equalizer(0, sessionId) }.getOrNull()
     private val bassBoost: BassBoost? = runCatching { BassBoost(0, sessionId) }.getOrNull()
     private val virtualizer: Virtualizer? = runCatching { Virtualizer(0, sessionId) }.getOrNull()
-    fun apply(preset: AudioEnginePreset) {
-        applyBandGains(preset.gainsMillibels)
+    fun apply(preset: AudioEnginePreset, preampMillibels: Int) {
+        applyBandGains(preset.gainsMillibels, preampMillibels)
         bassBoost?.let { effect -> runCatching {
             effect.setStrength(preset.bassBoostStrength.coerceIn(0, 350).toShort())
             effect.enabled = preset.bassBoostStrength > 0
@@ -22,14 +22,14 @@ internal class AudioEngineEffects(sessionId: Int) {
             effect.enabled = preset.virtualizerStrength > 0
         } }
     }
-    fun applyCustom(gainsMillibels: List<Int>) {
+    fun applyCustom(gainsMillibels: List<Int>, preampMillibels: Int) {
         require(gainsMillibels.size == 10) { "Custom EQ requires ten bands" }
-        applyBandGains(gainsMillibels.map { it.coerceIn(-600, 600) })
+        applyBandGains(gainsMillibels.map { it.coerceIn(-600, 600) }, preampMillibels)
         runCatching { bassBoost?.enabled = false }
         runCatching { virtualizer?.enabled = false }
     }
-    private fun applyBandGains(gains: List<Int>) {
-        val safeCurve = AudioEqualizerBands.applyHeadroom(gains)
+    private fun applyBandGains(gains: List<Int>, preampMillibels: Int) {
+        val safeCurve = AudioEqualizerBands.applyPreampAndHeadroom(gains, preampMillibels)
         equalizer?.let { effect -> runCatching {
             val range = effect.bandLevelRange
             val minimum = range.getOrNull(0)?.toInt() ?: -1_500

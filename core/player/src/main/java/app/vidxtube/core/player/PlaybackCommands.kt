@@ -16,6 +16,8 @@ object PlaybackCommands {
     const val EXTRA_AUDIO_ENGINE_PRESET = "audio_engine_preset"
     const val ACTION_SET_CUSTOM_EQ = "app.vidxtube.action.SET_CUSTOM_EQ"
     const val EXTRA_CUSTOM_EQ = "custom_eq_millibels"
+    const val ACTION_SET_AUDIO_PREAMP = "app.vidxtube.action.SET_AUDIO_PREAMP"
+    const val EXTRA_AUDIO_PREAMP = "audio_preamp_millibels"
     const val EXTRA_SPONSOR_SEGMENTS = "sponsor_segments"
     const val EXTRA_MEDIA_URI = "media_uri"
     const val EXTRA_VIDEO_MIME_TYPE = "video_mime_type"
@@ -74,6 +76,12 @@ object PlaybackCommands {
         context.startService(Intent(context, VidXtubePlaybackService::class.java)
             .setAction(ACTION_SET_CUSTOM_EQ)
             .putExtra(EXTRA_CUSTOM_EQ, encoded))
+    }
+
+    fun setAudioPreamp(context: Context, preampMillibels: Int) {
+        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+            .setAction(ACTION_SET_AUDIO_PREAMP)
+            .putExtra(EXTRA_AUDIO_PREAMP, preampMillibels.coerceIn(-1_200, 0)))
     }
 
     fun updateSponsorSegments(context: Context, segments: List<Pair<Double, Double>>) {

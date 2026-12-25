@@ -31,6 +31,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     private var audioOnlyActive: Boolean = false
     private var audioEnginePreset: AudioEnginePreset = AudioEnginePreset.FLAT
     private var customEqGains: List<Int>? = null
+    private var preampMillibels: Int = 0
     private val audioEnginePrefs by lazy { getSharedPreferences("dhwyani_audio_engine", MODE_PRIVATE) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
@@ -87,6 +88,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         player = exo
         audioEnginePreset = AudioEnginePreset.fromId(audioEnginePrefs.getString("preset", AudioEnginePreset.FLAT.name))
         customEqGains = parseCustomEq(audioEnginePrefs.getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null))
+        preampMillibels = audioEnginePrefs.getInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0).coerceIn(-1_200, 0)
         exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 syncAudioEffects(audioSessionId)
@@ -145,6 +147,14 @@ class VidXtubePlaybackService : MediaSessionService() {
             customEqGains = null
             audioEnginePrefs.edit().putString("preset", audioEnginePreset.name)
                 .remove(PlaybackCommands.EXTRA_CUSTOM_EQ).apply()
+            applyAudioPreset()
+            return START_NOT_STICKY
+        }
+        if (commandIntent?.action == PlaybackCommands.ACTION_SET_AUDIO_PREAMP) {
+            preampMillibels = commandIntent.getIntExtra(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0)
+                .coerceIn(-1_200, 0)
+            audioEnginePrefs.edit()
+                .putInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, preampMillibels).apply()
             applyAudioPreset()
             return START_NOT_STICKY
         }
@@ -269,7 +279,8 @@ class VidXtubePlaybackService : MediaSessionService() {
             audioEffectsSessionId = 0
             return
         }
-        customEqGains?.let { audioEffects?.applyCustom(it) } ?: audioEffects?.apply(audioEnginePreset)
+        customEqGains?.let { audioEffects?.applyCustom(it, preampMillibels) }
+            ?: audioEffects?.apply(audioEnginePreset, preampMillibels)
     }
     private fun parseCustomEq(encoded: String?): List<Int>? {
         val values = encoded?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
