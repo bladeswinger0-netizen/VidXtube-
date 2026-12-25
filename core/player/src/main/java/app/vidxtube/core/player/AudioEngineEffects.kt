@@ -58,9 +58,9 @@ internal class AudioEngineEffects(sessionId: Int) {
     fun status(): AudioEngineEffectStatus = AudioEngineEffectStatus(
         equalizerAvailable = equalizer != null,
         equalizerActive = equalizer != null && equalizerApplied,
-        bassBoostAvailable = bassBoost != null && bassBoostApplied,
+        bassBoostAvailable = bassBoost != null,
         bassBoostActive = bassBoost != null && bassBoostApplied && runCatching { bassBoost.enabled }.getOrDefault(false),
-        virtualizerAvailable = virtualizer != null && virtualizerApplied,
+        virtualizerAvailable = virtualizer != null,
         virtualizerActive = virtualizer != null && virtualizerApplied && runCatching { virtualizer.enabled }.getOrDefault(false)
     )
 
