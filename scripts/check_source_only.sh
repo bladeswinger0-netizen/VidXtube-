@@ -229,7 +229,7 @@ python3 - <<'PY'
 from pathlib import Path
 service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
 start = service.index("private fun saveCheckpointRecipe(")
-end = service.index("\\n    /**", start)
+end = service.index("\n    /**", start)
 recipe = service[start:end]
 for forbidden in ("EXTRA_MEDIA_URI", "EXTRA_AUDIO_URI", "EXTRA_VIDEO_HEADERS",
                   "EXTRA_AUDIO_HEADERS", "EXTRA_CAPTIONS", "EXTRA_ARTWORK_URI"):
@@ -475,7 +475,7 @@ from pathlib import Path
 service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
 assert "override fun onPlayWhenReadyChanged(" in service
 assert "persistCheckpointPosition()" in service.split("override fun onPlayWhenReadyChanged(", 1)[1].split("override fun onIsPlayingChanged", 1)[0]
-assert "val requestedPlayWhenReady = restoredWasPlaying" in service
+assert "val requestedPlayWhenReady = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)" in service
 assert "saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)" in service
 assert "activePlayer.playWhenReady = requestedPlayWhenReady" in service
 print("PASS: paused/buffering playback intent is checkpointed before service recovery")
