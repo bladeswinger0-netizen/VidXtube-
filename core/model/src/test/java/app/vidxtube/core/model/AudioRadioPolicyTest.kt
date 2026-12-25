@@ -48,6 +48,18 @@ class AudioRadioPolicyTest {
         )
     }
 
+    @Test fun countsTheSeedOnlyOnceWhenItIsAlreadyInTheQueue() {
+        val seed = track("seed0000001", "Seed Song", "Artist A")
+        val candidates = listOf(
+            track("fresh000001", "Another Song", "Artist A - Topic"),
+            track("fresh000002", "Third Song", "Artist A VEVO")
+        )
+        assertEquals(
+            listOf("fresh000001"),
+            AudioRadioPolicy.select(seed, listOf(seed), candidates).map { it.videoId }
+        )
+    }
+
     @Test fun preservesDistinctLiveRemixAndCoverVersions() {
         val seed = track("seed0000001", "Midnight City", "M83")
         val candidates = listOf(

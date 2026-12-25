@@ -23,7 +23,7 @@ object AudioRadioPolicy {
             normalizeTitle(seed.title, seed.artistName))
             .filter(String::isNotBlank).toMutableSet()
         val artistCounts = mutableMapOf<String, Int>()
-        (existingQueue + seed).forEach { track ->
+        (existingQueue + seed).distinctBy(AudioTrack::videoId).forEach { track ->
             artistKey(track.artistName)?.let { artistCounts[it] = (artistCounts[it] ?: 0) + 1 }
         }
 
