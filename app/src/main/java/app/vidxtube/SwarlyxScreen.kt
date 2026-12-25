@@ -83,6 +83,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1370,14 +1373,34 @@ internal fun SwarlyxScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 itemsIndexed(lyricsDocument!!.lines) { index, line ->
-                                    Text(
-                                        line.text,
-                                        color = if (lyricsDocument!!.isSynced && index == activeLyricIndex)
-                                            Color(0xFFFFE6AE) else Color(0xFFB9AEC8),
-                                        fontWeight = if (lyricsDocument!!.isSynced && index == activeLyricIndex)
-                                            FontWeight.Bold else FontWeight.Normal,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    val lineIsActive = lyricsDocument!!.isSynced && index == activeLyricIndex
+                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, positionMs)
+                                    val lyricText = buildAnnotatedString {
+                                        if (line.words.isNotEmpty()) {
+                                            line.words.forEachIndexed { wordIndex, word ->
+                                                withStyle(
+                                                    SpanStyle(
+                                                        color = if (lineIsActive && wordIndex == activeWordIndex)
+                                                            Color(0xFFFFD36E)
+                                                        else if (lineIsActive) Color(0xFFFFE6AE)
+                                                        else Color(0xFFB9AEC8),
+                                                        fontWeight = if (lineIsActive && wordIndex == activeWordIndex)
+                                                            FontWeight.ExtraBold
+                                                        else if (lineIsActive) FontWeight.Bold
+                                                        else FontWeight.Normal
+                                                    )
+                                                ) { append(word.text) }
+                                            }
+                                        } else {
+                                            withStyle(
+                                                SpanStyle(
+                                                    color = if (lineIsActive) Color(0xFFFFE6AE) else Color(0xFFB9AEC8),
+                                                    fontWeight = if (lineIsActive) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            ) { append(line.text) }
+                                        }
+                                    }
+                                    Text(lyricText, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         } else if (lyricsLoading) {
