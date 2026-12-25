@@ -93,6 +93,7 @@ import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.CaptionStyleCompat
 import com.google.common.util.concurrent.ListenableFuture
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.HttpRequestHeaderPolicy
 import app.vidxtube.core.player.PlaybackCheckpointPolicy
 import app.vidxtube.core.player.PlaybackDiagnostics
 import app.vidxtube.core.player.PlaybackDiagnosticEvent
@@ -145,16 +146,13 @@ import kotlin.math.roundToInt
 
 private fun restoredPlaybackHeaders(encoded: String?): Map<String, String> = runCatching {
     val json = org.json.JSONObject(encoded.orEmpty())
-    buildMap {
+    HttpRequestHeaderPolicy.filter(buildMap {
         val keys = json.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            val value = json.optString(key)
-            if (key.isNotBlank() && value.isNotBlank() && key.length <= 128 && value.length <= 4096) {
-                put(key, value)
-            }
+            put(key, json.optString(key))
         }
-    }
+    })
 }.getOrDefault(emptyMap())
 
 private fun restoredCaptionTracks(encoded: String?): List<CaptionTrack> = runCatching {
