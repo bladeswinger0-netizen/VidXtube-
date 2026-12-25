@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
@@ -56,10 +57,17 @@ internal fun SwarlyxImmersiveLyricsDialog(
     loading: Boolean,
     error: String?,
     initialOffsetMs: Long,
+    romanizationEnabled: Boolean,
+    onRomanizationChange: (Boolean) -> Unit,
     onOffsetChange: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val uriHandler = LocalUriHandler.current
+    val romanizedLines = remember(document, romanizationEnabled) {
+        if (romanizationEnabled) document?.lines?.map { SwarlyxRomanizer.romanize(it.text) }.orEmpty()
+        else emptyList()
+    }
     var playheadMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
     var userOffsetMs by rememberSaveable(trackId) { mutableLongStateOf(initialOffsetMs.coerceIn(-500L, 500L)) }
@@ -120,6 +128,15 @@ internal fun SwarlyxImmersiveLyricsDialog(
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         Text(artist, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    }
+                    if (document?.provider?.startsWith("Better Lyrics") == true) {
+                        TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
+                            Text("CREDIT", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    TextButton(onClick = { onRomanizationChange(!romanizationEnabled) }) {
+                        Text(if (romanizationEnabled) "ROMANIZED" else "ROMANIZE",
+                            color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = onDismiss) {
                         Text("DONE", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
@@ -186,18 +203,21 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                         ) { append(line.text) }
                                     }
                                 }
-                                Text(
-                                    text = lyric,
-                                    modifier = Modifier.fillMaxWidth()
-                                        .clickable(enabled = line.timestampMs != null) {
-                                            line.timestampMs?.let(player::seekTo)
-                                        }
-                                        .padding(vertical = 5.dp),
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        lineHeight = 34.sp,
-                                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                Column(Modifier.fillMaxWidth().clickable(enabled = line.timestampMs != null) {
+                                    line.timestampMs?.let(player::seekTo)
+                                }.padding(vertical = 5.dp)) {
+                                    Text(
+                                        text = lyric,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            lineHeight = 34.sp,
+                                            fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        )
                                     )
-                                )
+                                    romanizedLines.getOrNull(index)?.let { romanized ->
+                                        Text(romanized, color = Color(0xFFB9AEC8),
+                                            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp))
+                                    }
+                                }
                             }
                         }
                     }

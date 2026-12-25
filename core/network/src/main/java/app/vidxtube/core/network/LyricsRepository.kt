@@ -45,17 +45,22 @@ class LyricsRepository(
 ) {
     private val cache = ConcurrentHashMap<String, LyricsDocument>()
     private val lyricsPlus = LyricsPlusProvider(client)
+    private val betterLyrics = BetterLyricsProvider(client)
 
     suspend fun findLyrics(
         trackName: String,
         artistName: String?,
-        durationMs: Long?
+        durationMs: Long?,
+        albumName: String? = null,
+        videoId: String? = null
     ): LyricsDocument? = withContext(Dispatchers.IO) {
         val title = trackName.trim().takeIf(String::isNotEmpty) ?: return@withContext null
         val artist = artistName?.trim()?.takeIf(String::isNotEmpty)
         val duration = durationMs?.takeIf { it > 0L }
-        val cacheKey = listOf(normalize(title), normalize(artist.orEmpty()), duration?.toString().orEmpty())
-            .joinToString("|")
+        val cacheKey = listOf(
+            normalize(title), normalize(artist.orEmpty()), duration?.toString().orEmpty(),
+            normalize(albumName.orEmpty()), videoId.orEmpty()
+        ).joinToString("|")
         cache[cacheKey]?.let { return@withContext it }
 
         val exactUrl = "https://lrclib.net/api/get".toHttpUrl().newBuilder()
@@ -90,7 +95,8 @@ class LyricsRepository(
         // Try the richer aggregator even when LRCLIB has only line timing or
         // plain text. The selection policy below keeps the strongest match.
         val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
-        val best = LyricsSelectionPolicy.best(exact, searched, aggregated)
+        val better = artist?.let { betterLyrics.findLyrics(title, it, albumName, duration, videoId) }
+        val best = LyricsSelectionPolicy.best(exact, searched, better, aggregated)
         if (best?.isSynced == true) {
             cache[cacheKey] = best
             return@withContext best
@@ -188,6 +194,14 @@ class LyricsRepository(
         if (provider == LyricsPlusProvider.PROVIDER_NAME) {
             return LyricsPlusProvider.parsePayload(
                 text.removePrefix(LyricsPlusProvider.CACHE_PREFIX), trackName, artistName, null
+            )
+        }
+        if (provider.startsWith(BetterLyricsProvider.PROVIDER_NAME)) {
+            val cached = text.removePrefix(BetterLyricsProvider.CACHE_PREFIX)
+            val endpoint = cached.substringBefore('\n')
+            val body = cached.substringAfter('\n', "")
+            return BetterLyricsProvider.parsePayload(
+                body, endpoint, trackName, artistName, Long.MAX_VALUE - 15_000L, "cached"
             )
         }
         val lines = if (isSynced) parseLrcLines(text) else parsePlainLines(text)

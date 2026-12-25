@@ -1,6 +1,7 @@
 package app.vidxtube.core.database
 
 import androidx.room.Entity
+import androidx.room.Fts4
 import androidx.room.Index
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
@@ -86,4 +87,19 @@ data class AudioPlaylistTrackEntity(
     val durationMs: Long?,
     val watchUrl: String,
     val sortOrder: Int
+)
+
+/** One searchable cached lyric line; the index is device-local and never uploaded. */
+@Fts4
+@Entity(tableName = "lyrics_line_fts")
+data class LyricsLineFtsEntity(
+    val videoId: String,
+    val lineText: String
+)
+
+data class LyricsSearchResult(
+    val videoId: String,
+    val trackName: String,
+    val artistName: String,
+    val matchedLine: String
 )

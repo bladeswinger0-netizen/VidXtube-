@@ -79,6 +79,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -95,6 +96,7 @@ import app.vidxtube.core.database.AudioQueueEntity
 import app.vidxtube.core.database.AudioPlaylistEntity
 import app.vidxtube.core.database.AudioPlaylistTrackEntity
 import app.vidxtube.core.database.LyricsCacheEntity
+import app.vidxtube.core.database.LyricsSearchResult
 import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.MusicSourceGateway
@@ -212,6 +214,7 @@ internal fun SwarlyxScreen(
     // commit stale snapshots over newer enqueue, play-selection, or removal work.
     val audioQueueMutex = remember { Mutex() }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var audioEnginePreset by rememberSaveable {
         mutableStateOf(
@@ -248,6 +251,7 @@ internal fun SwarlyxScreen(
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsFullScreenOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsRomanizationEnabled by rememberSaveable { mutableStateOf(false) }
     val lyricsRepository = remember { LyricsRepository() }
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
@@ -345,6 +349,10 @@ internal fun SwarlyxScreen(
     }
 
     var query by rememberSaveable { mutableStateOf("") }
+    var lyricsSearchQuery by rememberSaveable { mutableStateOf("") }
+    var lyricsSearchResults by remember { mutableStateOf(emptyList<LyricsSearchResult>()) }
+    var lyricsSearchError by remember { mutableStateOf<String?>(null) }
+    var lyricsSearchLoading by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var artists by remember { mutableStateOf(emptyList<AudioArtist>()) }
     var collections by remember { mutableStateOf(emptyList<AudioPlaylist>()) }
@@ -441,6 +449,31 @@ internal fun SwarlyxScreen(
     }
     val historyTracks = remember(historyEntities) { historyEntities.map { AudioTrack(it.videoId, it.title, it.artistName, null, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
+
+    fun searchCachedLyrics() {
+        val terms = lyricsSearchQuery.trim().split(Regex("\\s+")).filter(String::isNotBlank).take(8)
+        if (terms.isEmpty()) {
+            lyricsSearchResults = emptyList()
+            lyricsSearchError = null
+            return
+        }
+        val matchQuery = terms.joinToString(" AND ") { "\"" + it.replace("\"", "") + "\"" }
+        scope.launch {
+            lyricsSearchLoading = true
+            lyricsSearchError = null
+            try {
+                lyricsSearchResults = database.dao().searchCachedLyrics(matchQuery)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                lyricsSearchResults = emptyList()
+                lyricsSearchError = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The cached lyrics search could not be completed."
+            } finally {
+                lyricsSearchLoading = false
+            }
+        }
+    }
 
     fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
         scope.launch {
@@ -1042,29 +1075,72 @@ internal fun SwarlyxScreen(
                 }
             }
             libraryOpen -> {
-                if (savedTracks.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("Songs you save will live here.", color = Color(0xFFAAA2B9))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = lyricsSearchQuery,
+                            onValueChange = { lyricsSearchQuery = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            label = { Text("Search cached lyric lines") }
+                        )
+                        TextButton(onClick = ::searchCachedLyrics, enabled = !lyricsSearchLoading) {
+                            Text(if (lyricsSearchLoading) "…" else "SEARCH", color = Color(0xFFE9C77A))
+                        }
                     }
-                } else LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(savedTracks, key = AudioLibraryEntity::videoId) { saved ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                                .clickable { playTracks(savedTracks.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }, savedTracks.indexOfFirst { it.videoId == saved.videoId }) }
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(36.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                    if (lyricsSearchError != null) {
+                        Text(lyricsSearchError.orEmpty(), color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (lyricsSearchQuery.isNotBlank()) {
+                        if (lyricsSearchResults.isEmpty() && !lyricsSearchLoading && lyricsSearchError == null) {
+                            Text("Search your on-device cached lyrics. Results appear after you search.", color = Color(0xFFAAA2B9))
+                        }
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(lyricsSearchResults, key = LyricsSearchResult::videoId) { result ->
+                                Row(
+                                    Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            playTracks(
+                                                listOf(AudioTrack(result.videoId, result.trackName, result.artistName, null, null, null,
+                                                    "https://www.youtube.com/watch?v=" + result.videoId)), 0
+                                            )
+                                        }.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(result.trackName, color = Color.White, maxLines = 1)
+                                        Text(result.artistName, color = Color(0xFFAAA2B9), maxLines = 1)
+                                        Text(result.matchedLine, color = Color(0xFFE9C77A), maxLines = 2,
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Icon(Icons.Default.Search, contentDescription = "Play matching track", tint = Color(0xFFE9C77A))
+                                }
                             }
-                            IconButton(onClick = { scope.launch { database.dao().removeAudioTrack(saved.videoId) } }) {
-                                Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
+                        }
+                    } else if (savedTracks.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text("Songs you save will live here. Cached lyric lines can also be searched above.", color = Color(0xFFAAA2B9))
+                        }
+                    } else LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(savedTracks, key = AudioLibraryEntity::videoId) { saved ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                    .clickable { playTracks(savedTracks.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }, savedTracks.indexOfFirst { it.videoId == saved.videoId }) }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(36.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                }
+                                IconButton(onClick = { scope.launch { database.dao().removeAudioTrack(saved.videoId) } }) {
+                                    Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
+                                }
                             }
                         }
                     }
@@ -1295,13 +1371,14 @@ internal fun SwarlyxScreen(
                             lyricOffsetMs = cached.userOffsetMs.coerceIn(-500L, 500L)
                         }
                     }
-                    val result = lyricsRepository.findLyrics(title, artist, duration)
+                    val result = lyricsRepository.findLyrics(title, artist, duration, videoId = requestedMediaId)
                     // A slow response for the previous song must never overwrite the
                     // lyrics panel after the MediaSession has advanced to another item.
                     if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
                         if (result != null) {
                             lyricsDocument = result
                             lyricsError = null
+                            database.dao().replaceLyricsSearchLines(requestedMediaId, result.lines.map { it.text })
                             result.rawLyrics?.takeIf(String::isNotBlank)?.let { raw ->
                                 database.dao().saveLyricsCache(
                                     LyricsCacheEntity(
@@ -1633,6 +1710,12 @@ internal fun SwarlyxScreen(
                                 if (lyricsDocument!!.isSynced) "FOLLOWING THE SONG" else "LYRICS",
                                 color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall
                             )
+                            if (lyricsDocument!!.provider.startsWith("Better Lyrics")) {
+                                TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
+                                    Text("SOURCE CREDIT · BETTER LYRICS", color = Color(0xFFE9C77A),
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                             LazyColumn(
                                 state = lyricsListState,
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
@@ -1839,6 +1922,8 @@ internal fun SwarlyxScreen(
                     loading = lyricsLoading,
                     error = lyricsError,
                     initialOffsetMs = lyricOffsetMs,
+                    romanizationEnabled = lyricsRomanizationEnabled,
+                    onRomanizationChange = { lyricsRomanizationEnabled = it },
                     onOffsetChange = { offset ->
                         lyricOffsetMs = offset.coerceIn(-500L, 500L)
                         scope.launch {

@@ -7,19 +7,37 @@ Lyrics lookup is a separate metadata-only capability.
 
 1. LRCLIB exact track lookup.
 2. LRCLIB search, guarded by title, artist and duration matching.
-3. LyricsPlus V2 aggregator (primary deployment followed by community mirrors).
-4. Lyrics.ovh plain-text fallback.
+3. Better Lyrics documented public API: cache-first syllable TTML, then keyless QQ word-timed QRC, then KuGou line-synced LRC.
+4. LyricsPlus V2 aggregator (primary deployment followed by community mirrors).
+5. Lyrics.ovh plain-text fallback.
 
 All identity-matched candidates are compared before selection. Word-synced
 lyrics outrank line-synced lyrics, which outrank plain text. LRCLIB exact/search
 plain results are retained as fallbacks while richer sources are checked; a
 plain response can no longer prematurely hide a later synchronized result.
-Equal-quality results retain source order, favouring the exact LRCLIB match.
+Equal-quality results retain source order, favouring the exact LRCLIB match when no richer source wins.
+
+Better Lyrics is accessed only through its documented public API at api.betterlyrics.org.
+The default TTML endpoint is cache-first and can require an API key for uncached
+requests; no private extension API, session cookie or API key is used. The
+documented QQ and KuGou endpoints are attempted as keyless fallbacks. Low
+reported TTML match scores are rejected, and returned timestamps are checked
+against the requested recording duration. Lyrics displayed from this source
+show an in-app credit link to the Better Lyrics project.
 
 LyricsPlus is queried with title, artist and duration only. No YouTube account
 identity, watch history, playback telemetry, cookies or user credentials are
 sent. The adapter consumes the public read endpoint only and never submits
 community content.
+
+## Local lyric search and romanization
+
+Lyrics lines are indexed in a Room FTS4 virtual table on-device. Existing
+cached lyrics are backfilled during the 6-to-7 database migration; new lyrics
+replace their own indexed lines transactionally. Search never sends lyric
+content to a server. Non-Latin line romanization uses Android's bundled ICU
+transliterator locally, with a per-process memory cache and an explicit player
+toggle. Romanization is phonetic transliteration, not translation.
 
 ## Timeline handling
 
@@ -45,17 +63,20 @@ explicitly describes educational use; the other supplied legacy scrapers
 either have no declared repository licence or are archived. They are research
 references, not production dependencies.
 
-lrc.red is under evaluation as an additional timed-lyrics source. Its API
-requires an identifying User-Agent containing an app/site link and contact
-email, plus a visible link back to lrc.red wherever its lyrics are shown.
-Those attribution requirements must be represented in the lyrics UI before
-the provider is enabled.
+lrc.red is not integrated directly, as requested. The Better Lyrics public API
+is a separate documented interface and is used without the lrc.red client
+endpoint or its contact-email requirement.
 
 Unison is also under evaluation, not enabled. Its community licence limits
 use to individuals, non-profits, public institutions and fully open-source
 projects whose lyrics are free to every user. Its API additionally requires
 credit to Unison and the lyric submitter. These requirements need a compatible
 product/licensing decision and attribution UI before integration.
+
+The SimpMusic community lyrics database is not enabled: its public project
+describes contributed lyrics as educational/personal, non-commercial use, so
+compatibility with this app's distribution model is not established. No
+SimpMusic source code or community lyrics are copied.
 
 No scraper is copied into this application. Providers are isolated so a
 failure or retirement cannot break YouTube Music playback.

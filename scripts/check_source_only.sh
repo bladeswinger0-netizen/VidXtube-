@@ -30,7 +30,10 @@ required=(
   core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt
   core/network/src/test/java/app/vidxtube/core/network/LyricsRepositoryTest.kt
   core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt
+  core/network/src/main/java/app/vidxtube/core/network/BetterLyricsProvider.kt
   core/network/src/main/java/app/vidxtube/core/network/LyricsSelectionPolicy.kt
+  core/network/src/test/java/app/vidxtube/core/network/BetterLyricsProviderTest.kt
+  app/src/main/java/app/vidxtube/SwarlyxRomanizer.kt
   core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt
   core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt
 )
@@ -671,4 +674,42 @@ assert "line.words.any { it.startTimeMs >= 0L }" in provider
 assert "wordOnlyTimelineIsSortedAndSuppliesItsRealFirstWordAsLineTime" in tests
 assert "negativeWordTimestampsAreDiscardedAndCannotCreateSyncedLyrics" in tests
 print("PASS: LyricsPlus word-only timing, ordering and negative timestamp validation")
+PY
+
+# Swarlyx lyrics cascade: documented Better Lyrics public endpoints only.
+python3 - <<'PY'
+from pathlib import Path
+repo = Path("core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt").read_text()
+provider = Path("core/network/src/main/java/app/vidxtube/core/network/BetterLyricsProvider.kt").read_text()
+tests = Path("core/network/src/test/java/app/vidxtube/core/network/BetterLyricsProviderTest.kt").read_text()
+database = Path("core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt").read_text()
+dao = Path("core/database/src/main/java/app/vidxtube/core/database/VidXtubeDao.kt").read_text()
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text()
+lyrics_ui = Path("app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt").read_text()
+romanizer = Path("app/src/main/java/app/vidxtube/SwarlyxRomanizer.kt").read_text()
+for endpoint in ('/getLyrics', '/qq/getLyrics', '/kugou/getLyrics'):
+    assert endpoint in provider, f"Missing documented Better Lyrics endpoint: {endpoint}"
+assert 'https://api.betterlyrics.org' in provider
+assert 'lyrics.api.dacubeking.com' not in provider
+assert 'X-API-Key' not in provider and 'Cookie' not in provider
+assert 'MIN_MATCH_SCORE = 0.80' in provider
+assert 'setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)' in provider
+assert 'parseTtml(payload)' in provider and 'parseQrc(payload' in provider
+assert 'BetterLyricsProvider(client)' in repo
+assert 'LyricsSelectionPolicy.best(exact, searched, better, aggregated)' in repo
+for case in ('parsesSyllableTimedTtmlAndPreservesSpanWhitespace',
+             'rejectsLowConfidenceTtmlMatches',
+             'parsesQrcWordDurationsAndDropsCreditsAndMetadata',
+             'parsesKugouLrcFallbackWithoutInventingWordTiming',
+             'rejectsLyricsOutsideRequestedRecordingDuration'):
+    assert case in tests, f"Missing Better Lyrics regression test: {case}"
+assert 'LyricsLineFtsEntity::class' in database and 'version = 7' in database
+assert 'MIGRATION_6_7' in database
+assert 'searchCachedLyrics(matchQuery' in dao
+assert 'replaceLyricsSearchLines' in screen
+assert 'lyrics_line_fts MATCH' in dao or 'lyrics_line_fts.lineText MATCH' in dao
+assert 'android.icu.text.Transliterator' in romanizer
+assert 'romanizationEnabled' in lyrics_ui and 'CREDIT' in lyrics_ui
+assert 'searchCachedLyrics' in screen
+print("PASS: Better Lyrics TTML/QQ/KuGou, local FTS, and on-device romanization integration guards")
 PY

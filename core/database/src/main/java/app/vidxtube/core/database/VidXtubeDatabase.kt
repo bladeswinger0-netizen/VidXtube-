@@ -9,8 +9,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [SubscriptionEntity::class, FeedItemEntity::class, WatchHistoryEntity::class,
         PlaylistEntity::class, PlaylistVideoEntity::class, SavedVideoEntity::class, QueueItemEntity::class,
         AudioLibraryEntity::class, AudioQueueEntity::class, AudioHistoryEntity::class,
-        AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class, LyricsCacheEntity::class],
-    version = 6,
+        AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class, LyricsCacheEntity::class,
+        LyricsLineFtsEntity::class],
+    version = 7,
     exportSchema = true
 )
 abstract class VidXtubeDatabase : RoomDatabase() {
@@ -21,6 +22,12 @@ abstract class VidXtubeDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS playback_queue (videoId TEXT NOT NULL, title TEXT NOT NULL, channelId TEXT, channelName TEXT, thumbnailUrl TEXT, durationSeconds INTEGER, videoUrl TEXT NOT NULL, queueOrder INTEGER NOT NULL, PRIMARY KEY(videoId))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_playback_queue_queueOrder ON playback_queue(queueOrder)")
+            }
+        }
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS lyrics_line_fts USING FTS4(videoId TEXT NOT NULL, lineText TEXT NOT NULL)")
+                db.execSQL("INSERT INTO lyrics_line_fts(videoId, lineText) SELECT videoId, rawLyrics FROM lyrics_cache")
             }
         }
         val MIGRATION_5_6 = object : Migration(5, 6) {
