@@ -55,14 +55,22 @@ internal class AudioEngineEffects(sessionId: Int) {
         } ?: false
     }
 
-    fun status(): AudioEngineEffectStatus = AudioEngineEffectStatus(
-        equalizerAvailable = equalizer != null,
-        equalizerActive = equalizer != null && equalizerApplied,
-        bassBoostAvailable = bassBoost != null,
-        bassBoostActive = bassBoost != null && bassBoostApplied && runCatching { bassBoost.enabled }.getOrDefault(false),
-        virtualizerAvailable = virtualizer != null,
-        virtualizerActive = virtualizer != null && virtualizerApplied && runCatching { virtualizer.enabled }.getOrDefault(false)
-    )
+    fun status(): AudioEngineEffectStatus {
+        val bass = bassBoost
+        val spatial = virtualizer
+        return AudioEngineEffectStatus(
+            equalizerAvailable = equalizer != null,
+            equalizerActive = equalizer != null && equalizerApplied,
+            bassBoostAvailable = bass != null,
+            bassBoostActive = bass?.let { effect ->
+                bassBoostApplied && runCatching { effect.enabled }.getOrDefault(false)
+            } ?: false,
+            virtualizerAvailable = spatial != null,
+            virtualizerActive = spatial?.let { effect ->
+                virtualizerApplied && runCatching { effect.enabled }.getOrDefault(false)
+            } ?: false
+        )
+    }
 
     private fun applyBandGains(gains: List<Int>, preampMillibels: Int): Boolean {
         val effect = equalizer ?: return false
