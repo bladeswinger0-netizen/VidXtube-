@@ -66,6 +66,7 @@ class VidXtubePlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        migrateLegacyStreamCheckpoint()
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
             .setConnectTimeoutMs(15_000)
@@ -332,12 +333,39 @@ class VidXtubePlaybackService : MediaSessionService() {
             .putString("media_id", mediaId)
             .putString("title", source.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.take(256) ?: "YouTube media")
             .putString("artist", source.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.take(256))
-            .putString("artwork_uri", source.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
-                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.take(2048))
             .putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, source.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
             .putLong("position_ms", PlaybackCheckpointPolicy.positionMs(positionMs))
             .putBoolean("was_playing", wasPlaying)
             .apply()
+    }
+
+    /**
+     * One-time migration for older builds that persisted signed stream URLs and
+     * request headers. Retain only stable identity and playback intent, then
+     * atomically replace the old preference payload.
+     */
+    private fun migrateLegacyStreamCheckpoint() {
+        val prefs = checkpointPrefs
+        val hasLegacySecrets = prefs.contains(PlaybackCommands.EXTRA_MEDIA_URI) ||
+            prefs.contains(PlaybackCommands.EXTRA_AUDIO_URI) ||
+            prefs.contains(PlaybackCommands.EXTRA_VIDEO_HEADERS) ||
+            prefs.contains(PlaybackCommands.EXTRA_AUDIO_HEADERS) ||
+            prefs.contains(PlaybackCommands.EXTRA_CAPTIONS)
+        if (!hasLegacySecrets) return
+        val mediaId = PlaybackCheckpointPolicy.canonicalMediaId(
+            prefs.getString(PlaybackCommands.EXTRA_MEDIA_ID, null)
+        )
+        val editor = prefs.edit().clear()
+        if (mediaId != null) {
+            editor.putString("media_id", mediaId)
+                .putString("title", prefs.getString(PlaybackCommands.EXTRA_TITLE, null)?.take(256) ?: "YouTube media")
+                .putString("artist", prefs.getString(PlaybackCommands.EXTRA_ARTIST, null)?.take(256))
+                .putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY,
+                    prefs.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
+                .putLong("position_ms", PlaybackCheckpointPolicy.positionMs(prefs.getLong("position_ms", 0L)))
+                .putBoolean("was_playing", prefs.getBoolean("was_playing", true))
+        }
+        editor.commit()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
