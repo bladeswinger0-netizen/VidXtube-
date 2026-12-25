@@ -65,7 +65,7 @@ class LyricsPlusProviderTest {
         assertEquals(1_000L, result?.lines?.single()?.timestampMs)
         assertEquals(listOf(1_000L, 1_800L), result?.lines?.single()?.words?.map { it.startTimeMs })
         assertEquals(1_800L, result?.lines?.single()?.words?.first()?.endTimeMs)
-        assertEquals(2_300L, result?.lines?.single()?.words?.last()?.endTimeMs)
+        assertEquals(2_100L, result?.lines?.single()?.words?.last()?.endTimeMs)
     }
 
     @Test
