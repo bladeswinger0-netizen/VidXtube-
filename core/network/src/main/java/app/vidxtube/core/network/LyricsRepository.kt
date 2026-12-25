@@ -67,7 +67,17 @@ class LyricsRepository(
             .apply { duration?.let { addQueryParameter("duration", ((it + 500L) / 1_000L).toString()) } }
             .build()
         val exact = requestText(exactUrl)?.let { body ->
-            runCatching { parseLrclibDocument(JSONObject(body), title, artist.orEmpty()) }.getOrNull()
+            runCatching { JSONObject(body) }.getOrNull()?.let { candidate ->
+                if (LyricsMatchPolicy.accepts(
+                        requestedTitle = title,
+                        requestedArtist = artist,
+                        requestedDurationMs = duration,
+                        candidateTitle = candidate.optString("trackName"),
+                        candidateArtist = candidate.optString("artistName"),
+                        candidateDurationMs = candidate.optDouble("duration", Double.NaN)
+                            .takeIf { it.isFinite() && it > 0.0 }?.let { (it * 1_000.0).toLong() }
+                    )) parseLrclibDocument(candidate, title, artist.orEmpty()) else null
+            }
         }
         if (exact != null) {
             cache[cacheKey] = exact
@@ -99,24 +109,28 @@ class LyricsRepository(
         requestedArtist: String?,
         requestedDurationMs: Long?
     ): LyricsDocument? {
-        val titleKey = normalize(requestedTitle)
-        val artistKey = requestedArtist?.let(::normalize)
         val candidates = (0 until results.length()).mapNotNull { index ->
             val item = results.optJSONObject(index) ?: return@mapNotNull null
             val candidateTitle = item.optString("trackName").trim()
             val candidateArtist = item.optString("artistName").trim()
-            if (candidateTitle.isBlank() || normalize(candidateTitle) != titleKey) return@mapNotNull null
-            if (!artistKey.isNullOrBlank() && normalize(candidateArtist) != artistKey) return@mapNotNull null
             val candidateDuration = item.optDouble("duration", Double.NaN)
                 .takeIf { it.isFinite() && it > 0.0 }
                 ?.let { (it * 1_000.0).toLong() }
-            if (requestedDurationMs != null && candidateDuration != null &&
-                kotlin.math.abs(candidateDuration - requestedDurationMs) > 15_000L
-            ) return@mapNotNull null
+            if (!LyricsMatchPolicy.accepts(
+                    requestedTitle, requestedArtist, requestedDurationMs,
+                    candidateTitle, candidateArtist, candidateDuration
+                )) return@mapNotNull null
             item
         }
-        val best = candidates.firstOrNull { it.optString("syncedLyrics").isNotBlank() }
-            ?: candidates.firstOrNull { it.optString("plainLyrics").isNotBlank() }
+        val best = candidates.sortedWith(
+            compareBy<JSONObject> { if (it.optString("syncedLyrics").isNotBlank()) 0 else 1 }
+                .thenBy {
+                    val seconds = it.optDouble("duration", Double.NaN)
+                    if (requestedDurationMs != null && seconds.isFinite() && seconds > 0.0)
+                        kotlin.math.abs((seconds * 1_000.0).toLong() - requestedDurationMs)
+                    else Long.MAX_VALUE
+                }
+        ).firstOrNull { it.optString("syncedLyrics").isNotBlank() || it.optString("plainLyrics").isNotBlank() }
             ?: return null
         return parseLrclibDocument(best, requestedTitle, requestedArtist.orEmpty())
     }
