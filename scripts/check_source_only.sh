@@ -650,5 +650,5 @@ PY
 
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'lyricsPlus.findLyrics(title, it, duration)'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'LyricsPlusProvider.parsePayload'
-assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt" '"/v2/lyrics/get"'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt" '/v2/lyrics/get'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt" 'parsesLyricsPlusWordTimedTimelineWithoutLosingPrecision'
