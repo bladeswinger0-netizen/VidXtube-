@@ -163,6 +163,34 @@ private val SwarlyxRouteStackSaver: Saver<List<SwarlyxRoute>, List<String>> =
         }
     )
 
+private val SwarlyxArtistSaver: Saver<AudioArtist?, List<String>> =
+    Saver<AudioArtist?, List<String>>(
+        save = { artist ->
+            artist?.let { listOf(it.id, it.name, it.artworkUrl.orEmpty(), it.channelUrl) } ?: emptyList()
+        },
+        restore = { saved ->
+            saved.takeIf { it.size == 4 }?.let {
+                AudioArtist(it[0], it[1], it[2].ifBlank { null }, it[3])
+            }
+        }
+    )
+
+private val SwarlyxCollectionSaver: Saver<AudioPlaylist?, List<String>> =
+    Saver<AudioPlaylist?, List<String>>(
+        save = { collection ->
+            collection?.let {
+                listOf(it.id, it.title, it.creatorName.orEmpty(), it.artworkUrl.orEmpty(),
+                    it.trackCount?.toString().orEmpty(), it.sourceUrl)
+            } ?: emptyList()
+        },
+        restore = { saved ->
+            saved.takeIf { it.size == 6 }?.let {
+                AudioPlaylist(it[0], it[1], it[2].ifBlank { null }, it[3].ifBlank { null },
+                    it[4].toIntOrNull(), it[5])
+            }
+        }
+    )
+
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 internal fun SwarlyxScreen(
@@ -321,8 +349,12 @@ internal fun SwarlyxScreen(
     var artists by remember { mutableStateOf(emptyList<AudioArtist>()) }
     var collections by remember { mutableStateOf(emptyList<AudioPlaylist>()) }
     var searchCategory by rememberSaveable { mutableStateOf("songs") }
-    var activeCollection by remember { mutableStateOf<AudioPlaylist?>(null) }
-    var activeArtist by remember { mutableStateOf<AudioArtist?>(null) }
+    var activeCollection by rememberSaveable(stateSaver = SwarlyxCollectionSaver) {
+        mutableStateOf<AudioPlaylist?>(null)
+    }
+    var activeArtist by rememberSaveable(stateSaver = SwarlyxArtistSaver) {
+        mutableStateOf<AudioArtist?>(null)
+    }
     var artistTracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var artistContinuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var artistLoading by remember { mutableStateOf(false) }
@@ -335,14 +367,58 @@ internal fun SwarlyxScreen(
         mutableStateOf(listOf(SwarlyxRoute.DISCOVER))
     }
     val activeRoute = routeStack.lastOrNull() ?: SwarlyxRoute.DISCOVER
-    val libraryOpen = activeRoute == SwarlyxRoute.LIBRARY
-    val queueOpen = activeRoute == SwarlyxRoute.QUEUE
-    val historyOpen = activeRoute == SwarlyxRoute.HISTORY
-    val playlistsOpen = activeRoute == SwarlyxRoute.PLAYLISTS
+    val activeSection = SwarlyxNavigationPolicy.section(routeStack)
+    val libraryOpen = activeSection == SwarlyxRoute.LIBRARY
+    val queueOpen = activeSection == SwarlyxRoute.QUEUE
+    val historyOpen = activeSection == SwarlyxRoute.HISTORY
+    val playlistsOpen = activeSection == SwarlyxRoute.PLAYLISTS
     var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun pushRoute(route: SwarlyxRoute) {
+        routeStack = SwarlyxNavigationPolicy.push(routeStack, route)
+    }
+    fun closeTopRoute(route: SwarlyxRoute) {
+        if (routeStack.lastOrNull() == route) routeStack = SwarlyxNavigationPolicy.back(routeStack)
+    }
     fun navigateTo(route: SwarlyxRoute) {
         routeStack = SwarlyxNavigationPolicy.navigate(route)
         selectedPlaylistId = null
+        activeArtist = null
+        activeCollection = null
+        artistTracks = emptyList()
+        artistContinuation = null
+    }
+    fun closeArtistDetail() {
+        activeArtist = null
+        artistTracks = emptyList()
+        artistContinuation = null
+        error = null
+        closeTopRoute(SwarlyxRoute.ARTIST_DETAIL)
+    }
+    fun closeCollectionDetail() {
+        activeCollection = null
+        continuation = null
+        closeTopRoute(SwarlyxRoute.COLLECTION_DETAIL)
+    }
+    fun openNowPlaying() {
+        if (!nowPlayingOpen) {
+            nowPlayingOpen = true
+            pushRoute(SwarlyxRoute.NOW_PLAYING)
+        }
+    }
+    fun closeNowPlaying() {
+        nowPlayingOpen = false
+        closeTopRoute(SwarlyxRoute.NOW_PLAYING)
+    }
+    fun openImmersiveLyrics() {
+        if (!lyricsFullScreenOpen) {
+            lyricsFullScreenOpen = true
+            pushRoute(SwarlyxRoute.IMMERSIVE_LYRICS)
+        }
+    }
+    fun closeImmersiveLyrics() {
+        lyricsFullScreenOpen = false
+        closeTopRoute(SwarlyxRoute.IMMERSIVE_LYRICS)
     }
     var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
@@ -553,9 +629,10 @@ internal fun SwarlyxScreen(
 
     fun openCollection(collection: AudioPlaylist) {
         activeCollection = collection
+        pushRoute(SwarlyxRoute.COLLECTION_DETAIL)
         searchCategory = "songs"
+        loading = true
         scope.launch {
-            loading = true
             error = null
             tracks = emptyList()
             try {
@@ -577,6 +654,7 @@ internal fun SwarlyxScreen(
 
     fun openArtist(artist: AudioArtist) {
         activeArtist = artist
+        pushRoute(SwarlyxRoute.ARTIST_DETAIL)
         artistTracks = emptyList()
         artistContinuation = null
         artistLoading = true
@@ -595,6 +673,46 @@ internal fun SwarlyxScreen(
             } finally {
                 artistLoading = false
             }
+        }
+    }
+
+    LaunchedEffect(activeArtist?.channelUrl) {
+        val artist = activeArtist ?: return@LaunchedEffect
+        if (artistTracks.isNotEmpty() || artistLoading) return@LaunchedEffect
+        artistLoading = true
+        try {
+            val page = repository.loadArtistTracks(artist.channelUrl)
+            artistTracks = page.tracks
+            artistContinuation = page.continuation
+            if (artistTracks.isEmpty()) error = "No public tracks were returned for this artist."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                ?: "This artist's catalogue could not be loaded."
+        } finally {
+            artistLoading = false
+        }
+    }
+
+    LaunchedEffect(activeCollection?.sourceUrl) {
+        val collection = activeCollection ?: return@LaunchedEffect
+        if (tracks.isNotEmpty() || loading) return@LaunchedEffect
+        loading = true
+        error = null
+        try {
+            val page = repository.loadPlaylistTracks(collection.sourceUrl)
+            tracks = page.tracks
+            continuation = page.continuation
+            searched = true
+            if (tracks.isEmpty()) error = "This collection returned no playable tracks."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                ?: "This YouTube Music collection could not be opened."
+        } finally {
+            loading = false
         }
     }
 
@@ -663,29 +781,19 @@ internal fun SwarlyxScreen(
         }
     }
 
-    // Swarlyx owns its own in-shell navigation. Handle Back here before the
-    // Activity-level VidxSrot handler so nested music destinations unwind first.
-    val hasSwarlyxBackStack = lyricsFullScreenOpen || nowPlayingOpen || selectedPlaylistId != null ||
-        activeArtist != null || activeCollection != null || routeStack.size > 1
+    // Swarlyx owns a typed, saveable stack for every in-shell destination.
+    // Handle Back here before the Activity-level VidxSrot handler.
+    val hasSwarlyxBackStack = routeStack.size > 1
     BackHandler(enabled = hasSwarlyxBackStack) {
-        when {
-            lyricsFullScreenOpen -> lyricsFullScreenOpen = false
-            nowPlayingOpen -> nowPlayingOpen = false
-            selectedPlaylistId != null -> selectedPlaylistId = null
-            activeArtist != null -> {
-                activeArtist = null
-                artistTracks = emptyList()
-                artistContinuation = null
-            }
-            activeCollection != null -> {
-                activeCollection = null
-                continuation = null
-            }
-            routeStack.size > 1 -> {
-                routeStack = SwarlyxNavigationPolicy.back(routeStack)
-                selectedPlaylistId = null
-            }
+        when (activeRoute) {
+            SwarlyxRoute.IMMERSIVE_LYRICS -> lyricsFullScreenOpen = false
+            SwarlyxRoute.NOW_PLAYING -> nowPlayingOpen = false
+            SwarlyxRoute.PLAYLIST_DETAIL -> selectedPlaylistId = null
+            SwarlyxRoute.ARTIST_DETAIL -> closeArtistDetail()
+            SwarlyxRoute.COLLECTION_DETAIL -> closeCollectionDetail()
+            else -> Unit
         }
+        routeStack = SwarlyxNavigationPolicy.back(routeStack)
     }
 
     Column(
@@ -738,10 +846,10 @@ internal fun SwarlyxScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(selected = searchCategory == "songs", onClick = { searchCategory = "songs"; activeCollection = null }, label = { Text("Songs") })
-            FilterChip(selected = searchCategory == "artists", onClick = { searchCategory = "artists"; activeCollection = null }, label = { Text("Artists") })
-            FilterChip(selected = searchCategory == "albums", onClick = { searchCategory = "albums"; activeCollection = null }, label = { Text("Albums") })
-            FilterChip(selected = searchCategory == "playlists", onClick = { searchCategory = "playlists"; activeCollection = null }, label = { Text("Playlists") })
+            FilterChip(selected = searchCategory == "songs", onClick = { searchCategory = "songs"; closeCollectionDetail() }, label = { Text("Songs") })
+            FilterChip(selected = searchCategory == "artists", onClick = { searchCategory = "artists"; closeCollectionDetail() }, label = { Text("Artists") })
+            FilterChip(selected = searchCategory == "albums", onClick = { searchCategory = "albums"; closeCollectionDetail() }, label = { Text("Albums") })
+            FilterChip(selected = searchCategory == "playlists", onClick = { searchCategory = "playlists"; closeCollectionDetail() }, label = { Text("Playlists") })
         }
 
         Row(
@@ -749,7 +857,7 @@ internal fun SwarlyxScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(selected = !libraryOpen && !queueOpen && !historyOpen && !playlistsOpen, onClick = { navigateTo(SwarlyxRoute.DISCOVER) }, label = { Text("Discover") })
+            FilterChip(selected = activeSection == SwarlyxRoute.DISCOVER, onClick = { navigateTo(SwarlyxRoute.DISCOVER) }, label = { Text("Discover") })
             FilterChip(selected = libraryOpen, onClick = { navigateTo(SwarlyxRoute.LIBRARY) }, label = { Text("Library") })
             FilterChip(selected = queueOpen, onClick = { navigateTo(SwarlyxRoute.QUEUE) }, label = { Text("Queue") })
             FilterChip(selected = historyOpen, onClick = { navigateTo(SwarlyxRoute.HISTORY) }, label = { Text("History") })
@@ -787,7 +895,7 @@ internal fun SwarlyxScreen(
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
                                         .background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                                        .clickable { selectedPlaylistId = playlist.playlistId }
+                                        .clickable { selectedPlaylistId = playlist.playlistId; pushRoute(SwarlyxRoute.PLAYLIST_DETAIL) }
                                         .padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -805,7 +913,7 @@ internal fun SwarlyxScreen(
                     }
                 } else {
                     Column(Modifier.weight(1f)) {
-                        TextButton(onClick = { selectedPlaylistId = null }) { Text("← All playlists", color = Color(0xFFE9C77A)) }
+                        TextButton(onClick = { selectedPlaylistId = null; closeTopRoute(SwarlyxRoute.PLAYLIST_DETAIL) }) { Text("← All playlists", color = Color(0xFFE9C77A)) }
                         if (selectedPlaylistTracks.isEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                 Text("This playlist is empty.", color = Color(0xFFAAA2B9))
@@ -958,7 +1066,7 @@ internal fun SwarlyxScreen(
             activeArtist != null -> {
                 Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { activeArtist = null; artistTracks = emptyList(); artistContinuation = null; error = null }) {
+                        TextButton(onClick = ::closeArtistDetail) {
                             Text("← Artists", color = Color(0xFFE9C77A))
                         }
                         Spacer(Modifier.weight(1f))
@@ -1237,7 +1345,7 @@ internal fun SwarlyxScreen(
         }
         if (activeController?.currentMediaItem != null) {
             Surface(
-                modifier = Modifier.fillMaxWidth().clickable { nowPlayingOpen = true },
+                modifier = Modifier.fillMaxWidth().clickable(onClick = ::openNowPlaying),
                 color = Color(0xFF21172E),
                 shape = RoundedCornerShape(18.dp)
             ) {
@@ -1375,7 +1483,7 @@ internal fun SwarlyxScreen(
 
         if (nowPlayingOpen && activeController?.currentMediaItem != null) {
             AlertDialog(
-                onDismissRequest = { nowPlayingOpen = false },
+                onDismissRequest = ::closeNowPlaying,
                 containerColor = Color(0xFF171120),
                 title = {
                     Text(playingTitle ?: "Now playing", color = Color.White,
@@ -1503,7 +1611,7 @@ internal fun SwarlyxScreen(
                                 color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall
                             )
                             if (lyricsDocument != null || lyricsLoading) {
-                                TextButton(onClick = { lyricsFullScreenOpen = true }) {
+                                TextButton(onClick = ::openImmersiveLyrics) {
                                     Text("FULL SCREEN", color = Color(0xFFE9C77A))
                                 }
                             }
@@ -1707,7 +1815,7 @@ internal fun SwarlyxScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { nowPlayingOpen = false }) {
+                    TextButton(onClick = ::closeNowPlaying) {
                         Text("Close", color = Color(0xFFB9AEC8))
                     }
                 }
@@ -1733,7 +1841,7 @@ internal fun SwarlyxScreen(
                             )
                         }
                     },
-                    onDismiss = { lyricsFullScreenOpen = false }
+                    onDismiss = ::closeImmersiveLyrics
                 )
             }
         }
