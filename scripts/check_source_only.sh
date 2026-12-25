@@ -610,7 +610,16 @@ assert "withTimeout(15_000L)" in activity
 assert "preResolvedAudio = nextTrack.id to resolved" in activity
 assert "prefetchedAudio?.second" in activity
 assert "AudioTrackMatchPolicy.evaluate(nextTrack, resolved.video)" in activity
-assert "AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams).isEmpty()" in activity
+assert "val candidates = AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams)" in activity
+assert "AudioStreamSelector.bestIndex(candidates)" in activity
+assert "PlaybackCommands.setAudioSuccessor(" in activity
+assert "PlaybackCommands.clearAudioSuccessor(" in activity
+assert "onTrackTransition = { mediaId ->" in activity
+service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+commands = Path("core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt").read_text(encoding="utf-8")
+assert "AudioSuccessorPolicy.insertIndex(" in service
+assert "activePlayer.addMediaSource(insertIndex, source)" in service
+assert "AudioSuccessorPolicy.isEligible(" in commands
 assert "AudioQueuePolicy.nextAfterFailure(" in activity
 assert "audioFailureHistory = audioFailureHistory + video.id" in activity
 for case in ("unavailableTrackSkipsForwardWithoutRepeatingFailedItems",
