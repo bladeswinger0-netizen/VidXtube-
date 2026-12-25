@@ -73,7 +73,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,13 +154,14 @@ internal fun SwarlyxExperienceShell(
 }
 
 
-private val SwarlyxRouteStackSaver: Saver<List<SwarlyxRoute>, List<String>> = listSaver(
-    save = { stack -> stack.map(SwarlyxRoute::name) },
-    restore = { saved ->
-        saved.mapNotNull { name -> runCatching { SwarlyxRoute.valueOf(name) }.getOrNull() }
-            .ifEmpty { listOf(SwarlyxRoute.DISCOVER) }
-    }
-)
+private val SwarlyxRouteStackSaver: Saver<List<SwarlyxRoute>, List<String>> =
+    Saver<List<SwarlyxRoute>, List<String>>(
+        save = { stack -> stack.map(SwarlyxRoute::name) },
+        restore = { saved ->
+            saved.mapNotNull { name -> runCatching { SwarlyxRoute.valueOf(name) }.getOrNull() }
+                .ifEmpty { listOf(SwarlyxRoute.DISCOVER) }
+        }
+    )
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
