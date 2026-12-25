@@ -51,6 +51,39 @@ class LyricsPlusProviderTest {
     }
 
     @Test
+    fun wordOnlyTimelineIsSortedAndSuppliesItsRealFirstWordAsLineTime() {
+        val wordOnly = """
+            {"type":"Word","metadata":{"title":"Hello","artist":"Adele"},
+             "lyrics":[{"syllabus":[
+               {"time":1800,"duration":300,"text":"world"},
+               {"time":1000,"duration":800,"text":"Hello "}
+             ]}]}
+        """.trimIndent()
+        val result = LyricsPlusProvider.parsePayload(wordOnly, "Hello", "Adele", null)
+        assertNotNull(result)
+        assertEquals(true, result?.isSynced)
+        assertEquals(1_000L, result?.lines?.single()?.timestampMs)
+        assertEquals(listOf(1_000L, 1_800L), result?.lines?.single()?.words?.map { it.startTimeMs })
+        assertEquals(1_800L, result?.lines?.single()?.words?.first()?.endTimeMs)
+        assertEquals(2_300L, result?.lines?.single()?.words?.last()?.endTimeMs)
+    }
+
+    @Test
+    fun negativeWordTimestampsAreDiscardedAndCannotCreateSyncedLyrics() {
+        val malformed = """
+            {"type":"Word","metadata":{"title":"Hello","artist":"Adele"},
+             "lyrics":[{"text":"Hello","syllabus":[
+               {"time":-100,"duration":500,"text":"bad"}
+             ]}]}
+        """.trimIndent()
+        val result = LyricsPlusProvider.parsePayload(malformed, "Hello", "Adele", null)
+        assertNotNull(result)
+        assertEquals(false, result?.isSynced)
+        assertEquals(emptyList<LyricWord>(), result?.lines?.single()?.words)
+        assertEquals(null, result?.lines?.single()?.timestampMs)
+    }
+
+    @Test
     fun cachedLyricsPlusPayloadCanBeRehydrated() {
         val document = LyricsRepository().parseCachedLyrics(
             "Hello", "Adele", LyricsPlusProvider.CACHE_PREFIX + payload, "LyricsPlus", true

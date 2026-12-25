@@ -23,10 +23,13 @@ community content.
 
 ## Timeline handling
 
-LyricsPlus V2 line and word timestamps are retained as supplied. Word end
-positions use supplied durations, then the next supplied word start, then a
-small display-only fallback interval. Plain results remain untimed. Results
-must pass the same conservative identity check before display or caching.
+LyricsPlus V2 line and word timestamps are retained as supplied. Word-only
+responses can establish a line's timestamp from the first valid word timestamp;
+words are normalized into chronological order before timeline use. Negative
+word timestamps are discarded. Word end positions use supplied durations, then
+the next later word start, then a small display-only fallback interval. Plain
+results remain untimed. Results must pass the same conservative identity check
+before display or caching.
 
 ## Source and rights boundaries
 

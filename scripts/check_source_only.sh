@@ -659,3 +659,16 @@ assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepo
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'wordSyncedLyricsBeatLineSyncedAndPlainResults'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'stableSourceOrderBreaksEqualQualityTies'
+
+# LyricsPlus word-only responses retain their real timing and reject malformed negatives.
+python3 - <<'PY'
+from pathlib import Path
+provider = Path("core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt").read_text(encoding="utf-8")
+tests = Path("core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt").read_text(encoding="utf-8")
+assert "words.firstOrNull()?.startTimeMs" in provider
+assert "}.sortedBy { it.startTimeMs }" in provider
+assert "line.words.any { it.startTimeMs >= 0L }" in provider
+assert "wordOnlyTimelineIsSortedAndSuppliesItsRealFirstWordAsLineTime" in tests
+assert "negativeWordTimestampsAreDiscardedAndCannotCreateSyncedLyrics" in tests
+print("PASS: LyricsPlus word-only timing, ordering and negative timestamp validation")
+PY

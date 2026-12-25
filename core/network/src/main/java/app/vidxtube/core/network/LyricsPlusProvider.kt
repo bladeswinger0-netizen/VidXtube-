@@ -110,22 +110,29 @@ internal class LyricsPlusProvider(
                     val word = wordElement.objectOrNull() ?: return@mapNotNull null
                     val text = word.stringAt("text").takeIf(String::isNotBlank)
                         ?: return@mapNotNull null
-                    val start = word.longAt("time") ?: return@mapNotNull null
-                    val wordDuration = word.longAt("duration")?.coerceAtLeast(0L)
-                    LyricWord(start, start + (wordDuration ?: 0L), text)
-                }
+                    val start = word.longAt("time")?.takeIf { it >= 0L }
+                        ?: return@mapNotNull null
+                    val wordDuration = word.longAt("duration")?.takeIf { it > 0L }
+                    val end = wordDuration?.let {
+                        if (start > Long.MAX_VALUE - it) Long.MAX_VALUE else start + it
+                    } ?: start
+                    LyricWord(start, end, text)
+                }.sortedBy { it.startTimeMs }
                 val lineText = entry.stringAt("text").trim().ifBlank {
                     words.joinToString("") { it.text }.trim()
                 }
                 if (lineText.isBlank()) return@mapNotNull null
+                // Some word-level responses omit the parent line timestamp.
+                // The first valid word is a real timestamp, not an estimate.
                 val time = entry.longAt("time")?.takeIf { it >= 0L }
+                    ?: words.firstOrNull()?.startTimeMs
                 LyricLine(time, lineText, words)
             }.sortedBy { it.timestampMs ?: Long.MAX_VALUE }
 
             if (parsed.isEmpty()) return null
             val type = root.stringAt("type")
             val synced = (type.equals("Line", true) || type.equals("Word", true)) &&
-                parsed.any { it.timestampMs != null }
+                parsed.any { line -> line.timestampMs != null || line.words.any { it.startTimeMs >= 0L } }
             val normalizedLines = parsed.map { line ->
                 if (line.words.isEmpty()) line else {
                     val words = line.words.mapIndexed { wordIndex, word ->
