@@ -157,3 +157,5 @@ Swarlyx is a YouTube-powered audio experience, not a licensed Spotify clone. It 
 ## Swarlyx navigation state
 
 The Swarlyx shell stores its top-level Discover, Library, Queue, History and Playlists destination in a typed, saveable route stack. Top-level selection creates a predictable Discover-rooted stack; Back returns to Discover without mutating VidxSrot navigation. Playlist detail, artist/collection browsing, Now Playing and immersive lyrics retain their existing nested state and Back handling; those nested destinations are not yet represented as typed routes.
+
+Personality transformation handoff now receives the shared MediaController playhead and play intent on a 100 ms cadence (10 Hz), reducing the age of the captured resume point. This is a tighter snapshot window, not a claim of a mathematically atomic player transaction; device-level rapid-switch validation remains outstanding.

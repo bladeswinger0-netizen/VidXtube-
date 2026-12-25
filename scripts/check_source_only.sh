@@ -620,3 +620,15 @@ assert "backReturnsToDiscoverAndNeverCreatesAnEmptyStack" in tests
 assert "var libraryOpen by rememberSaveable" not in screen
 print("PASS: Swarlyx uses a typed, saveable top-level route stack with Back handling")
 PY
+
+# Personality handoff consumes a frequently refreshed shared-session playhead snapshot.
+python3 - <<'PY'
+from pathlib import Path
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+assert "onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)" in screen
+assert "delay(100L)" in screen, "Handoff snapshot cadence must remain at 10 Hz"
+assert "currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)" in main
+assert "currentPlaybackPlayWhenReady = playWhenReady" in main
+print("PASS: shared-session handoff snapshot refreshes position and play intent at 10 Hz")
+PY

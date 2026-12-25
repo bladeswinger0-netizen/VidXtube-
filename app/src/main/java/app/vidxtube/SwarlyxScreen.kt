@@ -304,7 +304,7 @@ internal fun SwarlyxScreen(
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
             onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
-            delay(500L)
+            delay(100L)
         }
     }
 
