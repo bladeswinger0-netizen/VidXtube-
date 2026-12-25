@@ -322,6 +322,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             audioEffects?.release()
             audioEffects = null
             audioEffectsSessionId = 0
+            persistAudioEffectStatus(null)
             return
         }
         if (audioEffectsSessionId != audioSessionId) {
@@ -337,10 +338,24 @@ class VidXtubePlaybackService : MediaSessionService() {
             audioEffects?.release()
             audioEffects = null
             audioEffectsSessionId = 0
+            persistAudioEffectStatus(null)
             return
         }
         customEqGains?.let { audioEffects?.applyCustom(it, preampMillibels) }
             ?: audioEffects?.apply(audioEnginePreset, preampMillibels)
+        persistAudioEffectStatus(audioEffects?.status())
+    }
+
+    /** Persist only coarse capability flags; no track, session, or listening data is recorded. */
+    private fun persistAudioEffectStatus(status: AudioEngineEffectStatus?) {
+        audioEnginePrefs.edit()
+            .putBoolean("cap_eq_available", status?.equalizerAvailable == true)
+            .putBoolean("cap_eq_active", status?.equalizerActive == true)
+            .putBoolean("cap_bass_available", status?.bassBoostAvailable == true)
+            .putBoolean("cap_bass_active", status?.bassBoostActive == true)
+            .putBoolean("cap_virtualizer_available", status?.virtualizerAvailable == true)
+            .putBoolean("cap_virtualizer_active", status?.virtualizerActive == true)
+            .apply()
     }
     private fun parseCustomEq(encoded: String?): List<Int>? =
         AudioEqualizerBands.parseEncoded(encoded)
