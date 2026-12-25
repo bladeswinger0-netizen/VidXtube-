@@ -1790,65 +1790,7 @@ private fun VidXtubeApp(
     }
 
     MaterialTheme(colorScheme = scheme) {
-        Scaffold(
-            containerColor = scheme.background,
-            topBar = {
-                if (!inPipMode && !playerFullscreen && experienceMode == ExperienceMode.VIDEO) TopAppBar(
-                    title = {
-                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (aboutOpen) "About VidxSrot" else if (experienceMode == ExperienceMode.MUSIC) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
-                                style = MaterialTheme.typography.titleLarge)
-                            if (selectedVideo == null || !playerExpanded) {
-                                Text(if (experienceMode == ExperienceMode.MUSIC) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        if (aboutOpen) {
-                            TextButton(onClick = { aboutOpen = false }) { Text("Back") }
-                        } else if (browsingChannel != null) {
-                            TextButton(onClick = { browsingChannel = null; browsingChannelProfile = null; browsingChannelTab = null; browsingChannelVideos = emptyList(); browsingChannelPlaylists = emptyList(); browsingChannelContinuation = null; browsingChannelError = null }) { Text("Back") }
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = ::switchExperience) {
-                            Icon(Icons.Default.MusicNote, contentDescription = if (experienceMode == ExperienceMode.MUSIC) "Switch to VidxSrot" else "Transform to Swarlyx")
-                        }
-                        IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
-                            Icon(Icons.Default.Info, contentDescription = "About VidxSrot")
-                        }
-                        IconButton(onClick = {
-                            searchOpen = !searchOpen
-                            if (!searchOpen) {
-                                query = ""; activeSearchQuery = ""; results = emptyList(); playlistResults = emptyList(); channelResults = emptyList(); selectedPlaylist = null; playlistPage = null; error = null; hasSearched = false; restoredSearchQuery = ""
-                            }
-                        }) { Icon(Icons.Default.Search, contentDescription = "Search videos") }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = scheme.background,
-                        scrolledContainerColor = scheme.surface
-                    )
-                )
-            },
-            bottomBar = {
-                if (!inPipMode && !playerFullscreen && !aboutOpen && experienceMode == ExperienceMode.VIDEO && (selectedVideo == null || !playerExpanded)) {
-                    NavigationBar(
-                        containerColor = scheme.surface,
-                        contentColor = scheme.onSurface,
-                        tonalElevation = 0.dp
-                    ) {
-                        NavigationBarItem(destination == Destination.HOME, { destination = Destination.HOME; searchOpen = false }, { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
-                        NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
-                        NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
-                        NavigationBarItem(destination == Destination.LIBRARY, { destination = Destination.LIBRARY; searchOpen = false }, { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Library") })
-                    }
-                }
-            }
-        ) { padding ->
-            when {
-                experienceMode == ExperienceMode.MUSIC -> {
+        if (experienceMode == ExperienceMode.MUSIC) {
                     shellStateHolder.SaveableStateProvider("swarlyx") {
                         SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
                                                             SwarlyxScreen(
@@ -1953,7 +1895,66 @@ private fun VidXtubeApp(
                                                             )
                                                         }
                     }
+        } else {
+            shellStateHolder.SaveableStateProvider("vidxsrot") {
+        Scaffold(
+            containerColor = scheme.background,
+            topBar = {
+                if (!inPipMode && !playerFullscreen && experienceMode == ExperienceMode.VIDEO) TopAppBar(
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text(if (aboutOpen) "About VidxSrot" else if (experienceMode == ExperienceMode.MUSIC) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                                style = MaterialTheme.typography.titleLarge)
+                            if (selectedVideo == null || !playerExpanded) {
+                                Text(if (experienceMode == ExperienceMode.MUSIC) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        if (aboutOpen) {
+                            TextButton(onClick = { aboutOpen = false }) { Text("Back") }
+                        } else if (browsingChannel != null) {
+                            TextButton(onClick = { browsingChannel = null; browsingChannelProfile = null; browsingChannelTab = null; browsingChannelVideos = emptyList(); browsingChannelPlaylists = emptyList(); browsingChannelContinuation = null; browsingChannelError = null }) { Text("Back") }
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = ::switchExperience) {
+                            Icon(Icons.Default.MusicNote, contentDescription = if (experienceMode == ExperienceMode.MUSIC) "Switch to VidxSrot" else "Transform to Swarlyx")
+                        }
+                        IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
+                            Icon(Icons.Default.Info, contentDescription = "About VidxSrot")
+                        }
+                        IconButton(onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) {
+                                query = ""; activeSearchQuery = ""; results = emptyList(); playlistResults = emptyList(); channelResults = emptyList(); selectedPlaylist = null; playlistPage = null; error = null; hasSearched = false; restoredSearchQuery = ""
+                            }
+                        }) { Icon(Icons.Default.Search, contentDescription = "Search videos") }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = scheme.background,
+                        scrolledContainerColor = scheme.surface
+                    )
+                )
+            },
+            bottomBar = {
+                if (!inPipMode && !playerFullscreen && !aboutOpen && experienceMode == ExperienceMode.VIDEO && (selectedVideo == null || !playerExpanded)) {
+                    NavigationBar(
+                        containerColor = scheme.surface,
+                        contentColor = scheme.onSurface,
+                        tonalElevation = 0.dp
+                    ) {
+                        NavigationBarItem(destination == Destination.HOME, { destination = Destination.HOME; searchOpen = false }, { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
+                        NavigationBarItem(destination == Destination.EXPLORE, { destination = Destination.EXPLORE; searchOpen = false }, { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
+                        NavigationBarItem(destination == Destination.SUBSCRIPTIONS, { destination = Destination.SUBSCRIPTIONS; searchOpen = false }, { Icon(Icons.Default.Subscriptions, null) }, label = { Text("Subscriptions") })
+                        NavigationBarItem(destination == Destination.LIBRARY, { destination = Destination.LIBRARY; searchOpen = false }, { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Library") })
+                    }
                 }
+            }
+        ) { padding ->
+            when {
                 aboutOpen -> AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))
                 selectedVideo != null && playerExpanded && experienceMode == ExperienceMode.VIDEO -> {
                     val video = selectedVideo!!
@@ -2805,6 +2806,8 @@ private fun PlaylistContent(
                     }
                 }
                 if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
+            }
+        }
             }
         }
     }

@@ -145,6 +145,23 @@ assert reset_guard < reset_assignment, (
 print("PASS: Swarlyx queue persistence, playback ordering, mutation serialization, and cross-queue isolation")
 PY
 
+# The two personalities must be separate conditional shell roots, not nested scaffolds.
+python3 - <<'PY'
+from pathlib import Path
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+music_root = activity.index("if (experienceMode == ExperienceMode.MUSIC) {")
+music_shell = activity.index("SwarlyxExperienceShell(onTransform = ::switchExperience)", music_root)
+video_provider = activity.index('SaveableStateProvider("vidxsrot")', music_shell)
+video_scaffold = activity.index("Scaffold(", video_provider)
+assert music_root < music_shell < video_provider < video_scaffold
+assert "experienceMode == ExperienceMode.MUSIC -> {" not in activity, (
+    "Swarlyx must not remain a branch nested inside the VidxSrot Scaffold"
+)
+assert 'SaveableStateProvider("swarlyx")' in activity[music_root:video_provider]
+assert 'SaveableStateProvider("vidxsrot")' in activity[video_provider:video_scaffold]
+print("PASS: VidxSrot and Swarlyx compose as independent conditional shell roots with separate saveable-state namespaces")
+PY
+
 assert_contains "$APP" 'MediaController.Builder'
 assert_contains "$APP" 'AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))'
 assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'VidxSrotBrandMark(modifier = Modifier.size(58.dp))'
