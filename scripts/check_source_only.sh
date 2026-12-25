@@ -609,8 +609,11 @@ policy = Path("core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy
 tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt").read_text(encoding="utf-8")
 assert "extractionRepository.resolveAudioOnly(nextTrack.url)" in activity
 assert "withTimeout(15_000L)" in activity
-assert "preResolvedAudio = nextTrack.id to resolved" in activity
-assert "prefetchedAudio?.second" in activity
+assert "preResolvedAudio = PrefetchedAudioSuccessor(" in activity
+assert "prefetchedAudio?.resolved" in activity
+assert "AudioSuccessorPolicy.isCacheReusable(" in activity
+assert "sourceStreamUrl = streamUrl?.takeIf(String::isNotBlank)" in activity
+assert "streamUrl == sourceStreamUrl" in activity
 assert "AudioTrackMatchPolicy.evaluate(nextTrack, resolved.video)" in activity
 assert "val candidates = AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams)" in activity
 assert "AudioStreamSelector.bestIndex(candidates)" in activity
