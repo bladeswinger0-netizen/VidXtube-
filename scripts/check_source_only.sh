@@ -162,6 +162,19 @@ assert 'SaveableStateProvider("vidxsrot")' in activity[video_provider:video_scaf
 print("PASS: VidxSrot and Swarlyx compose as independent conditional shell roots with separate saveable-state namespaces")
 PY
 
+# Keep Activity-level shell scopes closed before file-level composables.
+python3 - <<'PY'
+from pathlib import Path
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+search = activity.index("@Composable\\nprivate fun SearchContent")
+prefix = activity[:search].rstrip()
+assert prefix.endswith("}\\n        }\\n            }\\n        }\\n    }\\n}"), (
+    "The shell and saveable-state scopes must close before file-level composables"
+)
+assert activity.index("@Composable\\nprivate fun SearchResultCard") > search
+print("PASS: Activity shell scopes close before file-level composables")
+PY
+
 assert_contains "$APP" 'MediaController.Builder'
 assert_contains "$APP" 'AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))'
 assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'VidxSrotBrandMark(modifier = Modifier.size(58.dp))'

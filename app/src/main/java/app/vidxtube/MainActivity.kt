@@ -2434,6 +2434,8 @@ private fun VidXtubeApp(
                 }
             }
         }
+            }
+        }
     }
 }
 
@@ -2806,8 +2808,6 @@ private fun PlaylistContent(
                     }
                 }
                 if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
-            }
-        }
             }
         }
     }
