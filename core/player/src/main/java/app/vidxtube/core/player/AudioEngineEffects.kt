@@ -6,31 +6,68 @@ import android.media.audiofx.Virtualizer
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioEqualizerBands
 
+/** Device effects are optional; status distinguishes construction, successful application and activation. */
+internal data class AudioEngineEffectStatus(
+    val equalizerAvailable: Boolean,
+    val equalizerActive: Boolean,
+    val bassBoostAvailable: Boolean,
+    val bassBoostActive: Boolean,
+    val virtualizerAvailable: Boolean,
+    val virtualizerActive: Boolean
+)
+
 /** Owns optional DSP effects for one Media3 audio session; OEM failures never interrupt playback. */
 internal class AudioEngineEffects(sessionId: Int) {
     private val equalizer: Equalizer? = runCatching { Equalizer(0, sessionId) }.getOrNull()
     private val bassBoost: BassBoost? = runCatching { BassBoost(0, sessionId) }.getOrNull()
     private val virtualizer: Virtualizer? = runCatching { Virtualizer(0, sessionId) }.getOrNull()
+
+    private var equalizerApplied = false
+    private var bassBoostApplied = false
+    private var virtualizerApplied = false
+
     fun apply(preset: AudioEnginePreset, preampMillibels: Int) {
-        applyBandGains(preset.gainsMillibels, preampMillibels)
-        bassBoost?.let { effect -> runCatching {
-            effect.setStrength(preset.bassBoostStrength.coerceIn(0, 350).toShort())
-            effect.enabled = preset.bassBoostStrength > 0
-        } }
-        virtualizer?.let { effect -> runCatching {
-            effect.setStrength(preset.virtualizerStrength.coerceIn(0, 250).toShort())
-            effect.enabled = preset.virtualizerStrength > 0
-        } }
+        equalizerApplied = applyBandGains(preset.gainsMillibels, preampMillibels)
+        bassBoostApplied = bassBoost?.let { effect ->
+            runCatching {
+                effect.setStrength(preset.bassBoostStrength.coerceIn(0, 1000).toShort())
+                effect.enabled = preset.bassBoostStrength > 0
+                true
+            }.getOrDefault(false)
+        } ?: false
+        virtualizerApplied = virtualizer?.let { effect ->
+            runCatching {
+                effect.setStrength(preset.virtualizerStrength.coerceIn(0, 1000).toShort())
+                effect.enabled = preset.virtualizerStrength > 0
+                true
+            }.getOrDefault(false)
+        } ?: false
     }
+
     fun applyCustom(gainsMillibels: List<Int>, preampMillibels: Int) {
         require(gainsMillibels.size == 10) { "Custom EQ requires ten bands" }
-        applyBandGains(gainsMillibels.map { it.coerceIn(-600, 600) }, preampMillibels)
-        runCatching { bassBoost?.enabled = false }
-        runCatching { virtualizer?.enabled = false }
+        equalizerApplied = applyBandGains(gainsMillibels.map { it.coerceIn(-600, 600) }, preampMillibels)
+        bassBoostApplied = bassBoost?.let { effect ->
+            runCatching { effect.enabled = false; true }.getOrDefault(false)
+        } ?: false
+        virtualizerApplied = virtualizer?.let { effect ->
+            runCatching { effect.enabled = false; true }.getOrDefault(false)
+        } ?: false
     }
-    private fun applyBandGains(gains: List<Int>, preampMillibels: Int) {
-        val safeCurve = AudioEqualizerBands.applyPreampAndHeadroom(gains, preampMillibels)
-        equalizer?.let { effect -> runCatching {
+
+    fun status(): AudioEngineEffectStatus = AudioEngineEffectStatus(
+        equalizerAvailable = equalizer != null,
+        equalizerActive = equalizer != null && equalizerApplied,
+        bassBoostAvailable = bassBoost != null && bassBoostApplied,
+        bassBoostActive = bassBoost != null && bassBoostApplied && runCatching { bassBoost.enabled }.getOrDefault(false),
+        virtualizerAvailable = virtualizer != null && virtualizerApplied,
+        virtualizerActive = virtualizer != null && virtualizerApplied && runCatching { virtualizer.enabled }.getOrDefault(false)
+    )
+
+    private fun applyBandGains(gains: List<Int>, preampMillibels: Int): Boolean {
+        val effect = equalizer ?: return false
+        return runCatching {
+            val safeCurve = AudioEqualizerBands.applyPreampAndHeadroom(gains, preampMillibels)
             val range = effect.bandLevelRange
             val minimum = range.getOrNull(0)?.toInt() ?: -1_500
             val maximum = range.getOrNull(1)?.toInt() ?: 1_500
@@ -40,11 +77,16 @@ internal class AudioEngineEffects(sessionId: Int) {
                 effect.setBandLevel(index.toShort(), gain.toShort())
             }
             effect.enabled = true
-        } }
+            effect.enabled
+        }.getOrDefault(false)
     }
+
     fun release() {
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
+        equalizerApplied = false
+        bassBoostApplied = false
+        virtualizerApplied = false
     }
 }
