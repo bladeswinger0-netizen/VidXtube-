@@ -47,4 +47,13 @@ class BetterLyricsProviderTest {
             .replace("00:00:10.400", "00:06:00.400").replace("00:00:11.000", "00:06:01.000")
         assertNull(BetterLyricsProvider.parsePayload(tooLong, "/getLyrics", "Hello", "Adele", 295_000L, "abcdefghijk"))
     }
+
+    @Test fun boundsWordEndsAndDropsWordsStartingBeyondDurationTolerance() {
+        val body = """{"score":0.97,"ttml":"<tt><body><div><p begin='00:05:00.000'><span begin='00:05:00.000' end='00:06:40.000'>tail </span><span begin='00:05:11.000' end='00:05:20.000'>late</span></p></div></body></tt>"}"""
+        val result = BetterLyricsProvider.parsePayload(body, "/getLyrics", "Hello", "Adele", 295_000L, "abcdefghijk")
+        assertNotNull(result)
+        val words = result?.lines?.single()?.words.orEmpty()
+        assertEquals(listOf("tail "), words.map { it.text })
+        assertEquals(310_000L, words.single().endTimeMs)
+    }
 }

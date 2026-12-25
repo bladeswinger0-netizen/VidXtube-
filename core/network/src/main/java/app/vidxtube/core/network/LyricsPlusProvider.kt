@@ -103,6 +103,9 @@ internal class LyricsPlusProvider(
                     title, artist, duration
                 )) return null
 
+            val durationLimit = requestedDurationMs?.takeIf { it >= 0L }?.let {
+                if (it > Long.MAX_VALUE - 15_000L) Long.MAX_VALUE else it + 15_000L
+            }
             val entries = root.arrayAt("lyrics") ?: return null
             val parsed = entries.mapNotNull { element ->
                 val entry = element.objectOrNull() ?: return@mapNotNull null
@@ -113,10 +116,12 @@ internal class LyricsPlusProvider(
                     val start = word.longAt("time")?.takeIf { it >= 0L }
                         ?: return@mapNotNull null
                     val wordDuration = word.longAt("duration")?.takeIf { it > 0L }
+                    if (durationLimit != null && start > durationLimit) return@mapNotNull null
                     val end = wordDuration?.let {
                         if (start > Long.MAX_VALUE - it) Long.MAX_VALUE else start + it
                     } ?: start
-                    LyricWord(start, end, text)
+                    val boundedEnd = if (durationLimit == null) end else minOf(end, durationLimit)
+                    LyricWord(start, boundedEnd, text)
                 }.sortedBy { it.startTimeMs }
                 val lineText = entry.stringAt("text").trim().ifBlank {
                     words.joinToString("") { it.text }.trim()
@@ -124,8 +129,9 @@ internal class LyricsPlusProvider(
                 if (lineText.isBlank()) return@mapNotNull null
                 // Some word-level responses omit the parent line timestamp.
                 // The first valid word is a real timestamp, not an estimate.
-                val time = entry.longAt("time")?.takeIf { it >= 0L }
-                    ?: words.firstOrNull()?.startTimeMs
+                val time = entry.longAt("time")?.takeIf {
+                    it >= 0L && (durationLimit == null || it <= durationLimit)
+                } ?: words.firstOrNull()?.startTimeMs
                 LyricLine(time, lineText, words)
             }.sortedBy { it.timestampMs ?: Long.MAX_VALUE }
 
@@ -137,7 +143,9 @@ internal class LyricsPlusProvider(
                 if (line.words.isEmpty()) line else {
                     val words = line.words.mapIndexed { wordIndex, word ->
                         val nextStart = line.words.getOrNull(wordIndex + 1)?.startTimeMs
-                        val fallbackEnd = nextStart ?: (word.startTimeMs + 500L)
+                        val fallbackEnd = nextStart ?: if (word.startTimeMs <= Long.MAX_VALUE - 500L) {
+                            word.startTimeMs + 500L
+                        } else Long.MAX_VALUE
                         word.copy(
                             endTimeMs = maxOf(
                                 word.startTimeMs,

@@ -76,15 +76,23 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                 "/kugou/getLyrics" -> LyricsRepository.parseLrcLines(payload)
                 else -> return null
             }
+            val durationLimit = requestedDurationMs?.takeIf { it >= 0L }?.let {
+                if (it > Long.MAX_VALUE - 15_000L) Long.MAX_VALUE else it + 15_000L
+            }
             val usable = lines.mapNotNull { line ->
                 val lineTime = line.timestampMs
                 if (line.text.isBlank() || (lineTime != null &&
-                    (lineTime < 0L || (requestedDurationMs != null && lineTime > requestedDurationMs + 15_000L)))) {
+                    (lineTime < 0L || (durationLimit != null && lineTime > durationLimit)))) {
                     return@mapNotNull null
                 }
-                val validWords = line.words.filter { word ->
-                    word.startTimeMs >= 0L && word.endTimeMs > word.startTimeMs &&
-                        (requestedDurationMs == null || word.startTimeMs <= requestedDurationMs + 15_000L)
+                val validWords = line.words.mapNotNull { word ->
+                    if (word.startTimeMs < 0L || word.endTimeMs <= word.startTimeMs ||
+                        (durationLimit != null && word.startTimeMs > durationLimit)) {
+                        return@mapNotNull null
+                    }
+                    val boundedEnd = if (durationLimit == null) word.endTimeMs
+                        else minOf(word.endTimeMs, durationLimit)
+                    word.takeIf { boundedEnd > it.startTimeMs }?.copy(endTimeMs = boundedEnd)
                 }
                 line.copy(words = validWords)
             }

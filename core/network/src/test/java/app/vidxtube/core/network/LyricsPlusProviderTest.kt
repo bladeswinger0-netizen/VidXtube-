@@ -84,6 +84,23 @@ class LyricsPlusProviderTest {
     }
 
     @Test
+    fun boundsWordIntervalsAndDropsStartsBeyondRecordingTolerance() {
+        val longWords = """
+            {"type":"Word","metadata":{"title":"Hello","artist":"Adele","totalDuration":"295.123"},
+             "lyrics":[{"time":300000,"text":"tail and late","syllabus":[
+               {"time":300000,"duration":100000,"text":"tail "},
+               {"time":311000,"duration":5000,"text":"late"}
+             ]}]}
+        """.trimIndent()
+        val result = LyricsPlusProvider.parsePayload(longWords, "Hello", "Adele", 295_000L)
+        assertNotNull(result)
+        val words = result?.lines?.single()?.words.orEmpty()
+        assertEquals(listOf("tail "), words.map { it.text })
+        assertEquals(310_000L, words.single().endTimeMs)
+        assertEquals(300_000L, result?.lines?.single()?.timestampMs)
+    }
+
+    @Test
     fun cachedLyricsPlusPayloadCanBeRehydrated() {
         val document = LyricsRepository().parseCachedLyrics(
             "Hello", "Adele", LyricsPlusProvider.CACHE_PREFIX + payload, "LyricsPlus", true
