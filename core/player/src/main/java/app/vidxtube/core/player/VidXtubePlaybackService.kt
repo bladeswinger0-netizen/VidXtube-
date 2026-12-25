@@ -349,6 +349,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     /** Persist only coarse capability flags; no track, session, or listening data is recorded. */
     private fun persistAudioEffectStatus(status: AudioEngineEffectStatus?) {
         audioEnginePrefs.edit()
+            .putBoolean("cap_session_active", status != null)
             .putBoolean("cap_eq_available", status?.equalizerAvailable == true)
             .putBoolean("cap_eq_active", status?.equalizerActive == true)
             .putBoolean("cap_bass_available", status?.bassBoostAvailable == true)
