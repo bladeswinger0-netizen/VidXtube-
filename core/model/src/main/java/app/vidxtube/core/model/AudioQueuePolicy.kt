@@ -5,6 +5,10 @@ package app.vidxtube.core.model
  * Shuffle order is explicit so callers can persist and restore it deterministically.
  */
 object AudioQueuePolicy {
+    fun shouldRepeatCurrent(queueSize: Int, repeatMode: AudioRepeatMode): Boolean =
+        queueSize > 0 && (repeatMode == AudioRepeatMode.ONE ||
+            (repeatMode == AudioRepeatMode.ALL && queueSize == 1))
+
     fun nextIndex(
         queueSize: Int,
         currentIndex: Int,

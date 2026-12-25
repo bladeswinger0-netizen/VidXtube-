@@ -6,14 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioSuccessorPolicyTest {
-    @Test fun acceptsCanonicalDistinctTrackAndHttpStream() {
+    @Test fun acceptsCanonicalDistinctTrackAndHttpsStream() {
         assertTrue(AudioSuccessorPolicy.isEligible(
             "abcdefghijk", "https://stream.example/audio", "12345678901"
         ))
     }
 
-    @Test fun rejectsInvalidIdentityAndNonHttpStream() {
+    @Test fun rejectsInvalidIdentityAndNonHttpsStream() {
         assertFalse(AudioSuccessorPolicy.isEligible("short", "https://stream.example/audio", null))
+        assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "http://stream.example/audio", null))
         assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "file:///tmp/audio", null))
         assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", null, null))
     }

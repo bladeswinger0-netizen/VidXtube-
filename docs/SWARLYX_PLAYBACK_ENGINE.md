@@ -1,25 +1,25 @@
-# Swarlyx playback engine — recovery and transition status
+# Swarlyx playback engine — recovery, privacy and transition status
 
-## Current playback ownership
+## Playback ownership and stream lifetime
 
 - One service-owned Media3 ExoPlayer and MediaSession serve both VidxSrot and Swarlyx.
-- Swarlyx resolves and validates the immediate next audio track ahead of time. The resolved stream recipe is held only in memory and discarded when the queue context changes.
-- Expiring stream URLs are not stored in Room, but the current service checkpoint does persist the active stream URI and request headers to restore a sticky service restart. That checkpoint behaviour is a known privacy/expiry-policy gap; it must be replaced with canonical-ID re-resolution before the app can claim that stream URLs are memory-only.
-- A queue-end transition currently installs the next item through the app playback-command path. This is prepared-next-track playback, not a verified gapless Media3 playlist transition.
-- Crossfade is not implemented. It must not be simulated with a second player or described as gapless.
+- Swarlyx resolves and validates one immediate successor ahead of time. The successor is inserted into the same service-owned Media3 playlist immediately after the current item; an older staged successor is removed before replacement.
+- A successor must have a canonical 11-character YouTube media identity, differ from the active identity, and use an HTTPS stream URL. Recording matching and playable-audio filtering happen before the command is sent.
+- Signed stream URLs and request headers travel only in transient in-memory service commands and MediaItems. They are not written to the playback checkpoint, Room or diagnostics. The checkpoint stores stable identity/metadata, audio-only state, position and play intent. A sticky service restart without a fresh command is non-sticky so the Activity can re-resolve the stream.
+- Media3 media-item transition callbacks synchronize the active Swarlyx selection and listening history. The staged playlist avoids manually replacing the active source at the natural end of each track.
+- Repeat-one uses Media3 repeat-one. Repeat-all stages the next item in queue order, including wrap-around; a one-track repeat-all queue uses native repeat-one because no distinct successor exists. Shuffle order remains owned by the audio queue.
+- This is a single-player playlist-transition foundation, **not a guarantee of bit-perfect or gapless playback**. Network buffering, decoder reinitialization, source/container behavior and device scheduling can still create audible gaps. Crossfade is not implemented and must not be simulated with a second player.
 
 ## Bounded recovery
 
-A recoverable stream failure is classified as either:
-- an expired/forbidden signed stream (HTTP 403 or 410), which can trigger a fresh extraction; or
-- a transient transport/server failure (HTTP 408, 425, 429, 5xx, or an I/O failure), which can enter the bounded recovery path.
+A recoverable stream failure is classified as either an expired/forbidden signed stream (HTTP 403 or 410), which can trigger a fresh extraction, or a transient transport/server failure (HTTP 408, 425, 429, 5xx, or I/O failure), which can enter the bounded recovery path.
 
 For each media item, the app allows one fresh extraction followed by at most two available alternate-rendition attempts. The shared StreamRecoveryPolicy owns this budget for both Swarlyx and VidxSrot. Ordinary permanent 4xx responses do not qualify as transient failures. Recovery preserves the captured playhead and play/pause intent.
 
 ## Privacy-safe diagnostics
 
-Playback diagnostics are held in a bounded process-local buffer. Events contain only coarse state transitions; no track title, canonical media ID, stream URL, request headers, user/account identifier, or exception message is retained. The buffer is not uploaded or persisted.
+Playback diagnostics are held in a bounded process-local buffer. Events contain only coarse state transitions; no track title, canonical media ID, stream URL, request headers, user/account identifier or exception message is retained. The buffer is not uploaded or persisted.
 
-## Gapless implementation gate
+## Validation boundary
 
-The current service command accepts one media recipe and calls setMediaSource, replacing the active source. True gapless playback requires a coordinated playlist/source-queue contract: queue-item source construction with per-item headers and metadata, transition-driven UI/queue synchronization, stale-prefetch invalidation, and explicit protection against the existing end-of-item callback advancing the same queue twice. Until those pieces are implemented and tested together on the single player, gapless and crossfade remain unclaimed.
+Unit tests and CI source/build gates cover queue policy, successor identity/URL validation, insertion position and playlist command wiring. GitHub CI cannot prove real-world gapless playback, YouTube stream availability, Bluetooth/headset behavior, OEM DSP compatibility, audio-focus behavior or process-death restoration. Those remain physical-device checks.

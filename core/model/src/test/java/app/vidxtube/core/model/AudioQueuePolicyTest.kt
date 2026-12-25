@@ -21,6 +21,18 @@ class AudioQueuePolicyTest {
         assertEquals(1, AudioQueuePolicy.nextIndex(3, 1, AudioRepeatMode.ONE))
     }
 
+    @Test fun repeatAllUsesNativeRepeatForASingleTrackQueue() {
+        assertEquals(true, AudioQueuePolicy.shouldRepeatCurrent(1, AudioRepeatMode.ALL))
+        assertEquals(false, AudioQueuePolicy.shouldRepeatCurrent(2, AudioRepeatMode.ALL))
+        assertEquals(false, AudioQueuePolicy.shouldRepeatCurrent(0, AudioRepeatMode.ALL))
+    }
+
+    @Test fun repeatOneUsesNativeRepeatForAnyNonEmptyQueue() {
+        assertEquals(true, AudioQueuePolicy.shouldRepeatCurrent(3, AudioRepeatMode.ONE))
+        assertEquals(false, AudioQueuePolicy.shouldRepeatCurrent(0, AudioRepeatMode.ONE))
+        assertEquals(false, AudioQueuePolicy.shouldRepeatCurrent(3, AudioRepeatMode.OFF))
+    }
+
     @Test fun followsAnExplicitShuffleOrder() {
         val order = listOf(2, 0, 1)
         assertEquals(1, AudioQueuePolicy.nextIndex(3, 0, AudioRepeatMode.OFF, order))

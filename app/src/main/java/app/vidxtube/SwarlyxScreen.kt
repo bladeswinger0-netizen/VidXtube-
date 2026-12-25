@@ -280,7 +280,9 @@ internal fun SwarlyxScreen(
 
     val activeController = controller
     LaunchedEffect(activeController, repeatMode) {
-        activeController?.repeatMode = if (repeatMode == AudioRepeatMode.ONE) {
+        activeController?.repeatMode = if (
+            AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)
+        ) {
             Player.REPEAT_MODE_ONE
         } else {
             // Repeat-all is managed by the queue's staged successor. Repeating

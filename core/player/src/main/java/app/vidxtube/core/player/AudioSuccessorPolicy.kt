@@ -2,7 +2,7 @@ package app.vidxtube.core.player
 
 /**
  * Guards the single-item look-ahead window used by Swarlyx's service-owned
- * Media3 playlist. Only canonical YouTube identities and live HTTP(S) stream
+ * Media3 playlist. Only canonical YouTube identities and HTTPS stream
  * URLs are eligible; a successor must not duplicate the active item.
  */
 object AudioSuccessorPolicy {
@@ -11,7 +11,7 @@ object AudioSuccessorPolicy {
     fun isEligible(mediaId: String?, uri: String?, currentMediaId: String?): Boolean {
         val id = mediaId?.takeIf(canonicalMediaId::matches) ?: return false
         val stream = uri?.takeIf {
-            it.startsWith("https://") || it.startsWith("http://")
+            it.startsWith("https://")
         } ?: return false
         return stream.isNotBlank() && id != currentMediaId
     }

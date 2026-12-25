@@ -14,6 +14,8 @@ required=(
   core/model/src/main/java/app/vidxtube/core/model/AudioStreamSelector.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt
+  core/player/src/main/java/app/vidxtube/core/player/AudioSuccessorPolicy.kt
+  core/player/src/test/java/app/vidxtube/core/player/AudioSuccessorPolicyTest.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioStreamHealthPolicy.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioTrackMatchPolicy.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt
@@ -741,4 +743,24 @@ assert '@RequiresApi(29)' in romanizer
 assert 'romanizationEnabled' in lyrics_ui and 'CREDIT' in lyrics_ui
 assert 'searchCachedLyrics' in screen
 print("PASS: Better Lyrics TTML/QQ/KuGou, local FTS, and on-device romanization integration guards")
+PY
+
+# Media3 successor staging and repeat edge cases must remain covered by source checks.
+python3 - <<'PY'
+from pathlib import Path
+queue = Path('core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy.kt').read_text()
+queue_tests = Path('core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt').read_text()
+successor = Path('core/player/src/main/java/app/vidxtube/core/player/AudioSuccessorPolicy.kt').read_text()
+successor_tests = Path('core/player/src/test/java/app/vidxtube/core/player/AudioSuccessorPolicyTest.kt').read_text()
+screen = Path('app/src/main/java/app/vidxtube/SwarlyxScreen.kt').read_text()
+service = Path('core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt').read_text()
+assert 'shouldRepeatCurrent(queueSize: Int' in queue
+assert 'repeatAllUsesNativeRepeatForASingleTrackQueue' in queue_tests
+assert 'repeatOneUsesNativeRepeatForAnyNonEmptyQueue' in queue_tests
+assert 'AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)' in screen
+assert 'it.startsWith("https://")' in successor and 'it.startsWith("http://")' not in successor
+assert 'rejectsInvalidIdentityAndNonHttpsStream' in successor_tests
+assert 'ACTION_SET_AUDIO_SUCCESSOR' in service and 'ACTION_CLEAR_AUDIO_SUCCESSOR' in service
+assert 'onMediaItemTransition' in screen and 'onTrackTransition(videoId)' in screen
+print('PASS: HTTPS-only successor validation, transition sync, and repeat edge cases')
 PY
