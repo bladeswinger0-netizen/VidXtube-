@@ -476,7 +476,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             while (keys.hasNext()) {
                 val key = keys.next()
                 val value = json.optString(key)
-                if (key.isNotBlank() && value.isNotBlank() && key.length <= 128 && value.length <= 4096) put(key, value)
+                if (HttpRequestHeaderPolicy.isSafe(key, value)) put(key, value)
             }
         }
     }.getOrDefault(emptyMap())
