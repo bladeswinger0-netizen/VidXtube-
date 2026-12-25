@@ -2,7 +2,7 @@ package app.vidxtube.core.player
 
 /** Filters extractor-supplied request headers before passing them to Media3's HTTP stack. */
 object HttpRequestHeaderPolicy {
-    private val headerName = Regex("^[!#$%&'*+.^_\`|~0-9A-Za-z-]+$")
+    private val headerName = Regex("^[!#$%&'*+.^_|~0-9A-Za-z-]+$")
     private val hopByHopOrFraming = setOf(
         "connection", "content-length", "host", "keep-alive",
         "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade"
