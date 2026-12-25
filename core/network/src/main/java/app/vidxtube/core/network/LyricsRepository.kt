@@ -36,13 +36,9 @@ data class LyricsDocument(
  * Lyrics lookup is metadata-only: it sends the current track title, artist and
  * duration, never an account identifier, playback history or listening telemetry.
  *
- * Provider order:
- * 1. LRCLIB exact lookup (best chance of synced/word-timed LRC).
- * 2. LRCLIB search, accepting only a title/artist match and a close duration.
- * 3. Lyrics.ovh plain-text fallback when artist metadata is available.
- *
- * Successful documents are cached in memory for this app process. Provider
- * timestamps are preserved; word timings are never fabricated.
+ * Source quality is ranked word-synced > line-synced > plain text. A plain
+ * LRCLIB exact/search match is retained as a fallback while richer sources are
+ * checked, rather than short-circuiting before LyricsPlus can return a timeline.
  */
 class LyricsRepository(
     private val client: OkHttpClient = defaultClient()
@@ -80,10 +76,6 @@ class LyricsRepository(
                     )) parseLrclibDocument(candidate, title, artist.orEmpty()) else null
             }
         }
-        if (exact != null) {
-            cache[cacheKey] = exact
-            return@withContext exact
-        }
 
         val searchQuery = listOfNotNull(title, artist).joinToString(" ")
         val searchUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
@@ -94,18 +86,19 @@ class LyricsRepository(
                 chooseSearchMatch(JSONArray(body), title, artist, duration)
             }.getOrNull()
         }
-        if (searched != null) {
-            cache[cacheKey] = searched
-            return@withContext searched
-        }
 
+        // Try the richer aggregator even when LRCLIB has only line timing or
+        // plain text. The selection policy below keeps the strongest match.
         val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
-        if (aggregated != null) {
-            cache[cacheKey] = aggregated
-            return@withContext aggregated
+        val best = LyricsSelectionPolicy.best(exact, searched, aggregated)
+        if (best?.isSynced == true) {
+            cache[cacheKey] = best
+            return@withContext best
         }
 
-        val plain = artist?.let { findPlainLyrics(it, title) }
+        // Keep the best metadata-matched plain result before using a looser
+        // plain-text endpoint, which has no duration or recording identity.
+        val plain = best ?: artist?.let { findPlainLyrics(it, title) }
         if (plain != null) cache[cacheKey] = plain
         plain
     }
@@ -130,15 +123,22 @@ class LyricsRepository(
             item
         }
         val best = candidates.sortedWith(
-            compareBy<JSONObject> { if (it.optString("syncedLyrics").isNotBlank()) 0 else 1 }
-                .thenBy {
-                    val seconds = it.optDouble("duration", Double.NaN)
-                    if (requestedDurationMs != null && seconds.isFinite() && seconds > 0.0)
-                        kotlin.math.abs((seconds * 1_000.0).toLong() - requestedDurationMs)
-                    else Long.MAX_VALUE
+            compareBy<JSONObject> {
+                val synced = it.optString("syncedLyrics")
+                when {
+                    WORD_TIMESTAMP.containsMatchIn(synced) -> 0
+                    synced.isNotBlank() -> 1
+                    else -> 2
                 }
-        ).firstOrNull { it.optString("syncedLyrics").isNotBlank() || it.optString("plainLyrics").isNotBlank() }
-            ?: return null
+            }.thenBy {
+                val seconds = it.optDouble("duration", Double.NaN)
+                if (requestedDurationMs != null && seconds.isFinite() && seconds > 0.0)
+                    kotlin.math.abs((seconds * 1_000.0).toLong() - requestedDurationMs)
+                else Long.MAX_VALUE
+            }
+        ).firstOrNull {
+            it.optString("syncedLyrics").isNotBlank() || it.optString("plainLyrics").isNotBlank()
+        } ?: return null
         return parseLrclibDocument(best, requestedTitle, requestedArtist.orEmpty())
     }
 
