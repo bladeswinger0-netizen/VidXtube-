@@ -13,8 +13,8 @@ object LyricsTimeline {
         return line.words.indexOfLast { it.startTimeMs <= playhead && playhead < it.endTimeMs }
     }
 
-    fun activeLineIndex(lines: List<LyricLine>, positionMs: Long): Int {
-        val playhead = positionMs.coerceAtLeast(0L)
+    fun activeLineIndex(lines: List<LyricLine>, positionMs: Long, offsetMs: Long = 0L): Int {
+        val playhead = (positionMs - offsetMs).coerceAtLeast(0L)
         var activeIndex = -1
         var activeTimestamp = Long.MIN_VALUE
         lines.forEachIndexed { index, line ->

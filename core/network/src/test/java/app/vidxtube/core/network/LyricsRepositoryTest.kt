@@ -116,6 +116,16 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun manualSyncOffsetMovesTheHighlightedLineWithoutChangingLyrics() {
+        val lines = LyricsRepository.parseLrcLines(
+            "[00:01.00]First\n[00:03.00]Second"
+        )
+        assertEquals(1, LyricsTimeline.activeLineIndex(lines, 3_000L))
+        assertEquals(0, LyricsTimeline.activeLineIndex(lines, 3_000L, offsetMs = 2_000L))
+        assertEquals(1, LyricsTimeline.activeLineIndex(lines, 1_000L, offsetMs = -2_000L))
+    }
+
+    @Test
     fun handlesUnsortedInputAndNegativePlayheadsSafely() {
         val lines = listOf(
             LyricLine(5_000L, "Later"),

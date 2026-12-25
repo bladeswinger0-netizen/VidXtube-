@@ -206,6 +206,7 @@ internal fun SwarlyxScreen(
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsFullScreenOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsRepository = remember { LyricsRepository() }
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
@@ -641,11 +642,12 @@ internal fun SwarlyxScreen(
 
     // Swarlyx owns its own in-shell navigation. Handle Back here before the
     // Activity-level VidxSrot handler so nested music destinations unwind first.
-    val hasSwarlyxBackStack = nowPlayingOpen || selectedPlaylistId != null ||
+    val hasSwarlyxBackStack = lyricsFullScreenOpen || nowPlayingOpen || selectedPlaylistId != null ||
         activeArtist != null || activeCollection != null ||
         libraryOpen || queueOpen || historyOpen || playlistsOpen
     BackHandler(enabled = hasSwarlyxBackStack) {
         when {
+            lyricsFullScreenOpen -> lyricsFullScreenOpen = false
             nowPlayingOpen -> nowPlayingOpen = false
             selectedPlaylistId != null -> selectedPlaylistId = null
             activeArtist != null -> {
@@ -1441,6 +1443,11 @@ internal fun SwarlyxScreen(
                                 },
                                 color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall
                             )
+                            if (lyricsDocument != null || lyricsLoading) {
+                                TextButton(onClick = { lyricsFullScreenOpen = true }) {
+                                    Text("FULL SCREEN", color = Color(0xFFE9C77A))
+                                }
+                            }
                             if (lyricsError != null && !lyricsLoading) {
                                 TextButton(onClick = ::loadLyrics) {
                                     Text("Retry", color = Color(0xFFE9C77A))
@@ -1646,6 +1653,20 @@ internal fun SwarlyxScreen(
                     }
                 }
             )
+        }
+        if (lyricsFullScreenOpen) {
+            activeController?.takeIf { it.currentMediaItem != null }?.let { lyricsPlayer ->
+                SwarlyxImmersiveLyricsDialog(
+                    trackId = currentMediaId ?: "swarlyx-current",
+                    title = playingTitle ?: "Now playing",
+                    artist = playingArtist ?: "YouTube Music",
+                    document = lyricsDocument,
+                    player = lyricsPlayer,
+                    loading = lyricsLoading,
+                    error = lyricsError,
+                    onDismiss = { lyricsFullScreenOpen = false }
+                )
+            }
         }
     }
 }

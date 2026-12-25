@@ -450,3 +450,12 @@ assert_contains "$AUDIO_EFFECTS" 'AudioEqualizerBands.applyPreampAndHeadroom(gai
 assert_contains "$PLAYER" 'ACTION_SET_AUDIO_PREAMP'
 assert_contains "$PLAYER" 'audioEffects?.apply(audioEnginePreset, preampMillibels)'
 echo 'PASS: source structure and required integrations are present'
+LYRICS_UI=app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt
+assert_contains "$SWARLYX" 'lyricsFullScreenOpen'
+assert_contains "$SWARLYX" 'SwarlyxImmersiveLyricsDialog('
+assert_contains "$LYRICS_UI" 'delay(50L)'
+assert_contains "$LYRICS_UI" 'listState.animateScrollToItem('
+assert_contains "$LYRICS_UI" 'userOffsetMs'
+assert_contains "$LYRICS_UI" 'player::seekTo'
+assert_contains "$LYRICS_UI" 'Tap a timed line to seek'
+echo 'PASS: Swarlyx immersive lyrics uses the shared player clock and manual sync controls'

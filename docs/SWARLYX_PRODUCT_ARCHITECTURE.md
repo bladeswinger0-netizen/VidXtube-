@@ -66,7 +66,8 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 ### Lyrics and sound
 
 - User-initiated LRCLIB lookup using track title, artist and duration. No account identifier or listening history is sent.
-- LRC timestamp parsing, synced-line highlighting and automatic scrolling; plain lyrics are clearly shown as unsynced.
+- LRC timestamp parsing, synced-line highlighting and automatic scrolling in Now Playing; plain lyrics are clearly shown as unsynced.
+- Full-screen immersive karaoke presentation with a 20 Hz shared Media3 playhead, word highlighting when provider word timestamps exist, tap-to-seek timed lines, scroll-aware auto-follow, and per-track in-session sync offset in 50 ms steps. The offset is a presentation adjustment; it does not rewrite provider timestamps or persist across app restarts.
 - Device-backed sound presets using Android Equalizer, BassBoost and Virtualizer when available.
 - Custom five-band EQ with bounded gains. Unsupported OEM effects fail closed without stopping playback.
 - Sound effects are attached to the active audio session and released when audio mode ends or the service releases the player.
@@ -76,7 +77,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 These are not represented as shipped functionality:
 
 - Gapless transition and crossfade between separately resolved YouTube streams.
-- Word-level karaoke timing, dual-language transliteration and lyric meaning overlays.
+- Additional lyrics providers (BetterLyrics/SimpMusic, KuGou and YouTube Music native lyrics), offline Room lyrics cache/FTS search, persistent per-track sync offsets, dual-language transliteration and lyric meaning overlays. The current immersive screen highlights word timing only when the provider supplies it; it does not fabricate word timings.
 - Podcast chapter navigation, silence skipping and transcript scrubbing.
 - Listen Together, DJ mixing and song recognition.
 - Local tempo/mood recommendation engine.
