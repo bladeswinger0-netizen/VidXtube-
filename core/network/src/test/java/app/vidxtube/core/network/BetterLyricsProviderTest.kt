@@ -37,7 +37,8 @@ class BetterLyricsProviderTest {
         val body = """{"lyrics":"[00:10.00]Hello\n[00:12.00]world","provider":"kugou"}"""
         val result = BetterLyricsProvider.parsePayload(body, "/kugou/getLyrics", "Hello", "Adele", 295_000L, "abcdefghijk")
         assertNotNull(result)
-        assertEquals(false, result?.lines?.single()?.words?.isNotEmpty())
+        assertEquals(2, result?.lines?.size)
+        assertEquals(false, result?.lines?.any { it.words.isNotEmpty() })
         assertEquals(listOf(10_000L, 12_000L), result?.lines?.map { it.timestampMs })
     }
 
