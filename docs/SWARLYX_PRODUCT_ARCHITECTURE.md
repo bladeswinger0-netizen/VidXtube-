@@ -153,3 +153,7 @@ Swarlyx is a YouTube-powered audio experience, not a licensed Spotify clone. It 
 - Presets remain ordinary Android audio-session DSP settings. OEMs may omit or limit Equalizer/BassBoost/Virtualizer effects; playback continues if an effect cannot be created or applied.
 - Custom EQ now exposes a one-tap RESET BANDS action that writes a flat ten-band custom curve through the existing playback command path. It does not silently switch profiles or change the preamp.
 - Unit tests verify stable profile lookup, distinct curves, ten-band shape and conservative gain bounds. No headphone measurement, AutoEQ database or room correction is claimed.
+
+## Swarlyx navigation state
+
+The Swarlyx shell stores its top-level Discover, Library, Queue, History and Playlists destination in a typed, saveable route stack. Top-level selection creates a predictable Discover-rooted stack; Back returns to Discover without mutating VidxSrot navigation. Playlist detail, artist/collection browsing, Now Playing and immersive lyrics retain their existing nested state and Back handling; those nested destinations are not yet represented as typed routes.

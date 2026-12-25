@@ -72,6 +72,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -151,6 +153,15 @@ internal fun SwarlyxExperienceShell(
         content(Modifier.fillMaxSize().padding(innerPadding))
     }
 }
+
+
+private val SwarlyxRouteStackSaver: Saver<List<SwarlyxRoute>, List<String>> = listSaver(
+    save = { stack -> stack.map(SwarlyxRoute::name) },
+    restore = { saved ->
+        saved.mapNotNull { name -> runCatching { SwarlyxRoute.valueOf(name) }.getOrNull() }
+            .ifEmpty { listOf(SwarlyxRoute.DISCOVER) }
+    }
+)
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
@@ -320,10 +331,18 @@ internal fun SwarlyxScreen(
     var searched by rememberSaveable { mutableStateOf(false) }
     var continuation by remember { mutableStateOf<SearchContinuation?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var libraryOpen by rememberSaveable { mutableStateOf(false) }
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
-    var historyOpen by rememberSaveable { mutableStateOf(false) }
-    var playlistsOpen by rememberSaveable { mutableStateOf(false) }
+    var routeStack by rememberSaveable(stateSaver = SwarlyxRouteStackSaver) {
+        mutableStateOf(listOf(SwarlyxRoute.DISCOVER))
+    }
+    val activeRoute = routeStack.lastOrNull() ?: SwarlyxRoute.DISCOVER
+    val libraryOpen = activeRoute == SwarlyxRoute.LIBRARY
+    val queueOpen = activeRoute == SwarlyxRoute.QUEUE
+    val historyOpen = activeRoute == SwarlyxRoute.HISTORY
+    val playlistsOpen = activeRoute == SwarlyxRoute.PLAYLISTS
+    fun navigateTo(route: SwarlyxRoute) {
+        routeStack = SwarlyxNavigationPolicy.navigate(route)
+        selectedPlaylistId = null
+    }
     var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
@@ -647,8 +666,7 @@ internal fun SwarlyxScreen(
     // Swarlyx owns its own in-shell navigation. Handle Back here before the
     // Activity-level VidxSrot handler so nested music destinations unwind first.
     val hasSwarlyxBackStack = lyricsFullScreenOpen || nowPlayingOpen || selectedPlaylistId != null ||
-        activeArtist != null || activeCollection != null ||
-        libraryOpen || queueOpen || historyOpen || playlistsOpen
+        activeArtist != null || activeCollection != null || routeStack.size > 1
     BackHandler(enabled = hasSwarlyxBackStack) {
         when {
             lyricsFullScreenOpen -> lyricsFullScreenOpen = false
@@ -663,11 +681,8 @@ internal fun SwarlyxScreen(
                 activeCollection = null
                 continuation = null
             }
-            libraryOpen || queueOpen || historyOpen || playlistsOpen -> {
-                libraryOpen = false
-                queueOpen = false
-                historyOpen = false
-                playlistsOpen = false
+            routeStack.size > 1 -> {
+                routeStack = SwarlyxNavigationPolicy.back(routeStack)
                 selectedPlaylistId = null
             }
         }
@@ -734,11 +749,11 @@ internal fun SwarlyxScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(selected = !libraryOpen && !queueOpen && !historyOpen && !playlistsOpen, onClick = { libraryOpen = false; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Discover") })
-            FilterChip(selected = libraryOpen, onClick = { libraryOpen = true; queueOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Library") })
-            FilterChip(selected = queueOpen, onClick = { queueOpen = true; libraryOpen = false; historyOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("Queue") })
-            FilterChip(selected = historyOpen, onClick = { historyOpen = true; libraryOpen = false; queueOpen = false; playlistsOpen = false; selectedPlaylistId = null }, label = { Text("History") })
-            FilterChip(selected = playlistsOpen, onClick = { playlistsOpen = true; historyOpen = false; libraryOpen = false; queueOpen = false; selectedPlaylistId = null }, label = { Text("Playlists") })
+            FilterChip(selected = !libraryOpen && !queueOpen && !historyOpen && !playlistsOpen, onClick = { navigateTo(SwarlyxRoute.DISCOVER) }, label = { Text("Discover") })
+            FilterChip(selected = libraryOpen, onClick = { navigateTo(SwarlyxRoute.LIBRARY) }, label = { Text("Library") })
+            FilterChip(selected = queueOpen, onClick = { navigateTo(SwarlyxRoute.QUEUE) }, label = { Text("Queue") })
+            FilterChip(selected = historyOpen, onClick = { navigateTo(SwarlyxRoute.HISTORY) }, label = { Text("History") })
+            FilterChip(selected = playlistsOpen, onClick = { navigateTo(SwarlyxRoute.PLAYLISTS) }, label = { Text("Playlists") })
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {

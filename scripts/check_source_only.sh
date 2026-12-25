@@ -604,3 +604,19 @@ assert 'Text("RESET BANDS"' in screen
 assert "PlaybackCommands.setCustomEqualizer(context, customEqGains)" in screen
 print("PASS: Swarlyx sound profiles and custom EQ reset")
 PY
+
+# Swarlyx typed top-level navigation is a saveable route stack, not independent tab booleans.
+python3 - <<'PY'
+from pathlib import Path
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+policy = Path("app/src/main/java/app/vidxtube/SwarlyxNavigationPolicy.kt").read_text(encoding="utf-8")
+tests = Path("app/src/test/java/app/vidxtube/SwarlyxNavigationPolicyTest.kt").read_text(encoding="utf-8")
+for route in ("DISCOVER", "LIBRARY", "QUEUE", "HISTORY", "PLAYLISTS"):
+    assert f"SwarlyxRoute.{route}" in screen and route in policy
+assert "rememberSaveable(stateSaver = SwarlyxRouteStackSaver)" in screen
+assert "routeStack.size > 1" in screen
+assert "selectingTopLevelDestinationCreatesTypedRouteStack" in tests
+assert "backReturnsToDiscoverAndNeverCreatesAnEmptyStack" in tests
+assert "var libraryOpen by rememberSaveable" not in screen
+print("PASS: Swarlyx uses a typed, saveable top-level route stack with Back handling")
+PY
