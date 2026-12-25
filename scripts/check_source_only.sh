@@ -12,7 +12,9 @@ required=(
   app/src/main/res/layout/player_view_pip.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioStreamSelector.kt
+  core/model/src/main/java/app/vidxtube/core/model/AudioTrackMatchPolicy.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt
+  core/model/src/test/java/app/vidxtube/core/model/AudioTrackMatchPolicyTest.kt
   core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
   core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
   core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
@@ -37,6 +39,32 @@ EXTRACT=core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtraction
 DB=core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
 COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
 SWARLYX=app/src/main/java/app/vidxtube/SwarlyxScreen.kt
+
+# Audio playback must validate the resolved recording before accepting its stream.
+python3 - <<'PY'
+from pathlib import Path
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+model = Path("core/model/src/main/java/app/vidxtube/core/model/AudioTrackMatchPolicy.kt").read_text(encoding="utf-8")
+test = Path("core/model/src/test/java/app/vidxtube/core/model/AudioTrackMatchPolicyTest.kt").read_text(encoding="utf-8")
+resolved = activity.index("is ResolveOutcome.Resolved -> {")
+match = activity.index("AudioTrackMatchPolicy.evaluate(video, outcome.video)", resolved)
+stream_select = activity.index("streamVariants = outcome.streams.filter", match)
+assert match < stream_select, "Swarlyx must validate track identity before accepting stream variants"
+assert "if (requestId == playbackRequest && audioOnlyMode)" in activity[resolved:match]
+assert "DEFAULT_DURATION_TOLERANCE_SECONDS = 5L" in model
+assert "requested.id != resolved.id" in model
+assert "requestedTitle != resolvedTitle" in model
+assert "requestedArtist != resolvedArtist" in model
+assert "difference > tolerance" in model
+for case in ("acceptsExactRecordingAndFiveSecondDurationDifference",
+             "rejectsDurationDifferenceGreaterThanFiveSeconds",
+             "rejectsDifferentCanonicalRecordingId",
+             "rejectsTitleMismatch",
+             "rejectsArtistMismatchButNormalizesTopicChannelSuffix",
+             "toleratesUnavailableOptionalMetadata"):
+    assert case in test, f"Missing audio match test: {case}"
+print("PASS: Swarlyx recording identity and ±5-second duration gate precede stream acceptance")
+PY
 
 # Selecting a Swarlyx track must not race ahead of its durable queue update.
 python3 - <<'PY'

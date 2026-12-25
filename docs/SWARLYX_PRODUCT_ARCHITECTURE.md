@@ -72,6 +72,14 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - Custom five-band EQ with bounded gains. Unsupported OEM effects fail closed without stopping playback.
 - Sound effects are attached to the active audio session and released when audio mode ends or the service releases the player.
 
+## Verified audio identity gate — implemented
+
+- Before Swarlyx accepts any freshly extracted audio-only rendition, `AudioTrackMatchPolicy` compares the selected catalogue item with the extractor's resolved metadata.
+- Canonical YouTube video IDs must match; normalized titles must agree; artist/uploader names must agree when both are available (the common `- Topic` and `VEVO` suffixes are normalized).
+- When both durations are known, a difference greater than five seconds is rejected. Exactly five seconds is accepted. Missing optional artist/duration metadata is tolerated rather than fabricated.
+- Rejected matches enter the existing bounded unavailable-track/queue-skip path. The check runs only for Swarlyx audio-only resolution and does not alter VidxSrot video resolution.
+- Unit coverage includes the inclusive five-second boundary, duration mismatch, ID/title/artist mismatch and missing metadata.
+
 ## Known boundaries — not yet complete
 
 These are not represented as shipped functionality:
@@ -95,7 +103,7 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 ## Validation status
 
-- Current branch head: `1c538c95143a1b87d21ee568b94d52307548984f` (`1c538c9`).
+- Historical validation notes above describe earlier commits; consult the latest GitHub Actions run for the exact current branch-head status.
 - GitHub Actions push run `51727048904` and pull-request run `51727054725` both completed successfully.
 - The workflow ran source-structure/security checks, `testDebugUnitTest`, `lintDebug`, debug APK assembly/verification, unsigned release APK assembly/verification and APK structural inventory.
 - The release APK inventory reports application ID `app.vidxtube`, version code `9`, version name `1.0.6-peak`, 644 ZIP entries, no duplicate paths and a successful ZIP CRC check. It contains native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64. Inventory is structural only, not an SBOM or license-compliance determination.

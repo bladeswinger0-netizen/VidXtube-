@@ -107,6 +107,7 @@ import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.model.ExperienceHandoffPolicy
 import app.vidxtube.core.model.AudioStreamSelector
+import app.vidxtube.core.model.AudioTrackMatchPolicy
 import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
@@ -1060,6 +1061,15 @@ private fun VidXtubeApp(
                     extractionRepository.resolve(video.url)
                 }) {
                     is ResolveOutcome.Resolved -> {
+                        if (requestId == playbackRequest && audioOnlyMode) {
+                            val match = AudioTrackMatchPolicy.evaluate(video, outcome.video)
+                            if (!match.accepted) {
+                                skipUnavailableAutoplayItem(
+                                    match.reason ?: "The resolved recording did not match the selected Swarlyx track."
+                                )
+                                return@launch
+                            }
+                        }
                         if (requestId == playbackRequest) {
                             selectedVideo = outcome.video
                             relatedVideos = outcome.relatedVideos

@@ -1,3 +1,10 @@
+## Swarlyx verified audio identity — 2026-12-25
+- Added a pure audio-recording match policy between YouTube Music catalogue selection and fresh stream extraction.
+- Rejects canonical video-ID, normalized title and known artist mismatches before any audio-only stream is accepted.
+- Enforces the blueprint's inclusive ±5-second duration tolerance when both durations are available; missing optional metadata is tolerated.
+- Rejected tracks use the existing bounded unavailable-track handling and preserve Swarlyx/VidxSrot queue isolation.
+- Added unit tests for duration boundaries, recording identity, title/artist mismatch, YouTube Topic suffix normalization and absent metadata.
+
 # Changelog
 
 ## Swarlyx offline lyrics cache and persistent sync — 2026-12-25
