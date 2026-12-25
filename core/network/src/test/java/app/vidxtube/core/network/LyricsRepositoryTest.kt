@@ -5,6 +5,38 @@ import org.junit.Test
 
 class LyricsRepositoryTest {
     @Test
+    fun parsesEnhancedLrcWordTimestampsAndBuildsReadableLine() {
+        val line = LyricsRepository.parseLrcLines(
+            "[00:10.00]<00:10.00>Hello <00:10.45>beautiful <00:11.10>world"
+        ).single()
+
+        assertEquals(10_000L, line.timestampMs)
+        assertEquals("Hello beautiful world", line.text)
+        assertEquals(listOf("Hello ", "beautiful ", "world"), line.words.map { it.text })
+        assertEquals(listOf(10_000L, 10_450L, 11_100L), line.words.map { it.startTimeMs })
+        assertEquals(11_600L, line.words.last().endTimeMs)
+    }
+
+    @Test
+    fun highlightsTheWordUnderTheLivePlayhead() {
+        val line = LyricsRepository.parseLrcLines(
+            "[00:10.00]<00:10.00>Hello <00:10.45>beautiful <00:11.10>world"
+        ).single()
+
+        assertEquals(0, LyricsTimeline.activeWordIndex(line, 10_200L))
+        assertEquals(1, LyricsTimeline.activeWordIndex(line, 10_700L))
+        assertEquals(2, LyricsTimeline.activeWordIndex(line, 11_300L))
+        assertEquals(-1, LyricsTimeline.activeWordIndex(line, 9_999L))
+    }
+
+    @Test
+    fun keepsOrdinaryLrcLinesWithoutFabricatingWordTiming() {
+        val line = LyricsRepository.parseLrcLines("[00:10.00]Ordinary lyric").single()
+        assertEquals("Ordinary lyric", line.text)
+        assertEquals(emptyList<LyricWord>(), line.words)
+    }
+
+    @Test
     fun parsesAndSortsSyncedLyrics() {
         val lines = LyricsRepository.parseLrcLines(
             "[00:02.50]Second line\n[00:01.20]First line"
