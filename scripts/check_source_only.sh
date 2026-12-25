@@ -381,4 +381,18 @@ assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'LyricsTimelin
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsTimeline.kt" 'fun activeLineIndex(lines: List<LyricLine>, positionMs: Long): Int'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsRepositoryTest.kt" 'handlesUnsortedInputAndNegativePlayheadsSafely'
 
+
+python3 - <<'PY'
+from pathlib import Path
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+playback = main.split("onPlay = { tracks, selectedIndex ->", 1)[1].split("onPlaybackSnapshot =", 1)[0]
+assert "audioOnlyRequested = true" in playback
+assert "updateAutoplayContext = false" in playback
+assert "autoplayItemsForVideo = autoplayItems" not in playback
+open_video = main.split("fun openVideo(", 1)[1].split("fun closePlayer(", 1)[0]
+assert "updateAutoplayContext: Boolean = true" in open_video
+assert "if (updateAutoplayContext)" in open_video
+print("PASS: Swarlyx playback preserves VidxSrot's independent autoplay context")
+PY
+
 echo 'PASS: source structure and required integrations are present'

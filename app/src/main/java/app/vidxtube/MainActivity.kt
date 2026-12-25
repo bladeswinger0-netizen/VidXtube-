@@ -895,6 +895,7 @@ private fun VidXtubeApp(
         autoplayItemsForVideo: List<Video>? = null,
         isAutoplayTransition: Boolean = false,
         audioOnlyRequested: Boolean = false,
+        updateAutoplayContext: Boolean = true,
         playWhenReady: Boolean = true
     ) {
         fun skipUnavailableAutoplayItem(message: String) {
@@ -946,14 +947,18 @@ private fun VidXtubeApp(
         }
         if (!isAutomaticRefresh) audioOnlyMode = audioOnlyRequested
         if (!isAutomaticRefresh) currentPlaybackPlayWhenReady = playWhenReady
-        if (autoplayItemsForVideo != null) {
-            autoplayListIsExplicit = true
-            autoplayItems = autoplayItemsForVideo.distinctBy(Video::id)
-            autoplayIndex = autoplayItems.indexOfFirst { it.id == video.id }
-        } else if (!isAutomaticRefresh) {
-            autoplayListIsExplicit = false
-            autoplayItems = emptyList()
-            autoplayIndex = -1
+        // A personality switch must not overwrite the other experience's
+        // Up Next context. Swarlyx owns audioQueueItems independently.
+        if (updateAutoplayContext) {
+            if (autoplayItemsForVideo != null) {
+                autoplayListIsExplicit = true
+                autoplayItems = autoplayItemsForVideo.distinctBy(Video::id)
+                autoplayIndex = autoplayItems.indexOfFirst { it.id == video.id }
+            } else if (!isAutomaticRefresh) {
+                autoplayListIsExplicit = false
+                autoplayItems = emptyList()
+                autoplayIndex = -1
+            }
         }
         if (!isAutomaticRefresh) {
             recommendationsOwnUpNext = false
@@ -1821,8 +1826,8 @@ private fun VidXtubeApp(
                                                                     } else emptyList()
                                                                     openVideo(
                                                                         selected,
-                                                                        autoplayItemsForVideo = autoplayItems,
-                                                                        audioOnlyRequested = true
+                                                                        audioOnlyRequested = true,
+                                                                        updateAutoplayContext = false
                                                                     )
                                                                 }
                                                             },
