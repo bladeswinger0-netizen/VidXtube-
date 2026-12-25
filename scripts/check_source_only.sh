@@ -12,6 +12,8 @@ required=(
   app/src/main/res/layout/player_view_pip.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioStreamSelector.kt
+  core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy.kt
+  core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioStreamHealthPolicy.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioTrackMatchPolicy.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt
@@ -537,4 +539,24 @@ for case in ("acceptsHttpsAudioRendition", "rejectsHttpAndMalformedUrls",
              "rejectsCredentialsAndLocalhost"):
     assert case in tests
 print("PASS: Swarlyx filters insecure, malformed and non-audio stream candidates before playback")
+PY
+python3 - <<'PY'
+from pathlib import Path
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+policy = Path("core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy.kt").read_text(encoding="utf-8")
+tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt").read_text(encoding="utf-8")
+assert "extractionRepository.resolveAudioOnly(nextTrack.url)" in activity
+assert "withTimeout(15_000L)" in activity
+assert "preResolvedAudio = nextTrack.id to resolved" in activity
+assert "prefetchedAudio?.second" in activity
+assert "AudioTrackMatchPolicy.evaluate(nextTrack, resolved.video)" in activity
+assert "AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams).isEmpty()" in activity
+assert "AudioQueuePolicy.nextAfterFailure(" in activity
+assert "audioFailureHistory = audioFailureHistory + video.id" in activity
+for case in ("unavailableTrackSkipsForwardWithoutRepeatingFailedItems",
+             "unavailableTrackWrapsOnlyForRepeatAll",
+             "unavailableTrackUsesValidatedShuffleOrder",
+             "unavailableQueueTerminatesWhenEveryOtherTrackFailed"):
+    assert case in tests, f"Missing queue failure test: {case}"
+print("PASS: Swarlyx pre-resolves one verified next track and bounds unavailable-track skipping")
 PY

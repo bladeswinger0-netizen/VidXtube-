@@ -25,6 +25,28 @@ object AudioQueuePolicy {
         return if (repeatMode == AudioRepeatMode.ALL) order.first() else null
     }
 
+
+    /** Selects the next not-yet-failed queue entry without looping forever on a broken queue. */
+    fun nextAfterFailure(
+        queueSize: Int,
+        failedIndex: Int,
+        repeatMode: AudioRepeatMode,
+        shuffleOrder: List<Int>? = null,
+        attemptedIndices: Set<Int> = emptySet()
+    ): Int? {
+        if (queueSize <= 0 || failedIndex !in 0 until queueSize) return null
+        val order = shuffleOrder?.takeIf { candidate ->
+            candidate.size == queueSize && candidate.toSet() == (0 until queueSize).toSet()
+        } ?: (0 until queueSize).toList()
+        val position = order.indexOf(failedIndex)
+        if (position < 0) return null
+        val candidates = buildList {
+            addAll(order.drop(position + 1))
+            if (repeatMode == AudioRepeatMode.ALL) addAll(order.take(position))
+        }
+        return candidates.firstOrNull { it != failedIndex && it !in attemptedIndices }
+    }
+
     fun previousIndex(
         queueSize: Int,
         currentIndex: Int,

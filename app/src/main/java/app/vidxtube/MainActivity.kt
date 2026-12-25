@@ -133,6 +133,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.roundToInt
@@ -637,6 +638,8 @@ private fun VidXtubeApp(
     var queuePersistAttempt by remember { mutableIntStateOf(0) }
     var queueSaveError by remember { mutableStateOf<String?>(null) }
     var playbackRequest by remember { mutableIntStateOf(0) }
+    // One in-memory next-track recipe only; expiring stream URLs are never persisted.
+    var preResolvedAudio by remember { mutableStateOf<Pair<String, ResolveOutcome.Resolved>?>(null) }
     var currentPlaybackPositionMs by remember { mutableLongStateOf(0L) }
     var currentPlaybackPlayWhenReady by rememberSaveable { mutableStateOf(true) }
     var autoRefreshAttemptedVideoId by remember { mutableStateOf<String?>(null) }
@@ -899,7 +902,8 @@ private fun VidXtubeApp(
         isAutoplayTransition: Boolean = false,
         audioOnlyRequested: Boolean = false,
         updateAutoplayContext: Boolean = true,
-        playWhenReady: Boolean = true
+        playWhenReady: Boolean = true,
+        audioFailureHistory: Set<String> = emptySet()
     ) {
         fun skipUnavailableAutoplayItem(message: String) {
             if (!isAutoplayTransition) {
@@ -908,15 +912,16 @@ private fun VidXtubeApp(
             }
             if (audioOnlyRequested) {
                 val failedIndex = audioQueueItems.indexOfFirst { it.id == video.id }
-                val order = audioShuffleOrder.takeIf { audioShuffleEnabled }?.takeIf { candidate ->
-                    candidate.size == audioQueueItems.size &&
-                        candidate.toSet() == audioQueueItems.indices.toSet()
-                } ?: audioQueueItems.indices.toList()
-                val position = order.indexOf(failedIndex)
-                val followingIndex = if (position >= 0) {
-                    order.getOrNull(position + 1)
-                        ?: if (audioRepeatMode == AudioRepeatMode.ALL) order.firstOrNull() else null
-                } else null
+                val attemptedIndices = audioQueueItems.mapIndexedNotNull { index, track ->
+                    index.takeIf { track.id in audioFailureHistory }
+                }.toSet()
+                val followingIndex = AudioQueuePolicy.nextAfterFailure(
+                    queueSize = audioQueueItems.size,
+                    failedIndex = failedIndex,
+                    repeatMode = audioRepeatMode,
+                    shuffleOrder = audioShuffleOrder.takeIf { audioShuffleEnabled },
+                    attemptedIndices = attemptedIndices
+                )
                 val following = followingIndex?.let(audioQueueItems::getOrNull)
                 if (following != null) {
                     queueMessage = "Skipping an unavailable audio track."
@@ -924,7 +929,8 @@ private fun VidXtubeApp(
                         following,
                         isAutoplayTransition = true,
                         audioOnlyRequested = true,
-                        updateAutoplayContext = false
+                        updateAutoplayContext = false,
+                        audioFailureHistory = audioFailureHistory + video.id
                     )
                 } else playbackError = message
                 return
@@ -972,6 +978,8 @@ private fun VidXtubeApp(
         }
         playbackRequest += 1
         val requestId = playbackRequest
+        val prefetchedAudio = preResolvedAudio?.takeIf { audioOnlyRequested && it.first == video.id }
+        preResolvedAudio = null
         selectedVideo = video
         transcriptStatus = null
         transcriptLoading = false
@@ -1056,11 +1064,12 @@ private fun VidXtubeApp(
                         ))
                     }
                 }
-                when (val outcome = if (audioOnlyMode) {
+                val outcome = prefetchedAudio?.second ?: if (audioOnlyMode) {
                     extractionRepository.resolveAudioOnly(video.url)
                 } else {
                     extractionRepository.resolve(video.url)
-                }) {
+                }
+                when (outcome) {
                     is ResolveOutcome.Resolved -> {
                         if (requestId == playbackRequest && audioOnlyMode) {
                             val match = AudioTrackMatchPolicy.evaluate(video, outcome.video)
@@ -1142,6 +1151,56 @@ private fun VidXtubeApp(
             val preserveExplicitOrder = autoplayListIsExplicit
             openVideo(restored, autoplayItemsForVideo = if (preserveExplicitOrder) savedOrder else null, audioOnlyRequested = audioOnlyMode)
             playerExpanded = wasExpanded
+        }
+    }
+
+    // Resolve only the immediate Swarlyx successor while the current track is playing.
+    // The cached recipe is memory-only, identity-checked, and discarded when queue context changes.
+    LaunchedEffect(
+        audioOnlyMode, selectedVideo?.id, streamUrl, resolving, audioQueueItems,
+        audioRepeatMode, audioShuffleEnabled, audioShuffleOrder, currentPlaybackPlayWhenReady
+    ) {
+        val current = selectedVideo
+        if (!audioOnlyMode || current == null || streamUrl.isNullOrBlank() || resolving || !currentPlaybackPlayWhenReady) {
+            preResolvedAudio = null
+            return@LaunchedEffect
+        }
+        val currentIndex = audioQueueItems.indexOfFirst { it.id == current.id }
+        val nextIndex = AudioQueuePolicy.nextIndex(
+            queueSize = audioQueueItems.size,
+            currentIndex = currentIndex,
+            repeatMode = audioRepeatMode,
+            shuffleOrder = audioShuffleOrder.takeIf { audioShuffleEnabled }
+        )
+        val nextTrack = nextIndex?.let(audioQueueItems::getOrNull)
+            ?.takeIf { it.id != current.id }
+        if (nextTrack == null) {
+            preResolvedAudio = null
+            return@LaunchedEffect
+        }
+        if (preResolvedAudio?.first == nextTrack.id) return@LaunchedEffect
+        preResolvedAudio = null
+        try {
+            val outcome = withTimeout(15_000L) {
+                extractionRepository.resolveAudioOnly(nextTrack.url)
+            }
+            val resolved = outcome as? ResolveOutcome.Resolved ?: return@LaunchedEffect
+            if (!AudioTrackMatchPolicy.evaluate(nextTrack, resolved.video).accepted) return@LaunchedEffect
+            if (AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams).isEmpty()) return@LaunchedEffect
+            val latestIndex = audioQueueItems.indexOfFirst { it.id == current.id }
+            val latestNext = AudioQueuePolicy.nextIndex(
+                queueSize = audioQueueItems.size,
+                currentIndex = latestIndex,
+                repeatMode = audioRepeatMode,
+                shuffleOrder = audioShuffleOrder.takeIf { audioShuffleEnabled }
+            )?.let(audioQueueItems::getOrNull)
+            if (audioOnlyMode && selectedVideo?.id == current.id && latestNext?.id == nextTrack.id) {
+                preResolvedAudio = nextTrack.id to resolved
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Prefetch is opportunistic. Normal selection still performs a fresh resolve.
         }
     }
 

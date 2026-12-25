@@ -79,6 +79,13 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - The gate does not probe stream URLs in advance (which could consume expiring signed URLs); actual transport failures continue through the existing refresh and bounded alternate-rendition recovery.
 - Five policy tests cover accepted HTTPS streams, insecure/malformed URLs, MIME/source mismatches, duplicate URLs, missing metadata, credentials and localhost.
 
+## Playback intelligence — implemented
+
+- While Swarlyx is actively playing, the coordinator opportunistically resolves only the immediate next audio-queue item, with a 15-second bound. It caches one verified result in memory only; no expiring stream URL is written to Room or preferences.
+- Prefetch uses the same ±5-second recording identity check and HTTPS/audio-only stream health gate as foreground playback. A stale result is discarded when the current track or queue order changes. A failed or timed-out prefetch is non-fatal; normal selection performs a fresh extraction.
+- Unavailable-track skipping now tracks failures within the current automatic transition. It follows the validated shuffle order, wraps only for Repeat All, skips tracks already attempted in that transition, and terminates when no unfailed candidate remains instead of cycling forever through a broken queue.
+- Queue policy tests cover repeat boundaries, shuffle validation, failed-track exclusion and all-unavailable termination. Video autoplay and its queue remain outside this audio-only prefetch path.
+
 ## Unified catalogue gateway — implemented
 
 - Swarlyx UI now depends on `MusicSourceGateway`, not directly on a provider-specific repository.

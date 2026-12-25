@@ -42,6 +42,25 @@ class AudioQueuePolicyTest {
         assertEquals(2, AudioQueuePolicy.previousIndex(3, 0, 0, shuffleOrder = listOf(2, 0, 1)))
     }
 
+    @Test fun unavailableTrackSkipsForwardWithoutRepeatingFailedItems() {
+        assertEquals(2, AudioQueuePolicy.nextAfterFailure(4, 1, AudioRepeatMode.ALL, attemptedIndices = setOf(0)))
+    }
+
+    @Test fun unavailableTrackWrapsOnlyForRepeatAll() {
+        assertEquals(0, AudioQueuePolicy.nextAfterFailure(3, 2, AudioRepeatMode.ALL))
+        assertNull(AudioQueuePolicy.nextAfterFailure(3, 2, AudioRepeatMode.OFF))
+    }
+
+    @Test fun unavailableTrackUsesValidatedShuffleOrder() {
+        assertEquals(1, AudioQueuePolicy.nextAfterFailure(3, 0, AudioRepeatMode.ALL, listOf(2, 0, 1)))
+        assertEquals(1, AudioQueuePolicy.nextAfterFailure(3, 0, AudioRepeatMode.ALL, listOf(0, 0, 1)))
+    }
+
+    @Test fun unavailableQueueTerminatesWhenEveryOtherTrackFailed() {
+        assertNull(AudioQueuePolicy.nextAfterFailure(3, 1, AudioRepeatMode.ALL, attemptedIndices = setOf(0, 2)))
+        assertNull(AudioQueuePolicy.nextAfterFailure(1, 0, AudioRepeatMode.ALL))
+    }
+
     @Test fun invalidCurrentIndexHasNoNextOrPrevious() {
         assertNull(AudioQueuePolicy.nextIndex(2, -1, AudioRepeatMode.ALL))
         assertNull(AudioQueuePolicy.previousIndex(2, 3, 0))
