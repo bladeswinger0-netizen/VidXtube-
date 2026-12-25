@@ -421,4 +421,14 @@ assert "if (updateAutoplayContext)" in open_video
 print("PASS: Swarlyx playback preserves VidxSrot's independent autoplay context")
 PY
 
+
+python3 - <<'PY'
+from pathlib import Path
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+queue_block = screen.split("val queuedTracks = remember(queuedEntities)", 1)[1].split("val savedTracks", 1)[0]
+assert "LaunchedEffect(queuedTracks)" in queue_block
+assert "onQueueChanged(queuedTracks)" in queue_block
+print("PASS: persisted Swarlyx queue is rehydrated into the playback coordinator")
+PY
+
 echo 'PASS: source structure and required integrations are present'

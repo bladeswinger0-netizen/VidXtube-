@@ -312,6 +312,12 @@ internal fun SwarlyxScreen(
     var clearHistoryConfirm by remember { mutableStateOf(false) }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
+    // Rehydrate the app-level playback coordinator from Room whenever Swarlyx
+    // enters composition or its persisted queue changes. Without this handoff,
+    // process restoration can leave audio auto-advance with an empty in-memory queue.
+    LaunchedEffect(queuedTracks) {
+        onQueueChanged(queuedTracks)
+    }
     val savedTracks by database.dao().observeAudioLibrary().collectAsState(initial = emptyList())
     val historyEntities by database.dao().observeAudioHistory().collectAsState(initial = emptyList())
     val audioPlaylists by database.dao().observeAudioPlaylists().collectAsState(initial = emptyList())
