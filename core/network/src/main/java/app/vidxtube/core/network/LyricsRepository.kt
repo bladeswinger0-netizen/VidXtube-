@@ -46,7 +46,7 @@ class LyricsRepository(
             .build()
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "VidxSrot-Peak/1.0 (Android lyrics lookup)")
+            .header("User-Agent", "Swarlyx/1.1 (Android lyrics lookup)")
             .get()
             .build()
         runCatching {
