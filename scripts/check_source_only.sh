@@ -758,8 +758,13 @@ assert 'shouldRepeatCurrent(queueSize: Int' in queue
 assert 'repeatAllUsesNativeRepeatForASingleTrackQueue' in queue_tests
 assert 'repeatOneUsesNativeRepeatForAnyNonEmptyQueue' in queue_tests
 assert 'AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)' in screen
-assert 'it.startsWith("https://")' in successor and 'it.startsWith("http://")' not in successor
+assert 'java.net.URI(stream)' in successor
+assert 'parsed.scheme.equals("https", ignoreCase = true)' in successor
+assert '!parsed.host.isNullOrBlank()' in successor
+assert 'parsed.rawUserInfo == null' in successor
 assert 'rejectsInvalidIdentityAndNonHttpsStream' in successor_tests
+assert 'rejectsMalformedHostlessAndCredentialBearingStreamUris' in successor_tests
+assert 'acceptsCaseInsensitiveHttpsSchemeWithARealHost' in successor_tests
 assert 'ACTION_SET_AUDIO_SUCCESSOR' in service and 'ACTION_CLEAR_AUDIO_SUCCESSOR' in service
 assert 'onMediaItemTransition' in screen and 'onTrackTransition(videoId)' in screen
 main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
