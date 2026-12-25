@@ -53,4 +53,5 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.okhttp)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
 }
