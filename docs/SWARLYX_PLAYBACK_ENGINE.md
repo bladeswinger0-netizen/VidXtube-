@@ -23,3 +23,8 @@ Playback diagnostics are held in a bounded process-local buffer. Events contain 
 ## Validation boundary
 
 Unit tests and CI source/build gates cover queue policy, successor identity/URL validation, insertion position and playlist command wiring. GitHub CI cannot prove real-world gapless playback, YouTube stream availability, Bluetooth/headset behavior, OEM DSP compatibility, audio-focus behavior or process-death restoration. Those remain physical-device checks.
+
+
+## Peak limiting
+
+Swarlyx attempts Android API 28+ `DynamicsProcessing` as a post-EQ peak limiter on the active Media3 audio session (−0.5 dBFS threshold, 5 ms attack, 80 ms release, 20:1 ratio). Availability and enabled state are reported separately. This is platform DSP, not a software PCM limiter; actual limiter behaviour remains subject to OEM implementation and physical-device verification.

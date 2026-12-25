@@ -356,6 +356,8 @@ class VidXtubePlaybackService : MediaSessionService() {
             .putBoolean("cap_bass_active", status?.bassBoostActive == true)
             .putBoolean("cap_virtualizer_available", status?.virtualizerAvailable == true)
             .putBoolean("cap_virtualizer_active", status?.virtualizerActive == true)
+            .putBoolean("cap_limiter_available", status?.limiterAvailable == true)
+            .putBoolean("cap_limiter_active", status?.limiterActive == true)
             .apply()
     }
     private fun parseCustomEq(encoded: String?): List<Int>? =

@@ -268,10 +268,13 @@ internal fun SwarlyxScreen(
                 val bassActive = prefs.getBoolean("cap_bass_active", false)
                 val spatial = prefs.getBoolean("cap_virtualizer_available", false)
                 val spatialActive = prefs.getBoolean("cap_virtualizer_active", false)
+                val limiter = prefs.getBoolean("cap_limiter_available", false)
+                val limiterActive = prefs.getBoolean("cap_limiter_active", false)
                 val capabilities = buildList {
                     add(if (eq) if (eqActive) "EQ active" else "EQ available" else "EQ unsupported")
                     add(if (bass) if (bassActive) "Bass active" else "Bass available · off" else "Bass unsupported")
                     add(if (spatial) if (spatialActive) "Spatial active" else "Spatial available · off" else "Spatial unsupported")
+                    add(if (limiter) if (limiterActive) "Peak limiter active" else "Peak limiter available · off" else "Peak limiter unsupported")
                 }
                 dspCapabilityLabel = capabilities.joinToString("  ·  ")
             }

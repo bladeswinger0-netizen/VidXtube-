@@ -1,6 +1,8 @@
 package app.vidxtube.core.player
 
 import android.media.audiofx.BassBoost
+import android.media.audiofx.DynamicsProcessing
+import android.os.Build
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import app.vidxtube.core.model.AudioEnginePreset
@@ -13,7 +15,9 @@ internal data class AudioEngineEffectStatus(
     val bassBoostAvailable: Boolean,
     val bassBoostActive: Boolean,
     val virtualizerAvailable: Boolean,
-    val virtualizerActive: Boolean
+    val virtualizerActive: Boolean,
+    val limiterAvailable: Boolean,
+    val limiterActive: Boolean
 )
 
 /** Owns optional DSP effects for one Media3 audio session; OEM failures never interrupt playback. */
@@ -21,6 +25,17 @@ internal class AudioEngineEffects(sessionId: Int) {
     private val equalizer: Equalizer? = runCatching { Equalizer(0, sessionId) }.getOrNull()
     private val bassBoost: BassBoost? = runCatching { BassBoost(0, sessionId) }.getOrNull()
     private val virtualizer: Virtualizer? = runCatching { Virtualizer(0, sessionId) }.getOrNull()
+    // Optional API 28+ post-EQ limiter; OEM effect failures never interrupt playback.
+    private val limiter: DynamicsProcessing? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        runCatching {
+            val stage = DynamicsProcessing.Limiter(true, true, 0, 5f, 80f, 20f, -0.5f, 0f)
+            val config = DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                2, false, 0, false, 0, false, 0, true
+            ).setLimiterAllChannelsTo(stage).build()
+            DynamicsProcessing(0, sessionId, config).apply { enabled = true }
+        }.getOrNull()
+    } else null
 
     private var equalizerApplied = false
     private var bassBoostApplied = false
@@ -68,7 +83,9 @@ internal class AudioEngineEffects(sessionId: Int) {
             virtualizerAvailable = spatial != null,
             virtualizerActive = spatial?.let { effect ->
                 virtualizerApplied && runCatching { effect.enabled }.getOrDefault(false)
-            } ?: false
+            } ?: false,
+            limiterAvailable = limiter != null,
+            limiterActive = limiter?.let { effect -> runCatching { effect.enabled }.getOrDefault(false) } ?: false
         )
     }
 
@@ -93,6 +110,7 @@ internal class AudioEngineEffects(sessionId: Int) {
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
+        runCatching { limiter?.release() }
         equalizerApplied = false
         bassBoostApplied = false
         virtualizerApplied = false
