@@ -445,6 +445,8 @@ PY
 
 assert_contains "$SWARLYX" 'PREAMP · HEADROOM'
 assert_contains "$SWARLYX" 'PlaybackCommands.setAudioPreamp(context, preampMillibels)'
-assert_contains "$PLAYER" 'AudioEqualizerBands.applyPreampAndHeadroom(gains, preampMillibels)'
+AUDIO_EFFECTS=core/player/src/main/java/app/vidxtube/core/player/AudioEngineEffects.kt
+assert_contains "$AUDIO_EFFECTS" 'AudioEqualizerBands.applyPreampAndHeadroom(gains, preampMillibels)'
 assert_contains "$PLAYER" 'ACTION_SET_AUDIO_PREAMP'
+assert_contains "$PLAYER" 'audioEffects?.apply(audioEnginePreset, preampMillibels)'
 echo 'PASS: source structure and required integrations are present'
