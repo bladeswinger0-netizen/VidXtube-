@@ -1153,7 +1153,26 @@ private fun VidXtubeApp(
             val wasExpanded = playerExpanded
             val savedOrder = autoplayItems
             val preserveExplicitOrder = autoplayListIsExplicit
-            openVideo(restored, autoplayItemsForVideo = if (preserveExplicitOrder) savedOrder else null, audioOnlyRequested = audioOnlyMode)
+            val checkpoint = context.getSharedPreferences(
+                "vidxsrot_playback_checkpoint", android.content.Context.MODE_PRIVATE
+            )
+            val checkpointMatches = checkpoint.getString("media_id", null) == restored.id
+            val restorePosition = if (checkpointMatches) {
+                PlaybackCheckpointPolicy.positionMs(checkpoint.getLong("position_ms", 0L))
+            } else null
+            val restoreAudioOnly = if (checkpointMatches) {
+                checkpoint.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnlyMode)
+            } else audioOnlyMode
+            val restorePlayIntent = if (checkpointMatches) {
+                checkpoint.getBoolean("was_playing", true)
+            } else currentPlaybackPlayWhenReady
+            openVideo(
+                restored,
+                requestedResumePositionMs = restorePosition,
+                autoplayItemsForVideo = if (preserveExplicitOrder) savedOrder else null,
+                audioOnlyRequested = restoreAudioOnly,
+                playWhenReady = restorePlayIntent
+            )
             playerExpanded = wasExpanded
         }
     }

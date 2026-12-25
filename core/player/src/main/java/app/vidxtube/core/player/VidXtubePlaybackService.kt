@@ -152,8 +152,11 @@ class VidXtubePlaybackService : MediaSessionService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        val commandIntent = intent ?: restoreCheckpointIntent()
-        if (commandIntent?.action == PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET) {
+        // A sticky restart has no fresh extraction result. Never replay a persisted
+        // expiring stream URL: the Activity restores the canonical media ID and
+        // asks the extractor for a fresh in-memory stream recipe.
+        val commandIntent = intent ?: return START_NOT_STICKY
+        if (commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET) {
             audioEnginePreset = AudioEnginePreset.fromId(
                 commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET)
             )
@@ -184,9 +187,6 @@ class VidXtubePlaybackService : MediaSessionService() {
         // A sticky service restart has no fresh command intent. Preserve the
         // checkpoint's playWhenReady value so an intentionally paused session
         // remains paused after the stream recipe is rebuilt.
-        val restoredWasPlaying = if (intent == null && commandIntent != null) {
-            checkpointPrefs.getBoolean("was_playing", true)
-        } else null
         if (commandIntent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
             commandIntent?.action == PlaybackCommands.ACTION_PIP_STOP) {
             stopAndRelease()
@@ -227,8 +227,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             // an expired URL has put ExoPlayer into an error/reset state.
             val resumePosition = requestedPosition
             // Commit the exact replacement position with the new recipe before prepare().
-            val requestedPlayWhenReady = restoredWasPlaying
-                ?: commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)
+            val requestedPlayWhenReady = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)
             saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)
             val metadataBuilder = MediaMetadata.Builder().setTitle(title)
             artist?.let(metadataBuilder::setArtist)
@@ -320,34 +319,25 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
 
     private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean, positionMs: Long) {
-        val editor = checkpointPrefs.edit().clear()
-            .putLong("position_ms", positionMs.coerceAtLeast(0L))
-            .putBoolean("was_playing", wasPlaying)
-        listOf(
-            PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
-            PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
-            PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
-            PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
-            PlaybackCommands.EXTRA_ARTWORK_URI
-        ).forEach { key -> source.getStringExtra(key)?.let { editor.putString(key, it) } }
-        editor.putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, source.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
-        editor.apply()
-    }
-
-    private fun restoreCheckpointIntent(): Intent? {
-        val uri = checkpointPrefs.getString(PlaybackCommands.EXTRA_MEDIA_URI, null)
-            ?.takeIf(String::isNotBlank) ?: return null
-        return Intent(this, VidXtubePlaybackService::class.java).apply {
-            listOf(
-                PlaybackCommands.EXTRA_MEDIA_URI, PlaybackCommands.EXTRA_AUDIO_URI,
-                PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, PlaybackCommands.EXTRA_TITLE, PlaybackCommands.EXTRA_MEDIA_ID,
-                PlaybackCommands.EXTRA_VIDEO_HEADERS, PlaybackCommands.EXTRA_AUDIO_HEADERS,
-                PlaybackCommands.EXTRA_CAPTIONS, PlaybackCommands.EXTRA_ARTIST,
-                PlaybackCommands.EXTRA_ARTWORK_URI
-            ).forEach { key -> checkpointPrefs.getString(key, null)?.let { putExtra(key, it) } }
-            putExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, checkpointPrefs.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
-            putExtra(PlaybackCommands.EXTRA_START_POSITION, checkpointPrefs.getLong("position_ms", 0L))
+        val mediaId = PlaybackCheckpointPolicy.canonicalMediaId(
+            source.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)
+        ) ?: run {
+            checkpointPrefs.edit().clear().apply()
+            return
         }
+        // Durable checkpoint is intentionally a resolver recipe, not a stream recipe.
+        // Signed media URLs, paired audio URLs, request headers and caption endpoints
+        // remain in the live player/MediaItem only and are never written to preferences.
+        checkpointPrefs.edit().clear()
+            .putString("media_id", mediaId)
+            .putString("title", source.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.take(256) ?: "YouTube media")
+            .putString("artist", source.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.take(256))
+            .putString("artwork_uri", source.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.take(2048))
+            .putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, source.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
+            .putLong("position_ms", PlaybackCheckpointPolicy.positionMs(positionMs))
+            .putBoolean("was_playing", wasPlaying)
+            .apply()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
