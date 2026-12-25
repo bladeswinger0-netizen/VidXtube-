@@ -4,7 +4,7 @@
 
 - One service-owned Media3 ExoPlayer and MediaSession serve both VidxSrot and Swarlyx.
 - Swarlyx resolves and validates the immediate next audio track ahead of time. The resolved stream recipe is held only in memory and discarded when the queue context changes.
-- Expiring stream URLs are not persisted in Room or the playback checkpoint.
+- Expiring stream URLs are not stored in Room, but the current service checkpoint does persist the active stream URI and request headers to restore a sticky service restart. That checkpoint behaviour is a known privacy/expiry-policy gap; it must be replaced with canonical-ID re-resolution before the app can claim that stream URLs are memory-only.
 - A queue-end transition currently installs the next item through the app playback-command path. This is prepared-next-track playback, not a verified gapless Media3 playlist transition.
 - Crossfade is not implemented. It must not be simulated with a second player or described as gapless.
 
