@@ -170,7 +170,7 @@ private val SwarlyxArtistSaver: Saver<AudioArtist?, List<String>> =
         },
         restore = { saved ->
             saved.takeIf { it.size == 4 }?.let {
-                AudioArtist(it[0], it[1], it[2].ifBlank { null }, it[3])
+                AudioArtist(it[0], it[1], it[2].takeIf(String::isNotBlank), it[3])
             }
         }
     )
@@ -185,7 +185,7 @@ private val SwarlyxCollectionSaver: Saver<AudioPlaylist?, List<String>> =
         },
         restore = { saved ->
             saved.takeIf { it.size == 6 }?.let {
-                AudioPlaylist(it[0], it[1], it[2].ifBlank { null }, it[3].ifBlank { null },
+                AudioPlaylist(it[0], it[1], it[2].takeIf(String::isNotBlank), it[3].takeIf(String::isNotBlank),
                     it[4].toIntOrNull(), it[5])
             }
         }
@@ -789,8 +789,15 @@ internal fun SwarlyxScreen(
             SwarlyxRoute.IMMERSIVE_LYRICS -> lyricsFullScreenOpen = false
             SwarlyxRoute.NOW_PLAYING -> nowPlayingOpen = false
             SwarlyxRoute.PLAYLIST_DETAIL -> selectedPlaylistId = null
-            SwarlyxRoute.ARTIST_DETAIL -> closeArtistDetail()
-            SwarlyxRoute.COLLECTION_DETAIL -> closeCollectionDetail()
+            SwarlyxRoute.ARTIST_DETAIL -> {
+                activeArtist = null
+                artistTracks = emptyList()
+                artistContinuation = null
+            }
+            SwarlyxRoute.COLLECTION_DETAIL -> {
+                activeCollection = null
+                continuation = null
+            }
             else -> Unit
         }
         routeStack = SwarlyxNavigationPolicy.back(routeStack)

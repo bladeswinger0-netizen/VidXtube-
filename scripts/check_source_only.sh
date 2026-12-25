@@ -508,10 +508,13 @@ python3 - <<'PY'
 from pathlib import Path
 music = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
 handler = music.split("val hasSwarlyxBackStack", 1)[1].split("Column(\n        modifier = modifier.fillMaxSize()", 1)[0]
-for state in ("nowPlayingOpen", "selectedPlaylistId", "activeArtist", "activeCollection"):
-    assert state in handler, f"Swarlyx back stack omits {state}"
-assert "routeStack.size > 1" in handler, "Swarlyx BackHandler must unwind the typed top-level route stack"
-for route in ("LIBRARY", "QUEUE", "HISTORY", "PLAYLISTS"):
+for route in ("IMMERSIVE_LYRICS", "NOW_PLAYING", "PLAYLIST_DETAIL",
+              "ARTIST_DETAIL", "COLLECTION_DETAIL"):
+    assert f"SwarlyxRoute.{route}" in handler, f"BackHandler omits {route}"
+assert "routeStack.size > 1" in handler, "Swarlyx BackHandler must unwind the typed route stack"
+for route in ("DISCOVER", "LIBRARY", "QUEUE", "HISTORY", "PLAYLISTS",
+              "PLAYLIST_DETAIL", "ARTIST_DETAIL", "COLLECTION_DETAIL",
+              "NOW_PLAYING", "IMMERSIVE_LYRICS"):
     assert f"SwarlyxRoute.{route}" in music, f"Missing typed Swarlyx destination: {route}"
 assert "SwarlyxNavigationPolicy.back(routeStack)" in handler
 assert "lyricsOpen" not in handler, "Lyrics are part of Now Playing and must not create a phantom BackHandler destination"
