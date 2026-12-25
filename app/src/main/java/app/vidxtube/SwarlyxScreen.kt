@@ -1436,6 +1436,18 @@ internal fun SwarlyxScreen(
                                         )
                                     }
                                 }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = {
+                                        customEqGains = List(10) { 0 }
+                                        customEqActive = true
+                                        PlaybackCommands.setCustomEqualizer(context, customEqGains)
+                                    }) {
+                                        Text("RESET BANDS", color = Color(0xFFE9C77A))
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Text("±6 dB", color = Color(0xFF8F879E),
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
                                 Text("Custom bands replace the selected profile's EQ and enhancement effects.",
                                     color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall)
                             }

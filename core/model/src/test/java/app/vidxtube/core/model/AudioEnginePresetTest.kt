@@ -16,6 +16,15 @@ class AudioEnginePresetTest {
             assertTrue(preset.virtualizerStrength in 0..250)
         }
     }
+    @Test fun expandedProfilesHaveDistinctIntentAndStableIds() {
+        assertEquals(AudioEnginePreset.PODCAST, AudioEnginePreset.fromId("podcast"))
+        assertEquals(AudioEnginePreset.CLASSICAL, AudioEnginePreset.fromId("CLASSICAL"))
+        assertEquals(AudioEnginePreset.ELECTRONIC, AudioEnginePreset.fromId("electronic"))
+        assertEquals(AudioEnginePreset.NIGHT, AudioEnginePreset.fromId("night"))
+        assertTrue(AudioEnginePreset.PODCAST.gainsMillibels[5] > AudioEnginePreset.PODCAST.gainsMillibels[0])
+        assertTrue(AudioEnginePreset.ELECTRONIC.gainsMillibels.first() > AudioEnginePreset.ELECTRONIC.gainsMillibels[4])
+        assertTrue(AudioEnginePreset.entries.map { it.gainsMillibels }.distinct().size == AudioEnginePreset.entries.size)
+    }
     @Test fun unknownProfileFallsBackToFlat() {
         assertEquals(AudioEnginePreset.FLAT, AudioEnginePreset.fromId("unknown"))
     }

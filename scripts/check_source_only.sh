@@ -560,3 +560,17 @@ for case in ("unavailableTrackSkipsForwardWithoutRepeatingFailedItems",
     assert case in tests, f"Missing queue failure test: {case}"
 print("PASS: Swarlyx pre-resolves one verified next track and bounds unavailable-track skipping")
 PY
+
+# Swarlyx premium sound profiles expose only bounded ten-band curves and a persisted custom reset.
+python3 - <<'PY'
+from pathlib import Path
+preset = Path("core/model/src/main/java/app/vidxtube/core/model/AudioEnginePreset.kt").read_text(encoding="utf-8")
+test = Path("core/model/src/test/java/app/vidxtube/core/model/AudioEnginePresetTest.kt").read_text(encoding="utf-8")
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+for profile in ("PODCAST", "CLASSICAL", "ELECTRONIC", "NIGHT"):
+    assert profile in preset, f"Missing Swarlyx sound profile: {profile}"
+assert "expandedProfilesHaveDistinctIntentAndStableIds" in test
+assert 'Text("RESET BANDS"' in screen
+assert "PlaybackCommands.setCustomEqualizer(context, customEqGains)" in screen
+print("PASS: Swarlyx sound profiles and custom EQ reset")
+PY

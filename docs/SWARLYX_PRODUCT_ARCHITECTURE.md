@@ -145,3 +145,11 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 ## Scope boundary
 
 Swarlyx is a YouTube-powered audio experience, not a licensed Spotify clone. It does not promise offline downloads, paid-subscription entitlements, unrestricted catalogue access or guaranteed availability of every YouTube item. Any expansion beyond YouTube requires a separate product and legal/technical review.
+
+
+## Premium sound profiles — implemented
+
+- Added four additional ten-band profiles: Podcast (speech presence), Classical (gentle broad lift), Electronic (low/high contour), and Night (subtle low-frequency support without a bass-boost effect).
+- Presets remain ordinary Android audio-session DSP settings. OEMs may omit or limit Equalizer/BassBoost/Virtualizer effects; playback continues if an effect cannot be created or applied.
+- Custom EQ now exposes a one-tap RESET BANDS action that writes a flat ten-band custom curve through the existing playback command path. It does not silently switch profiles or change the preamp.
+- Unit tests verify stable profile lookup, distinct curves, ten-band shape and conservative gain bounds. No headphone measurement, AutoEQ database or room correction is claimed.

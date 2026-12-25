@@ -1,3 +1,10 @@
+## Swarlyx premium sound refinement — 2026-12-25
+
+- Added Podcast, Classical, Electronic and Night sound profiles to the ten-band audio engine.
+- Added a one-tap custom EQ band reset that persists the flat custom curve through the shared playback service.
+- Expanded preset identity and curve tests and added source guards for the new controls.
+- Profiles remain optional device DSP effects; OEM support varies and no AutoEQ/headphone calibration is claimed.
+
 ## Swarlyx verified audio identity — 2026-12-25
 - Added a pure audio-recording match policy between YouTube Music catalogue selection and fresh stream extraction.
 - Rejects canonical video-ID, normalized title and known artist mismatches before any audio-only stream is accepted.
