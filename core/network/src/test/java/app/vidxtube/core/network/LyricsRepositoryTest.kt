@@ -194,7 +194,7 @@ class LyricsRepositoryTest {
     @Test
     fun seekingForwardAndBackwardRecomputesLineAndWordHighlightsFromThePlayhead() {
         val lines = LyricsRepository.parseLrcLines(
-            "[00:01.00]<00:01.00>First <00:01.50>line\\n" +
+            "[00:01.00]<00:01.00>First <00:01.50>line\n" +
                 "[00:03.00]<00:03.00>Second <00:03.50>line"
         )
 
