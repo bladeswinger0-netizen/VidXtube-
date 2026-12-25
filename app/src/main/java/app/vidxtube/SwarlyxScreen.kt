@@ -92,6 +92,7 @@ import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsRepository
+import app.vidxtube.core.network.LyricsTimeline
 import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioRepeatMode
@@ -1064,8 +1065,8 @@ internal fun SwarlyxScreen(
             }
         }
 
-        val activeLyricIndex = lyricsDocument?.lines?.indexOfLast { line ->
-            line.timestampMs?.let { timestamp -> timestamp <= positionMs } == true
+        val activeLyricIndex = lyricsDocument?.let { document ->
+            LyricsTimeline.activeLineIndex(document.lines, positionMs)
         } ?: -1
         LaunchedEffect(activeLyricIndex, lyricsOpen) {
             if (lyricsOpen && activeLyricIndex >= 0) {

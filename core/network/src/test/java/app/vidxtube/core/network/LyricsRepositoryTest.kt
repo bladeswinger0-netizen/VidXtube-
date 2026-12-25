@@ -47,4 +47,43 @@ class LyricsRepositoryTest {
         assertEquals(null, lines[1].timestampMs)
         assertEquals("Un-timed", lines[1].text)
     }
+    @Test
+    fun highlightsTheLastTimestampAtOrBeforeTheCurrentPlayhead() {
+        val lines = LyricsRepository.parseLrcLines(
+            "[00:01.00]First\n[00:03.00]Second\n[00:05.00]Third"
+        )
+        assertEquals(0, LyricsTimeline.activeLineIndex(lines, 1_000L))
+        assertEquals(1, LyricsTimeline.activeLineIndex(lines, 4_999L))
+        assertEquals(2, LyricsTimeline.activeLineIndex(lines, 5_000L))
+    }
+
+    @Test
+    fun doesNotHighlightLyricsBeforeTheFirstTimedLine() {
+        val lines = LyricsRepository.parseLrcLines("[00:04.00]First")
+        assertEquals(-1, LyricsTimeline.activeLineIndex(lines, 3_999L))
+    }
+
+    @Test
+    fun skipsUntimedLinesWhenFindingTheActiveSyncedLine() {
+        val lines = listOf(
+            LyricLine(1_000L, "First"),
+            LyricLine(null, "Section title"),
+            LyricLine(4_000L, "Second")
+        )
+        assertEquals(0, LyricsTimeline.activeLineIndex(lines, 2_000L))
+        assertEquals(2, LyricsTimeline.activeLineIndex(lines, 4_000L))
+    }
+
+    @Test
+    fun handlesUnsortedInputAndNegativePlayheadsSafely() {
+        val lines = listOf(
+            LyricLine(5_000L, "Later"),
+            LyricLine(2_000L, "Earlier"),
+            LyricLine(null, "Untimed")
+        )
+        assertEquals(-1, LyricsTimeline.activeLineIndex(lines, -1L))
+        assertEquals(1, LyricsTimeline.activeLineIndex(lines, 3_000L))
+        assertEquals(0, LyricsTimeline.activeLineIndex(lines, 6_000L))
+    }
+
 }

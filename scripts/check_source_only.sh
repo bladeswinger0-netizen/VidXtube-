@@ -377,4 +377,8 @@ assert "if (enteringMusic) false else currentStreamIsAudioOnly" in policy
 print("PASS: experience handoff decision is explicit and preserves live playback state")
 PY
 
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'LyricsTimeline.activeLineIndex(document.lines, positionMs)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsTimeline.kt" 'fun activeLineIndex(lines: List<LyricLine>, positionMs: Long): Int'
+assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsRepositoryTest.kt" 'handlesUnsortedInputAndNegativePlayheadsSafely'
+
 echo 'PASS: source structure and required integrations are present'
