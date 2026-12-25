@@ -42,6 +42,16 @@ class AudioEnginePresetTest {
         assertNull(AudioEqualizerBands.normalize(listOf(0, 1, 2)))
         assertNull(AudioEqualizerBands.normalize(List(10) { 700 }))
     }
+    @Test fun persistedCustomEqRequiresExactlyTenValidTokens() {
+        val valid = (0 until 10).joinToString(",") { (it * 10).toString() }
+        assertEquals((0 until 10).map { it * 10 }, AudioEqualizerBands.parseEncoded(valid))
+        assertNull(AudioEqualizerBands.parseEncoded(null))
+        assertNull(AudioEqualizerBands.parseEncoded("1,2,3,4,5,6,7,8,9"))
+        assertNull(AudioEqualizerBands.parseEncoded("1,2,3,4,5,6,7,8,9,10,11"))
+        assertNull(AudioEqualizerBands.parseEncoded("1,2,3,4,5,6,7,8,broken,10"))
+        assertNull(AudioEqualizerBands.parseEncoded("1,2,3,4,5,6,7,8,9,700"))
+        assertNull(AudioEqualizerBands.parseEncoded("1,,3,4,5,6,7,8,9,10"))
+    }
     @Test fun frequencyInterpolationUsesLogarithmicAnchors() {
         val gains = listOf(0, 100, 200, 300, 400, 500, 400, 300, 200, 100)
         assertEquals(500, AudioEqualizerBands.gainAtFrequency(gains, 1_000))

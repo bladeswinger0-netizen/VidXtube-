@@ -342,14 +342,8 @@ class VidXtubePlaybackService : MediaSessionService() {
         customEqGains?.let { audioEffects?.applyCustom(it, preampMillibels) }
             ?: audioEffects?.apply(audioEnginePreset, preampMillibels)
     }
-    private fun parseCustomEq(encoded: String?): List<Int>? {
-        // Reject the entire persisted curve if any token is malformed. Silently
-        // dropping a token can shift band positions and produce an unintended EQ.
-        val tokens = encoded?.split(',') ?: return null
-        if (tokens.size != 10) return null
-        val values = tokens.map { token -> token.trim().toIntOrNull() ?: return null }
-        return AudioEqualizerBands.normalize(values)
-    }
+    private fun parseCustomEq(encoded: String?): List<Int>? =
+        AudioEqualizerBands.parseEncoded(encoded)
 
     private fun persistCheckpointPosition(commitToDisk: Boolean = false) {
         val active = player ?: return

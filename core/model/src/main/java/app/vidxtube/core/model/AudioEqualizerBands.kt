@@ -15,6 +15,14 @@ object AudioEqualizerBands {
             else -> null
         }
     }
+    /** Parses the persisted ten-band format without dropping or shifting malformed tokens. */
+    fun parseEncoded(encoded: String?): List<Int>? {
+        if (encoded == null) return null
+        val tokens = encoded.split(',')
+        if (tokens.size != 10) return null
+        val gains = tokens.map { token -> token.trim().toIntOrNull() ?: return null }
+        return normalize(gains)
+    }
     fun gainAtFrequency(gains: List<Int>, frequencyHz: Int): Int {
         require(gains.size == 10) { "Ten-band EQ requires ten gains" }
         return interpolate(gains, centerFrequenciesHz, frequencyHz)
