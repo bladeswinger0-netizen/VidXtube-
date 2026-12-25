@@ -1880,8 +1880,12 @@ private fun VidXtubeApp(
                                                                         StreamVariantSelector.fallbackIndex(streamVariants, selectedStreamIndex)
                                                                     }
                                                                     val fallback = fallbackIndex?.let(streamVariants::getOrNull)
-                                                                    if (autoRefreshAttemptCount < 3 && fallbackIndex != null && fallback != null) {
-                                                                        autoRefreshAttemptCount += 1
+                                                                    val nextRecoveryAttempt = StreamRecoveryPolicy.nextFallbackAttemptCount(
+                                                                        autoRefreshAttemptCount,
+                                                                        fallbackAvailable = fallback != null
+                                                                    )
+                                                                    if (nextRecoveryAttempt != null && fallbackIndex != null && fallback != null) {
+                                                                        autoRefreshAttemptCount = nextRecoveryAttempt
                                                                         selectedStreamIndex = fallbackIndex
                                                                         resumePositionMs = positionMs.coerceAtLeast(0L)
                                                                         currentPlaybackPositionMs = resumePositionMs
@@ -2046,8 +2050,12 @@ private fun VidXtubeApp(
                                                 streamVariants, selectedStreamIndex
                                             )
                                             val fallback = fallbackIndex?.let(streamVariants::getOrNull)
-                                            if (autoRefreshAttemptCount < 3 && fallbackIndex != null && fallback != null) {
-                                                autoRefreshAttemptCount += 1
+                                            val nextRecoveryAttempt = StreamRecoveryPolicy.nextFallbackAttemptCount(
+                                                autoRefreshAttemptCount,
+                                                fallbackAvailable = fallback != null
+                                            )
+                                            if (nextRecoveryAttempt != null && fallbackIndex != null && fallback != null) {
+                                                autoRefreshAttemptCount = nextRecoveryAttempt
                                                 selectedStreamIndex = fallbackIndex
                                                 scope.launch { PlaybackPreferences.setPreferredVideoHeight(context, fallback.height) }
                                                 resumePositionMs = position.coerceAtLeast(0L)
