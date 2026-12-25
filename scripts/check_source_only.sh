@@ -12,8 +12,10 @@ required=(
   app/src/main/res/layout/player_view_pip.xml
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioStreamSelector.kt
+  core/model/src/main/java/app/vidxtube/core/model/AudioStreamHealthPolicy.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioTrackMatchPolicy.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt
+  core/model/src/test/java/app/vidxtube/core/model/AudioStreamHealthPolicyTest.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioTrackMatchPolicyTest.kt
   core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
   core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
@@ -518,4 +520,21 @@ for operation in ("searchSongs", "searchArtists", "searchAlbums", "searchPlaylis
     assert f"fun {operation}(" in contract
     assert f"catalogue.{operation}(" in gateway
 print("PASS: Swarlyx catalogue operations pass through the provider-neutral gateway; YouTube Music remains the sole configured provider")
+PY
+
+python3 - <<'PY'
+from pathlib import Path
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+policy = Path("core/model/src/main/java/app/vidxtube/core/model/AudioStreamHealthPolicy.kt").read_text(encoding="utf-8")
+tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioStreamHealthPolicyTest.kt").read_text(encoding="utf-8")
+assert "AudioStreamHealthPolicy.filterPlayableAudio(outcome.streams)" in activity
+assert "uri.scheme.equals(\"https\"" in policy
+assert "mime.startsWith(\"audio/\")" in policy
+assert "uri.rawUserInfo != null" in policy
+for case in ("acceptsHttpsAudioRendition", "rejectsHttpAndMalformedUrls",
+             "rejectsVideoMimeAndMergedAudioVariants",
+             "toleratesMissingMimeAndBitrateButRejectsDuplicateUrls",
+             "rejectsCredentialsAndLocalhost"):
+    assert case in tests
+print("PASS: Swarlyx filters insecure, malformed and non-audio stream candidates before playback")
 PY

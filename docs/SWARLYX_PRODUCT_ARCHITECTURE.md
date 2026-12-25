@@ -72,6 +72,13 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - Custom five-band EQ with bounded gains. Unsupported OEM effects fail closed without stopping playback.
 - Sound effects are attached to the active audio session and released when audio mode ends or the service releases the player.
 
+## Audio extraction health gate — implemented
+
+- Swarlyx filters extracted audio candidates before Media3 selection: HTTPS URL, valid host, no embedded credentials, audio MIME when provided, no merged secondary-audio URL, and de-duplication by URL.
+- Missing optional MIME/bitrate metadata remains tolerated; no fixed CDN host allowlist is used because legitimate YouTube delivery hosts can vary.
+- The gate does not probe stream URLs in advance (which could consume expiring signed URLs); actual transport failures continue through the existing refresh and bounded alternate-rendition recovery.
+- Five policy tests cover accepted HTTPS streams, insecure/malformed URLs, MIME/source mismatches, duplicate URLs, missing metadata, credentials and localhost.
+
 ## Unified catalogue gateway — implemented
 
 - Swarlyx UI now depends on `MusicSourceGateway`, not directly on a provider-specific repository.

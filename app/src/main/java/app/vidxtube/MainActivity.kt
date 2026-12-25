@@ -107,6 +107,7 @@ import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.model.ExperienceHandoffPolicy
 import app.vidxtube.core.model.AudioStreamSelector
+import app.vidxtube.core.model.AudioStreamHealthPolicy
 import app.vidxtube.core.model.AudioTrackMatchPolicy
 import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
@@ -1092,8 +1093,10 @@ private fun VidXtubeApp(
                             captionTracks = outcome.captions
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
-                            streamVariants = outcome.streams.filter {
-                                it.url.isNotBlank() && (if (audioOnlyMode) it.isAudioOnly else !it.isAudioOnly)
+                            streamVariants = if (audioOnlyMode) {
+                                AudioStreamHealthPolicy.filterPlayableAudio(outcome.streams)
+                            } else {
+                                outcome.streams.filter { it.url.isNotBlank() && !it.isAudioOnly }
                             }
                             selectedStreamIndex = if (audioOnlyMode) {
                                 AudioStreamSelector.bestIndex(streamVariants)
