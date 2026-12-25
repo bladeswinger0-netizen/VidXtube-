@@ -27,7 +27,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - Single-Activity Compose application; navigation and playback orchestration still live primarily in `app/src/main/java/app/vidxtube/MainActivity.kt`.
 - Swarlyx now renders inside a dedicated Compose `Scaffold` with its own branded top bar and persistent transformation control; the VidxSrot app bar and bottom navigation are hidden while that shell is active. The two shell roots now use an explicit persisted `ExperienceMode` independent of VidxSrot's video `Destination`. Swarlyx UI state is wrapped in a dedicated saveable-state namespace, while the VidxSrot destination and watch-page state remain intact when transforming between shells.
 - The shared Media3 handoff no longer replaces the current stream when entering Swarlyx. The music controller reports its live playhead and `playWhenReady` state to the app coordinator. Returning from a true audio-only track resolves a video rendition at that captured position and restores the prior play/pause intent. Audio-only playback now has a dedicated resolver path: it accepts the primary provider only when it returns a genuine audio-only rendition, otherwise it invokes the configured yt-dlp fallback even if the primary provider returned a successful video-only result. If neither provider returns audio-only media, Swarlyx surfaces a clear resolution failure rather than silently playing a video stream. Swarlyx also observes player errors directly through its MediaController: refreshable failures trigger one fresh audio-only extraction, followed by bounded alternate-bitrate retries when another audio rendition is available.
-- The target design is two top-level presentation roots with independent back stacks and presentation state, controlled by a persistent VidxSrot ⇄ Swarlyx transform action. Both roots attach to the same service-owned MediaSession. Stream changes must capture the live controller playhead and play intent, then resolve/replace only when the requested rendition type requires it.
+- The two top-level presentation roots have distinct shell presentation and saveable UI state, controlled by a persistent VidxSrot ⇄ Swarlyx transform action. Both roots attach to the same service-owned MediaSession. Swarlyx implements its own in-shell BackHandler for Now Playing, lyrics, playlist detail, artist detail, collection/album detail and its Discover/Library/Queue/History/Playlists sections. This is nested screen unwinding, not yet a fully independent navigation graph with a separately persisted back stack; VidxSrot's destination remains Activity-level. Stream changes capture the live controller playhead and play intent, then resolve/replace only when the requested rendition type requires it.
 - Modules: `:app`, `:core:model`, `:core:network`, `:core:extractor`, `:core:player`, `:core:database`, `:core:community`, `:feature:home`, `:feature:watch`.
 - `:core:extractor` uses NewPipeExtractor v0.27.1 and retains the existing yt-dlp Android fallback.
 - `YouTubeMusicRepository` provides real YouTube Music song, music-video, artist, album and playlist search, artist-channel catalogue loading and playlist-track loading with continuation pages.
@@ -84,20 +84,29 @@ These are not represented as shipped functionality:
 
 No offline downloads, Spotify integration, fake catalogues or fabricated AI insights are part of this scope.
 
+## Navigation and recovery details
+
+- Swarlyx queue restoration is observed from its persisted Room queue and handed back to the app-level playback coordinator when the screen is composed. This restores the audio queue after normal process recreation without copying it into the VidxSrot autoplay list.
+- Swarlyx Back handling unwinds Now Playing, lyrics, playlist detail, artist detail, collection/album detail and its top-level Discover/Library/Queue/History/Playlists sections. A fully separate navigation graph/back stack remains a known architectural gap.
+- `StreamErrorClassifier` recognizes expired/forbidden signed stream responses (403/410) and bounded transient transport/server failures. It does not treat ordinary non-refreshable 4xx responses as retryable.
+- Recovery is intentionally bounded: one fresh extraction per current video ID, then at most two alternate rendition attempts (three recovery attempts total including refresh). VidxSrot selects a video rendition fallback; Swarlyx selects an audio-only bitrate fallback. Each replacement uses the failing player's captured position and current `playWhenReady` intent. Queue context is not reset during automatic refresh.
+- These are source and CI guarantees. They do not prove that a real YouTube stream will resolve or play on every network/device.
+
 ## Validation status
 
-- Historical CI baseline: commit `2bcd4725302f94064fae4ddf0e0022fa27c93221` passed unit tests, Android lint, debug APK build/verification and unsigned release APK build/verification. This is not validation of the current branch head.
-- Current branch head `9f8907add01163677d03cb959675c98f37ed5493` has source-integrity checks passing in both push and pull-request workflows; unit tests are still running. Do not infer a green build until all jobs finish.
-- Unit tests cover audio queue policy and LRC parsing.
-- Room migration instrumentation coverage, extractor live-network behaviour and physical-device playback checks remain separate validation tasks.
-- A green CI build does not replace physical-device testing. The unsigned release artifact remains unsigned for the user to sign privately.
-
+- Current branch head: `1c538c95143a1b87d21ee568b94d52307548984f` (`1c538c9`).
+- GitHub Actions push run `51727048904` and pull-request run `51727054725` both completed successfully.
+- The workflow ran source-structure/security checks, `testDebugUnitTest`, `lintDebug`, debug APK assembly/verification, unsigned release APK assembly/verification and APK structural inventory.
+- The release APK inventory reports application ID `app.vidxtube`, version code `9`, version name `1.0.6-peak`, 644 ZIP entries, no duplicate paths and a successful ZIP CRC check. It contains native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64. Inventory is structural only, not an SBOM or license-compliance determination.
+- A debug APK and unsigned release APK were produced by this exact commit. The debug APK is the installable test build; the release APK is unsigned and requires the owner's private signing process before normal distribution.
+- Unit tests and CI do not replace device testing. No physical-device verification has been performed in this workflow. Actual playback, YouTube extraction, audio routing, Bluetooth/headset controls, PiP video surface, notification restoration, mode transitions, process-death recovery and OEM DSP availability still require testing on a real Android device.
+- The app has not been declared production-ready. PR #5 remains open and draft; it has not been merged. PR #4 remains untouched.
 ## Acceptance criteria
 
 - VidxSrot video workflows, queue and autoplay remain independent from Swarlyx.
 - Swarlyx discovery returns only genuine YouTube-derived results.
 - Selecting a track resolves an actual audio-only stream through the shared service.
-- Switching modes must preserve the current item and live playback position where possible; this is an acceptance requirement and is not yet considered complete.
+- Switching modes must preserve the current item and live playback position where possible; source-level handoff and recovery policies are implemented, but physical-device acceptance remains outstanding.
 - Audio queue, library, history and playlists remain separate from video state and survive normal app restarts/upgrades.
 - Android sound effects degrade safely on devices that do not expose a requested effect.
 - Tests, lint, debug and unsigned release verification pass on the latest branch head.
