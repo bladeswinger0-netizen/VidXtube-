@@ -19,6 +19,19 @@ class AudioSuccessorPolicyTest {
         assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", null, null))
     }
 
+
+    @Test fun rejectsMalformedHostlessAndCredentialBearingStreamUris() {
+        assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https:///audio", null))
+        assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https://user:pass@stream.example/audio", null))
+        assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https://stream example/audio", null))
+    }
+
+    @Test fun acceptsCaseInsensitiveHttpsSchemeWithARealHost() {
+        assertTrue(AudioSuccessorPolicy.isEligible(
+            "abcdefghijk", "HTTPS://stream.example/audio", null
+        ))
+    }
+
     @Test fun rejectsTheCurrentlyPlayingIdentity() {
         assertFalse(AudioSuccessorPolicy.isEligible(
             "abcdefghijk", "https://stream.example/audio", "abcdefghijk"

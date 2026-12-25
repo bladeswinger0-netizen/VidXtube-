@@ -10,10 +10,11 @@ object AudioSuccessorPolicy {
 
     fun isEligible(mediaId: String?, uri: String?, currentMediaId: String?): Boolean {
         val id = mediaId?.takeIf(canonicalMediaId::matches) ?: return false
-        val stream = uri?.takeIf {
-            it.startsWith("https://")
-        } ?: return false
-        return stream.isNotBlank() && id != currentMediaId
+        val stream = uri?.takeIf(String::isNotBlank) ?: return false
+        val parsed = runCatching { java.net.URI(stream) }.getOrNull() ?: return false
+        val secureHttpStream = parsed.scheme.equals("https", ignoreCase = true) &&
+            !parsed.host.isNullOrBlank() && parsed.rawUserInfo == null
+        return secureHttpStream && id != currentMediaId
     }
 
     fun insertIndex(currentIndex: Int, mediaItemCount: Int): Int? =
