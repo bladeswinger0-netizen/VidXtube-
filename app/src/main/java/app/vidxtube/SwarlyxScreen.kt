@@ -259,18 +259,22 @@ internal fun SwarlyxScreen(
     LaunchedEffect(controller) {
         while (controller != null) {
             val prefs = context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
-            val eq = prefs.getBoolean("cap_eq_available", false)
-            val eqActive = prefs.getBoolean("cap_eq_active", false)
-            val bass = prefs.getBoolean("cap_bass_available", false)
-            val bassActive = prefs.getBoolean("cap_bass_active", false)
-            val spatial = prefs.getBoolean("cap_virtualizer_available", false)
-            val spatialActive = prefs.getBoolean("cap_virtualizer_active", false)
-            val capabilities = buildList {
-                add(if (eq) if (eqActive) "EQ active" else "EQ available" else "EQ unsupported")
-                add(if (bass) if (bassActive) "Bass active" else "Bass available · off" else "Bass unsupported")
-                add(if (spatial) if (spatialActive) "Spatial active" else "Spatial available · off" else "Spatial unsupported")
+            if (!prefs.getBoolean("cap_session_active", false)) {
+                dspCapabilityLabel = "DSP status appears during Swarlyx playback"
+            } else {
+                val eq = prefs.getBoolean("cap_eq_available", false)
+                val eqActive = prefs.getBoolean("cap_eq_active", false)
+                val bass = prefs.getBoolean("cap_bass_available", false)
+                val bassActive = prefs.getBoolean("cap_bass_active", false)
+                val spatial = prefs.getBoolean("cap_virtualizer_available", false)
+                val spatialActive = prefs.getBoolean("cap_virtualizer_active", false)
+                val capabilities = buildList {
+                    add(if (eq) if (eqActive) "EQ active" else "EQ available" else "EQ unsupported")
+                    add(if (bass) if (bassActive) "Bass active" else "Bass available · off" else "Bass unsupported")
+                    add(if (spatial) if (spatialActive) "Spatial active" else "Spatial available · off" else "Spatial unsupported")
+                }
+                dspCapabilityLabel = capabilities.joinToString("  ·  ")
             }
-            dspCapabilityLabel = capabilities.joinToString("  ·  ")
             delay(1_000L)
         }
     }
