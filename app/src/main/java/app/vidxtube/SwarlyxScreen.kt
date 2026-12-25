@@ -279,6 +279,15 @@ internal fun SwarlyxScreen(
     }
 
     val activeController = controller
+    LaunchedEffect(activeController, repeatMode) {
+        activeController?.repeatMode = if (repeatMode == AudioRepeatMode.ONE) {
+            Player.REPEAT_MODE_ONE
+        } else {
+            // Repeat-all is managed by the queue's staged successor. Repeating
+            // the whole Media3 playlist could replay a stale queue snapshot.
+            Player.REPEAT_MODE_OFF
+        }
+    }
     DisposableEffect(activeController, onTrackTransition) {
         val listener = activeController?.let { player ->
             object : Player.Listener {
