@@ -1896,6 +1896,10 @@ private fun VidXtubeApp(
                                                                 onPlaybackPlayingChanged(isPlaying)
                                                             },
                                                             onTrackTransition = { mediaId ->
+                                                                // The MediaSession has already advanced to this pre-resolved item.
+                                                                // Prevent the shared playback effect from replaying the previous
+                                                                // track's still-cached stream URL under the new media identity.
+                                                                attachToExistingSession = true
                                                                 audioQueueItems.firstOrNull { it.id == mediaId }?.let { track ->
                                                                     selectedVideo = track
                                                                     currentPlaybackPositionMs = 0L
