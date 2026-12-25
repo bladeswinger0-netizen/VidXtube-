@@ -67,7 +67,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 
 - Automatic LRCLIB lookup using track title, artist and duration, with Lyrics.ovh plain-text fallback. No account identifier or listening history is sent. Successful provider text is cached in Room by canonical video ID for offline retrieval, and per-track sync offsets persist locally.
 - LRC timestamp parsing, synced-line highlighting and automatic scrolling in Now Playing; plain lyrics are clearly shown as unsynced.
-- Full-screen immersive karaoke presentation with a 20 Hz shared Media3 playhead, word highlighting when provider word timestamps exist, tap-to-seek timed lines, scroll-aware auto-follow, and per-track in-session sync offset in 50 ms steps. The offset is a presentation adjustment; it does not rewrite provider timestamps or persist across app restarts.
+- Full-screen immersive karaoke presentation with a 20 Hz shared Media3 playhead, word highlighting when provider word timestamps exist, tap-to-seek timed lines, scroll-aware auto-follow, and per-track sync offset in 50 ms steps. The offset is stored in the Room lyrics-cache row by canonical media ID and restored with cached lyrics; it is a presentation adjustment and never rewrites provider timestamps.
 - Device-backed sound presets using Android Equalizer, BassBoost and Virtualizer when available.
 - Custom five-band EQ with bounded gains. Unsupported OEM effects fail closed without stopping playback.
 - Sound effects are attached to the active audio session and released when audio mode ends or the service releases the player.
@@ -106,7 +106,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 These are not represented as shipped functionality:
 
 - Gapless transition and crossfade between separately resolved YouTube streams.
-- Additional lyrics providers (BetterLyrics/SimpMusic, KuGou and YouTube Music native lyrics), offline Room lyrics cache/FTS search, persistent per-track sync offsets, dual-language transliteration and lyric meaning overlays. The current immersive screen highlights word timing only when the provider supplies it; it does not fabricate word timings.
+- Additional lyrics providers (BetterLyrics/SimpMusic, KuGou and YouTube Music native lyrics), lyrics full-text search, dual-language transliteration and lyric meaning overlays. The current immersive screen highlights word timing only when the provider supplies it; it does not fabricate word timings. Lyrics text is cached in Room and per-track sync offsets persist, but the planned multi-provider cascade and FTS index are not implemented.
 - Podcast chapter navigation, silence skipping and transcript scrubbing.
 - Listen Together, DJ mixing and song recognition.
 - Local tempo/mood recommendation engine.
@@ -126,7 +126,7 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 - Historical validation notes above describe earlier commits; consult the latest GitHub Actions run for the exact current branch-head status.
 - GitHub Actions push run `51727048904` and pull-request run `51727054725` both completed successfully.
-- The workflow ran source-structure/security checks, `testDebugUnitTest`, `lintDebug`, debug APK assembly/verification, unsigned release APK assembly/verification and APK structural inventory.
+- The current branch-head workflow ran source-structure/security checks, `testDebugUnitTest`, Android lint, consolidated source archive creation, debug APK assembly/verification, unsigned release APK assembly/verification, APK structural inventory and release dependency graph capture.
 - The release APK inventory reports application ID `app.vidxtube`, version code `9`, version name `1.0.6-peak`, 644 ZIP entries, no duplicate paths and a successful ZIP CRC check. It contains native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64. Inventory is structural only, not an SBOM or license-compliance determination.
 - A debug APK and unsigned release APK were produced by this exact commit. The debug APK is the installable test build; the release APK is unsigned and requires the owner's private signing process before normal distribution.
 - Unit tests and CI do not replace device testing. No physical-device verification has been performed in this workflow. Actual playback, YouTube extraction, audio routing, Bluetooth/headset controls, PiP video surface, notification restoration, mode transitions, process-death recovery and OEM DSP availability still require testing on a real Android device.
@@ -159,3 +159,13 @@ Swarlyx is a YouTube-powered audio experience, not a licensed Spotify clone. It 
 The Swarlyx shell stores Discover, Library, Queue, History, Playlists, playlist detail, artist detail, collection detail, Now Playing and immersive lyrics in one typed, saveable route stack. Top-level selection creates a predictable Discover-rooted stack; nested destinations are pushed above the selected section and Back pops exactly one route. Playlist IDs, artist metadata and collection metadata are saved so detail routes can be reconstructed after Activity recreation.
 
 Personality transformation handoff now receives the shared MediaController playhead and play intent on a 100 ms cadence (10 Hz), reducing the age of the captured resume point. This is a tighter snapshot window, not a claim of a mathematically atomic player transaction; device-level rapid-switch validation remains outstanding.
+
+
+## Finalization audit — 2026-12-25
+
+- The Swarlyx route stack now represents all ten in-shell destinations: Discover, Library, Queue, History, Playlists, playlist detail, artist detail, collection detail, Now Playing and immersive lyrics. Back pops the exact parent route; route and detail identity state are saveable.
+- The shell roots remain separate and mutually exclusive, with a shared service-owned Media3 player/MediaSession. Playback snapshot reporting is sampled at 100 ms while Swarlyx is active; this narrows but does not eliminate handoff timing races.
+- Lyrics text is persisted in Room by canonical media ID. Per-track sync offsets are also persisted in the same cache row and restored when cached lyrics are opened.
+- The branch head `be543226b885efd38b61f62ad02aa1beef8c6adb` passed both GitHub Actions workflows: push run `51786780824` and pull-request run `51786787601`. Each completed all 27 job steps successfully.
+- Remaining blueprint gaps are explicitly not claimed complete: expanded lyrics providers and transliteration/FTS; offline audio caching/downloads; true crossfade/gapless transitions; AutoEQ/advanced DSP and AGSL visualizers; playlist import; podcast tooling; Android Auto/Wear OS/widgets; and device-level validation. Some are intentionally excluded from the YouTube-only/privacy-preserving scope unless separately approved.
+- CI verifies source/build/test/lint/artifact integrity, not live YouTube extraction, actual audio quality, OEM audio effects, Bluetooth routing, notification restoration or process-death behavior. Those require a physical Android device.
