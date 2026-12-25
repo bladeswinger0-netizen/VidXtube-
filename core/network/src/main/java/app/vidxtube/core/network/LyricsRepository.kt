@@ -48,6 +48,7 @@ class LyricsRepository(
     private val client: OkHttpClient = defaultClient()
 ) {
     private val cache = ConcurrentHashMap<String, LyricsDocument>()
+    private val lyricsPlus = LyricsPlusProvider(client)
 
     suspend fun findLyrics(
         trackName: String,
@@ -96,6 +97,12 @@ class LyricsRepository(
         if (searched != null) {
             cache[cacheKey] = searched
             return@withContext searched
+        }
+
+        val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
+        if (aggregated != null) {
+            cache[cacheKey] = aggregated
+            return@withContext aggregated
         }
 
         val plain = artist?.let { findPlainLyrics(it, title) }
@@ -178,6 +185,11 @@ class LyricsRepository(
         isSynced: Boolean
     ): LyricsDocument? {
         val text = rawLyrics.trim().takeIf(String::isNotEmpty) ?: return null
+        if (provider == LyricsPlusProvider.PROVIDER_NAME) {
+            return LyricsPlusProvider.parsePayload(
+                text.removePrefix(LyricsPlusProvider.CACHE_PREFIX), trackName, artistName, null
+            )
+        }
         val lines = if (isSynced) parseLrcLines(text) else parsePlainLines(text)
         if (lines.isEmpty()) return null
         return LyricsDocument(

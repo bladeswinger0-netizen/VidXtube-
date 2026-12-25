@@ -29,6 +29,8 @@ required=(
   core/sabr/src/test/java/app/vidxtube/core/sabr/protocol/UmpPartReaderTest.kt
   core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt
   core/network/src/test/java/app/vidxtube/core/network/LyricsRepositoryTest.kt
+  core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt
+  core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt
 )
 for file in "${required[@]}"; do
   test -s "$file" || { echo "FAIL: missing or empty $file"; exit 1; }
@@ -645,3 +647,8 @@ assert "currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)" in main
 assert "currentPlaybackPlayWhenReady = playWhenReady" in main
 print("PASS: shared-session handoff snapshot refreshes position and play intent at 10 Hz")
 PY
+
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'lyricsPlus.findLyrics(title, it, duration)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'LyricsPlusProvider.parsePayload'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt" '"/v2/lyrics/get"'
+assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt" 'parsesLyricsPlusWordTimedTimelineWithoutLosingPrecision'
