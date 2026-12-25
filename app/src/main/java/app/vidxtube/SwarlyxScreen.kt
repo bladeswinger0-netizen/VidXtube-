@@ -208,7 +208,6 @@ internal fun SwarlyxScreen(
     var playbackError by remember { mutableStateOf<String?>(null) }
     var radioLoading by remember { mutableStateOf(false) }
     var radioMessage by remember { mutableStateOf<String?>(null) }
-    var radioAttemptedForTrackId by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(context) {
         val token = SessionToken(
@@ -419,7 +418,6 @@ internal fun SwarlyxScreen(
 
     fun startRadio(seed: AudioTrack) {
         if (radioLoading) return
-        radioAttemptedForTrackId = seed.videoId
         scope.launch {
             radioLoading = true
             radioMessage = "Finding songs with a similar sound…"
@@ -471,24 +469,6 @@ internal fun SwarlyxScreen(
             } finally {
                 radioLoading = false
             }
-        }
-    }
-
-    // Spotify-style radio fallback: when the active song reaches the end of
-    // its explicit queue (and repeat is not requesting another loop), seed a
-    // related-song radio automatically so Up Next never quietly runs dry.
-    LaunchedEffect(currentMediaId, queuedTracks, repeatMode, shuffleEnabled, shuffleOrder) {
-        val activeId = currentMediaId ?: return@LaunchedEffect
-        val currentIndex = queuedTracks.indexOfFirst { it.videoId == activeId }
-        if (currentIndex < 0) return@LaunchedEffect
-        val nextIndex = AudioQueuePolicy.nextIndex(
-            queueSize = queuedTracks.size,
-            currentIndex = currentIndex,
-            repeatMode = repeatMode,
-            shuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
-        )
-        if (nextIndex == null && radioAttemptedForTrackId != activeId && !radioLoading) {
-            queuedTracks.getOrNull(currentIndex)?.let(::startRadio)
         }
     }
 

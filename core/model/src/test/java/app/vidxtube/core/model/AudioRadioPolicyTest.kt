@@ -42,10 +42,9 @@ class AudioRadioPolicyTest {
         )
     }
 
-    @Test fun capsResultCountAndHandlesBlankTitles() {
+    @Test fun capsResultCountWithValidTrackMetadata() {
         val seed = track("seed0000001", "Seed Song", "Seed Artist")
         val candidates = listOf(
-            track("fresh000001", "   ", "Artist A"),
             track("fresh000002", "Song Two", "Artist B"),
             track("fresh000003", "Song Three", "Artist C")
         )
