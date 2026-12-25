@@ -1135,7 +1135,9 @@ internal fun SwarlyxScreen(
         fun loadLyrics() {
             val title = playingTitle ?: return
             val artist = playingArtist
-            val duration = durationMs
+            // Read duration from the newly transitioned Media3 item directly.
+            // The 500 ms UI ticker may still hold the previous song's duration.
+            val duration = activeController?.duration?.takeIf { it > 0L }
             val requestedMediaId = activeController?.currentMediaItem?.mediaId ?: return
             scope.launch {
                 lyricsLoading = true
