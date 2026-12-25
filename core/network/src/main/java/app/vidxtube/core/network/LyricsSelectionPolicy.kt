@@ -6,9 +6,10 @@ package app.vidxtube.core.network
  */
 internal object LyricsSelectionPolicy {
     fun best(vararg candidates: LyricsDocument?): LyricsDocument? =
-        candidates.filterNotNull().maxWithOrNull(
-            compareBy<LyricsDocument> { quality(it) }.thenByDescending { -candidates.indexOf(it) }
-        )
+        candidates.asList().filterNotNull().withIndex().maxWithOrNull(
+            compareBy<IndexedValue<LyricsDocument>> { quality(it.value) }
+                .thenBy { -it.index }
+        )?.value
 
     private fun quality(document: LyricsDocument): Int = when {
         document.isSynced && document.lines.any { it.words.isNotEmpty() } -> 2
