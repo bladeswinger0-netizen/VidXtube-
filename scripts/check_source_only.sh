@@ -54,6 +54,15 @@ assert "catch (cancelled: CancellationException)" in block, (
 assert "The audio queue could not be saved" in block, (
     "Swarlyx must surface queue persistence failures"
 )
+
+# Audio-only Swarlyx handoffs must never construct a merged video/audio source.
+player = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+audio_source_branch = player.index("if (audioOnly || audioUri == null)")
+merge_branch = player.index("MergingMediaSource(videoSource, audioSource)")
+assert audio_source_branch < merge_branch
+assert "if (audioOnly || audioUri == null)" in player, (
+    "Audio-only playback must use one genuine audio source, not a merged source pair"
+)
 assert "val audioQueueMutex = remember { Mutex() }" in source, (
     "Swarlyx queue mutations must share a composition-scoped mutex"
 )
