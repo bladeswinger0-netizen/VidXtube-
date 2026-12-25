@@ -658,7 +658,7 @@ assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepo
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt" '/v2/lyrics/get'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt" 'parsesLyricsPlusWordTimedTimelineWithoutLosingPrecision'
 
-assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'LyricsSelectionPolicy.best(exact, searched, aggregated)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'LyricsSelectionPolicy.best(exact, searched, better, aggregated)'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'wordSyncedLyricsBeatLineSyncedAndPlainResults'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'stableSourceOrderBreaksEqualQualityTies'
@@ -705,6 +705,8 @@ for case in ('parsesSyllableTimedTtmlAndPreservesSpanWhitespace',
     assert case in tests, f"Missing Better Lyrics regression test: {case}"
 assert 'LyricsLineFtsEntity::class' in database and 'version = 7' in database
 assert 'MIGRATION_6_7' in database
+main_activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text()
+assert "VidXtubeDatabase.MIGRATION_6_7" in main_activity, "Lyrics FTS migration must be registered on database open"
 assert 'searchCachedLyrics(matchQuery' in dao
 assert 'replaceLyricsSearchLines' in screen
 assert 'lyrics_line_fts MATCH' in dao or 'lyrics_line_fts.lineText MATCH' in dao
