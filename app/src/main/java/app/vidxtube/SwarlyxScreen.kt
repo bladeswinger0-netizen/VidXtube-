@@ -287,6 +287,7 @@ internal fun SwarlyxScreen(
     val lyricsRepository = remember { LyricsRepository() }
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
+    var lyricsLoadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
     var lyricOffsetMs by remember { mutableStateOf(0L) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
@@ -375,6 +376,10 @@ internal fun SwarlyxScreen(
 
     val currentMediaId = activeController?.currentMediaItem?.mediaId
     LaunchedEffect(currentMediaId) {
+        // Cancel provider work for the previous track as soon as the MediaSession
+        // identity changes; the request-side ID checks remain a second safety net.
+        lyricsLoadJob?.cancel()
+        lyricsLoadJob = null
         lyricsDocument = null
         lyricOffsetMs = 0L
         lyricsError = null
@@ -1399,7 +1404,8 @@ internal fun SwarlyxScreen(
             // The 500 ms UI ticker may still hold the previous song's duration.
             val duration = activeController?.duration?.takeIf { it > 0L }
             val requestedMediaId = activeController?.currentMediaItem?.mediaId ?: return
-            scope.launch {
+            lyricsLoadJob?.cancel()
+            lyricsLoadJob = scope.launch {
                 lyricsLoading = true
                 lyricsError = null
                 lyricsDocument = null
