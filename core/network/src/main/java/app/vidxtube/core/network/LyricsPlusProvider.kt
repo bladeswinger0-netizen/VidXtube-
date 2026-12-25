@@ -1,10 +1,19 @@
 package app.vidxtube.core.network
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -69,57 +78,65 @@ internal class LyricsPlusProvider(
         const val PROVIDER_NAME = "LyricsPlus"
         const val CACHE_PREFIX = "LYRICSPLUS_V2:"
 
+        private val json = Json { ignoreUnknownKeys = true }
+
         internal fun parsePayload(
             body: String,
             requestedTitle: String,
             requestedArtist: String,
             requestedDurationMs: Long?
         ): LyricsDocument? {
-            val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
-            val metadata = root.optJSONObject("metadata")
-                ?: root.optJSONObject("selectedSongMetadata")
-                ?: root.optJSONObject("processingTime")?.optJSONObject("selectedSongMetadata")
+            val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
                 ?: return null
-            val title = metadata.optString("title").trim()
-            val artist = metadata.optString("artist").trim()
-            val duration = metadata.optDouble("totalDuration", Double.NaN)
-                .takeIf { it.isFinite() && it > 0.0 }
+            val metadata = root.objectAt("metadata")
+                ?: root.objectAt("selectedSongMetadata")
+                ?: root.objectAt("processingTime")?.objectAt("selectedSongMetadata")
+                ?: return null
+            val title = metadata.stringAt("title").trim()
+            val artist = metadata.stringAt("artist").trim()
+            val duration = metadata.numberAt("totalDuration")
+                ?.takeIf { it > 0.0 }
                 ?.let { (it * 1_000.0).toLong() }
-                ?: metadata.optLong("durationMs", 0L).takeIf { it > 0L }
+                ?: metadata.longAt("durationMs")?.takeIf { it > 0L }
             if (!LyricsMatchPolicy.accepts(
                     requestedTitle, requestedArtist, requestedDurationMs,
                     title, artist, duration
                 )) return null
 
-            val entries = root.optJSONArray("lyrics") ?: return null
-            val parsed = (0 until entries.length()).mapNotNull { index ->
-                val entry = entries.optJSONObject(index) ?: return@mapNotNull null
-                val wordEntries = entry.optJSONArray("syllabus") ?: JSONArray()
-                val words = (0 until wordEntries.length()).mapNotNull { wordIndex ->
-                    val word = wordEntries.optJSONObject(wordIndex) ?: return@mapNotNull null
-                    val text = word.optString("text").takeIf(String::isNotBlank) ?: return@mapNotNull null
-                    val start = numericLong(word, "time") ?: return@mapNotNull null
-                    val durationMs = numericLong(word, "duration")?.coerceAtLeast(0L)
-                    LyricWord(start, start + (durationMs ?: 0L), text)
+            val entries = root.arrayAt("lyrics") ?: return null
+            val parsed = entries.mapNotNull { element ->
+                val entry = element.objectOrNull() ?: return@mapNotNull null
+                val words = entry.arrayAt("syllabus").orEmpty().mapNotNull { wordElement ->
+                    val word = wordElement.objectOrNull() ?: return@mapNotNull null
+                    val text = word.stringAt("text").takeIf(String::isNotBlank)
+                        ?: return@mapNotNull null
+                    val start = word.longAt("time") ?: return@mapNotNull null
+                    val wordDuration = word.longAt("duration")?.coerceAtLeast(0L)
+                    LyricWord(start, start + (wordDuration ?: 0L), text)
                 }
-                val lineText = entry.optString("text").trim().ifBlank {
+                val lineText = entry.stringAt("text").trim().ifBlank {
                     words.joinToString("") { it.text }.trim()
                 }
                 if (lineText.isBlank()) return@mapNotNull null
-                val time = numericLong(entry, "time")?.takeIf { it >= 0L }
+                val time = entry.longAt("time")?.takeIf { it >= 0L }
                 LyricLine(time, lineText, words)
             }.sortedBy { it.timestampMs ?: Long.MAX_VALUE }
 
             if (parsed.isEmpty()) return null
-            val type = root.optString("type")
+            val type = root.stringAt("type")
             val synced = (type.equals("Line", true) || type.equals("Word", true)) &&
                 parsed.any { it.timestampMs != null }
-            val normalizedLines = parsed.mapIndexed { index, line ->
+            val normalizedLines = parsed.map { line ->
                 if (line.words.isEmpty()) line else {
                     val words = line.words.mapIndexed { wordIndex, word ->
                         val nextStart = line.words.getOrNull(wordIndex + 1)?.startTimeMs
                         val fallbackEnd = nextStart ?: (word.startTimeMs + 500L)
-                        word.copy(endTimeMs = maxOf(word.startTimeMs, word.endTimeMs.takeIf { it > word.startTimeMs } ?: fallbackEnd))
+                        word.copy(
+                            endTimeMs = maxOf(
+                                word.startTimeMs,
+                                word.endTimeMs.takeIf { it > word.startTimeMs } ?: fallbackEnd
+                            )
+                        )
                     }
                     line.copy(words = words)
                 }
@@ -134,11 +151,26 @@ internal class LyricsPlusProvider(
             )
         }
 
-        private fun numericLong(json: JSONObject, key: String): Long? =
-            when (val value = json.opt(key)) {
-                is Number -> value.toLong()
-                is String -> value.toDoubleOrNull()?.takeIf { it.isFinite() }?.toLong()
-                else -> null
-            }
+        private fun JsonObject.objectAt(key: String): JsonObject? =
+            this[key]?.objectOrNull()
+
+        private fun JsonObject.arrayAt(key: String): JsonArray? =
+            runCatching { this[key]?.jsonArray }.getOrNull()
+
+        private fun JsonObject.stringAt(key: String): String =
+            this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+        private fun JsonObject.longAt(key: String): Long? =
+            this[key]?.jsonPrimitive?.longOrNull
+                ?: this[key]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }?.toLong()
+
+        private fun JsonObject.numberAt(key: String): Double? =
+            this[key]?.jsonPrimitive?.doubleOrNull
+                ?: this[key]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }
+
+        private fun JsonElement.objectOrNull(): JsonObject? =
+            runCatching { jsonObject }.getOrNull()
     }
 }
