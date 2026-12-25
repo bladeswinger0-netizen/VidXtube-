@@ -73,3 +73,22 @@ data class QueueItemEntity(
     val videoUrl: String,
     val queueOrder: Int
 )
+
+
+/**
+ * Explicit, device-local feedback for Bhavishya. No playback duration,
+ * impression, search, or stream data is recorded.
+ */
+@Entity(
+    tableName = "bhavishya_preferences",
+    primaryKeys = ["domain", "contentId"],
+    indices = [Index(value = ["domain", "creatorId"]), Index("updatedAt")]
+)
+data class BhavishyaPreferenceEntity(
+    val domain: String,
+    val contentId: String,
+    val creatorId: String?,
+    /** +1 means "more like this"; -1 means "less like this". */
+    val feedback: Int,
+    val updatedAt: Long
+)
