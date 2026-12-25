@@ -1596,13 +1596,57 @@ internal fun SwarlyxScreen(
                         modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AudioArtwork(activeController.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
-                                Modifier.size(104.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
-                                Text("NOW PLAYING", color = Color(0xFF8F879E),
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF3B294B), Color(0xFF21172E), Color(0xFF171120))
+                                        ),
+                                        RoundedCornerShape(26.dp)
+                                    )
+                                    .padding(vertical = 18.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AudioArtwork(
+                                    activeController.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
+                                    Modifier.size(208.dp)
+                                )
+                            }
+                            Text("NOW PLAYING · SWARLYX", color = Color(0xFFE9C77A),
+                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(playingTitle ?: "Now playing", color = Color.White,
+                                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(playingArtist ?: "YouTube Music", color = Color(0xFFB9AEC8),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                        if (durationMs > 0L) {
+                            Slider(
+                                value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
+                                onValueChange = { fraction ->
+                                    val target = (fraction * durationMs).toLong()
+                                    activeController.seekTo(target)
+                                    positionMs = target
+                                },
+                                colors = androidx.compose.material3.SliderDefaults.colors(
+                                    thumbColor = Color(0xFFFFD36E),
+                                    activeTrackColor = Color(0xFFE9C77A),
+                                    inactiveTrackColor = Color(0xFF51445F)
+                                )
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(formatSwarlyxTime(positionMs), color = Color(0xFFAAA2B9),
+                                    style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.weight(1f))
+                                Text(formatSwarlyxTime(durationMs), color = Color(0xFFAAA2B9),
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -1777,22 +1821,6 @@ internal fun SwarlyxScreen(
                             Text(lyricsError!!, color = Color(0xFFAAA2B9),
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        if (durationMs > 0L) {
-                            Slider(
-                                value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
-                                onValueChange = { fraction ->
-                                    activeController.seekTo((fraction * durationMs).toLong())
-                                    positionMs = (fraction * durationMs).toLong()
-                                }
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(formatSwarlyxTime(positionMs), color = Color(0xFFAAA2B9),
-                                    style = MaterialTheme.typography.labelSmall)
-                                Spacer(Modifier.weight(1f))
-                                Text(formatSwarlyxTime(durationMs), color = Color(0xFFAAA2B9),
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
                         Text("Playing through Swarlyx's shared media session.",
                             color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
                         val radioSeed = queuedTracks.firstOrNull {
@@ -1903,22 +1931,36 @@ internal fun SwarlyxScreen(
                                 repeatMode = repeatMode,
                                 shuffleOrder = activeShuffleOrder
                             )
-                            TextButton(
+                            IconButton(
                                 enabled = previousIndex != null,
                                 onClick = {
                                     if (previousIndex == currentIndex) activeController.seekTo(0L)
                                     else previousIndex?.let { playTracks(queuedTracks, it) }
                                 }
-                            ) { Text("Previous", color = Color(0xFFB9AEC8)) }
-                            TextButton(onClick = {
-                                if (activeController.isPlaying) activeController.pause() else activeController.play()
-                            }) {
-                                Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                            ) {
+                                Text("⏮", color = if (previousIndex != null) Color(0xFFE8DFF0) else Color(0xFF665B70),
+                                    style = MaterialTheme.typography.titleLarge)
                             }
-                            TextButton(
+                            androidx.compose.material3.FilledIconButton(
+                                onClick = {
+                                    if (activeController.isPlaying) activeController.pause() else activeController.play()
+                                },
+                                colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = Color(0xFFE9C77A),
+                                    contentColor = Color(0xFF171120)
+                                )
+                            ) {
+                                Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (isPlaying) "Pause" else "Play",
+                                    modifier = Modifier.size(28.dp))
+                            }
+                            IconButton(
                                 enabled = nextIndex != null,
                                 onClick = { nextIndex?.let { playTracks(queuedTracks, it) } }
-                            ) { Text("Next", color = Color(0xFFB9AEC8)) }
+                            ) {
+                                Text("⏭", color = if (nextIndex != null) Color(0xFFE8DFF0) else Color(0xFF665B70),
+                                    style = MaterialTheme.typography.titleLarge)
+                            }
                         }
                     }
                 },
