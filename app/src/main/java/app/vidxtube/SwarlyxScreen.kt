@@ -1353,7 +1353,7 @@ internal fun SwarlyxScreen(
                                     onClick = {
                                         audioEnginePreset = preset
                                         customEqActive = false
-                                        customEqGains = listOf(0, 0, 0, 0, 0)
+                                        customEqGains = List(10) { 0 }
                                         PlaybackCommands.setAudioEnginePreset(context, preset)
                                     },
                                     label = { Text(preset.title) }
