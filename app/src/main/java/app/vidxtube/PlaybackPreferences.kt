@@ -14,14 +14,6 @@ private val Context.vidxSettings by preferencesDataStore(name = "vidxsrot_settin
 
 /** Durable user playback preferences shared across Activity recreation and app restarts. */
 object PlaybackPreferences {
-    private val bhavishyaEnabledKey = booleanPreferencesKey("bhavishya_enabled")
-    fun bhavishyaEnabled(context: Context): Flow<Boolean> =
-        context.vidxSettings.data.map { preferences -> preferences[bhavishyaEnabledKey] ?: false }
-
-    suspend fun setBhavishyaEnabled(context: Context, enabled: Boolean) {
-        context.vidxSettings.edit { preferences -> preferences[bhavishyaEnabledKey] = enabled }
-    }
-
     private val autoplayNextKey = booleanPreferencesKey("autoplay_next")
     private val captionLanguageKey = stringPreferencesKey("caption_language")
     private val preferredVideoHeightKey = intPreferencesKey("preferred_video_height")

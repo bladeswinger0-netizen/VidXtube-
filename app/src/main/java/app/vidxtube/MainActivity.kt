@@ -673,8 +673,7 @@ private fun VidXtubeApp(
             VidXtubeDatabase.MIGRATION_3_4,
             VidXtubeDatabase.MIGRATION_4_5,
             VidXtubeDatabase.MIGRATION_5_6,
-            VidXtubeDatabase.MIGRATION_6_7,
-            VidXtubeDatabase.MIGRATION_7_8
+            VidXtubeDatabase.MIGRATION_6_7
         ).build()
     }
 
