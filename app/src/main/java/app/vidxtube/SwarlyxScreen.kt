@@ -255,6 +255,25 @@ internal fun SwarlyxScreen(
                 .getInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0).coerceIn(-1_200, 0)
         )
     }
+    var dspCapabilityLabel by remember { mutableStateOf("DSP status appears during Swarlyx playback") }
+    LaunchedEffect(controller) {
+        while (controller != null) {
+            val prefs = context.getSharedPreferences("dhwyani_audio_engine", android.content.Context.MODE_PRIVATE)
+            val eq = prefs.getBoolean("cap_eq_available", false)
+            val eqActive = prefs.getBoolean("cap_eq_active", false)
+            val bass = prefs.getBoolean("cap_bass_available", false)
+            val bassActive = prefs.getBoolean("cap_bass_active", false)
+            val spatial = prefs.getBoolean("cap_virtualizer_available", false)
+            val spatialActive = prefs.getBoolean("cap_virtualizer_active", false)
+            val capabilities = buildList {
+                add(if (eq) if (eqActive) "EQ active" else "EQ available" else "EQ unsupported")
+                add(if (bass) if (bassActive) "Bass active" else "Bass available · off" else "Bass unsupported")
+                add(if (spatial) if (spatialActive) "Spatial active" else "Spatial available · off" else "Spatial unsupported")
+            }
+            dspCapabilityLabel = capabilities.joinToString("  ·  ")
+            delay(1_000L)
+        }
+    }
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
@@ -1686,6 +1705,11 @@ internal fun SwarlyxScreen(
                             Text(if (customEqActive) "Custom" else audioEnginePreset.title,
                                 color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
                         }
+                        Text(
+                            dspCapabilityLabel,
+                            color = Color(0xFF8F879E),
+                            style = MaterialTheme.typography.labelSmall
+                        )
                         if (customEqExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf("31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz").forEachIndexed { index, label ->
