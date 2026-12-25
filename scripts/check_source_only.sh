@@ -711,6 +711,8 @@ assert 'searchCachedLyrics(matchQuery' in dao
 assert 'replaceLyricsSearchLines' in screen
 assert 'lyrics_line_fts MATCH' in dao or 'lyrics_line_fts.lineText MATCH' in dao
 assert 'android.icu.text.Transliterator' in romanizer
+assert 'Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q' in romanizer
+assert '@RequiresApi(29)' in romanizer
 assert 'romanizationEnabled' in lyrics_ui and 'CREDIT' in lyrics_ui
 assert 'searchCachedLyrics' in screen
 print("PASS: Better Lyrics TTML/QQ/KuGou, local FTS, and on-device romanization integration guards")

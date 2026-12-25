@@ -35,9 +35,11 @@ community content.
 Lyrics lines are indexed in a Room FTS4 virtual table on-device. Existing
 cached lyrics are backfilled during the 6-to-7 database migration; new lyrics
 replace their own indexed lines transactionally. Search never sends lyric
-content to a server. Non-Latin line romanization uses Android's bundled ICU
-transliterator locally, with a per-process memory cache and an explicit player
-toggle. Romanization is phonetic transliteration, not translation.
+content to a server. Non-Latin line romanization uses Android's bundled ICU transliterator on
+Android 10+; Android 8/8.1 safely fall back to Latin diacritic normalization
+only. Results are device-local, memory-cached, and controlled by an explicit
+player toggle. Unsupported older-device scripts are left unchanged rather
+than shown as invented phonetics. Romanization is not translation.
 
 ## Timeline handling
 
