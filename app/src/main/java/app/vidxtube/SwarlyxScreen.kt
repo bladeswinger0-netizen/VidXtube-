@@ -1,6 +1,12 @@
 package app.vidxtube
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 
 import android.content.ComponentName
 import android.graphics.Bitmap
@@ -1627,6 +1633,7 @@ internal fun SwarlyxScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            SwarlyxAudioPulse(isPlaying = isPlaying)
                         }
                         if (durationMs > 0L) {
                             Slider(
@@ -2001,6 +2008,39 @@ internal fun SwarlyxScreen(
 }
 
 
+
+@Composable
+private fun SwarlyxAudioPulse(isPlaying: Boolean) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(28.dp)
+    ) {
+        SwarlyxPulseBar(isPlaying, 0)
+        SwarlyxPulseBar(isPlaying, 90)
+        SwarlyxPulseBar(isPlaying, 180)
+        SwarlyxPulseBar(isPlaying, 270)
+        SwarlyxPulseBar(isPlaying, 360)
+    }
+}
+
+@Composable
+private fun SwarlyxPulseBar(isPlaying: Boolean, delayMs: Int) {
+    val transition = rememberInfiniteTransition()
+    val animatedHeight by transition.animateFloat(
+        initialValue = 5f,
+        targetValue = 23f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 460, delayMillis = delayMs, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        )
+    )
+    Box(
+        Modifier.width(4.dp)
+            .height((if (isPlaying) animatedHeight else 5f).dp)
+            .background(Color(0xFFE9C77A), RoundedCornerShape(4.dp))
+    )
+}
 
 private object AudioArtworkMemoryCache : LruCache<String, Bitmap>(12 * 1024) {
     override fun sizeOf(key: String, value: Bitmap): Int =
