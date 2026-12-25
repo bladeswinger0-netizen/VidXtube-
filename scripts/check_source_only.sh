@@ -762,5 +762,12 @@ assert 'it.startsWith("https://")' in successor and 'it.startsWith("http://")' n
 assert 'rejectsInvalidIdentityAndNonHttpsStream' in successor_tests
 assert 'ACTION_SET_AUDIO_SUCCESSOR' in service and 'ACTION_CLEAR_AUDIO_SUCCESSOR' in service
 assert 'onMediaItemTransition' in screen and 'onTrackTransition(videoId)' in screen
-print('PASS: HTTPS-only successor validation, transition sync, and repeat edge cases')
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+assert "currentTrackId = selectedVideo?.id" in main
+assert "currentTrackId: String?" in screen
+assert "val liveTrackId = currentTrackId" in screen
+assert screen.count("it.videoId == liveTrackId") >= 2
+assert "SwarlyxAudioPulse(isPlaying = isPlaying)" in screen
+assert "private fun SwarlyxPulseBar(isPlaying: Boolean, delayMs: Int)" in screen
+print('PASS: Swarlyx queue identity handoff, cinematic Now Playing pulse, and transport source guards')
 PY
