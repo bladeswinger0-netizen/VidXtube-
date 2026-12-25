@@ -137,6 +137,16 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun manualSyncOffsetMovesTheHighlightedWordOnTheSamePlayhead() {
+        val line = LyricsRepository.parseLrcLines(
+            "[00:10.00]<00:10.00>Hello <00:10.50>world"
+        ).single()
+        assertEquals(0, LyricsTimeline.activeWordIndex(line, 10_700L, offsetMs = 300L))
+        assertEquals(1, LyricsTimeline.activeWordIndex(line, 10_700L, offsetMs = 100L))
+        assertEquals(-1, LyricsTimeline.activeWordIndex(line, 10_700L, offsetMs = 800L))
+    }
+
+    @Test
     fun manualSyncOffsetMovesTheHighlightedLineWithoutChangingLyrics() {
         val lines = LyricsRepository.parseLrcLines(
             "[00:01.00]First\n[00:03.00]Second"

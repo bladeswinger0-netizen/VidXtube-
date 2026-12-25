@@ -1821,7 +1821,7 @@ internal fun SwarlyxScreen(
                             ) {
                                 itemsIndexed(lyricsDocument!!.lines) { index, line ->
                                     val lineIsActive = lyricsDocument!!.isSynced && index == activeLyricIndex
-                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, positionMs)
+                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, positionMs, lyricOffsetMs)
                                     val lyricText = buildAnnotatedString {
                                         if (line.words.isNotEmpty()) {
                                             line.words.forEachIndexed { wordIndex, word ->
