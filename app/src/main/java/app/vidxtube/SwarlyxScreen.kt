@@ -339,11 +339,11 @@ internal fun SwarlyxScreen(
     val queueOpen = activeRoute == SwarlyxRoute.QUEUE
     val historyOpen = activeRoute == SwarlyxRoute.HISTORY
     val playlistsOpen = activeRoute == SwarlyxRoute.PLAYLISTS
+    var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     fun navigateTo(route: SwarlyxRoute) {
         routeStack = SwarlyxNavigationPolicy.navigate(route)
         selectedPlaylistId = null
     }
-    var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
     var createPlaylistOpen by remember { mutableStateOf(false) }
