@@ -38,7 +38,7 @@ class YouTubeMusicRepository : MusicCatalogueProvider {
 
     override suspend fun searchSongs(
         query: String,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioSearchPage = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         require(cleanQuery.isNotEmpty()) { "Music search query cannot be empty" }
@@ -72,7 +72,7 @@ class YouTubeMusicRepository : MusicCatalogueProvider {
 
     override suspend fun searchArtists(
         query: String,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioArtistSearchPage = withContext(Dispatchers.IO) {
         val page = fetchMusicPage(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS, continuation)
         AudioArtistSearchPage(
@@ -89,14 +89,14 @@ class YouTubeMusicRepository : MusicCatalogueProvider {
 
     override suspend fun searchAlbums(
         query: String,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioPlaylistSearchPage = searchCollections(
         query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS, continuation
     )
 
     override suspend fun searchPlaylists(
         query: String,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioPlaylistSearchPage = searchCollections(
         query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS, continuation
     )
@@ -177,7 +177,7 @@ class YouTubeMusicRepository : MusicCatalogueProvider {
      */
     override suspend fun loadArtistTracks(
         channelUrl: String,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioSearchPage = withContext(Dispatchers.IO) {
         val uri = URI(channelUrl)
         require(uri.scheme.equals("https", ignoreCase = true)) { "Artist URL must use HTTPS" }
@@ -218,7 +218,7 @@ class YouTubeMusicRepository : MusicCatalogueProvider {
 
     override suspend fun loadPlaylistTracks(
         url: String,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioSearchPage = withContext(Dispatchers.IO) {
         val uri = URI(url)
         require(uri.scheme.equals("https", ignoreCase = true)) { "Music playlist URL must use HTTPS" }
@@ -260,7 +260,7 @@ class YouTubeMusicRepository : MusicCatalogueProvider {
      */
     override suspend fun loadRadioTracks(
         seed: AudioTrack,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioSearchPage = withContext(Dispatchers.IO) {
         NewPipeRuntime.initialize()
         val url = "https://music.youtube.com/watch?v=${seed.videoId}&list=RDAMVM${seed.videoId}"
@@ -289,7 +289,7 @@ class YouTubeMusicRepository : MusicCatalogueProvider {
 
     override suspend fun searchMusicVideos(
         query: String,
-        continuation: SearchContinuation? = null
+        continuation: SearchContinuation?
     ): AudioSearchPage = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         require(cleanQuery.isNotEmpty()) { "Music video search query cannot be empty" }
