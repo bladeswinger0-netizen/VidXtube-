@@ -9,6 +9,18 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface VidXtubeDao {
+    @Query("SELECT * FROM bhavishya_preferences WHERE domain = :domain ORDER BY updatedAt DESC")
+    fun observeBhavishyaPreferences(domain: String): Flow<List<BhavishyaPreferenceEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveBhavishyaPreference(item: BhavishyaPreferenceEntity)
+
+    @Query("DELETE FROM bhavishya_preferences WHERE domain = :domain AND contentId = :contentId")
+    suspend fun removeBhavishyaPreference(domain: String, contentId: String)
+
+    @Query("DELETE FROM bhavishya_preferences")
+    suspend fun clearBhavishyaPreferences()
+
     @Query("SELECT * FROM subscriptions ORDER BY channelName COLLATE NOCASE")
     fun observeSubscriptions(): Flow<List<SubscriptionEntity>>
 

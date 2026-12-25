@@ -10,14 +10,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaylistEntity::class, PlaylistVideoEntity::class, SavedVideoEntity::class, QueueItemEntity::class,
         AudioLibraryEntity::class, AudioQueueEntity::class, AudioHistoryEntity::class,
         AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class, LyricsCacheEntity::class,
-        LyricsLineFtsEntity::class],
-    version = 7,
+        LyricsLineFtsEntity::class, BhavishyaPreferenceEntity::class],
+    version = 8,
     exportSchema = true
 )
 abstract class VidXtubeDatabase : RoomDatabase() {
     abstract fun dao(): VidXtubeDao
 
     companion object {
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS bhavishya_preferences (domain TEXT NOT NULL, contentId TEXT NOT NULL, creatorId TEXT, feedback INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(domain, contentId))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bhavishya_preferences_domain_creatorId ON bhavishya_preferences(domain, creatorId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bhavishya_preferences_updatedAt ON bhavishya_preferences(updatedAt)")
+            }
+        }
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS playback_queue (videoId TEXT NOT NULL, title TEXT NOT NULL, channelId TEXT, channelName TEXT, thumbnailUrl TEXT, durationSeconds INTEGER, videoUrl TEXT NOT NULL, queueOrder INTEGER NOT NULL, PRIMARY KEY(videoId))")
