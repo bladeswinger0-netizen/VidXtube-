@@ -221,7 +221,19 @@ assert_contains "$PLAYER" 'MediaSession.Builder'
 assert_contains "$PLAYER" 'val resumePosition = requestedPosition'
 assert_contains "$PLAYER" 'saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)'
 assert_contains "$PLAYER" 'private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean, positionMs: Long)'
-assert_contains "$PLAYER" '.putLong("position_ms", positionMs.coerceAtLeast(0L))'
+assert_contains "$PLAYER" 'PlaybackCheckpointPolicy.canonicalMediaId('
+assert_contains "$PLAYER" '.putLong("position_ms", PlaybackCheckpointPolicy.positionMs(positionMs))'
+assert_contains "$PLAYER" 'private fun migrateLegacyStreamCheckpoint()'
+assert_contains "$PLAYER" 'editor.commit()'
+if grep -Fq '.putString(PlaybackCommands.EXTRA_MEDIA_URI' "$PLAYER"; then
+  echo 'FAIL: durable checkpoint must not persist expiring stream URLs'; exit 1
+fi
+if grep -Fq '.putString(PlaybackCommands.EXTRA_AUDIO_URI' "$PLAYER"; then
+  echo 'FAIL: durable checkpoint must not persist paired audio URLs'; exit 1
+fi
+if grep -Fq '.putString(PlaybackCommands.EXTRA_VIDEO_HEADERS' "$PLAYER" || grep -Fq '.putString(PlaybackCommands.EXTRA_AUDIO_HEADERS' "$PLAYER"; then
+  echo 'FAIL: durable checkpoint must not persist request headers'; exit 1
+fi
 recipe_line="$(grep -n 'saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)' "$PLAYER" | cut -d: -f1)"
 source_line="$(grep -n 'activePlayer.setMediaSource(source, resumePosition)' "$PLAYER" | cut -d: -f1)"
 test -n "$recipe_line" && test -n "$source_line" && test "$recipe_line" -lt "$source_line" || {
@@ -231,9 +243,9 @@ if grep -Fq 'activePlayer.currentPosition' "$PLAYER"; then
   echo 'FAIL: stream replacement must honor the explicit captured resume position'; exit 1
 fi
 assert_contains "$PLAYER" '.putBoolean("was_playing", wasPlaying)'
-assert_contains "$PLAYER" 'checkpointPrefs.getBoolean("was_playing", true)'
+assert_contains "$PLAYER" 'prefs.getBoolean("was_playing", true)'
 assert_contains "$PLAYER" 'override fun onPlayWhenReadyChanged('
-assert_contains "$PLAYER" 'val requestedPlayWhenReady = restoredWasPlaying'
+assert_contains "$PLAYER" 'val requestedPlayWhenReady = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)'
 assert_contains "$PLAYER" 'private fun persistCheckpointPosition(commitToDisk: Boolean = false)'
 assert_contains "$PLAYER" 'if (commitToDisk) editor.commit() else editor.apply()'
 assert_contains "$PLAYER" 'persistCheckpointPosition(commitToDisk = true)'
