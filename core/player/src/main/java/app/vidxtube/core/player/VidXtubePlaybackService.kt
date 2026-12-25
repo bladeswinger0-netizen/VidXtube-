@@ -240,7 +240,12 @@ class VidXtubePlaybackService : MediaSessionService() {
             val videoHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
             val audioHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
             val videoFactory = httpFactory(videoHeaders)
-            if (audioUri == null) {
+            // Swarlyx resolves a genuine audio-only rendition into videoUri. Never
+            // merge that single-track stream with an optional secondary audio URL:
+            // MergingMediaSource is reserved for video + separate DASH/HLS audio.
+            // Treating two audio renditions as synchronized video/audio sources can
+            // trigger an ExoPlayer source failure during rapid Next-song replacement.
+            if (audioOnly || audioUri == null) {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
                 activePlayer.setMediaSource(source, resumePosition)
             } else {
