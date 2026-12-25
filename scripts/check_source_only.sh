@@ -166,12 +166,12 @@ PY
 python3 - <<'PY'
 from pathlib import Path
 activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
-search = activity.index("@Composable\\nprivate fun SearchContent")
+search = activity.index("@Composable\nprivate fun SearchContent")
 prefix = activity[:search].rstrip()
-assert prefix.endswith("}\\n        }\\n            }\\n        }\\n    }\\n}"), (
+assert prefix.endswith("}\n        }\n            }\n        }\n    }\n}"), (
     "The shell and saveable-state scopes must close before file-level composables"
 )
-assert activity.index("@Composable\\nprivate fun SearchResultCard") > search
+assert activity.index("@Composable\nprivate fun SearchResultCard") > search
 print("PASS: Activity shell scopes close before file-level composables")
 PY
 
