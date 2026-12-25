@@ -46,17 +46,14 @@ object AudioRadioPolicy {
         return result
     }
 
-    /**
-     * YouTube commonly exposes one artist as both "Artist" and "Artist - Topic"
-     * or "Artist VEVO". Normalize those channel labels before diversity checks.
-     */
+    /** Normalize YouTube aliases such as "Artist - Topic" and "Artist VEVO". */
     internal fun artistKey(value: String?): String? {
         var artist = value?.trim()?.lowercase() ?: return null
-        artist = artist.replace(Regex("""\\s*[-–—]\\s*topic$"""), "")
-            .replace(Regex("""\\s+vevo$"""), "")
-            .replace(Regex("""\\s+official(?: artist channel)?$"""), "")
-            .replace(Regex("""\\s+music$"""), "")
-            .replace(Regex("""\\s+"""), " ")
+        artist = artist.replace(Regex("""\s*[-–—]\s*topic$"""), "")
+            .replace(Regex("""\s+vevo$"""), "")
+            .replace(Regex("""\s+official(?: artist channel)?$"""), "")
+            .replace(Regex("""\s+music$"""), "")
+            .replace(Regex("""\s+"""), " ")
             .trim()
         return artist.takeIf(String::isNotBlank)
     }
@@ -70,10 +67,10 @@ object AudioRadioPolicy {
         val artist = artistKey(artistName)
         if (!artist.isNullOrBlank()) {
             val escaped = Regex.escape(artist)
-            title = title.replace(Regex("""^$escaped\\s*[-–—:]\\s*"""), "")
-                .replace(Regex("""\\s*[-–—:]\\s*$escaped$"""), "")
+            title = title.replace(Regex("""^$escaped\s*[-–—:]\s*"""), "")
+                .replace(Regex("""\s*[-–—:]\s*$escaped$"""), "")
         }
-        title = title.replace(Regex("""\\[[^]]*]""")) { match ->
+        title = title.replace(Regex("""\[[^]]*]""")) { match ->
             val label = match.value.lowercase()
             if (label.contains("official") || label.contains("audio") ||
                 label.contains("lyrics") || label.contains("visualizer") ||
@@ -81,10 +78,10 @@ object AudioRadioPolicy {
             ) " " else match.value
         }
         title = title.replace(
-            Regex("""\\b(official|audio|video|lyrics?|lyric video|visualizer|topic|hd|4k)\\b"""),
+            Regex("""\b(official|audio|video|lyrics?|lyric video|visualizer|topic|hd|4k)\b"""),
             " "
         )
-        return title.replace(Regex("""[^\\p{L}\\p{N}]+"""), " ")
-            .trim().replace(Regex("""\\s+"""), " ")
+        return title.replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .trim().replace(Regex("""\s+"""), " ")
     }
 }
