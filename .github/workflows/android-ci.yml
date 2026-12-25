@@ -1,0 +1,140 @@
+name: VidxSrot Peak Android CI
+
+on:
+  push:
+    branches:
+      - main
+      - vidxtube-reconstruction-20261221
+      - vidxtube-peak-player-upgrade-20261221
+      - vidxsrot-peak-20261221
+      - dhwyani-dual-experience-20261224
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, test and lint Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install SDK platform and build-tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0" \
+            || sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Validate dependency verification metadata XML
+        run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('gradle/verification-metadata.xml')"
+
+      - name: Run source structure and security checks
+        run: bash scripts/check_source_only.sh
+
+      - name: Unit tests
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Android lint
+        run: gradle lintDebug --no-daemon --stacktrace
+
+      - name: Build consolidated source archive
+        run: git archive --format=zip --output=VidxSrot-Peak-source.zip HEAD
+
+      - name: Upload consolidated source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-source
+          path: VidxSrot-Peak-source.zip
+          if-no-files-found: error
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify debug APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-debug-build
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Build unsigned release APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verify unsigned release APK
+        run: |
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Inventory unsigned release APK
+        run: |
+          AAPT="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          python3 scripts/apk_inventory.py app/build/outputs/apk/release/app-release-unsigned.apk \
+            --aapt "$AAPT" --expected-package app.vidxtube \
+            --output VidxSrot-Peak-apk-inventory.json
+
+      - name: Upload APK inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-apk-inventory
+          path: VidxSrot-Peak-apk-inventory.json
+          if-no-files-found: error
+
+      - name: Capture release runtime dependency graph
+        run: gradle :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --console=plain > VidxSrot-Peak-release-dependencies.txt
+
+      - name: Upload release dependency graph
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-release-dependency-graph
+          path: VidxSrot-Peak-release-dependencies.txt
+          if-no-files-found: error
+
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+      - name: Upload build reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidxSrot-Peak-build-reports
+          path: |
+            **/build/reports/**
+            **/build/test-results/**
+          if-no-files-found: warn
