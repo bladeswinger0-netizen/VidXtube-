@@ -504,3 +504,18 @@ assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepo
 assert_contains "$LYRICS_UI" 'player::seekTo'
 assert_contains "$LYRICS_UI" 'Tap a timed line to seek'
 echo 'PASS: Swarlyx immersive lyrics uses the shared player clock and manual sync controls'
+
+python3 - <<'PY'
+from pathlib import Path
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+adapter = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/YouTubeMusicRepository.kt").read_text(encoding="utf-8")
+contract = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/MusicCatalogueProvider.kt").read_text(encoding="utf-8")
+gateway = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/MusicSourceGateway.kt").read_text(encoding="utf-8")
+assert "MusicSourceGateway(YouTubeMusicRepository())" in screen
+assert "class YouTubeMusicRepository : MusicCatalogueProvider" in adapter
+assert 'SOURCE_ID = "youtube_music"' in adapter
+for operation in ("searchSongs", "searchArtists", "searchAlbums", "searchPlaylists", "loadArtistTracks", "loadPlaylistTracks", "loadRadioTracks", "searchMusicVideos"):
+    assert f"fun {operation}(" in contract
+    assert f"catalogue.{operation}(" in gateway
+print("PASS: Swarlyx catalogue operations pass through the provider-neutral gateway; YouTube Music remains the sole configured provider")
+PY

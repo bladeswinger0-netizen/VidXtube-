@@ -30,7 +30,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - The two top-level presentation roots have distinct shell presentation and saveable UI state, controlled by a persistent VidxSrot ⇄ Swarlyx transform action. Both roots attach to the same service-owned MediaSession. Swarlyx implements its own in-shell BackHandler for Now Playing, lyrics, playlist detail, artist detail, collection/album detail and its Discover/Library/Queue/History/Playlists sections. This is nested screen unwinding, not yet a fully independent navigation graph with a separately persisted back stack; VidxSrot's destination remains Activity-level. Stream changes capture the live controller playhead and play intent, then resolve/replace only when the requested rendition type requires it.
 - Modules: `:app`, `:core:model`, `:core:network`, `:core:extractor`, `:core:player`, `:core:database`, `:core:community`, `:feature:home`, `:feature:watch`.
 - `:core:extractor` uses NewPipeExtractor v0.27.1 and retains the existing yt-dlp Android fallback.
-- `YouTubeMusicRepository` provides real YouTube Music song, music-video, artist, album and playlist search, artist-channel catalogue loading and playlist-track loading with continuation pages.
+- Swarlyx calls catalogue operations through the provider-neutral `MusicSourceGateway` and `MusicCatalogueProvider` contract. The current adapter is `YouTubeMusicRepository` (`youtube_music`); it provides real YouTube Music song, music-video, artist, album and playlist search, artist-channel catalogue loading and playlist-track loading with continuation pages. The gateway is an architectural seam, not a claim that multiple providers or automatic catalogue failover are already available.
 - Audio entities and queue policy live in `:core:model`; `AudioQueuePolicy` implements repeat-one/all/off, shuffle-order navigation and previous-track restart behaviour.
 - Room is now schema version 5. Swarlyx has separate saved-track, audio-queue, audio-history, playlist and playlist-track tables, with non-destructive migrations through v5.
 - `VidXtubePlaybackService` remains the only ExoPlayer/MediaSession owner. Audio-only mode uses the extractor's audio resource; the service attaches Android audio effects to the active audio session only while audio mode is active.
@@ -71,6 +71,13 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - Device-backed sound presets using Android Equalizer, BassBoost and Virtualizer when available.
 - Custom five-band EQ with bounded gains. Unsupported OEM effects fail closed without stopping playback.
 - Sound effects are attached to the active audio session and released when audio mode ends or the service releases the player.
+
+## Unified catalogue gateway — implemented
+
+- Swarlyx UI now depends on `MusicSourceGateway`, not directly on a provider-specific repository.
+- `MusicCatalogueProvider` defines provider-neutral song, artist, album, playlist, artist-track, playlist-track, radio and music-video operations, including continuation pages.
+- `YouTubeMusicRepository` is the current concrete adapter and identifies itself as `youtube_music`. It remains the only configured catalogue provider; the gateway does not fabricate a second source or claim cross-provider fallback.
+- Catalogue identity and playback extraction remain separate. Canonical catalogue models are returned; short-lived media stream URLs are resolved only at playback time.
 
 ## Verified audio identity gate — implemented
 

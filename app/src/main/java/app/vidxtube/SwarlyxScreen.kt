@@ -96,6 +96,7 @@ import app.vidxtube.core.database.AudioPlaylistTrackEntity
 import app.vidxtube.core.database.LyricsCacheEntity
 import app.vidxtube.core.database.AudioLibraryEntity
 import app.vidxtube.core.database.VidXtubeDatabase
+import app.vidxtube.core.extractor.MusicSourceGateway
 import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsRepository
@@ -166,7 +167,7 @@ internal fun SwarlyxScreen(
     onRecoverableStreamError: (positionMs: Long) -> Boolean,
     modifier: Modifier = Modifier
 ) {
-    val repository = remember { YouTubeMusicRepository() }
+    val repository = remember { MusicSourceGateway(YouTubeMusicRepository()) }
     val scope = rememberCoroutineScope()
     // Serialize queue read-modify-write operations so rapid user actions cannot
     // commit stale snapshots over newer enqueue, play-selection, or removal work.

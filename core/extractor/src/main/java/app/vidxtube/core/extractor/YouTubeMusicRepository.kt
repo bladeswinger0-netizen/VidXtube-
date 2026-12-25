@@ -28,9 +28,15 @@ import java.net.URI
  * Only canonical YouTube video IDs are retained. Expiring media URLs are
  * deliberately resolved at playback time and never persisted in the library.
  */
-class YouTubeMusicRepository {
+class YouTubeMusicRepository : MusicCatalogueProvider {
 
-    suspend fun searchSongs(
+    override val sourceId: String = SOURCE_ID
+
+    companion object {
+        const val SOURCE_ID = "youtube_music"
+    }
+
+    override suspend fun searchSongs(
         query: String,
         continuation: SearchContinuation? = null
     ): AudioSearchPage = withContext(Dispatchers.IO) {
@@ -64,7 +70,7 @@ class YouTubeMusicRepository {
         )
     }
 
-    suspend fun searchArtists(
+    override suspend fun searchArtists(
         query: String,
         continuation: SearchContinuation? = null
     ): AudioArtistSearchPage = withContext(Dispatchers.IO) {
@@ -81,14 +87,14 @@ class YouTubeMusicRepository {
         )
     }
 
-    suspend fun searchAlbums(
+    override suspend fun searchAlbums(
         query: String,
         continuation: SearchContinuation? = null
     ): AudioPlaylistSearchPage = searchCollections(
         query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS, continuation
     )
 
-    suspend fun searchPlaylists(
+    override suspend fun searchPlaylists(
         query: String,
         continuation: SearchContinuation? = null
     ): AudioPlaylistSearchPage = searchCollections(
@@ -169,7 +175,7 @@ class YouTubeMusicRepository {
      * music/video tab is resolved through NewPipe; continuation tokens remain
      * canonical extractor pages and are never confused with media stream URLs.
      */
-    suspend fun loadArtistTracks(
+    override suspend fun loadArtistTracks(
         channelUrl: String,
         continuation: SearchContinuation? = null
     ): AudioSearchPage = withContext(Dispatchers.IO) {
@@ -210,7 +216,7 @@ class YouTubeMusicRepository {
         page
     }
 
-    suspend fun loadPlaylistTracks(
+    override suspend fun loadPlaylistTracks(
         url: String,
         continuation: SearchContinuation? = null
     ): AudioSearchPage = withContext(Dispatchers.IO) {
@@ -252,7 +258,7 @@ class YouTubeMusicRepository {
      * searching for title/uploader variants. This lets YouTube Music provide
      * its own taste/genre-related candidates for the selected seed track.
      */
-    suspend fun loadRadioTracks(
+    override suspend fun loadRadioTracks(
         seed: AudioTrack,
         continuation: SearchContinuation? = null
     ): AudioSearchPage = withContext(Dispatchers.IO) {
@@ -281,7 +287,7 @@ class YouTubeMusicRepository {
         page
     }
 
-    suspend fun searchMusicVideos(
+    override suspend fun searchMusicVideos(
         query: String,
         continuation: SearchContinuation? = null
     ): AudioSearchPage = withContext(Dispatchers.IO) {
