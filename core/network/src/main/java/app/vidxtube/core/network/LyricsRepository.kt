@@ -8,9 +8,16 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+data class LyricWord(
+    val startTimeMs: Long,
+    val endTimeMs: Long,
+    val text: String
+)
+
 data class LyricLine(
     val timestampMs: Long?,
-    val text: String
+    val text: String,
+    val words: List<LyricWord> = emptyList()
 )
 
 data class LyricsDocument(
@@ -22,8 +29,9 @@ data class LyricsDocument(
 )
 
 /**
- * User-initiated lyrics lookup. Only the track and artist query are sent to
- * LRCLIB; no account identifier, playback history or listening telemetry is sent.
+ * Lyrics lookup sends only track metadata to LRCLIB; no account identifier,
+ * playback history or listening telemetry is sent. Enhanced LRC word timestamps
+ * are retained when providers supply them, without inventing word timings.
  */
 class LyricsRepository(
     private val client: OkHttpClient = defaultClient()
@@ -77,6 +85,23 @@ class LyricsRepository(
 
     companion object {
         private val TIMESTAMP = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
+        private val WORD_TIMESTAMP = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>""")
+
+        private fun isValidTimestamp(match: MatchResult): Boolean =
+            match.groupValues[2].toLongOrNull()?.let { it in 0L..59L } == true
+
+        private fun timestampToMillis(groups: List<String>): Long {
+            val minutes = groups[1].toLong()
+            val seconds = groups[2].toLong()
+            val fractionText = groups[3]
+            val fractionMs = when (fractionText.length) {
+                1 -> fractionText.toLong() * 100L
+                2 -> fractionText.toLong() * 10L
+                3 -> fractionText.toLong()
+                else -> 0L
+            }
+            return (minutes * 60L + seconds) * 1_000L + fractionMs
+        }
 
         internal fun parseLrcLines(source: String): List<LyricLine> =
             source.lineSequence().flatMap { line ->
@@ -86,23 +111,24 @@ class LyricsRepository(
                     if (text.isEmpty()) emptySequence()
                     else sequenceOf(LyricLine(null, text))
                 } else {
-                    val text = TIMESTAMP.replace(line, "").trim()
-                    val validMatches = matches.filter { match ->
-                        match.groupValues[2].toLongOrNull()?.let { it in 0L..59L } == true
+                    val body = TIMESTAMP.replace(line, "").trim()
+                    val validMatches = matches.filter(::isValidTimestamp)
+                    val wordMatches = WORD_TIMESTAMP.findAll(body).toList()
+                    val words = wordMatches.mapIndexedNotNull { index, match ->
+                        val start = timestampToMillis(match.groupValues)
+                        val end = wordMatches.getOrNull(index + 1)?.let {
+                            timestampToMillis(it.groupValues)
+                        } ?: (start + 500L)
+                        val wordStart = match.range.last + 1
+                        val wordEnd = wordMatches.getOrNull(index + 1)?.range?.first ?: body.length
+                        val wordText = body.substring(wordStart, wordEnd)
+                        if (wordText.isBlank()) null else LyricWord(start, end.coerceAtLeast(start), wordText)
                     }
+                    val text = WORD_TIMESTAMP.replace(body, "").trim()
                     if (text.isEmpty()) emptySequence()
-                    else if (validMatches.isEmpty()) sequenceOf(LyricLine(null, text))
+                    else if (validMatches.isEmpty()) sequenceOf(LyricLine(null, text, words))
                     else validMatches.asSequence().map { match ->
-                        val minutes = match.groupValues[1].toLong()
-                        val seconds = match.groupValues[2].toLong()
-                        val fractionText = match.groupValues[3]
-                        val fractionMs = when (fractionText.length) {
-                            1 -> fractionText.toLong() * 100L
-                            2 -> fractionText.toLong() * 10L
-                            3 -> fractionText.toLong()
-                            else -> 0L
-                        }
-                        LyricLine((minutes * 60L + seconds) * 1_000L + fractionMs, text)
+                        LyricLine(timestampToMillis(match.groupValues), text, words)
                     }
                 }
             }.sortedBy { it.timestampMs ?: Long.MAX_VALUE }.toList()
