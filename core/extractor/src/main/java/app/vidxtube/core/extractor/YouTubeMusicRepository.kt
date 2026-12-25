@@ -247,6 +247,40 @@ class YouTubeMusicRepository {
         page
     }
 
+    /**
+     * Resolves YouTube Music's seed-based radio mix (RDAMVM), rather than
+     * searching for title/uploader variants. This lets YouTube Music provide
+     * its own taste/genre-related candidates for the selected seed track.
+     */
+    suspend fun loadRadioTracks(
+        seed: AudioTrack,
+        continuation: SearchContinuation? = null
+    ): AudioSearchPage = withContext(Dispatchers.IO) {
+        NewPipeRuntime.initialize()
+        val url = "https://music.youtube.com/watch?v=${seed.videoId}&list=RDAMVM${seed.videoId}"
+        val page = if (continuation == null) {
+            val extractor = ServiceList.YouTube.getPlaylistExtractor(url)
+            extractor.fetchPage()
+            val info = PlaylistInfo.getInfo(extractor)
+            AudioSearchPage(
+                tracks = info.relatedItems.filterIsInstance<StreamInfoItem>()
+                    .mapNotNull(::toAudioTrack).distinctBy(AudioTrack::videoId),
+                continuation = info.nextPage.toAudioContinuation()
+            )
+        } else {
+            val next = PlaylistInfo.getMoreItems(
+                ServiceList.YouTube, url, Page(continuation.url, continuation.token)
+            )
+            AudioSearchPage(
+                tracks = next.items.filterIsInstance<StreamInfoItem>()
+                    .mapNotNull(::toAudioTrack).distinctBy(AudioTrack::videoId),
+                continuation = next.nextPage.toAudioContinuation()
+                    .takeUnless { it == continuation }
+            )
+        }
+        page
+    }
+
     suspend fun searchMusicVideos(
         query: String,
         continuation: SearchContinuation? = null

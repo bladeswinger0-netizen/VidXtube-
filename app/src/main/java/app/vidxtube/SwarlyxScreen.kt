@@ -103,6 +103,7 @@ import app.vidxtube.core.model.AudioTrack
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.model.AudioQueuePolicy
+import app.vidxtube.core.model.AudioRadioPolicy
 import app.vidxtube.core.model.AudioArtist
 import app.vidxtube.core.model.AudioPlaylist
 import app.vidxtube.core.model.SearchContinuation
@@ -205,6 +206,8 @@ internal fun SwarlyxScreen(
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    var radioLoading by remember { mutableStateOf(false) }
+    var radioMessage by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(context) {
         val token = SessionToken(
@@ -409,6 +412,62 @@ internal fun SwarlyxScreen(
             } catch (exception: Exception) {
                 error = exception.localizedMessage?.takeIf(String::isNotBlank)
                     ?: "The audio queue could not be saved. Playback was not started."
+            }
+        }
+    }
+
+    fun startRadio(seed: AudioTrack) {
+        if (radioLoading) return
+        scope.launch {
+            radioLoading = true
+            radioMessage = "Finding songs with a similar sound…"
+            try {
+                val candidates = mutableListOf<AudioTrack>()
+                var page = repository.loadRadioTracks(seed)
+                candidates += page.tracks
+                var continuation = page.continuation
+                var pages = 1
+                while (candidates.size < 40 && continuation != null && pages < 4) {
+                    page = repository.loadRadioTracks(seed, continuation)
+                    candidates += page.tracks
+                    continuation = page.continuation
+                    pages++
+                }
+                val existing = database.dao().getAudioQueue().map {
+                    AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                }
+                val recommendations = AudioRadioPolicy.select(seed, existing, candidates, limit = 30)
+                if (recommendations.isEmpty()) {
+                    radioMessage = "YouTube Music didn't return enough distinct related songs. Your queue is unchanged."
+                } else {
+                    audioQueueMutex.withLock {
+                        val current = database.dao().getAudioQueue().map {
+                            AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                        }
+                        val additions = AudioRadioPolicy.select(seed, current, candidates, limit = 30)
+                        if (additions.isNotEmpty()) {
+                            val updated = current + additions
+                            database.dao().replaceAudioQueue(updated.mapIndexed { order, track ->
+                                AudioQueueEntity(
+                                    videoId = track.videoId, title = track.title, artistName = track.artistName,
+                                    artistId = track.artistId, artworkUrl = track.artworkUrl,
+                                    durationMs = track.durationMs, watchUrl = track.watchUrl, queueOrder = order
+                                )
+                            })
+                            onQueueChanged(updated)
+                            radioMessage = "Radio added ${additions.size} distinct songs to Up Next."
+                        } else {
+                            radioMessage = "Your current queue already contains these recommendations."
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                radioMessage = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "Couldn't build a radio queue right now. Your current queue is unchanged."
+            } finally {
+                radioLoading = false
             }
         }
     }
@@ -1428,6 +1487,32 @@ internal fun SwarlyxScreen(
                         }
                         Text("Playing through Swarlyx's shared media session.",
                             color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
+                        val radioSeed = queuedTracks.firstOrNull {
+                            it.videoId == activeController.currentMediaItem?.mediaId
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                enabled = radioSeed != null && !radioLoading,
+                                onClick = { radioSeed?.let(::startRadio) }
+                            ) {
+                                if (radioLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color(0xFFE9C77A)
+                                    )
+                                    Spacer(Modifier.size(8.dp))
+                                }
+                                Text(
+                                    if (radioLoading) "BUILDING RADIO…" else "START SIMILAR-SONG RADIO",
+                                    color = Color(0xFFE9C77A),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        radioMessage?.let {
+                            Text(it, color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                        }
                         val queueCurrentIndex = queuedTracks.indexOfFirst {
                             it.videoId == activeController.currentMediaItem?.mediaId
                         }
