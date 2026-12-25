@@ -158,4 +158,26 @@ class LyricsRepositoryTest {
         assertEquals(0, LyricsTimeline.activeLineIndex(lines, 6_000L))
     }
 
+    @Test
+    fun sortsOutOfOrderWordTimestampsAndKeepsEveryWordIntervalPositive() {
+        val line = LyricsRepository.parseLrcLines(
+            "[00:10.00]<00:11.00>second <00:10.00>first"
+        ).single()
+
+        assertEquals(listOf("first", "second "), line.words.map { it.text })
+        assertEquals(listOf(10_000L, 11_000L), line.words.map { it.startTimeMs })
+        assertEquals(true, line.words.all { it.endTimeMs > it.startTimeMs })
+    }
+
+    @Test
+    fun cachedWordTimedLyricsRemainSyncedWhenLineTimestampIsMalformed() {
+        val document = LyricsRepository().parseCachedLyrics(
+            "Track", "Artist", "[00:99.00]<00:10.00>Hello", "LRCLIB", true
+        )
+
+        assertEquals(true, document?.isSynced)
+        assertEquals(null, document?.lines?.single()?.timestampMs)
+        assertEquals(10_000L, document?.lines?.single()?.words?.single()?.startTimeMs)
+    }
+
 }

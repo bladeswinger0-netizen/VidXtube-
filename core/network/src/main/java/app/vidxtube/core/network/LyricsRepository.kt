@@ -210,7 +210,7 @@ class LyricsRepository(
             trackName = trackName,
             artistName = artistName,
             lines = lines,
-            isSynced = isSynced && lines.any { it.timestampMs != null },
+            isSynced = isSynced && lines.any { it.timestampMs != null || it.words.isNotEmpty() },
             provider = provider,
             rawLyrics = text
         )
@@ -230,7 +230,7 @@ class LyricsRepository(
             trackName = json.optString("trackName").ifBlank { fallbackTitle },
             artistName = json.optString("artistName").ifBlank { fallbackArtist },
             lines = lines,
-            isSynced = synced != null && lines.any { it.timestampMs != null },
+            isSynced = synced != null && lines.any { it.timestampMs != null || it.words.isNotEmpty() },
             provider = "LRCLIB",
             rawLyrics = synced ?: plain
         )
@@ -283,8 +283,9 @@ class LyricsRepository(
                         val wordStart = match.range.last + 1
                         val wordEnd = wordMatches.getOrNull(index + 1)?.range?.first ?: body.length
                         val wordText = body.substring(wordStart, wordEnd)
-                        if (wordText.isBlank()) null else LyricWord(start, end.coerceAtLeast(start), wordText)
-                    }
+                        if (wordText.isBlank()) null
+                        else LyricWord(start, end.takeIf { it > start } ?: (start + 500L), wordText)
+                    }.sortedBy { it.startTimeMs }
                     val text = WORD_TIMESTAMP.replace(body, "").trim()
                     if (text.isEmpty()) emptySequence()
                     else if (validMatches.isEmpty()) sequenceOf(LyricLine(null, text, words))
