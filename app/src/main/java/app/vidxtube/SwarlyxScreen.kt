@@ -1345,9 +1345,13 @@ internal fun SwarlyxScreen(
                             }
                         }
                         "artists" -> {
-                            val artistGroups = savedTracks.groupBy {
-                                it.artistName?.trim()?.takeIf(String::isNotEmpty) ?: "Unknown artist"
-                            }.toList().sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.first })
+                            val artistGroups = savedTracks
+                                .filter { !it.artistName.isNullOrBlank() }
+                                .groupBy { it.artistName!!.trim() }
+                                .toList()
+                                .sortedWith(compareBy<Pair<String, List<AudioLibraryEntity>>, String>(
+                                    String.CASE_INSENSITIVE_ORDER
+                                ) { it.first })
                             if (artistGroups.isEmpty()) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                     Text("Save music to build your artist collections.", color = Color(0xFFAAA2B9))
@@ -1358,7 +1362,7 @@ internal fun SwarlyxScreen(
                                         Row(
                                             Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
                                                 .clickable {
-                                                    savedLibraryQuery = if (artistName == "Unknown artist") "" else artistName
+                                                    savedLibraryQuery = artistName
                                                     libraryMode = "saved"
                                                 }.padding(14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
