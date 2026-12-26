@@ -59,12 +59,6 @@ jobs:
       - name: Validate dependency verification metadata XML
         run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('gradle/verification-metadata.xml')"
 
-      - name: Generate dependency verification candidate
-        run: |
-          gradle --write-verification-metadata sha256 help --no-daemon --console=plain
-          echo '===== REVIEW REQUIRED: generated verification metadata diff ====='
-          git diff -- gradle/verification-metadata.xml
-
       - name: Run source structure and security checks
         run: bash scripts/check_source_only.sh
 
