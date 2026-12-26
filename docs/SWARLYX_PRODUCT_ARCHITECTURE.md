@@ -32,7 +32,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - `:core:extractor` uses NewPipeExtractor v0.27.1 and retains the existing yt-dlp Android fallback.
 - Swarlyx calls catalogue operations through the provider-neutral `MusicSourceGateway` and `MusicCatalogueProvider` contract. The current adapter is `YouTubeMusicRepository` (`youtube_music`); it provides real YouTube Music song, music-video, artist, album and playlist search, artist-channel catalogue loading and playlist-track loading with continuation pages. The gateway is an architectural seam, not a claim that multiple providers or automatic catalogue failover are already available.
 - Audio entities and queue policy live in `:core:model`; `AudioQueuePolicy` implements repeat-one/all/off, shuffle-order navigation and previous-track restart behaviour.
-- Room is now schema version 5. Swarlyx has separate saved-track, audio-queue, audio-history, playlist and playlist-track tables, with non-destructive migrations through v5.
+- Room is schema version 7. Swarlyx has separate saved-track, audio-queue, audio-history, playlist and playlist-track tables plus a device-local lyrics cache and FTS4 lyric-line index. Registered migrations cover the supported schema path through v7.
 - `VidXtubePlaybackService` remains the only ExoPlayer/MediaSession owner. Audio-only mode uses the extractor's audio resource; the service attaches Android audio effects to the active audio session only while audio mode is active.
 - `SwarlyxScreen` attaches through MediaController. It does not create a second player.
 
@@ -65,7 +65,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 
 ### Lyrics and sound
 
-- Automatic LRCLIB lookup using track title, artist and duration, with Lyrics.ovh plain-text fallback. No account identifier or listening history is sent. Successful provider text is cached in Room by canonical video ID for offline retrieval, and per-track sync offsets persist locally.
+- Automatic lyrics lookup uses LRCLIB exact/search, Better Lyrics (including TTML/QRC/KuGou-backed results), LyricsPlus word-timed results and Lyrics.ovh plain-text fallback. Results are matched to the requested recording, ranked by timing quality, and cached locally by canonical video ID; per-track sync offsets persist in Room. No account identifier or listening history is sent.
 - LRC timestamp parsing, synced-line highlighting and automatic scrolling in Now Playing; plain lyrics are clearly shown as unsynced.
 - Full-screen immersive karaoke presentation with a 20 Hz shared Media3 playhead, word highlighting when provider word timestamps exist, tap-to-seek timed lines, scroll-aware auto-follow, and per-track sync offset in 50 ms steps. The offset is stored in the Room lyrics-cache row by canonical media ID and restored with cached lyrics; it is a presentation adjustment and never rewrites provider timestamps.
 - Device-backed sound presets using Android Equalizer, BassBoost and Virtualizer when available.
@@ -106,7 +106,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 These are not represented as shipped functionality:
 
 - Gapless transition and crossfade between separately resolved YouTube streams.
-- Additional lyrics providers (BetterLyrics/SimpMusic, KuGou and YouTube Music native lyrics), lyrics full-text search, dual-language transliteration and lyric meaning overlays. The current immersive screen highlights word timing only when the provider supplies it; it does not fabricate word timings. Lyrics text is cached in Room and per-track sync offsets persist, but the planned multi-provider cascade and FTS index are not implemented.
+- SimpMusic and YouTube Music native lyrics integrations, simultaneous dual-language lyric presentation, lyric meaning overlays and automatic translation. Cached lyric-line FTS search and on-device romanization are implemented; word-level highlighting is shown only when a provider supplies real word timestamps.
 - Podcast chapter navigation, silence skipping and transcript scrubbing.
 - Listen Together, DJ mixing and song recognition.
 - Local tempo/mood recommendation engine.
@@ -124,11 +124,11 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 ## Validation status
 
-- Historical validation notes above describe earlier commits; consult the latest GitHub Actions run for the exact current branch-head status.
-- GitHub Actions push run `51727048904` and pull-request run `51727054725` both completed successfully.
-- The current branch-head workflow ran source-structure/security checks, `testDebugUnitTest`, Android lint, consolidated source archive creation, debug APK assembly/verification, unsigned release APK assembly/verification, APK structural inventory and release dependency graph capture.
+- Historical validation notes in earlier sections describe earlier commits; the exact current branch-head status is recorded below.
+- GitHub Actions push run `51937078669` and pull-request run `51937074105` both completed successfully on commit `3454b624041429475f76fcd8c63e43f527149f61`.
+- The current branch-head workflows completed source-structure/security checks, `testDebugUnitTest`, Android lint, consolidated source archive creation, debug APK assembly/verification, unsigned release APK assembly/verification, APK structural inventory and release dependency graph capture. Both runs completed all 27 job steps successfully.
 - The release APK inventory reports application ID `app.vidxtube`, version code `9`, version name `1.0.6-peak`, 644 ZIP entries, no duplicate paths and a successful ZIP CRC check. It contains native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64. Inventory is structural only, not an SBOM or license-compliance determination.
-- A debug APK and unsigned release APK were produced by this exact commit. The debug APK is the installable test build; the release APK is unsigned and requires the owner's private signing process before normal distribution.
+- Exact-head APK SHA-256 values: debug `0e453a26681175ec750b20626da670ff73bb74eb63227f0809310c4648930490`; unsigned release `cc41ae8109d3ab4c7d48d10149a01b08a5a70f2bb233b302ab978207ccf517ef`. The debug APK is the installable test build; the release APK is unsigned and requires the owner's private signing process before normal distribution.
 - Unit tests and CI do not replace device testing. No physical-device verification has been performed in this workflow. Actual playback, YouTube extraction, audio routing, Bluetooth/headset controls, PiP video surface, notification restoration, mode transitions, process-death recovery and OEM DSP availability still require testing on a real Android device.
 - The app has not been declared production-ready. PR #5 remains open and draft; it has not been merged. PR #4 remains untouched.
 ## Acceptance criteria

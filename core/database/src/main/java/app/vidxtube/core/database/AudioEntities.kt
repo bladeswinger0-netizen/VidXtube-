@@ -19,7 +19,7 @@ data class AudioLibraryEntity(
     val savedAt: Long
 )
 
-/** Ordered, independently persisted Dhwyani queue. */
+/** Ordered, independently persisted Swarlyx queue. */
 @Entity(tableName = "audio_queue", indices = [Index("queueOrder")])
 data class AudioQueueEntity(
     @PrimaryKey val videoId: String,

@@ -4,14 +4,23 @@ This checklist separates automated source/build validation from live-network, de
 
 ## Automated gates
 
-- [ ] Latest push workflow passes on the exact release commit.
-- [ ] Latest pull-request workflow passes on the exact release commit.
-- [ ] Unit tests and Android lint pass.
-- [ ] Debug APK and unsigned release APK assemble and pass package/integrity verification.
-- [ ] Gradle dependency metadata checksum verification remains enabled.
-- [ ] Consolidated source archive, build reports, APK inventory and release dependency graph are retained.
-- [ ] Record exact commit SHA and SHA-256 hashes of both APK artifacts.
-- [ ] Verify the APK inventory reports package `app.vidxtube` and inspect packaged native libraries by ABI.
+- [x] Latest push workflow passes on the exact validated commit.
+- [x] Latest pull-request workflow passes on the exact validated commit.
+- [x] Unit tests and Android lint pass.
+- [x] Debug APK and unsigned release APK assemble and pass package/integrity verification.
+- [x] Gradle dependency metadata checksum verification remains enabled.
+- [x] Consolidated source archive, build reports, APK inventory and release dependency graph are retained.
+- [x] Record exact commit SHA and SHA-256 hashes of both APK artifacts below.
+- [x] APK inventory reports package `app.vidxtube` and records native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64.
+
+Validated commit: `3454b624041429475f76fcd8c63e43f527149f61`
+
+- Push CI: https://github.com/bladeswinger0-netizen/VidXtube-/actions/runs/51937078669
+- Pull-request CI: https://github.com/bladeswinger0-netizen/VidXtube-/actions/runs/51937074105
+- Debug APK SHA-256: `0e453a26681175ec750b20626da670ff73bb74eb63227f0809310c4648930490`
+- Unsigned release APK SHA-256: `cc41ae8109d3ab4c7d48d10149a01b08a5a70f2bb233b302ab978207ccf517ef`
+- APK identity: `app.vidxtube`, `1.0.6-peak`, versionCode `9`.
+- CI artifacts: https://github.com/bladeswinger0-netizen/VidXtube-/actions/runs/51937078669
 
 ## Physical-device and network gates
 
