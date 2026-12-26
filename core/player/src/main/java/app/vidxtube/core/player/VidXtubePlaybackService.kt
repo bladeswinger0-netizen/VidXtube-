@@ -69,12 +69,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         migrateLegacyStreamCheckpoint()
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(HttpRequestHeaderPolicy.DEFAULT_USER_AGENT)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(30_000)
-            .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(HttpRequestHeaderPolicy.withYouTubeDefaults(emptyMap()))
+        val httpFactory = httpFactory()
         val renderersFactory = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
         val exo = ExoPlayer.Builder(this, renderersFactory)
