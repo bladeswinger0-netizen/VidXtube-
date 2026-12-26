@@ -130,3 +130,12 @@ Schema references checked 2026-12-27: MIT-licensed LuanRT/googlevideo generated 
 ### Onesie prefetch rejection schema status
 
 UMP part ID 54 (`ONESIE_PREFETCH_REJECTION`) is present in the upstream part-ID enum, but the current upstream generated video-streaming schema tree does not expose a corresponding message definition. It therefore remains opaque in the dispatcher. No field layout or rejection semantics are guessed, and no prefetch behavior is changed.
+
+
+## Sprint 4 — request identity and policy metadata
+
+Added bounded, metadata-only decoders for upstream `RequestIdentifier` (UMP part 52), `StreamProtectionStatus` (part 58), and `SabrContextSendingPolicy` (part 59). RequestIdentifier validates its optional UTF-8 token and size limits; the token is sensitive and must not be logged or persisted. StreamProtectionStatus preserves its optional numeric status and retry-count fields without applying retry behavior. SabrContextSendingPolicy supports packed and unpacked repeated int32 policy lists, with per-list entry and payload limits; values remain numeric and are not applied to a session. All three parts are dispatched to typed results, with fixtures for valid, empty, unknown-field, malformed and oversized payloads.
+
+Schema references checked 2026-12-27: MIT-licensed LuanRT/googlevideo `protos/video_streaming/request_identifier.proto`, `stream_protection_status.proto`, `sabr_context_sending_policy.proto`, and `ump_part_id.proto`: https://github.com/LuanRT/googlevideo.
+
+These decoders do not acquire tokens, change stream protection, schedule retries, or apply context policies. The parts remain descriptive metadata only.

@@ -37,6 +37,17 @@ class UmpProtocolDecoderTest {
         assertTrue(UmpProtocolDecoder.decode(UmpPart(51, byteArrayOf())) is DecodedSelectableFormats)
     }
 
+    @Test fun dispatchesRequestAndContextPolicyMetadata() {
+        assertTrue(UmpProtocolDecoder.decode(UmpPart(52, byteArrayOf())) is DecodedRequestIdentifier)
+        assertTrue(UmpProtocolDecoder.decode(UmpPart(59, byteArrayOf())) is DecodedSabrContextSendingPolicy)
+    }
+
+    @Test fun dispatchesStreamProtectionStatusMetadata() {
+        val decoded = UmpProtocolDecoder.decode(UmpPart(58, byteArrayOf(0x08, 0x01)))
+        assertTrue(decoded is DecodedStreamProtectionStatus)
+        assertEquals(1, (decoded as DecodedStreamProtectionStatus).metadata.status)
+    }
+
     @Test fun leavesMediaAndUnknownPartsOpaqueAndCopiesPayload() {
         val original = byteArrayOf(4, 5, 6)
         val media = UmpProtocolDecoder.decode(UmpPart(21, original)) as OpaqueUmpPart

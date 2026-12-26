@@ -84,6 +84,24 @@ data class DecodedFormatInitialization(
     override val typeId: Int = UmpPartType.FORMAT_INITIALIZATION_METADATA.id
 }
 
+data class DecodedRequestIdentifier(
+    val metadata: RequestIdentifierMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.REQUEST_IDENTIFIER.id
+}
+
+data class DecodedStreamProtectionStatus(
+    val metadata: StreamProtectionStatusMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.STREAM_PROTECTION_STATUS.id
+}
+
+data class DecodedSabrContextSendingPolicy(
+    val metadata: SabrContextSendingPolicyMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.SABR_CONTEXT_SENDING_POLICY.id
+}
+
 /** Payload is copied so callers cannot mutate the frame supplied to decode. */
 data class OpaqueUmpPart(
     override val typeId: Int,
@@ -132,6 +150,15 @@ object UmpProtocolDecoder {
 
             UmpPartType.FORMAT_INITIALIZATION_METADATA ->
                 DecodedFormatInitialization(FormatInitializationMetadataDecoder.decode(part.payload))
+
+            UmpPartType.REQUEST_IDENTIFIER ->
+                DecodedRequestIdentifier(RequestIdentifierDecoder.decode(part.payload))
+
+            UmpPartType.STREAM_PROTECTION_STATUS ->
+                DecodedStreamProtectionStatus(StreamProtectionStatusDecoder.decode(part.payload))
+
+            UmpPartType.SABR_CONTEXT_SENDING_POLICY ->
+                DecodedSabrContextSendingPolicy(SabrContextSendingPolicyDecoder.decode(part.payload))
 
             else -> OpaqueUmpPart(part.type, part.payload.copyOf())
         }
