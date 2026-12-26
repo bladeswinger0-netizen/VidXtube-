@@ -429,13 +429,21 @@ class VidXtubePlaybackService : MediaSessionService() {
         super.onTaskRemoved(rootIntent)
     }
 
-    private fun httpFactory(headers: Map<String, String> = emptyMap()): DefaultHttpDataSource.Factory =
-        DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+    private fun httpFactory(headers: Map<String, String> = emptyMap()): DefaultHttpDataSource.Factory {
+        val effectiveHeaders = HttpRequestHeaderPolicy.withYouTubeDefaults(headers)
+        val userAgent = effectiveHeaders.entries.firstOrNull {
+            it.key.equals("User-Agent", ignoreCase = true)
+        }?.value ?: HttpRequestHeaderPolicy.DEFAULT_USER_AGENT
+        val requestProperties = effectiveHeaders.filterKeys {
+            !it.equals("User-Agent", ignoreCase = true)
+        }
+        return DefaultHttpDataSource.Factory()
+            .setUserAgent(userAgent)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(HttpRequestHeaderPolicy.withYouTubeDefaults(headers))
+            .setDefaultRequestProperties(requestProperties)
+    }
 
     private fun parseCaptions(encoded: String?): List<MediaItem.SubtitleConfiguration> = runCatching {
         val array = org.json.JSONArray(encoded.orEmpty())
