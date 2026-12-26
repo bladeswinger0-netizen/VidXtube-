@@ -34,7 +34,7 @@ Srot is one unified Android application with two distinct experiences: VidxLY fo
 
 ## Build verification and remaining limitations
 
-The GitHub Actions workflow runs Android unit tests, lint, debug APK assembly and unsigned release APK assembly, and uploads those APKs plus a consolidated source archive. It also produces a structural inventory of the actual release APK: ZIP integrity, package identity, APK hash/size and packaged native libraries grouped by ABI with per-library hashes. Notice-like paths are only candidates, not proof of license compliance. A green CI run confirms those automated checks for the exact commit; it also retains the resolved release runtime dependency graph for compliance review. Neither the inventory nor dependency graph is a complete SBOM, native-license audit or confirmation of physical-device playback, YouTube stream availability or production readiness.
+The GitHub Actions workflow runs Python tests, Android unit tests, lint and debug APK assembly, then uploads the debug APK and consolidated source archive. The handoff is intentionally debug-only and unsigned; no release APK is produced by this workflow. CI success does not establish device playback or production readiness.
 
 Physical-device validation is still required for NewPipe/yt-dlp extraction, DASH synchronization and seeking, HLS, codec compatibility, stream expiry recovery, background playback, notification controls, PiP, subtitles and Room migration/process-death behavior.
 
