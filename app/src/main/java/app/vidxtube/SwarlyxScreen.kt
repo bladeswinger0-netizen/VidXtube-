@@ -369,20 +369,24 @@ internal fun SwarlyxScreen(
     }
     LaunchedEffect(controller) {
         val player = controller ?: return@LaunchedEffect
-        var lastListeningTick = System.currentTimeMillis()
+        var lastSnapshotTick = System.currentTimeMillis()
+        var lastListeningPersistTick = lastSnapshotTick
         while (true) {
             val now = System.currentTimeMillis()
-            val elapsed = (now - lastListeningTick).coerceIn(0L, 5_000L)
+            val elapsed = (now - lastListeningPersistTick).coerceIn(0L, 5_000L)
             val activeId = player.currentMediaItem?.mediaId
                 ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-            if (player.isPlaying && activeId != null && elapsed > 0L) {
-                database.dao().addAudioListeningTime(activeId, elapsed)
+            if (elapsed >= 1_000L) {
+                if (player.isPlaying && activeId != null) {
+                    database.dao().addAudioListeningTime(activeId, elapsed)
+                }
+                lastListeningPersistTick = now
             }
-            lastListeningTick = now
+            lastSnapshotTick = now
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
             onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
-            delay(1_000L)
+            delay(100L)
         }
     }
 
