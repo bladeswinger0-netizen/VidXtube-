@@ -76,7 +76,7 @@ object MediaHeaderDecoder {
                 10 -> { reader.requireWire(wire, 0); bitrateBps = reader.readVarint() }
                 11 -> { reader.requireWire(wire, 0); startMs = reader.readVarint() }
                 12 -> { reader.requireWire(wire, 0); durationMs = reader.readVarint() }
-                13 -> { reader.requireWire(wire, 0); formatId = reader.readVarint().toInt() }
+                13 -> { reader.requireWire(wire, 2); formatId = FormatInitializationMetadataDecoder.decodeFormatId(reader.readBytes()) }
                 14 -> { reader.requireWire(wire, 0); segmentLengthBytes = reader.readVarint() }
                 15 -> { reader.requireWire(wire, 2); timeRangePayload = reader.readBytes() }
                 16 -> { reader.requireWire(wire, 0); segmentLmt = reader.readVarint() }
