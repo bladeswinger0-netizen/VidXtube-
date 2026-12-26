@@ -32,6 +32,11 @@ class UmpProtocolDecoderTest {
         assertTrue(UmpProtocolDecoder.decode(UmpPart(48, byteArrayOf())) is DecodedAllowedCachedFormats)
     }
 
+    @Test fun dispatchesFormatSelectionAndSelectableFormats() {
+        assertTrue(UmpProtocolDecoder.decode(UmpPart(37, byteArrayOf())) is DecodedFormatSelectionConfig)
+        assertTrue(UmpProtocolDecoder.decode(UmpPart(51, byteArrayOf())) is DecodedSelectableFormats)
+    }
+
     @Test fun leavesMediaAndUnknownPartsOpaqueAndCopiesPayload() {
         val original = byteArrayOf(4, 5, 6)
         val media = UmpProtocolDecoder.decode(UmpPart(21, original)) as OpaqueUmpPart

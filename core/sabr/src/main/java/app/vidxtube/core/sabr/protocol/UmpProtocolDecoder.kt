@@ -66,6 +66,18 @@ data class DecodedAllowedCachedFormats(
     override val typeId: Int = UmpPartType.ALLOWED_CACHED_FORMATS.id
 }
 
+data class DecodedFormatSelectionConfig(
+    val metadata: FormatSelectionConfigMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.FORMAT_SELECTION_CONFIG.id
+}
+
+data class DecodedSelectableFormats(
+    val metadata: SelectableFormatsMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.SELECTABLE_FORMATS.id
+}
+
 data class DecodedFormatInitialization(
     val metadata: FormatInitializationMetadata
 ) : DecodedUmpPart {
@@ -111,6 +123,12 @@ object UmpProtocolDecoder {
 
             UmpPartType.ALLOWED_CACHED_FORMATS ->
                 DecodedAllowedCachedFormats(AllowedCachedFormatsDecoder.decode(part.payload))
+
+            UmpPartType.FORMAT_SELECTION_CONFIG ->
+                DecodedFormatSelectionConfig(FormatSelectionConfigDecoder.decode(part.payload))
+
+            UmpPartType.SELECTABLE_FORMATS ->
+                DecodedSelectableFormats(SelectableFormatsDecoder.decode(part.payload))
 
             UmpPartType.FORMAT_INITIALIZATION_METADATA ->
                 DecodedFormatInitialization(FormatInitializationMetadataDecoder.decode(part.payload))

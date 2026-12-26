@@ -119,3 +119,14 @@ Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video
 Added bounded protobuf decoders for upstream `PlaybackStartPolicy` (UMP part 47) and `AllowedCachedFormats` (UMP part 48). Playback-start metadata exposes start/resume minimum-readahead policies, optional video ID and start/resume timeouts; nested policies are size-limited and timing/bandwidth values are validated as non-negative int32 values. Allowed-cached-formats decodes repeated nested FormatId messages using the already-verified shared FormatId schema, with limits on payload size, nested entry size and entry count. Both parts are now dispatched as typed metadata. No request scheduling, cache lookup, format selection, session mutation or playback behavior is connected to these values.
 
 Schema references checked 2026-12-27: MIT-licensed LuanRT/googlevideo, `playback_start_policy.ts`, `allowed_cached_formats.ts`, `ump_part_id.ts`, and the corresponding protobuf definitions: https://github.com/LuanRT/googlevideo.
+
+
+## Sprint 4 — format-selection metadata
+
+Added bounded protobuf decoders for upstream `FormatSelectionConfig` (UMP part 37) and `SelectableFormats` (UMP part 51), with typed dispatcher results and unit fixtures. FormatSelectionConfig supports both packed and unpacked repeated int32 itags, optional video ID and resolution. SelectableFormats decodes video/audio FormatId lists and the video/audio/caption/restricted wrapper lists, preserving wrappers whose optional FormatId is absent. Payloads, nested messages, UTF-8 identifiers and repeated-list counts are bounded; malformed wire types, truncated values and unsupported wire types are rejected. These values remain descriptive metadata only: no format is automatically selected, requested, cached or played.
+
+Schema references checked 2026-12-27: MIT-licensed LuanRT/googlevideo generated schemas `format_selection_config.ts`, `selectable_formats.ts`, `ump_part_id.ts`, and shared `misc/common.ts`: https://github.com/LuanRT/googlevideo.
+
+### Onesie prefetch rejection schema status
+
+UMP part ID 54 (`ONESIE_PREFETCH_REJECTION`) is present in the upstream part-ID enum, but the current upstream generated video-streaming schema tree does not expose a corresponding message definition. It therefore remains opaque in the dispatcher. No field layout or rejection semantics are guessed, and no prefetch behavior is changed.
