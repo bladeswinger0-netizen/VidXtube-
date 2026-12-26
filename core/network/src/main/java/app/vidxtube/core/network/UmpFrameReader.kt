@@ -24,43 +24,35 @@ class UmpFrameReader(
 
     /**
      * Adds a network chunk and returns all complete parts now available.
-     * Incomplete headers and payloads are retained for the next call.
+     *
+     * Large chunks are consumed incrementally: the configured buffer bounds
+     * retained incomplete data, not the size of the caller's input array.
      */
     @Synchronized
     fun feed(chunk: ByteArray): List<UmpPart> {
         if (chunk.isEmpty()) return emptyList()
-        require(chunk.size <= maxBufferedBytes) { "UMP input chunk exceeds buffer limit" }
-        require(pending.size.toLong() + chunk.size <= maxBufferedBytes.toLong()) {
-            "UMP buffered data exceeds configured limit"
-        }
-
-        val combined = ByteArray(pending.size + chunk.size)
-        pending.copyInto(combined)
-        chunk.copyInto(combined, pending.size)
 
         val parts = ArrayList<UmpPart>()
-        var cursor = 0
-        while (cursor < combined.size) {
-            val type = decodeUmpInt(combined, cursor) ?: break
-            val size = decodeUmpInt(combined, type.nextOffset) ?: break
-            require(type.value >= 0) { "UMP part type exceeds supported integer range" }
-            require(size.value >= 0 && size.value <= maxPartBytes) {
-                "UMP part payload exceeds configured limit"
+        var offset = 0
+        while (offset < chunk.size) {
+            val available = maxBufferedBytes - pending.size
+            if (available == 0) {
+                val before = pending.size
+                parts += drainCompleteParts()
+                check(pending.size < before) {
+                    "UMP buffered data exceeds configured limit"
+                }
+                continue
             }
-            val payloadStart = size.nextOffset
-            val payloadEndLong = payloadStart.toLong() + size.value.toLong()
-            require(payloadEndLong <= maxBufferedBytes.toLong()) {
-                "UMP frame exceeds configured buffer limit"
-            }
-            if (payloadEndLong > combined.size.toLong()) break
 
-            val payloadEnd = payloadEndLong.toInt()
-            parts += UmpPart(type.value, combined.copyOfRange(payloadStart, payloadEnd))
-            cursor = payloadEnd
+            val count = minOf(available, chunk.size - offset)
+            val combined = ByteArray(pending.size + count)
+            pending.copyInto(combined)
+            chunk.copyInto(combined, pending.size, offset, offset + count)
+            pending = combined
+            offset += count
+            parts += drainCompleteParts()
         }
-
-        pending = combined.copyOfRange(cursor, combined.size)
-        require(pending.size <= maxBufferedBytes) { "UMP buffered data exceeds configured limit" }
         return parts
     }
 
@@ -77,6 +69,31 @@ class UmpFrameReader(
 
     @Synchronized
     fun bufferedByteCount(): Int = pending.size
+
+    private fun drainCompleteParts(): List<UmpPart> {
+        val parts = ArrayList<UmpPart>()
+        var cursor = 0
+        while (cursor < pending.size) {
+            val type = decodeUmpInt(pending, cursor) ?: break
+            val size = decodeUmpInt(pending, type.nextOffset) ?: break
+            require(type.value >= 0) { "UMP part type exceeds supported integer range" }
+            require(size.value >= 0 && size.value <= maxPartBytes) {
+                "UMP part payload exceeds configured limit"
+            }
+            val payloadStart = size.nextOffset
+            val payloadEndLong = payloadStart.toLong() + size.value.toLong()
+            require(payloadEndLong <= maxBufferedBytes.toLong()) {
+                "UMP frame exceeds configured buffer limit"
+            }
+            if (payloadEndLong > pending.size.toLong()) break
+
+            val payloadEnd = payloadEndLong.toInt()
+            parts += UmpPart(type.value, pending.copyOfRange(payloadStart, payloadEnd))
+            cursor = payloadEnd
+        }
+        pending = pending.copyOfRange(cursor, pending.size)
+        return parts
+    }
 
     private data class DecodedInt(val value: Int, val nextOffset: Int)
 
