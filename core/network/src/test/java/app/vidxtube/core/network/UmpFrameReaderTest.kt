@@ -81,11 +81,16 @@ class UmpFrameReaderTest {
         val reader = UmpFrameReader(maxPartBytes = 4, maxBufferedBytes = 14)
         assertTrue(reader.feed(byteArrayOf(2, 3, 0x11)).isEmpty())
 
-        val following = ByteArray(90)
+        // The first two bytes finish the pending three-byte payload.
+        // The following 30 complete frames begin immediately afterwards.
+        val following = ByteArray(2 + 30 * 3)
+        following[0] = 1
+        following[1] = 1
         repeat(30) { index ->
-            following[index * 3] = 1
-            following[index * 3 + 1] = 1
-            following[index * 3 + 2] = index.toByte()
+            val offset = 2 + index * 3
+            following[offset] = 1
+            following[offset + 1] = 1
+            following[offset + 2] = index.toByte()
         }
 
         val parts = reader.feed(following)
