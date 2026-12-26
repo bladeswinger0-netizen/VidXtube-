@@ -18,7 +18,7 @@ object PrewarmConnectionDecoder {
         var url: String? = null
         while (!reader.exhausted()) {
             val tag = reader.varint()
-            require(tag in 1..Int.MAX_VALUE.toLong()) { "Invalid PrewarmConnection field tag" }
+            require(tag in 8..0xffff_ffffL) { "Invalid PrewarmConnection field tag" }
             val field = (tag ushr 3).toInt()
             val wire = (tag and 7).toInt()
             if (field == 1) {

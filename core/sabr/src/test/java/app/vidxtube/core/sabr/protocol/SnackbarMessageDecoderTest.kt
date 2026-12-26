@@ -20,6 +20,15 @@ class SnackbarMessageDecoderTest {
         assertEquals(7, SnackbarMessageDecoder.decode(byteArrayOf(0x10, 0x01, 0x08, 0x07)).id)
     }
 
+    @Test fun rejectsZeroAndFieldZeroTags() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SnackbarMessageDecoder.decode(byteArrayOf(0x00))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SnackbarMessageDecoder.decode(byteArrayOf(0x01))
+        }
+    }
+
     @Test fun rejectsWrongWireTruncatedAndOversizedPayloads() {
         assertThrows(IllegalArgumentException::class.java) {
             SnackbarMessageDecoder.decode(byteArrayOf(0x0a, 0x00))

@@ -28,6 +28,15 @@ class PrewarmConnectionDecoderTest {
         ).url)
     }
 
+    @Test fun rejectsZeroAndFieldZeroTags() {
+        assertThrows(IllegalArgumentException::class.java) {
+            PrewarmConnectionDecoder.decode(byteArrayOf(0x00))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PrewarmConnectionDecoder.decode(byteArrayOf(0x01))
+        }
+    }
+
     @Test fun rejectsInvalidSchemeHostUserInfoTruncationAndOversize() {
         listOf("file:///tmp/x", "https:///missing", "https://user:pass@a.test/x").forEach {
             assertThrows(IllegalArgumentException::class.java) {

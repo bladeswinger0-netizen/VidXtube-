@@ -13,7 +13,7 @@ object SnackbarMessageDecoder {
         var id: Int? = null
         while (!reader.exhausted()) {
             val tag = reader.varint()
-            require(tag in 1..Int.MAX_VALUE.toLong()) { "Invalid SnackbarMessage field tag" }
+            require(tag in 8..0xffff_ffffL) { "Invalid SnackbarMessage field tag" }
             val field = (tag ushr 3).toInt()
             val wire = (tag and 7).toInt()
             if (field == 1) {
