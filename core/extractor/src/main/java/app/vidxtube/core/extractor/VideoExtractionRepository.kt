@@ -314,6 +314,11 @@ class NewPipeProvider : ExtractionProvider {
         // compatibility failures. Do not retry content that is explicitly gone,
         // private, or unavailable.
         if (YouTubeAccessFailurePolicy.isAuthenticationGate(message)) return false
+        // 403/429 are access/rate-limit responses, not transient socket failures.
+        // Calling a second extractor immediately often doubles pressure on the
+        // same network identity, so surface the failure and let the cooldown expire.
+        if (listOf("http 403", "http 429", "status code 403", "status code 429",
+                "too many requests", "rate limit", "forbidden").any(message::contains)) return false
         if (listOf("private video", "video unavailable", "has been removed", "age-restricted", "members-only")
                 .any(message::contains)) return false
         return error is IOException || listOf(

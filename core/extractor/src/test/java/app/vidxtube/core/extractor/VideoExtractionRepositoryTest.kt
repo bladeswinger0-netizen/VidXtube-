@@ -31,6 +31,20 @@ class VideoExtractionRepositoryTest {
     }
 
     @Test
+    fun accessDeniedAndRateLimitedFailuresDoNotImmediatelyFanOutToFallback() = runBlocking {
+        listOf("HTTP 403 Forbidden", "HTTP 429 Too Many Requests").forEach { failure ->
+            val primary = FakeProvider("newpipe", ResolveOutcome.Failed(failure, true))
+            val fallback = FakeProvider("yt-dlp", ResolveOutcome.Failed("must not run", false))
+            val result = VideoExtractionRepository(primary, fallback).resolve(
+                "https://www.youtube.com/watch?v=abcdefghijk"
+            )
+            assertTrue(result is ResolveOutcome.Failed)
+            assertEquals(1, primary.calls)
+            assertEquals(0, fallback.calls)
+        }
+    }
+
+    @Test
     fun retryableFailureUsesConfiguredFallback() = runBlocking {
         val primary = FakeProvider("primary", ResolveOutcome.Failed("temporary network failure", true))
         val fallback = FakeProvider("fallback", ResolveOutcome.Failed("fallback unavailable", false))

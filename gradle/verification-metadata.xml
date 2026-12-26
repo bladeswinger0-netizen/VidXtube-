@@ -7,7 +7,7 @@
          <trust group="com.chaquo.python" version="17.2.0" reason="Chaquopy Python runtime and Gradle plugin are pinned to the reviewed 17.2.0 release." />
          <trust group="org.apache" name="apache" version="19" reason="Pinned transitive metadata dependency of the reviewed Chaquopy Gradle plugin." />
          <trust group="org.apache.commons" name="commons-compress" version="1.18" reason="Pinned transitive dependency of the reviewed Chaquopy Gradle plugin." />
-         <trust group="org.apache" name="commons-parent" version="47" reason="Pinned transitive metadata dependency of the reviewed Chaquopy Gradle plugin." />
+         <trust group="org.apache.commons" name="commons-parent" version="47" reason="Pinned transitive metadata dependency of the reviewed Chaquopy Gradle plugin." />
          <trust group="org.json" name="json" version="20160810" reason="Pinned transitive dependency of the reviewed Chaquopy Gradle plugin." />
          <trust group="androidx.media3" name="media3-exoplayer-dash" version="1.11.1" reason="Exact DASH playback module from the official Google Maven repository; artifact is pinned to the Media3 version already used by the app." />
          <trust group="com.android.tools.build" name="aapt2" version="9.3.1-15703166" reason="Exact Android resource compiler artifact; checksum unavailable from current upstream metadata."/>
