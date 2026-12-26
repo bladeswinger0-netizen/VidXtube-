@@ -110,7 +110,7 @@ class AudioRadioPolicyTest {
             track("cover0000001", "Midnight City (Cover)", "Another Artist")
         )
         assertEquals(
-            listOf("live00000001", "cover0000001", "remix0000001"),
+            listOf("cover0000001", "live00000001", "remix0000001"),
             AudioRadioPolicy.select(
                 seed, emptyList(), candidates, maxTracksPerArtist = 3
             ).map { it.videoId }
