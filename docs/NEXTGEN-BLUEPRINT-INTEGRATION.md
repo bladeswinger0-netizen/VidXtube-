@@ -103,3 +103,12 @@ Added a bounded decoder for the upstream `video_streaming.NextRequestPolicy` pro
 The playback cookie remains opaque sensitive session data: this stage does not log, persist, forward, or apply it. Timing values and the initial-request flag are metadata only; no scheduling, request construction, session negotiation, or redirect behavior is implemented.
 
 Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/next_request_policy.ts` and `protos/generated/video_streaming/ump_part_id.ts` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
+
+
+## Sprint 4 — typed RequestCancellationPolicy metadata
+
+Added a bounded decoder for the upstream `video_streaming.RequestCancellationPolicy` protobuf (UMP part ID 53). It exposes the policy enforcement interval, repeated policy items (retaining the two currently unnamed upstream int32 fields without guessing their meaning), each item's minimum readahead value, and the no-data timeout. The decoder bounds the total payload, each nested item and the number of repeated items; it validates wire types, rejects negative timing values and malformed/truncated input, and skips only supported unknown protobuf wire types. The UMP dispatcher now returns a typed cancellation-policy metadata result.
+
+This stage does not cancel requests, alter playback, or apply server timing directives. It only decodes and exposes metadata; the unknown item fields remain neutrally named pending authoritative schema semantics.
+
+Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/request_cancellation_policy.ts` and `protos/generated/video_streaming/ump_part_id.ts` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
