@@ -13,6 +13,7 @@ import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import android.os.Build
@@ -251,6 +252,7 @@ private data class PrefetchedAudioSuccessor(
     val sourceMediaId: String,
     val sourceStreamUrl: String,
     val nextMediaId: String,
+    val cachedAtElapsedRealtimeMs: Long,
     val resolved: ResolveOutcome.Resolved
 )
 
@@ -989,7 +991,14 @@ private fun VidXtubeApp(
         }
         playbackRequest += 1
         val requestId = playbackRequest
-        val prefetchedAudio = preResolvedAudio?.takeIf { audioOnlyRequested && it.nextMediaId == video.id }
+        val prefetchedAudio = preResolvedAudio?.takeIf { cached ->
+            audioOnlyRequested && cached.nextMediaId == video.id &&
+                AudioSuccessorPolicy.isCacheReusable(
+                    cached.sourceMediaId, cached.sourceStreamUrl, cached.nextMediaId,
+                    selectedVideo?.id, streamUrl, video.id,
+                    cached.cachedAtElapsedRealtimeMs, SystemClock.elapsedRealtime()
+                )
+        }
         preResolvedAudio = null
         selectedVideo = video
         transcriptStatus = null
@@ -1218,7 +1227,9 @@ private fun VidXtubeApp(
                 preResolvedAudio?.nextMediaId,
                 current.id,
                 sourceStreamUrl,
-                nextTrack.id
+                nextTrack.id,
+                preResolvedAudio?.cachedAtElapsedRealtimeMs ?: -1L,
+                SystemClock.elapsedRealtime()
             )) return@LaunchedEffect
         preResolvedAudio = null
         // Invalidate the old successor before resolving a changed queue context.
@@ -1245,6 +1256,7 @@ private fun VidXtubeApp(
                     sourceMediaId = current.id,
                     sourceStreamUrl = sourceStreamUrl,
                     nextMediaId = nextTrack.id,
+                    cachedAtElapsedRealtimeMs = SystemClock.elapsedRealtime(),
                     resolved = resolved
                 )
                 PlaybackCommands.setAudioSuccessor(

@@ -41,19 +41,38 @@ class AudioSuccessorPolicyTest {
     @Test fun invalidatesPrefetchWhenSourceTrackOrStreamChanges() {
         assertTrue(AudioSuccessorPolicy.isCacheReusable(
             "12345678901", "https://stream.example/current", "abcdefghijk",
-            "12345678901", "https://stream.example/current", "abcdefghijk"
+            "12345678901", "https://stream.example/current", "abcdefghijk", 1_000L, 2_000L
         ))
         assertFalse(AudioSuccessorPolicy.isCacheReusable(
             "12345678901", "https://stream.example/expired", "abcdefghijk",
-            "12345678901", "https://stream.example/refreshed", "abcdefghijk"
+            "12345678901", "https://stream.example/refreshed", "abcdefghijk", 1_000L, 2_000L
         ))
         assertFalse(AudioSuccessorPolicy.isCacheReusable(
             "12345678901", "https://stream.example/current", "abcdefghijk",
-            "abcdefghijk", "https://stream.example/current", "12345678901"
+            "abcdefghijk", "https://stream.example/current", "12345678901", 1_000L, 2_000L
         ))
         assertFalse(AudioSuccessorPolicy.isCacheReusable(
             "12345678901", "https://stream.example/current", "abcdefghijk",
-            "12345678901", "https://stream.example/current", "lmnopqrstuv"
+            "12345678901", "https://stream.example/current", "lmnopqrstuv", 1_000L, 2_000L
+        ))
+    }
+
+    @Test fun invalidatesPrefetchAfterItsShortLivedCacheWindow() {
+        val cachedAt = 10_000L
+        assertTrue(AudioSuccessorPolicy.isCacheReusable(
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            cachedAt, cachedAt + AudioSuccessorPolicy.PREFETCH_MAX_AGE_MS
+        ))
+        assertFalse(AudioSuccessorPolicy.isCacheReusable(
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            cachedAt, cachedAt + AudioSuccessorPolicy.PREFETCH_MAX_AGE_MS + 1L
+        ))
+        assertFalse(AudioSuccessorPolicy.isCacheReusable(
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            "12345678901", "https://stream.example/current", "abcdefghijk",
+            cachedAt, cachedAt - 1L
         ))
     }
 
