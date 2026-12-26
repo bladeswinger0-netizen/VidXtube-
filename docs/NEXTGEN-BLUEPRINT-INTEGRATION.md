@@ -80,3 +80,10 @@ Added a bounded decoder for the upstream `SabrContextUpdate` protobuf (UMP part 
 This is metadata decoding only. The opaque context value is not interpreted, persisted, logged, transmitted, or applied to a live SABR session. No request/session behavior or access-control logic is implemented.
 
 Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/sabr_context_update.ts` and `docs/api/exports/protos/enumerations/UMPPartId.md` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
+
+
+## Sprint 4 — typed SABR error metadata
+
+Added a bounded decoder for the upstream `SabrError` protobuf (UMP part ID 44). It exposes the optional error type and signed int32 code, validates UTF-8, rejects malformed/truncated/oversized values, and skips supported unknown protobuf wire types. The UMP dispatcher now returns a typed error metadata result. Error type text is untrusted input and must not be logged verbatim; this decoder does not trigger retries, redirects, session changes, or user-facing error mapping.
+
+Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/sabr_error.ts` and UMP part ID definitions (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
