@@ -2126,7 +2126,20 @@ private fun VidXtubeApp(
                                         }
                                     },
                                     onEnded = ::handleVideoEnded,
-                                    onRetry = { openVideo(video) },
+                                    onRetry = {
+                                        // A manual retry always requests a fresh stream recipe,
+                                        // preserves the current watch position and keeps the
+                                        // user's explicit playlist/channel order intact.
+                                        val retryPosition = currentPlaybackPositionMs.coerceAtLeast(0L)
+                                        autoRefreshAttemptedVideoId = null
+                                        autoRefreshAttemptCount = 0
+                                        openVideo(
+                                            video,
+                                            requestedResumePositionMs = retryPosition,
+                                            autoplayItemsForVideo = autoplayItems.takeIf { autoplayListIsExplicit },
+                                            audioOnlyRequested = audioOnlyMode
+                                        )
+                                    },
                                     onRecoverableStreamError = { position ->
                                         if (autoRefreshAttemptedVideoId != video.id) {
                                             autoRefreshAttemptedVideoId = video.id

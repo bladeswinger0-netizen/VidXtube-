@@ -27,9 +27,21 @@ object StreamErrorClassifier {
         return false
     }
 
-    /** Retry a single time for temporary transport/server failures, never for ordinary 4xx errors. */
+    /**
+     * Source/manifest/container failures can be caused by one bad YouTube rendition
+     * even when the underlying exception is not an IOException (for example a
+     * malformed or unsupported adaptive manifest). The caller's per-item recovery
+     * budget keeps these alternate-rendition attempts bounded.
+     */
+    internal fun isRecoverableErrorCode(errorCode: Int): Boolean =
+        (errorCode in 2_000..2_008) ||
+            (errorCode in 2_010..2_999) ||
+            errorCode in 3_000..3_999 ||
+            errorCode == 4_003 || errorCode == 4_004
+
+    /** Retry transient transport and media-source failures; leave DRM/renderer faults alone. */
     fun isRecoverable(error: PlaybackException): Boolean {
-        if (isRefreshable(error)) return true
+        if (isRefreshable(error) || isRecoverableErrorCode(error.errorCode)) return true
         val visited = java.util.Collections.newSetFromMap(
             java.util.IdentityHashMap<Throwable, Boolean>()
         )
