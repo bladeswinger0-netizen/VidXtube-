@@ -1,3 +1,12 @@
+## Consolidated Swarlyx engineering batch — 2026-12-26
+
+- Reorganized the Swarlyx library into independent Songs, Artists and cached Lyrics views. Cached-lyrics search no longer hides saved-song filtering, sorting or library management.
+- Added derived artist collections from locally saved artist metadata, with direct navigation into the filtered saved-song list; no album metadata or separate album database is fabricated.
+- Retained confirmed library clearing semantics: only saved songs are removed; playlists and listening history remain intact.
+- Audited the shared Media3 playback/session handoff, staged successor lifecycle, recovery budget, checkpoint identity and play/pause intent. Existing unit tests remain the automated policy boundary; true gapless playback is not claimed.
+- Audited lyrics provider ordering, recording match validation, local cache/FTS search and romanization. No new scraping, account-token integration or unsupported lyrics source was added.
+- Final validation is recorded only after both GitHub Actions workflows pass on the exact final commit. Device-only extraction, audio, Bluetooth, PiP, OEM DSP and process-death checks remain release gates.
+
 ## Swarlyx premium sound refinement — 2026-12-25
 
 - Added Podcast, Classical, Electronic and Night sound profiles to the ten-band audio engine.

@@ -1,3 +1,12 @@
+## Consolidated Swarlyx library experience — 2026-12-26
+
+- Split the music library into Songs, Artists and cached Lyrics views. The saved-song filter/sort controls remain available independently of cached lyric search.
+- Added artist group navigation from locally saved artist metadata; album groupings are not claimed because the saved-library schema does not retain album identity.
+- Preserved the existing separate queue/history/playlist persistence model and the confirmed clear-library boundary (saved songs only).
+- Re-audited service-owned Media3 playback, staged successor transitions, bounded stream recovery and canonical checkpoint persistence. No signed URL/header persistence or true-gapless claim is introduced.
+- Re-audited lyrics provider selection, matching, local cache/FTS and romanization; no extra scraper or account credential path was added.
+- The exact final commit must pass both push and pull-request workflows. Physical-device validation remains outstanding.
+
 ## Player UX refinement — 2026-12-23
 
 - Removed redundant watch-mode app chrome and labels; the video surface keeps its own close control and receives the freed vertical space.
