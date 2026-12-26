@@ -217,12 +217,12 @@ internal fun SwarlyxScreen(
     onRecoverableStreamError: (positionMs: Long) -> Boolean,
     modifier: Modifier = Modifier
 ) {
-    val repository = remember { MusicSourceGateway(YouTubeMusicRepository()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val repository = remember(context) { MusicSourceGateway(PythonMusicCatalogueProvider(context)) }
     val scope = rememberCoroutineScope()
     // Serialize queue read-modify-write operations so rapid user actions cannot
     // commit stale snapshots over newer enqueue, play-selection, or removal work.
     val audioQueueMutex = remember { Mutex() }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val uriHandler = LocalUriHandler.current
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var audioEnginePreset by rememberSaveable {

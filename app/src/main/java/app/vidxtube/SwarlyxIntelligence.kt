@@ -7,29 +7,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Optional, local-only intelligence bridge.
- *
- * Python is deliberately kept off playback, UI and audio threads. Any startup,
- * serialization or interpreter error returns null so the Kotlin ranking path
- * remains available.
+ * Local Python runtime bridge. Python is used for catalogue intelligence only;
+ * it never runs on the Media3 playback or audio-rendering thread.
  */
 class SwarlyxIntelligence(context: Context) {
     private val appContext = context.applicationContext
 
     suspend fun rankCandidates(profileJson: String, candidatesJson: String): String? =
-        withContext(Dispatchers.Default) {
+        call("rank_candidates", profileJson, candidatesJson)
+
+    suspend fun searchMusicSongs(query: String, limit: Int = 25): String? =
+        call("search_songs", query, limit.toString())
+
+    suspend fun loadRadioTracks(videoId: String, limit: Int = 25): String? =
+        call("radio_tracks", videoId, limit.toString())
+
+    private suspend fun call(method: String, vararg args: String): String? =
+        withContext(Dispatchers.IO) {
             runCatching {
                 if (!Python.isStarted()) {
                     synchronized(START_LOCK) {
-                        if (!Python.isStarted()) {
-                            Python.start(AndroidPlatform(appContext))
-                        }
+                        if (!Python.isStarted()) Python.start(AndroidPlatform(appContext))
                     }
                 }
-                Python.getInstance()
-                    .getModule("swarlyx_intelligence")
-                    .callAttr("rank_candidates", profileJson, candidatesJson)
-                    .toJava(String::class.java)
+                val module = Python.getInstance().getModule("swarlyx_catalogue")
+                module.callAttr(method, *args).toJava(String::class.java)
             }.getOrNull()
         }
 

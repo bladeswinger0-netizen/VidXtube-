@@ -27,7 +27,10 @@ android {
     }
 }
 chaquopy {
-    defaultConfig { version = "3.11" }
+    defaultConfig {
+        version = "3.11"
+        pip { install("ytmusicapi==1.12.5") }
+    }
 }
 dependencies {
     implementation(project(":core:model"))
