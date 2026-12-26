@@ -47,6 +47,10 @@ Protocol references checked 2026-12-27:
 - chadacious/sabr-exoplayer (MIT): https://github.com/chadacious/sabr-exoplayer — reviewed as a Kotlin/Media3 comparison only. Its MediaHeader schema uses older/different field names and omits later fields, so the current upstream schema above is the basis here.
 
 
+## Sprint 4 — bounded large-chunk UMP ingestion
+
+Updated `UmpFrameReader.feed` to consume caller-provided chunks incrementally. The configured buffer now limits retained incomplete frame data rather than imposing an unrelated maximum on the size of a network read. Complete frames are drained between bounded copies, while an incomplete frame remains subject to the per-part and buffer limits. Tests cover a single input chunk containing many frames and a large chunk arriving while a prior frame is incomplete.
+
 ## Sprint 4 — typed UMP dispatch integration
 
 Added `UmpProtocolDecoder` as the narrow boundary between the network framing reader and typed metadata decoders. It dispatches MEDIA_HEADER, MEDIA_END and FORMAT_INITIALIZATION_METADATA to their bounded decoders. MEDIA payloads, other recognized control parts and unknown IDs remain opaque and are copied before being returned. Malformed payloads for known metadata parts fail explicitly rather than being silently reclassified as unknown.
