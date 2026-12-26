@@ -43,7 +43,7 @@ class VideoExtractionRepositoryTest {
     @Test
     fun retryableFailureReturnsFallbackSuccess() = runBlocking {
         val video = app.vidxtube.core.model.Video("id", "title", null, null, null, null, url = "https://example.test/watch")
-        val primary = FakeProvider("primary", ResolveOutcome.Failed("sign in to confirm not a bot", true))
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("temporary network failure", true))
         val fallback = FakeProvider("fallback", ResolveOutcome.Resolved(
             video, listOf(app.vidxtube.core.model.StreamVariant("https://cdn.test/v", "video/mp4", 1080, 1_000_000, false)), "yt-dlp"
         ))
