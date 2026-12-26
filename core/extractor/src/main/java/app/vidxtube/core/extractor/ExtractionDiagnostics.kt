@@ -13,12 +13,7 @@ internal object ExtractionDiagnostics {
 
     fun safeMessage(error: Throwable): String {
         val raw = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
-        val withoutUrls = urlPattern.replace(raw) { match ->
-            runCatching {
-                val uri = java.net.URI(match.value)
-                "${uri.scheme}://${uri.host ?: "redacted"}"
-            }.getOrDefault("[url redacted]")
-        }
+        val withoutUrls = urlPattern.replace(raw, "[url redacted]")
         return cookieHeaderPattern.replace(
             authorizationPattern.replace(
                 secretPattern.replace(withoutUrls, "$1=[redacted]"),
