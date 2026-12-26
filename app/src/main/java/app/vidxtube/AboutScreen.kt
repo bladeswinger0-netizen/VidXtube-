@@ -51,7 +51,7 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("A² PRESENTS", color = Color(0xFFFFC65A),
                             style = MaterialTheme.typography.labelLarge, letterSpacing = 1.8.sp)
-                        Text("Digital Product Architect",
+                        Text("Independent Creative & Technology Initiative",
                             color = Color(0xFFD5C9E2), style = MaterialTheme.typography.labelSmall)
                     }
                 }

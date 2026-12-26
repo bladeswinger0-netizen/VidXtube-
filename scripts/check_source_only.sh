@@ -445,7 +445,7 @@ music = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encodi
 assert "SwarlyxExperienceShell(onTransform = ::switchExperience)" in main
 assert "fun SwarlyxExperienceShell(" in music
 assert "Your Sound. Your World. Unbound." in music
-assert 'Text("VIDXSROT"' in music
+assert 'Text("SROT"' in music
 assert "NavigationBarItem(destination == Destination.SWARLYX" not in main, (
     "Swarlyx is a whole-shell transformation, not a VidxSrot bottom-navigation tab"
 )
