@@ -120,8 +120,38 @@ interface VidXtubeDao {
     @Query("SELECT * FROM audio_history ORDER BY playedAt DESC LIMIT :limit")
     fun observeAudioHistory(limit: Int = 100): Flow<List<AudioHistoryEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun recordAudioHistory(item: AudioHistoryEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAudioHistoryIfAbsent(item: AudioHistoryEntity): Long
+
+    @Query("""
+        UPDATE audio_history SET
+            title = :title,
+            artistName = :artistName,
+            artworkUrl = :artworkUrl,
+            durationMs = :durationMs,
+            watchUrl = :watchUrl,
+            playedAt = :playedAt,
+            playCount = playCount + 1
+        WHERE videoId = :videoId
+    """)
+    suspend fun incrementAudioHistoryPlay(
+        videoId: String, title: String, artistName: String?, artworkUrl: String?,
+        durationMs: Long?, watchUrl: String, playedAt: Long
+    )
+
+    @Transaction
+    suspend fun recordAudioHistory(item: AudioHistoryEntity) {
+        val inserted = insertAudioHistoryIfAbsent(item)
+        if (inserted == -1L) {
+            incrementAudioHistoryPlay(
+                item.videoId, item.title, item.artistName, item.artworkUrl,
+                item.durationMs, item.watchUrl, item.playedAt
+            )
+        }
+    }
+
+    @Query("UPDATE audio_history SET totalListeningMs = totalListeningMs + :elapsedMs WHERE videoId = :videoId AND :elapsedMs BETWEEN 1 AND 10000")
+    suspend fun addAudioListeningTime(videoId: String, elapsedMs: Long)
 
     @Query("DELETE FROM audio_history")
     suspend fun clearAudioHistory()

@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AudioLibraryEntity::class, AudioQueueEntity::class, AudioHistoryEntity::class,
         AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class, LyricsCacheEntity::class,
         LyricsLineFtsEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class VidXtubeDatabase : RoomDatabase() {
@@ -22,6 +22,14 @@ abstract class VidXtubeDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS playback_queue (videoId TEXT NOT NULL, title TEXT NOT NULL, channelId TEXT, channelName TEXT, thumbnailUrl TEXT, durationSeconds INTEGER, videoUrl TEXT NOT NULL, queueOrder INTEGER NOT NULL, PRIMARY KEY(videoId))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_playback_queue_queueOrder ON playback_queue(queueOrder)")
+            }
+        }
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE audio_history ADD COLUMN playCount INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE audio_history ADD COLUMN totalListeningMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE audio_history ADD COLUMN firstPlayedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE audio_history SET firstPlayedAt = playedAt WHERE firstPlayedAt = 0")
             }
         }
         val MIGRATION_6_7 = object : Migration(6, 7) {

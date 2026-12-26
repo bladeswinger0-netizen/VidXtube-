@@ -369,11 +369,20 @@ internal fun SwarlyxScreen(
     }
     LaunchedEffect(controller) {
         val player = controller ?: return@LaunchedEffect
+        var lastListeningTick = System.currentTimeMillis()
         while (true) {
+            val now = System.currentTimeMillis()
+            val elapsed = (now - lastListeningTick).coerceIn(0L, 5_000L)
+            val activeId = player.currentMediaItem?.mediaId
+                ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+            if (player.isPlaying && activeId != null && elapsed > 0L) {
+                database.dao().addAudioListeningTime(activeId, elapsed)
+            }
+            lastListeningTick = now
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
             onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
-            delay(100L)
+            delay(1_000L)
         }
     }
 
@@ -1180,6 +1189,37 @@ internal fun SwarlyxScreen(
                 }
             }
             historyOpen -> {
+                val totalListeningMs = historyEntities.sumOf { it.totalListeningMs.coerceAtLeast(0L) }
+                val totalListeningMinutes = totalListeningMs / 60_000L
+                val topTrack = historyEntities.maxByOrNull { it.playCount }
+                Column(
+                    Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(18.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("YOUR LISTENING RECAP", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${historyEntities.size}", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                            Text("Tracks", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("${totalListeningMinutes / 60}h ${totalListeningMinutes % 60}m", color = Color.White,
+                                style = MaterialTheme.typography.headlineSmall)
+                            Text("Listening time", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("${historyEntities.sumOf { it.playCount.coerceAtLeast(0) }}", color = Color.White,
+                                style = MaterialTheme.typography.headlineSmall)
+                            Text("Plays", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (topTrack != null) {
+                        Text("MOST PLAYED · ${topTrack.title}", color = Color(0xFFB9AEC8),
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Stored only on this device", color = Color(0xFF827A91), style = MaterialTheme.typography.labelSmall)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${historyTracks.size} recently played", color = Color(0xFFAAA2B9))
                     Spacer(Modifier.weight(1f))

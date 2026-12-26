@@ -41,7 +41,10 @@ data class AudioHistoryEntity(
     val artworkUrl: String?,
     val durationMs: Long?,
     val watchUrl: String,
-    val playedAt: Long
+    val playedAt: Long,
+    val playCount: Int = 1,
+    val totalListeningMs: Long = 0L,
+    val firstPlayedAt: Long = playedAt
 )
 
 /** Device-local lyrics cache. Stores provider text, never expiring stream URLs. */
