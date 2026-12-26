@@ -71,3 +71,12 @@ Schema references checked 2026-12-27:
 ## Sprint 4 — typed TimeRange metadata
 
 Added a bounded decoder for the upstream `video_streaming.TimeRange` protobuf and connected it to MediaHeader field 15. The decoder exposes start ticks, duration ticks and timescale, retains the original encoded field bytes for compatibility/inspection, skips supported unknown protobuf wire types, and rejects malformed, truncated, oversized or out-of-range values. Tests cover all known fields, unknown fields, duplicate values and invalid input. This remains metadata parsing only; it does not schedule segments or convert ticks into playback timestamps.
+
+
+## Sprint 4 — typed SABR context-update metadata
+
+Added a bounded decoder for the upstream `SabrContextUpdate` protobuf (UMP part ID 57). It exposes the numeric type, scope, default-send flag and write policy while copying the opaque value bytes. Unknown fields are skipped only for supported protobuf wire types; malformed tags, truncated values, invalid boolean encodings, out-of-range integers and oversized payloads are rejected. The UMP dispatcher now returns a typed context-update result. Scope and policy remain numeric so newer enum values are preserved rather than mislabelled.
+
+This is metadata decoding only. The opaque context value is not interpreted, persisted, logged, transmitted, or applied to a live SABR session. No request/session behavior or access-control logic is implemented.
+
+Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/sabr_context_update.ts` and `docs/api/exports/protos/enumerations/UMPPartId.md` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
