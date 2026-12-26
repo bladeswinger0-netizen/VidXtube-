@@ -47,6 +47,12 @@ Protocol references checked 2026-12-27:
 - chadacious/sabr-exoplayer (MIT): https://github.com/chadacious/sabr-exoplayer — reviewed as a Kotlin/Media3 comparison only. Its MediaHeader schema uses older/different field names and omits later fields, so the current upstream schema above is the basis here.
 
 
+## Sprint 4 — typed UMP dispatch integration
+
+Added `UmpProtocolDecoder` as the narrow boundary between the network framing reader and typed metadata decoders. It dispatches MEDIA_HEADER, MEDIA_END and FORMAT_INITIALIZATION_METADATA to their bounded decoders. MEDIA payloads, other recognized control parts and unknown IDs remain opaque and are copied before being returned. Malformed payloads for known metadata parts fail explicitly rather than being silently reclassified as unknown.
+
+This is a metadata dispatch layer only. It does not associate media bytes with header IDs, interpret control directives, manage a SABR session, construct requests, perform seeking, or expose a Media3 source. The SABR module now depends on the network module for the shared UMP frame type.
+
 ## Sprint 4 — MEDIA_END and format initialization metadata
 
 Added bounded decoders for UMP MEDIA_END and FORMAT_INITIALIZATION_METADATA (part ID 42). MEDIA_END exposes the unsigned header ID and preserves trailing bytes. Format initialization metadata decodes the upstream video/format identifiers, timing, MIME type, byte ranges, clip ID and opaque format-stream bytes. The shared FormatId message is decoded as a nested protobuf, and Range messages retain both legacy and current range fields. MediaHeader field 13 was corrected to decode the same nested FormatId schema rather than a scalar.
