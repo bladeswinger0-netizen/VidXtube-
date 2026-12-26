@@ -513,8 +513,8 @@ internal fun SwarlyxScreen(
                 track.artistName.orEmpty().contains(query, ignoreCase = true)
         }
         when (savedLibrarySort) {
-            "title" -> filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-            "artist" -> filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artistName.orEmpty() }.thenBy { it.title })
+            "title" -> filtered.sortedWith(compareBy<AudioLibraryEntity, String>(String.CASE_INSENSITIVE_ORDER) { it.title })
+            "artist" -> filtered.sortedWith(compareBy<AudioLibraryEntity, String>(String.CASE_INSENSITIVE_ORDER) { it.artistName.orEmpty() }.thenBy { it.title })
             else -> filtered
         }
     }
