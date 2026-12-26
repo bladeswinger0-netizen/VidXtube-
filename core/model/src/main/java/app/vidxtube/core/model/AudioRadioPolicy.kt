@@ -70,17 +70,20 @@ object AudioRadioPolicy {
             title = title.replace(Regex("""^$escaped\s*[-–—:]\s*"""), "")
                 .replace(Regex("""\s*[-–—:]\s*$escaped$"""), "")
         }
-        title = title.replace(Regex("""\[[^]]*]""")) { match ->
-            val label = match.value.lowercase()
-            if (label.contains("official") || label.contains("audio") ||
-                label.contains("lyrics") || label.contains("visualizer") ||
-                label.contains("hd") || label.contains("4k")
-            ) " " else match.value
-        }
-        title = title.replace(
-            Regex("""\b(official|audio|video|lyrics?|lyric video|visualizer|topic|hd|4k)\b"""),
-            " "
+        // Remove only presentation labels, not words that are part of a real
+        // title. Global token removal made "Video Games" collide with "Games".
+        val bracketedPresentationLabel = Regex(
+            """\s*[\[(](?:official(?:\s+(?:audio|video|lyrics?))?|hd(?:\s+lyrics?)?|audio|video|lyrics?|lyric\s+video|visualizer|4k|topic)[\])]\s*$""",
+            RegexOption.IGNORE_CASE
         )
+        title = title.replace(bracketedPresentationLabel, "")
+        val trailingPresentationLabel = Regex(
+            """\s+(?:[-–—:]\s*)?(?:official(?:\s+(?:audio|video|lyrics?))?|hd(?:\s+lyrics?)?|audio|video|lyrics?|lyric\s+video|visualizer|4k|topic)$""",
+            RegexOption.IGNORE_CASE
+        )
+        while (trailingPresentationLabel.containsMatchIn(title)) {
+            title = title.replace(trailingPresentationLabel, "").trim()
+        }
         return title.replace(Regex("""[^\p{L}\p{N}]+"""), " ")
             .trim().replace(Regex("""\s+"""), " ")
     }

@@ -75,6 +75,16 @@ class AudioRadioPolicyTest {
         )
     }
 
+    @Test fun preservesMeaningfulVideoAndAudioWordsInsideSongTitles() {
+        assertEquals(
+            listOf("video games", "audio"),
+            listOf(
+                track("video000001", "Video Games", "Artist A"),
+                track("audio000001", "Audio", "Artist B")
+            ).map { AudioRadioPolicy.normalizeTitle(it.title, it.artistName) }
+        )
+    }
+
     @Test fun capsResultCount() {
         val seed = track("seed0000001", "Seed Song", "Seed Artist")
         val candidates = listOf(
