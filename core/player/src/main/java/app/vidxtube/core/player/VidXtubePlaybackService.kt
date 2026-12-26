@@ -1,5 +1,6 @@
 package app.vidxtube.core.player
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -17,15 +18,35 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import app.vidxtube.core.model.AudioEnginePreset
+import app.vidxtube.core.model.AudioEqualizerBands
 
 /** One long-lived player/session owner. UI surfaces only attach a MediaController. */
 @UnstableApi
 class VidXtubePlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private var swarlyxRenderersFactory: SwarlyxRenderersFactory? = null
     private var session: MediaSession? = null
+    private var audioEffects: AudioEngineEffects? = null
+    private var audioEffectsSessionId: Int = 0
+    private var audioOnlyActive: Boolean = false
+    private var audioEnginePreset: AudioEnginePreset = AudioEnginePreset.FLAT
+    private var customEqGains: List<Int>? = null
+    private var preampMillibels: Int = 0
+    private val audioEnginePrefs by lazy { getSharedPreferences("dhwyani_audio_engine", MODE_PRIVATE) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
     private val skippedSegments = mutableSetOf<Int>()
+    private val checkpointPrefs by lazy { getSharedPreferences("vidxsrot_playback_checkpoint", MODE_PRIVATE) }
+    private val checkpointTicker = object : Runnable {
+        override fun run() {
+            val active = player
+            if (active?.currentMediaItem != null) {
+                persistCheckpointPosition()
+                mainHandler.postDelayed(this, 2_000L)
+            }
+        }
+    }
     private val sponsorTicker = object : Runnable {
         override fun run() {
             val active = player
@@ -46,16 +67,20 @@ class VidXtubePlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        migrateLegacyStreamCheckpoint()
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-            .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf(
                 "Referer" to "https://www.youtube.com/",
                 "Origin" to "https://www.youtube.com"
             ))
+        val renderersFactory = SwarlyxRenderersFactory(this)
+        swarlyxRenderersFactory = renderersFactory
         val exo = ExoPlayer.Builder(this)
+            .setRenderersFactory(renderersFactory)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
             .build().apply {
                 setAudioAttributes(
@@ -65,50 +90,222 @@ class VidXtubePlaybackService : MediaSessionService() {
                 setHandleAudioBecomingNoisy(true)
             }
         player = exo
+        audioEnginePreset = AudioEnginePreset.fromId(audioEnginePrefs.getString("preset", AudioEnginePreset.FLAT.name))
+        customEqGains = parseCustomEq(audioEnginePrefs.getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null))
+        preampMillibels = audioEnginePrefs.getInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0).coerceIn(-1_200, 0)
         exo.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                syncAudioEffects(audioSessionId)
+            }
+
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int
+            ) {
+                // Persist the user's intent even while buffering or before the first
+                // frame. isPlaying alone cannot represent a requested pause in those states.
+                persistCheckpointPosition()
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 mainHandler.removeCallbacks(sponsorTicker)
                 if (isPlaying) mainHandler.post(sponsorTicker)
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    androidx.media3.common.Player.STATE_BUFFERING -> PlaybackDiagnostics.record(PlaybackDiagnosticEvent.BUFFERING)
+                    androidx.media3.common.Player.STATE_READY -> PlaybackDiagnostics.record(PlaybackDiagnosticEvent.READY)
+                    androidx.media3.common.Player.STATE_ENDED -> PlaybackDiagnostics.record(PlaybackDiagnosticEvent.ENDED)
+                }
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
+                    // Never resurrect a completed item after the service process
+                    // is reclaimed. Autoplay may immediately install the next item.
+                    mainHandler.removeCallbacks(checkpointTicker)
+                    checkpointPrefs.edit().clear().apply()
+                }
+            }
+
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int
+            ) {
+                if (mediaItem != null) {
+                    PlaybackDiagnostics.record(PlaybackDiagnosticEvent.MEDIA_TRANSITION)
+                    persistCheckpointPosition()
+                }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // Coarse event only: never retain exception text or media/request details.
+                PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
+            }
         })
-        session = MediaSession.Builder(this, exo).build()
+        val activityIntent = Intent().setClassName(this, "app.vidxtube.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        session = MediaSession.Builder(this, exo)
+            .setSessionActivity(sessionActivity)
+            .build()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS) {
+        // A sticky restart has no fresh extraction result. Never replay a persisted
+        // expiring stream URL: the Activity restores the canonical media ID and
+        // asks the extractor for a fresh in-memory stream recipe.
+        val commandIntent = intent ?: return START_NOT_STICKY
+        if (commandIntent.action == PlaybackCommands.ACTION_CLEAR_AUDIO_SUCCESSOR ||
+            commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_SUCCESSOR) {
+            val activePlayer = player ?: return START_NOT_STICKY
+            if (!audioOnlyActive || activePlayer.currentMediaItem == null) return START_NOT_STICKY
+            val insertIndex = AudioSuccessorPolicy.insertIndex(
+                activePlayer.currentMediaItemIndex, activePlayer.mediaItemCount
+            ) ?: return START_NOT_STICKY
+            if (insertIndex < activePlayer.mediaItemCount) {
+                activePlayer.removeMediaItems(insertIndex, activePlayer.mediaItemCount)
+            }
+            if (commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_SUCCESSOR) {
+                val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)
+                val uri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_URI)
+                if (AudioSuccessorPolicy.isEligible(mediaId, uri, activePlayer.currentMediaItem?.mediaId)) {
+                    val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)
+                        ?.takeIf(String::isNotBlank)
+                    if (title != null) {
+                        val metadataBuilder = MediaMetadata.Builder().setTitle(title)
+                        commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)
+                            ?.takeIf(String::isNotBlank)?.let(metadataBuilder::setArtist)
+                        commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
+                            ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
+                            ?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
+                        metadataBuilder.setExtras(android.os.Bundle().apply {
+                            putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, true)
+                        })
+                        val item = MediaItem.Builder().setMediaId(mediaId!!).setUri(uri!!)
+                            .apply {
+                                commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_MIME)
+                                    ?.takeIf(String::isNotBlank)?.let { setMimeType(it) }
+                            }
+                            .setMediaMetadata(metadataBuilder.build()).build()
+                        val headers = parseHeaders(
+                            commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_HEADERS)
+                        )
+                        val source = DefaultMediaSourceFactory(httpFactory(headers)).createMediaSource(item)
+                        activePlayer.addMediaSource(insertIndex, source)
+                    }
+                }
+            }
+            return START_NOT_STICKY
+        }
+        if (commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET) {
+            audioEnginePreset = AudioEnginePreset.fromId(
+                commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET)
+            )
+            customEqGains = null
+            audioEnginePrefs.edit().putString("preset", audioEnginePreset.name)
+                .remove(PlaybackCommands.EXTRA_CUSTOM_EQ).apply()
+            applyAudioPreset()
+            return START_NOT_STICKY
+        }
+        if (commandIntent?.action == PlaybackCommands.ACTION_SET_AUDIO_PREAMP) {
+            preampMillibels = commandIntent.getIntExtra(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0)
+                .coerceIn(-1_200, 0)
+            audioEnginePrefs.edit()
+                .putInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, preampMillibels).apply()
+            applyAudioPreset()
+            return START_NOT_STICKY
+        }
+        if (commandIntent?.action == PlaybackCommands.ACTION_SET_CUSTOM_EQ) {
+            val gains = parseCustomEq(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CUSTOM_EQ))
+            if (gains != null) {
+                customEqGains = gains
+                audioEnginePrefs.edit()
+                    .putString(PlaybackCommands.EXTRA_CUSTOM_EQ, gains.joinToString(",")).apply()
+                applyAudioPreset()
+            }
+            return START_NOT_STICKY
+        }
+        // A sticky service restart has no fresh command intent. Preserve the
+        // checkpoint's playWhenReady value so an intentionally paused session
+        // remains paused after the stream recipe is rebuilt.
+        if (commandIntent?.action == PlaybackCommands.ACTION_STOP_AND_DISMISS ||
+            commandIntent?.action == PlaybackCommands.ACTION_PIP_STOP) {
             stopAndRelease()
             return START_NOT_STICKY
         }
-        if (intent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
-            sponsorSegments = parseSegments(intent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
+        if (commandIntent?.action == PlaybackCommands.ACTION_PIP_PLAY_PAUSE) {
+            player?.let { active ->
+                if (active.isPlaying) active.pause() else if (active.currentMediaItem != null) active.play()
+            }
+            return START_NOT_STICKY
+        }
+        if (commandIntent?.action == PlaybackCommands.ACTION_UPDATE_SPONSOR_SEGMENTS) {
+            sponsorSegments = parseSegments(commandIntent.getStringExtra(PlaybackCommands.EXTRA_SPONSOR_SEGMENTS).orEmpty())
             skippedSegments.clear()
             return START_NOT_STICKY
         }
-        val videoUri = intent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
+        val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
+            ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
         if (!videoUri.isNullOrBlank()) {
-            val audioUri = intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
-            val title = intent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidXtube"
-            val artist = intent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
-            val artworkUri = intent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
-                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            val mediaId = intent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
+            val audioUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)
+                ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
+            val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
+            val artist = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
+            val artworkUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
+                ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
+            val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
             val activePlayer = player ?: return START_NOT_STICKY
-            val requestedPosition = intent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
-            val resumePosition = if (activePlayer.currentMediaItem?.mediaId == mediaId && activePlayer.isCurrentMediaItemSeekable) {
-                activePlayer.currentPosition
-            } else requestedPosition
+            val audioOnly = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
+            audioOnlyActive = audioOnly
+            activePlayer.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                    .setContentType(if (audioOnly) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                true
+            )
+            syncAudioEffects()
+            val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
+            // The caller supplies the position captured from the failing/replaced stream.
+            // Reusing currentPosition for the same mediaId can silently jump to zero after
+            // an expired URL has put ExoPlayer into an error/reset state.
+            val resumePosition = requestedPosition
+            // Commit the exact replacement position with the new recipe before prepare().
+            val requestedPlayWhenReady = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)
+            saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)
             val metadataBuilder = MediaMetadata.Builder().setTitle(title)
             artist?.let(metadataBuilder::setArtist)
             artworkUri?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
+            // Keep the complete stream recipe with the MediaItem so a newly
+            // created Activity can reattach without silently dropping DASH audio
+            // or the extractor's per-resource request headers.
+            val sessionExtras = android.os.Bundle().apply {
+                putString(PlaybackCommands.EXTRA_AUDIO_URI, audioUri)
+                putString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE))
+                putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+                putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+                putString(PlaybackCommands.EXTRA_CAPTIONS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+                putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnly)
+            }
+            metadataBuilder.setExtras(sessionExtras)
             val metadata = metadataBuilder.build()
-            val captions = parseCaptions(intent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
+            val captions = parseCaptions(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
             val videoItem = MediaItem.Builder().setMediaId(mediaId).setUri(videoUri)
+                .apply { commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }
                 .setMediaMetadata(metadata).setSubtitleConfigurations(captions).build()
-            val videoHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
-            val audioHeaders = parseHeaders(intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
+            val videoHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
+            val audioHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
             val videoFactory = httpFactory(videoHeaders)
-            if (audioUri == null) {
+            // Swarlyx resolves a genuine audio-only rendition into videoUri. Never
+            // merge that single-track stream with an optional secondary audio URL:
+            // MergingMediaSource is reserved for video + separate DASH/HLS audio.
+            // Treating two audio renditions as synchronized video/audio sources can
+            // trigger an ExoPlayer source failure during rapid Next-song replacement.
+            if (audioOnly || audioUri == null) {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
                 activePlayer.setMediaSource(source, resumePosition)
             } else {
@@ -118,18 +315,137 @@ class VidXtubePlaybackService : MediaSessionService() {
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
             }
             activePlayer.prepare()
-            activePlayer.playWhenReady = true
+            activePlayer.playWhenReady = requestedPlayWhenReady
+            mainHandler.removeCallbacks(checkpointTicker)
+            mainHandler.post(checkpointTicker)
         }
-        return START_NOT_STICKY
+        return if (player?.currentMediaItem != null) START_STICKY else START_NOT_STICKY
+    }
+
+    private fun syncAudioEffects(audioSessionId: Int = player?.audioSessionId ?: 0) {
+        swarlyxRenderersFactory?.peakLimiter?.enabled = audioOnlyActive
+        if (!audioOnlyActive || audioSessionId <= 0) {
+            audioEffects?.release()
+            audioEffects = null
+            audioEffectsSessionId = 0
+            persistAudioEffectStatus(null)
+            return
+        }
+        if (audioEffectsSessionId != audioSessionId) {
+            audioEffects?.release()
+            audioEffects = AudioEngineEffects(audioSessionId)
+            audioEffectsSessionId = audioSessionId
+        }
+        applyAudioPreset()
+    }
+
+    private fun applyAudioPreset() {
+        swarlyxRenderersFactory?.peakLimiter?.enabled = audioOnlyActive
+        if (!audioOnlyActive) {
+            audioEffects?.release()
+            audioEffects = null
+            audioEffectsSessionId = 0
+            persistAudioEffectStatus(null)
+            return
+        }
+        customEqGains?.let { audioEffects?.applyCustom(it, preampMillibels) }
+            ?: audioEffects?.apply(audioEnginePreset, preampMillibels)
+        persistAudioEffectStatus(audioEffects?.status())
+    }
+
+    /** Persist only coarse capability flags; no track, session, or listening data is recorded. */
+    private fun persistAudioEffectStatus(status: AudioEngineEffectStatus?) {
+        audioEnginePrefs.edit()
+            .putBoolean("cap_session_active", status != null)
+            .putBoolean("cap_eq_available", status?.equalizerAvailable == true)
+            .putBoolean("cap_eq_active", status?.equalizerActive == true)
+            .putBoolean("cap_bass_available", status?.bassBoostAvailable == true)
+            .putBoolean("cap_bass_active", status?.bassBoostActive == true)
+            .putBoolean("cap_virtualizer_available", status?.virtualizerAvailable == true)
+            .putBoolean("cap_virtualizer_active", status?.virtualizerActive == true)
+            .putBoolean("cap_limiter_available", status?.limiterAvailable == true)
+            .putBoolean("cap_limiter_active", status?.limiterActive == true)
+            .apply()
+    }
+    private fun parseCustomEq(encoded: String?): List<Int>? =
+        AudioEqualizerBands.parseEncoded(encoded)
+
+    private fun persistCheckpointPosition(commitToDisk: Boolean = false) {
+        val active = player ?: return
+        if (active.currentMediaItem == null ||
+            active.playbackState == androidx.media3.common.Player.STATE_ENDED) return
+        val editor = checkpointPrefs.edit()
+            .putLong("position_ms", active.currentPosition.coerceAtLeast(0L))
+            // playWhenReady represents user intent; isPlaying also becomes false
+            // transiently while buffering, seeking, or waiting for a network response.
+            .putBoolean("was_playing", active.playWhenReady)
+        // Periodic writes stay asynchronous. Lifecycle boundaries synchronously
+        // flush the final position and play intent before Android reclaims the process.
+        if (commitToDisk) editor.commit() else editor.apply()
+    }
+
+    private fun saveCheckpointRecipe(source: Intent, wasPlaying: Boolean, positionMs: Long) {
+        val mediaId = PlaybackCheckpointPolicy.canonicalMediaId(
+            source.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)
+        ) ?: run {
+            checkpointPrefs.edit().clear().apply()
+            return
+        }
+        // Durable checkpoint is intentionally a resolver recipe, not a stream recipe.
+        // Signed media URLs, paired audio URLs, request headers and caption endpoints
+        // remain in the live player/MediaItem only and are never written to preferences.
+        checkpointPrefs.edit().clear()
+            .putString("media_id", mediaId)
+            .putString("title", source.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.take(256) ?: "YouTube media")
+            .putString("artist", source.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.take(256))
+            .putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, source.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
+            .putLong("position_ms", PlaybackCheckpointPolicy.positionMs(positionMs))
+            .putBoolean("was_playing", wasPlaying)
+            .apply()
+    }
+
+    /**
+     * One-time migration for older builds that persisted signed stream URLs and
+     * request headers. Retain only stable identity and playback intent, then
+     * atomically replace the old preference payload.
+     */
+    private fun migrateLegacyStreamCheckpoint() {
+        val prefs = checkpointPrefs
+        val hasLegacySecrets = prefs.contains(PlaybackCommands.EXTRA_MEDIA_URI) ||
+            prefs.contains(PlaybackCommands.EXTRA_AUDIO_URI) ||
+            prefs.contains(PlaybackCommands.EXTRA_VIDEO_HEADERS) ||
+            prefs.contains(PlaybackCommands.EXTRA_AUDIO_HEADERS) ||
+            prefs.contains(PlaybackCommands.EXTRA_CAPTIONS)
+        if (!hasLegacySecrets) return
+        val mediaId = PlaybackCheckpointPolicy.canonicalMediaId(
+            prefs.getString(PlaybackCommands.EXTRA_MEDIA_ID, null)
+        )
+        val editor = prefs.edit().clear()
+        if (mediaId != null) {
+            editor.putString("media_id", mediaId)
+                .putString("title", prefs.getString(PlaybackCommands.EXTRA_TITLE, null)?.take(256) ?: "YouTube media")
+                .putString("artist", prefs.getString(PlaybackCommands.EXTRA_ARTIST, null)?.take(256))
+                .putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY,
+                    prefs.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
+                .putLong("position_ms", PlaybackCheckpointPolicy.positionMs(prefs.getLong("position_ms", 0L)))
+                .putBoolean("was_playing", prefs.getBoolean("was_playing", true))
+        }
+        editor.commit()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // The last ticker may be up to two seconds old when the user swipes the
+        // task away. Flush the live position and playWhenReady before returning.
+        persistCheckpointPosition(commitToDisk = true)
         val active = player
-        if (active?.playWhenReady == true && active.playbackState != androidx.media3.common.Player.STATE_IDLE) {
-            // Keep the media session alive when the user removes the task while
-            // audio/video playback is active.
+        if (active?.currentMediaItem != null &&
+            active.playbackState != androidx.media3.common.Player.STATE_IDLE &&
+            active.playbackState != androidx.media3.common.Player.STATE_ENDED) {
+            // Keep both playing and intentionally paused sessions alive. The
+            // notification/session remains the owner until the user explicitly
+            // dismisses playback or the system reclaims the process.
             return
         }
         super.onTaskRemoved(rootIntent)
@@ -140,7 +456,6 @@ class VidXtubePlaybackService : MediaSessionService() {
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-            .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf(
                 "Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com"
             ) + headers)
@@ -149,7 +464,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         val array = org.json.JSONArray(encoded.orEmpty())
         (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
-            val url = item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            val url = item.optString("url").takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
                 ?: return@mapNotNull null
             val mime = item.optString("mime")
             if (mime !in setOf(MimeTypes.TEXT_VTT, MimeTypes.APPLICATION_SUBRIP, MimeTypes.APPLICATION_TTML)) return@mapNotNull null
@@ -169,7 +484,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             while (keys.hasNext()) {
                 val key = keys.next()
                 val value = json.optString(key)
-                if (key.isNotBlank() && value.isNotBlank() && key.length <= 128 && value.length <= 4096) put(key, value)
+                if (HttpRequestHeaderPolicy.isSafe(key, value)) put(key, value)
             }
         }
     }.getOrDefault(emptyMap())
@@ -183,18 +498,30 @@ class VidXtubePlaybackService : MediaSessionService() {
         (start * 1000.0).toLong() to (end * 1000.0).toLong()
     }.sortedBy { it.first }
 
-    private fun stopAndRelease() {
+    private fun stopAndRelease(clearCheckpoint: Boolean = true) {
+        player?.currentMediaItem?.let { active ->
+            checkpointPrefs.edit().putLong("position_ms", player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+                .putBoolean("was_playing", player?.playWhenReady == true).apply()
+        }
         mainHandler.removeCallbacks(sponsorTicker)
+        mainHandler.removeCallbacks(checkpointTicker)
+        if (clearCheckpoint) checkpointPrefs.edit().clear().apply()
         sponsorSegments = emptyList()
         skippedSegments.clear()
+        audioEffects?.release()
+        audioEffects = null
+        audioEffectsSessionId = 0
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
         session?.release(); session = null
         player?.release(); player = null
+        swarlyxRenderersFactory = null
         stopSelf()
     }
 
     override fun onDestroy() {
-        stopAndRelease()
+        // Capture the final live state before stopAndRelease stops/releases ExoPlayer.
+        persistCheckpointPosition(commitToDisk = true)
+        stopAndRelease(clearCheckpoint = false)
         super.onDestroy()
     }
 }

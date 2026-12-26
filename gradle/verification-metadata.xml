@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
    <configuration>
-      <verify-metadata>false</verify-metadata>
+      <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
+         <trust group="com.chaquo.python.runtime" name="libchaquopy_java" version="17.2.0" reason="Pinned Chaquopy 17.2.0 Java bridge native runtime for Python 3.11 across Android ABIs; narrowly scoped because plugin-resolved ABI libraries are absent from the generated checksum catalogue." />
+         <trust group="com.chaquo.python" name="target" version="3.11.17-0" reason="Exact Chaquopy Python 3.11.17 target distribution for the four Android ABI archives and its POM; scoped to this pinned interpreter patch release because these plugin-resolved native archives are not in the generated checksum catalogue." />
+         <trust group="com.chaquo.python" version="17.2.0" reason="Chaquopy Python runtime and Gradle plugin are pinned to the reviewed 17.2.0 release." />
+         <trust group="com.chaquo.python.runtime" name="chaquopy_java" version="17.2.0" reason="Exact Chaquopy Java runtime artifact required by the app; version is pinned to the reviewed runtime." />
+         <trust group="com.chaquo.python.runtime" name="bootstrap" version="17.2.0" reason="Chaquopy Python 3.11 bootstrap artifact required by the embedded runtime; pinned to the reviewed Chaquopy version." />
+         <trust group="com.chaquo.python.runtime" name="chaquopy" version="17.2.0" reason="Pinned Chaquopy Python 3.11 native runtime module; scoped to the reviewed 17.2.0 release because its ABI-specific shared libraries are not represented in the generated checksum catalogue." />
+         <trust group="org.apache" name="apache" version="19" reason="Pinned transitive metadata dependency of the reviewed Chaquopy Gradle plugin." />
+         <trust group="org.apache.commons" name="commons-compress" version="1.18" reason="Pinned transitive dependency of the reviewed Chaquopy Gradle plugin." />
+         <trust group="org.apache.commons" name="commons-parent" version="47" reason="Pinned transitive metadata dependency of the reviewed Chaquopy Gradle plugin." />
+         <trust group="org.json" name="json" version="20160810" reason="Pinned transitive dependency of the reviewed Chaquopy Gradle plugin." />
+         <trust group="androidx.media3" name="media3-exoplayer-dash" version="1.11.1" reason="Exact DASH playback module from the official Google Maven repository; artifact is pinned to the Media3 version already used by the app." />
          <trust group="com.android.tools.build" name="aapt2" version="9.3.1-15703166" reason="Exact Android resource compiler artifact; checksum unavailable from current upstream metadata."/>
       </trusted-artifacts>
    </configuration>

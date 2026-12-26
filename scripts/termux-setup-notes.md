@@ -3,7 +3,7 @@
 This archive is a complete source project, not a prebuilt APK. It intentionally does not ship a Gradle wrapper JAR or Android SDK.
 
 1. Install a JDK supported by the pinned Android Gradle Plugin and Gradle versions. Do not change AGP, Kotlin, Gradle and Compose versions independently.
-2. Install Android SDK Platform 36 and the matching build tools. Configure `ANDROID_HOME`/`ANDROID_SDK_ROOT` and accept required SDK licenses.
+2. Install Android SDK Platform 37.1 and Build Tools 37.0.0 (the app compiles against SDK 37.1; targetSdk remains 36). Configure `ANDROID_HOME`/`ANDROID_SDK_ROOT` and accept required SDK licenses.
 3. Confirm `java -version`, `gradle --version`, `sdkmanager --list` and the SDK platform/build-tools directories.
 4. From the project root, run the static source checks first:
 

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -47,6 +48,9 @@ interface VidXtubeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addToPlaylist(item: PlaylistVideoEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addToPlaylistIfAbsent(item: PlaylistVideoEntity): Long
+
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
 
@@ -82,4 +86,171 @@ interface VidXtubeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun savePlaybackQueue(items: List<QueueItemEntity>)
+
+    @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")
+    fun observeAudioLibrary(): Flow<List<AudioLibraryEntity>>
+
+    @Query("DELETE FROM audio_library")
+    suspend fun clearAudioLibrary()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAudioTrack(item: AudioLibraryEntity)
+
+    @Query("DELETE FROM audio_library WHERE videoId = :videoId")
+    suspend fun removeAudioTrack(videoId: String)
+
+    @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
+    suspend fun getAudioQueue(): List<AudioQueueEntity>
+
+    @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
+    fun observeAudioQueue(): Flow<List<AudioQueueEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAudioQueue(items: List<AudioQueueEntity>)
+
+    @Transaction
+    suspend fun replaceAudioQueue(items: List<AudioQueueEntity>) {
+        clearAudioQueue()
+        if (items.isNotEmpty()) saveAudioQueue(items)
+    }
+
+    @Query("DELETE FROM audio_queue")
+    suspend fun clearAudioQueue()
+
+    @Query("SELECT * FROM audio_history ORDER BY playedAt DESC LIMIT :limit")
+    fun observeAudioHistory(limit: Int = 100): Flow<List<AudioHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAudioHistoryIfAbsent(item: AudioHistoryEntity): Long
+
+    @Query("""
+        UPDATE audio_history SET
+            title = :title,
+            artistName = :artistName,
+            artworkUrl = :artworkUrl,
+            durationMs = :durationMs,
+            watchUrl = :watchUrl,
+            playedAt = :playedAt,
+            playCount = playCount + 1
+        WHERE videoId = :videoId
+    """)
+    suspend fun incrementAudioHistoryPlay(
+        videoId: String, title: String, artistName: String?, artworkUrl: String?,
+        durationMs: Long?, watchUrl: String, playedAt: Long
+    )
+
+    @Transaction
+    suspend fun recordAudioHistory(item: AudioHistoryEntity) {
+        val inserted = insertAudioHistoryIfAbsent(item)
+        if (inserted == -1L) {
+            incrementAudioHistoryPlay(
+                item.videoId, item.title, item.artistName, item.artworkUrl,
+                item.durationMs, item.watchUrl, item.playedAt
+            )
+        }
+    }
+
+    @Query("UPDATE audio_history SET totalListeningMs = totalListeningMs + :elapsedMs WHERE videoId = :videoId AND :elapsedMs BETWEEN 1 AND 10000")
+    suspend fun addAudioListeningTime(videoId: String, elapsedMs: Long)
+
+    @Query("DELETE FROM audio_history")
+    suspend fun clearAudioHistory()
+
+
+    @Query("SELECT * FROM lyrics_cache WHERE videoId = :videoId LIMIT 1")
+    suspend fun getLyricsCache(videoId: String): LyricsCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveLyricsCache(item: LyricsCacheEntity)
+
+    @Query("UPDATE lyrics_cache SET userOffsetMs = :offsetMs WHERE videoId = :videoId")
+    suspend fun updateLyricsOffset(videoId: String, offsetMs: Long)
+
+    @Query("DELETE FROM lyrics_line_fts WHERE videoId = :videoId")
+    suspend fun clearLyricsSearchLines(videoId: String)
+
+    @Insert
+    suspend fun insertLyricsSearchLines(lines: List<LyricsLineFtsEntity>)
+
+    @Transaction
+    suspend fun replaceLyricsSearchLines(videoId: String, lines: List<String>) {
+        clearLyricsSearchLines(videoId)
+        val indexed = lines.map(String::trim).filter(String::isNotBlank)
+            .distinct().map { LyricsLineFtsEntity(videoId, it) }
+        if (indexed.isNotEmpty()) insertLyricsSearchLines(indexed)
+    }
+
+    @Query("""
+        SELECT DISTINCT lyrics_cache.videoId, lyrics_cache.trackName, lyrics_cache.artistName,
+            lyrics_line_fts.lineText AS matchedLine
+        FROM lyrics_cache
+        INNER JOIN lyrics_line_fts ON lyrics_cache.videoId = lyrics_line_fts.videoId
+        WHERE lyrics_line_fts MATCH :matchQuery
+        GROUP BY lyrics_cache.videoId
+        ORDER BY lyrics_cache.updatedAt DESC
+        LIMIT :limit
+    """)
+    suspend fun searchCachedLyrics(matchQuery: String, limit: Int = 50): List<LyricsSearchResult>
+
+    @Query("SELECT * FROM audio_playlists ORDER BY createdAt DESC")
+    fun observeAudioPlaylists(): Flow<List<AudioPlaylistEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun createAudioPlaylist(playlist: AudioPlaylistEntity)
+
+    @Transaction
+    suspend fun createAudioPlaylistWithTrack(
+        playlist: AudioPlaylistEntity,
+        track: AudioPlaylistTrackEntity
+    ): Long {
+        createAudioPlaylist(playlist)
+        return addAudioPlaylistTrack(track.copy(playlistId = playlist.playlistId, sortOrder = 0))
+    }
+
+    @Query("UPDATE audio_playlists SET name = :name WHERE playlistId = :playlistId")
+    suspend fun renameAudioPlaylist(playlistId: String, name: String)
+
+    @Query("DELETE FROM audio_playlists WHERE playlistId = :playlistId")
+    suspend fun deleteAudioPlaylist(playlistId: String)
+
+    @Query("SELECT * FROM audio_playlist_tracks WHERE playlistId = :playlistId ORDER BY sortOrder ASC")
+    fun observeAudioPlaylistTracks(playlistId: String): Flow<List<AudioPlaylistTrackEntity>>
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM audio_playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun nextAudioPlaylistSortOrder(playlistId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addAudioPlaylistTrack(track: AudioPlaylistTrackEntity): Long
+
+    /**
+     * Allocate the next order and insert under one Room transaction. Without
+     * this boundary, concurrent adds can both observe the same MAX(sortOrder)
+     * and collide with the playlist/order unique index.
+     */
+    @Transaction
+    suspend fun addAudioPlaylistTrackToEnd(track: AudioPlaylistTrackEntity): Long {
+        val nextOrder = nextAudioPlaylistSortOrder(track.playlistId)
+        return addAudioPlaylistTrack(track.copy(sortOrder = nextOrder))
+    }
+
+    @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId AND videoId = :videoId")
+    suspend fun removeAudioPlaylistTrack(playlistId: String, videoId: String)
+
+    @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun clearAudioPlaylistTracks(playlistId: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAudioPlaylistTracks(tracks: List<AudioPlaylistTrackEntity>)
+
+    @Transaction
+    suspend fun replaceAudioPlaylistTracks(
+        playlistId: String,
+        tracks: List<AudioPlaylistTrackEntity>
+    ) {
+        clearAudioPlaylistTracks(playlistId)
+        val ordered = tracks.mapIndexed { index, track ->
+            track.copy(playlistId = playlistId, sortOrder = index)
+        }
+        if (ordered.isNotEmpty()) insertAudioPlaylistTracks(ordered)
+    }
 }

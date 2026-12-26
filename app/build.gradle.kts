@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 android {
     packaging {
@@ -15,13 +16,20 @@ android {
         applicationId = "app.vidxtube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0-dev"
+        ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
+        versionCode = 10
+        versionName = "3.0"
     }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip { install("ytmusicapi==1.12.5") }
     }
 }
 dependencies {
@@ -30,6 +38,7 @@ dependencies {
     implementation(project(":core:extractor"))
     implementation(project(":core:player"))
     implementation(project(":core:database"))
+    implementation(project(":core:intelligence"))
     implementation(project(":core:community"))
     implementation(project(":feature:home"))
     implementation(project(":feature:watch"))
@@ -48,8 +57,10 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.session)
     implementation(libs.media3.ui)
     implementation(libs.okhttp)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
 }

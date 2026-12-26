@@ -1,10 +1,13 @@
-name: VidXtube Android CI
+name: Srot × Infinity Android CI
 
 on:
   push:
     branches:
       - main
       - vidxtube-reconstruction-20261221
+      - vidxtube-peak-player-upgrade-20261221
+      - vidxsrot-peak-20261221
+      - dhwyani-dual-experience-20261224
   pull_request:
     branches:
       - main
@@ -14,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,6 +29,11 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Set up Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -52,6 +60,12 @@ jobs:
       - name: Validate dependency verification metadata XML
         run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('gradle/verification-metadata.xml')"
 
+      - name: Test local Python intelligence
+        run: python -m unittest discover -s scripts/python_tests -v
+
+      - name: Run source structure and security checks
+        run: bash scripts/check_source_only.sh
+
       - name: Unit tests
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
@@ -59,13 +73,13 @@ jobs:
         run: gradle lintDebug --no-daemon --stacktrace
 
       - name: Build consolidated source archive
-        run: git archive --format=zip --output=VidXtube-source.zip HEAD
+        run: git archive --format=zip --output=Srot-Infinity-source.zip HEAD
 
       - name: Upload consolidated source archive
         uses: actions/upload-artifact@v4
         with:
-          name: VidXtube-source
-          path: VidXtube-source.zip
+          name: Srot-Infinity-source
+          path: Srot-Infinity-source.zip
           if-no-files-found: error
 
       - name: Build debug APK
@@ -79,30 +93,15 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: VidXtube-debug-build
+          name: Srot-Infinity-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-      - name: Build unsigned release APK
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
-
-      - name: Verify unsigned release APK
-        run: |
-          test -s app/build/outputs/apk/release/app-release-unsigned.apk
-          sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
-
-      - name: Upload unsigned release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: VidXtube-release-unsigned
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
 
       - name: Upload build reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: VidXtube-build-reports
+          name: Srot-Infinity-build-reports
           path: |
             **/build/reports/**
             **/build/test-results/**
