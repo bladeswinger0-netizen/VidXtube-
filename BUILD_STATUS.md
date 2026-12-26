@@ -1,17 +1,15 @@
 ## Current Srot × Infinity 3.0 handoff state — 2026-12-26
 
-- Official app display name: `Srot × Infinity`.
+- Official app display name: `Srot × Infinity`; tagline: `One ecosystem. Two experiences. Infinite possibilities.`
 - App version: `3.0` (versionCode 10); application ID and namespace remain `app.vidxtube` for upgrade compatibility.
-- Chaquopy dependency-verification fix at `f82153ab5e6faea77e3f909ef33be2adaf723eab` passed both push workflow `51976133740` and PR workflow `51976137387`.
-- CI uploaded the unsigned debug APK (`Srot-debug-apk`, 122,641,856 bytes) and source archive (`Srot-source`, 2,484,290 bytes) from the verified pre-rename commit. The rename commit needs its own CI run before its artifacts are considered current.
-
-## Previous Srot handoff state — 2026-12-26
-
-- Product identity: one Srot application with VidxLY (video) and Swarlyx (music); Bhavishya remains deferred.
-- Android application ID, namespace, Room identity and legacy preference keys remain unchanged for upgrade/data compatibility.
-- CI handoff target: unsigned debug APK plus consolidated source archive only; release APK packaging is intentionally excluded from this workflow.
-- Latest recorded CI failure was isolated to missing Gradle dependency-verification trust for the exact Chaquopy 17.2.0 native runtime module. Python tests, Kotlin unit tests, lint and source archive creation passed on that run; the debug APK was not produced.
-- Physical-device testing remains the project owner’s final validation step. Do not describe the app as device-verified until that testing is complete.
+- Current verified branch head: `f477136c30e332664eeff924445bafd173894607` (`Update source guard for Infinity branding`).
+- Push Android CI run `51977496108` completed successfully. All steps passed: dependency-verification XML validation, Python tests, source/security checks, Kotlin unit tests, Android lint, source archive creation, debug APK assembly, APK existence/SHA-256 verification and artifact uploads.
+- Current artifacts from that exact head: `Srot-Infinity-debug-apk` (122,641,198 bytes), `Srot-Infinity-source` (2,484,587 bytes) and `Srot-Infinity-build-reports` (271,380 bytes).
+- Downloaded APK SHA-256: `c199869f77a7957e8d3447a515a263ddc179323e0e3a1b0e9ea0d3722a8219d3`. It is the unsigned debug APK, not a release-signed package.
+- Downloaded source archive was unpacked and its `scripts/check_source_only.sh` guard plus all 8 local Python intelligence tests passed independently after extraction.
+- Pull request #5 remains open, draft and unmerged. Its title/body now reflect Srot × Infinity 3.0 and the verified head. PR #4 remains untouched.
+- Physical-device validation remains outstanding and belongs to the project owner. Do not claim real-device playback, PiP, background service or install/upgrade behavior is verified until those tests are completed.
+- Next gate: source/package integrity review and the owner's device matrix for VidxLY and Swarlyx. Bhavishya remains deferred until both experiences pass.
 
 ## Consolidated Swarlyx library experience — 2026-12-26
 
@@ -74,13 +72,13 @@
 - Kotlin parser scan of project sources found no syntax/parse diagnostics, but it could not type-check Android/Compose/Room/Media3/NewPipe APIs because those dependencies and Android SDK were not on the compiler classpath. This is **not** a Gradle build.
 - Archive integrity will be checked after final ZIP creation.
 
-## Latest verified CI baseline
+## Historical CI baseline (superseded by the current Srot × Infinity 3.0 handoff above)
 
 - Commit `c39f4c7d53544f81d2f3f0e5d71a54cd30e1a26c` passed both GitHub Actions workflows on 2026-12-23: push run `51243963233` and pull-request run `51243972214`.
 - Those runs verified the thumbnail-led Home feed and cancellation-safe image loading at that commit. A later Home feed refinement adds publication dates and indexed video lookup; its CI is pending and is not yet covered by this baseline.
 - The workflows include source-integrity checks, unit tests, Android lint, debug APK assembly, unsigned release APK assembly, dependency-graph capture and artifact uploads.
 - The release artifact is unsigned. CI success does not establish device playback or production readiness.
-## Release APK structural inventory
+## Historical release APK structural inventory (superseded by the current debug-only workflow)
 
 - Added `scripts/apk_inventory.py` and a CI step that inspects the actual unsigned release APK after assembly.
 - The report verifies ZIP CRC integrity, rejects duplicate archive paths, checks the package ID with the Android `aapt` tool, records APK SHA-256 and size, and lists packaged native libraries by ABI with per-library sizes and hashes.
