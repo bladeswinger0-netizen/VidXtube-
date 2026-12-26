@@ -3454,7 +3454,7 @@ private fun PlayerSurface(
             if (listener != null) activeController?.removeListener(listener)
             // Save the last position when the player surface leaves composition.
             activeController?.let { active ->
-                onProgress(active.currentPosition.coerceAtLeast(0L),
+                latestOnProgress(active.currentPosition.coerceAtLeast(0L),
                     active.duration.takeIf { it > 0L } ?: 0L)
             }
         }
@@ -3468,7 +3468,7 @@ private fun PlayerSurface(
             val total = active.duration.takeIf { it > 0L } ?: 0L
             positionMs = current
             durationMs = total
-            if (!scrubbing && progressSaveTicks++ % 10 == 0) onProgress(current, total)
+            if (!scrubbing && progressSaveTicks++ % 10 == 0) latestOnProgress(current, total)
             delay(500L)
         }
     }
