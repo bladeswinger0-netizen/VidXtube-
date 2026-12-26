@@ -34,5 +34,7 @@ class AudioStreamHealthPolicyTest {
     @Test fun rejectsCredentialsAndLocalhost() {
         assertFalse(AudioStreamHealthPolicy.isPlayableAudio(audio("https://user:pass@cdn.test/audio.m4a")))
         assertFalse(AudioStreamHealthPolicy.isPlayableAudio(audio("https://localhost/audio.m4a")))
+        assertFalse(AudioStreamHealthPolicy.isPlayableAudio(audio("https://media.local/audio.m4a")))
+        assertFalse(AudioStreamHealthPolicy.isPlayableAudio(audio("https://host.localhost/audio.m4a")))
     }
 }

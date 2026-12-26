@@ -12,10 +12,7 @@ object AudioSuccessorPolicy {
     fun isEligible(mediaId: String?, uri: String?, currentMediaId: String?): Boolean {
         val id = mediaId?.takeIf(canonicalMediaId::matches) ?: return false
         val stream = uri?.takeIf(String::isNotBlank) ?: return false
-        val parsed = runCatching { java.net.URI(stream) }.getOrNull() ?: return false
-        val secureHttpStream = parsed.scheme.equals("https", ignoreCase = true) &&
-            !parsed.host.isNullOrBlank() && parsed.rawUserInfo == null
-        return secureHttpStream && id != currentMediaId
+        return PlaybackUrlPolicy.isSecureHttpsUrl(stream) && id != currentMediaId
     }
 
     /** Reuse a prefetched successor only while its source track and stream are unchanged. */

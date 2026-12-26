@@ -1126,7 +1126,11 @@ private fun VidXtubeApp(
                             streamVariants = if (audioOnlyMode) {
                                 AudioStreamHealthPolicy.filterPlayableAudio(outcome.streams)
                             } else {
-                                outcome.streams.filter { it.url.isNotBlank() && !it.isAudioOnly }
+                                outcome.streams.filter { variant ->
+                                    !variant.isAudioOnly &&
+                                        PlaybackUrlPolicy.isSecureHttpsUrl(variant.url) &&
+                                        (variant.audioUrl == null || PlaybackUrlPolicy.isSecureHttpsUrl(variant.audioUrl))
+                                }
                             }
                             selectedStreamIndex = if (audioOnlyMode) {
                                 AudioStreamSelector.bestIndex(streamVariants)

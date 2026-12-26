@@ -22,6 +22,8 @@ class AudioSuccessorPolicyTest {
 
     @Test fun rejectsMalformedHostlessAndCredentialBearingStreamUris() {
         assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https:///audio", null))
+        assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https://localhost/audio", null))
+        assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https://stream.local/audio", null))
         assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https://user:pass@stream.example/audio", null))
         assertFalse(AudioSuccessorPolicy.isEligible("abcdefghijk", "https://stream example/audio", null))
     }

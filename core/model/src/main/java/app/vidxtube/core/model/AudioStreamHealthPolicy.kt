@@ -10,7 +10,9 @@ object AudioStreamHealthPolicy {
         val uri = runCatching { URI(stream.url.trim()) }.getOrNull() ?: return false
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
         if (uri.host.isNullOrBlank() || uri.rawUserInfo != null) return false
-        if (uri.host.equals("localhost", ignoreCase = true)) return false
+        val host = uri.host.lowercase(Locale.ROOT).trimEnd('.')
+        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false
+        if (uri.port !in -1..65_535) return false
         val mime = stream.mimeType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
         if (mime != null && !mime.startsWith("audio/")) return false
         if (stream.audioUrl != null) return false
