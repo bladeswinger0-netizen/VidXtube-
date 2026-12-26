@@ -90,7 +90,7 @@ object FormatInitializationMetadataDecoder {
         )
     }
 
-    private fun decodeFormatId(bytes: ByteArray): SabrFormatId {
+    internal fun decodeFormatId(bytes: ByteArray): SabrFormatId {
         val r = Reader(bytes)
         var itag: Int? = null
         var lastModified: Long? = null
