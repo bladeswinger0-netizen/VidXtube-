@@ -34,3 +34,14 @@ A provider result is not considered playable merely because it contains a URL. L
 ## Verification
 
 GitHub Actions is the authoritative build gate for this branch. The required checks are source/security checks, unit tests, lint, debug APK assembly, unsigned release APK assembly and APK inventory. A green workflow does not replace physical-device playback tests across codecs, network handoffs, background playback, subtitles and database migrations.
+
+
+## Sprint 4 — typed UMP metadata foundation
+
+The isolated core SABR module now includes a UMP part-ID lookup and a bounded protobuf wire decoder for the current MediaHeader schema (fields 1–18). The decoder validates wire types, varint lengths, UTF-8 strings, length-delimited bounds and unknown-field skipping. Nested TimeRange bytes are preserved for a later dedicated decoder.
+
+The framing layer and protobuf payload layer remain separate. This work does not implement SABR session negotiation, request construction, token acquisition, redirects, media assembly, seeking or Media3 delivery. Normal playback is not routed through this module.
+
+Protocol references checked 2026-12-27:
+- LuanRT/googlevideo (MIT): https://github.com/LuanRT/googlevideo — current ump_part_id.proto and media_header.proto schemas were used to verify identifiers and field numbers/types; no implementation source was copied.
+- chadacious/sabr-exoplayer (MIT): https://github.com/chadacious/sabr-exoplayer — reviewed as a Kotlin/Media3 comparison only. Its MediaHeader schema uses older/different field names and omits later fields, so the current upstream schema above is the basis here.
