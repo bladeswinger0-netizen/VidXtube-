@@ -34,6 +34,48 @@ class AudioRadioPolicyTest {
         )
     }
 
+    @Test fun interleavesArtistsInsteadOfClusteringTheSameArtistInUpNext() {
+        val seed = track("seed0000001", "Seed Song", "Seed Artist")
+        val candidates = listOf(
+            track("artistA00001", "A One", "Artist A"),
+            track("artistA00002", "A Two", "Artist A"),
+            track("artistA00003", "A Three", "Artist A"),
+            track("artistB00001", "B One", "Artist B"),
+            track("artistC00001", "C One", "Artist C")
+        )
+        assertEquals(
+            listOf("artistA00001", "artistB00001", "artistC00001", "artistA00002"),
+            AudioRadioPolicy.select(seed, emptyList(), candidates).map { it.videoId }
+        )
+    }
+
+    @Test fun usesStableArtistIdsToMergeDifferentDisplayAliases() {
+        val seed = track("seed0000001", "Seed Song", "Seed Artist")
+        val candidates = listOf(
+            AudioTrack("artistA00001", "A One", "Artist A", "UC-artist-a", null, 180_000L, "https://www.youtube.com/watch?v=artistA00001"),
+            AudioTrack("artistA00002", "A Two", "A. Artist", "UC-artist-a", null, 180_000L, "https://www.youtube.com/watch?v=artistA00002"),
+            track("artistB00001", "B One", "Artist B")
+        )
+        assertEquals(
+            listOf("artistA00001", "artistB00001", "artistA00002"),
+            AudioRadioPolicy.select(seed, emptyList(), candidates).map { it.videoId }
+        )
+    }
+
+    @Test fun matchesStableIdsAgainstExistingNameOnlyQueueEntries() {
+        val seed = track("seed0000001", "Seed Song", "Seed Artist")
+        val existing = listOf(track("queued000001", "Artist A Existing", "Artist A"))
+        val candidates = listOf(
+            AudioTrack("artistA00001", "A One", "Artist A", "UC-artist-a", null, 180_000L, "https://www.youtube.com/watch?v=artistA00001"),
+            AudioTrack("artistA00002", "A Two", "Artist A", "UC-artist-a", null, 180_000L, "https://www.youtube.com/watch?v=artistA00002"),
+            track("artistB00001", "B One", "Artist B")
+        )
+        assertEquals(
+            listOf("artistB00001", "artistA00001"),
+            AudioRadioPolicy.select(seed, existing, candidates).map { it.videoId }
+        )
+    }
+
     @Test fun treatsTopicAndVevoAsTheSameArtistForDiversityLimit() {
         val seed = track("seed0000001", "Seed Song", "Seed Artist")
         val candidates = listOf(
@@ -43,7 +85,7 @@ class AudioRadioPolicyTest {
             track("fresh000004", "Song Four", "Artist B")
         )
         assertEquals(
-            listOf("fresh000001", "fresh000002", "fresh000004"),
+            listOf("fresh000001", "fresh000004", "fresh000002"),
             AudioRadioPolicy.select(seed, emptyList(), candidates).map { it.videoId }
         )
     }
@@ -68,7 +110,7 @@ class AudioRadioPolicyTest {
             track("cover0000001", "Midnight City (Cover)", "Another Artist")
         )
         assertEquals(
-            listOf("live00000001", "remix0000001", "cover0000001"),
+            listOf("live00000001", "cover0000001", "remix0000001"),
             AudioRadioPolicy.select(
                 seed, emptyList(), candidates, maxTracksPerArtist = 3
             ).map { it.videoId }

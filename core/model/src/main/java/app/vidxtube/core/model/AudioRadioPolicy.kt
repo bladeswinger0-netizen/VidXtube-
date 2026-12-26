@@ -18,32 +18,59 @@ object AudioRadioPolicy {
     ): List<AudioTrack> {
         if (limit <= 0) return emptyList()
 
+        if (limit <= 0 || candidates.isEmpty()) return emptyList()
+
         val seenIds = (existingQueue.map(AudioTrack::videoId) + seed.videoId).toMutableSet()
         val seenTitles = (existingQueue.map { normalizeTitle(it.title, it.artistName) } +
             normalizeTitle(seed.title, seed.artistName))
             .filter(String::isNotBlank).toMutableSet()
         val artistCounts = mutableMapOf<String, Int>()
         (existingQueue + seed).distinctBy(AudioTrack::videoId).forEach { track ->
-            artistKey(track.artistName)?.let { artistCounts[it] = (artistCounts[it] ?: 0) + 1 }
+            artistKeys(track).forEach { key -> artistCounts[key] = (artistCounts[key] ?: 0) + 1 }
         }
+
+        // Keep provider order within each artist while interleaving artist groups,
+        // so one prolific artist cannot dominate the first part of Up Next.
+        // Stable channel IDs group aliases; normalized names cross-check older entries.
+        val groups = candidates.withIndex()
+            .groupBy { (_, track) -> artistKey(track) ?: "track:${track.videoId}" }
+            .values
+            .map { indexed -> indexed.sortedBy { it.index } }
+            .sortedWith(compareBy<List<IndexedValue<AudioTrack>>>(
+                { group -> artistKeys(group.first().value).maxOfOrNull { artistCounts[it] ?: 0 } ?: 0 },
+                { group -> group.first().index }
+            ))
 
         val result = mutableListOf<AudioTrack>()
-        for (candidate in candidates) {
-            if (result.size >= limit) break
-            if (!seenIds.add(candidate.videoId)) continue
+        var round = 0
+        while (result.size < limit && groups.any { it.size > round }) {
+            for (group in groups) {
+                val candidate = group.getOrNull(round)?.value ?: continue
+                if (result.size >= limit) break
+                if (!seenIds.add(candidate.videoId)) continue
 
-            val titleKey = normalizeTitle(candidate.title, candidate.artistName)
-            if (titleKey.isBlank() || !seenTitles.add(titleKey)) continue
+                val titleKey = normalizeTitle(candidate.title, candidate.artistName)
+                if (titleKey.isBlank() || !seenTitles.add(titleKey)) continue
 
-            val artist = artistKey(candidate.artistName)
-            if (artist != null) {
-                val count = artistCounts[artist] ?: 0
-                if (count >= maxTracksPerArtist.coerceAtLeast(1)) continue
-                artistCounts[artist] = count + 1
+                val keys = artistKeys(candidate)
+                if (keys.isNotEmpty()) {
+                    val count = keys.maxOfOrNull { artistCounts[it] ?: 0 } ?: 0
+                    if (count >= maxTracksPerArtist.coerceAtLeast(1)) continue
+                    keys.forEach { key -> artistCounts[key] = (artistCounts[key] ?: 0) + 1 }
+                }
+                result += candidate
             }
-            result += candidate
+            round++
         }
         return result
+    }
+
+    internal fun artistKey(track: AudioTrack): String? = artistKeys(track).firstOrNull()
+
+    /** Keep both stable and display identities so entries without IDs still match. */
+    private fun artistKeys(track: AudioTrack): List<String> = buildList {
+        track.artistId?.trim()?.takeIf(String::isNotBlank)?.lowercase()?.let { add("id:$it") }
+        artistKey(track.artistName)?.let { add("name:$it") }
     }
 
     /** Normalize YouTube aliases such as "Artist - Topic" and "Artist VEVO". */

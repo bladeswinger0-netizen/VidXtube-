@@ -11,6 +11,14 @@
 - Repeat-one uses Media3 repeat-one. Repeat-all stages the next item in queue order, including wrap-around; a one-track repeat-all queue uses native repeat-one because no distinct successor exists. Shuffle order remains owned by the audio queue.
 - This is a single-player playlist-transition foundation, **not a guarantee of bit-perfect or gapless playback**. Network buffering, decoder reinitialization, source/container behavior and device scheduling can still create audible gaps. Crossfade is not implemented and must not be simulated with a second player.
 
+## Swarlyx seed radio and Up Next diversity
+
+- Radio candidates come from YouTube Music's seed-based mix; the app does not invent genre labels or claim to infer a listener's mood.
+- Candidate order is retained within each artist group, while groups are interleaved so one prolific artist does not cluster the top of Up Next.
+- Stable artist/channel IDs are preferred for grouping, with normalized artist-name aliases retained as a cross-check when older queue entries lack IDs.
+- Existing queue/seed tracks count toward the artist cap; duplicate media IDs and normalized duplicate uploads are removed while meaningful live, remix, cover and slowed versions remain distinct.
+- The policy changes ordering only for diversity; YouTube Music remains the source of candidate relevance.
+
 ## Bounded recovery
 
 A recoverable stream failure is classified as either an expired/forbidden signed stream (HTTP 403 or 410), which can trigger a fresh extraction, or a transient transport/server failure (HTTP 408, 425, 429, 5xx, or I/O failure), which can enter the bounded recovery path.
