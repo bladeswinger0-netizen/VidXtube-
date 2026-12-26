@@ -475,6 +475,9 @@ internal fun SwarlyxScreen(
     var renamePlaylistId by remember { mutableStateOf<String?>(null) }
     var renamePlaylistName by remember { mutableStateOf("") }
     var clearHistoryConfirm by remember { mutableStateOf(false) }
+    var clearLibraryConfirm by remember { mutableStateOf(false) }
+    var savedLibraryQuery by rememberSaveable { mutableStateOf("") }
+    var savedLibrarySort by rememberSaveable { mutableStateOf("recent") }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
     LaunchedEffect(activeController, repeatMode) {
@@ -503,6 +506,18 @@ internal fun SwarlyxScreen(
     }
     val historyTracks = remember(historyEntities) { historyEntities.map { AudioTrack(it.videoId, it.title, it.artistName, null, it.artworkUrl, it.durationMs, it.watchUrl) } }
     val savedIds = remember(savedTracks) { savedTracks.map { it.videoId }.toSet() }
+    val visibleSavedTracks = remember(savedTracks, savedLibraryQuery, savedLibrarySort) {
+        val query = savedLibraryQuery.trim()
+        val filtered = savedTracks.filter { track ->
+            query.isBlank() || track.title.contains(query, ignoreCase = true) ||
+                track.artistName.orEmpty().contains(query, ignoreCase = true)
+        }
+        when (savedLibrarySort) {
+            "title" -> filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+            "artist" -> filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artistName.orEmpty() }.thenBy { it.title })
+            else -> filtered
+        }
+    }
 
     fun searchCachedLyrics() {
         val terms = lyricsSearchQuery.trim().split(Regex("\\s+")).filter(String::isNotBlank).take(8)
@@ -1284,6 +1299,29 @@ internal fun SwarlyxScreen(
                     if (lyricsSearchError != null) {
                         Text(lyricsSearchError.orEmpty(), color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
                     }
+                    if (lyricsSearchQuery.isBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = savedLibraryQuery,
+                                onValueChange = { savedLibraryQuery = it },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text("Filter saved songs") }
+                            )
+                            TextButton(onClick = { clearLibraryConfirm = true }, enabled = savedTracks.isNotEmpty()) {
+                                Text("Clear all", color = Color(0xFFFF8A80))
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("recent" to "Recently saved", "title" to "Title", "artist" to "Artist").forEach { (key, label) ->
+                                FilterChip(
+                                    selected = savedLibrarySort == key,
+                                    onClick = { savedLibrarySort = key },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
                     if (lyricsSearchQuery.isNotBlank()) {
                         if (lyricsSearchResults.isEmpty() && !lyricsSearchLoading && lyricsSearchError == null) {
                             Text("Search your on-device cached lyrics. Results appear after you search.", color = Color(0xFFAAA2B9))
@@ -1310,18 +1348,22 @@ internal fun SwarlyxScreen(
                                 }
                             }
                         }
-                    } else if (savedTracks.isEmpty()) {
+                    } else if (visibleSavedTracks.isEmpty()) {
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Text("Songs you save will live here. Cached lyric lines can also be searched above.", color = Color(0xFFAAA2B9))
+                            Text(
+                                if (savedTracks.isEmpty()) "Songs you save will live here. Cached lyric lines can also be searched above."
+                                else "No saved songs match this filter.",
+                                color = Color(0xFFAAA2B9)
+                            )
                         }
                     } else LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(savedTracks, key = AudioLibraryEntity::videoId) { saved ->
+                        items(visibleSavedTracks, key = AudioLibraryEntity::videoId) { saved ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                                    .clickable { playTracks(savedTracks.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }, savedTracks.indexOfFirst { it.videoId == saved.videoId }) }
+                                    .clickable { playTracks(visibleSavedTracks.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }, visibleSavedTracks.indexOfFirst { it.videoId == saved.videoId }) }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1672,7 +1714,35 @@ internal fun SwarlyxScreen(
             )
         }
 
-        if (renamePlaylistId != null) {
+        if (clearLibraryConfirm) {
+        AlertDialog(
+            onDismissRequest = { clearLibraryConfirm = false },
+            title = { Text("Clear saved music?") },
+            text = { Text("This removes all saved songs from your Swarlyx library. Your playlists and listening history stay untouched.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearLibraryConfirm = false
+                    scope.launch {
+                        try {
+                            database.dao().clearAudioLibrary()
+                            savedLibraryQuery = ""
+                            error = null
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                ?: "The library could not be cleared."
+                        }
+                    }
+                }) { Text("Clear library", color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearLibraryConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (renamePlaylistId != null) {
             AlertDialog(
                 onDismissRequest = { renamePlaylistId = null },
                 containerColor = Color(0xFF171120),

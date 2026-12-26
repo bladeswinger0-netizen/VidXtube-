@@ -96,6 +96,9 @@ interface VidXtubeDao {
     @Query("DELETE FROM audio_library WHERE videoId = :videoId")
     suspend fun removeAudioTrack(videoId: String)
 
+    @Query("DELETE FROM audio_library")
+    suspend fun clearAudioLibrary()
+
     @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
     suspend fun getAudioQueue(): List<AudioQueueEntity>
 
