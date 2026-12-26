@@ -6,6 +6,7 @@
       <trusted-artifacts>
          <trust group="com.chaquo.python" version="17.2.0" reason="Chaquopy Python runtime and Gradle plugin are pinned to the reviewed 17.2.0 release." />
          <trust group="com.chaquo.python.runtime" name="chaquopy_java" version="17.2.0" reason="Exact Chaquopy Java runtime artifact required by the app; version is pinned to the reviewed runtime." />
+         <trust group="com.chaquo.python.runtime" name="bootstrap" version="17.2.0" reason="Chaquopy Python 3.11 bootstrap artifact required by the embedded runtime; pinned to the reviewed Chaquopy version." />
          <trust group="org.apache" name="apache" version="19" reason="Pinned transitive metadata dependency of the reviewed Chaquopy Gradle plugin." />
          <trust group="org.apache.commons" name="commons-compress" version="1.18" reason="Pinned transitive dependency of the reviewed Chaquopy Gradle plugin." />
          <trust group="org.apache.commons" name="commons-parent" version="47" reason="Pinned transitive metadata dependency of the reviewed Chaquopy Gradle plugin." />
