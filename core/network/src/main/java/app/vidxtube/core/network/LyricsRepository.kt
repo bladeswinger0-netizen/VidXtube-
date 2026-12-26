@@ -1,6 +1,8 @@
 package app.vidxtube.core.network
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -68,34 +70,38 @@ class LyricsRepository(
             .apply { artist?.let { addQueryParameter("artist_name", it) } }
             .apply { duration?.let { addQueryParameter("duration", ((it + 500L) / 1_000L).toString()) } }
             .build()
-        val exact = requestText(exactUrl)?.let { body ->
-            runCatching { JSONObject(body) }.getOrNull()?.let { candidate ->
-                if (LyricsMatchPolicy.accepts(
-                        requestedTitle = title,
-                        requestedArtist = artist,
-                        requestedDurationMs = duration,
-                        candidateTitle = candidate.optString("trackName"),
-                        candidateArtist = candidate.optString("artistName"),
-                        candidateDurationMs = candidate.optDouble("duration", Double.NaN)
-                            .takeIf { it.isFinite() && it > 0.0 }?.let { (it * 1_000.0).toLong() }
-                    )) parseLrclibDocument(candidate, title, artist.orEmpty()) else null
+        // Query independent catalogues concurrently so slow providers do not
+        // consume their timeout budgets one after another. Matching and quality
+        // ranking remain provider-specific and deterministic.
+        val (exact, searched, aggregated, better) = coroutineScope {
+            val exactRequest = async(Dispatchers.IO) {
+                requestText(exactUrl)?.let { body ->
+                    runCatching { JSONObject(body) }.getOrNull()?.let { candidate ->
+                        if (LyricsMatchPolicy.accepts(
+                                requestedTitle = title,
+                                requestedArtist = artist,
+                                requestedDurationMs = duration,
+                                candidateTitle = candidate.optString("trackName"),
+                                candidateArtist = candidate.optString("artistName"),
+                                candidateDurationMs = candidate.optDouble("duration", Double.NaN)
+                                    .takeIf { it.isFinite() && it > 0.0 }?.let { (it * 1_000.0).toLong() }
+                            )) parseLrclibDocument(candidate, title, artist.orEmpty()) else null
+                    }
+                }
             }
+            val searchRequest = async(Dispatchers.IO) {
+                requestText(searchUrl)?.let { body ->
+                    runCatching { chooseSearchMatch(JSONArray(body), title, artist, duration) }.getOrNull()
+                }
+            }
+            val lyricsPlusRequest = async(Dispatchers.IO) {
+                artist?.let { lyricsPlus.findLyrics(title, it, duration) }
+            }
+            val betterLyricsRequest = async(Dispatchers.IO) {
+                artist?.let { betterLyrics.findLyrics(title, it, albumName, duration, videoId) }
+            }
+            listOf(exactRequest.await(), searchRequest.await(), lyricsPlusRequest.await(), betterLyricsRequest.await())
         }
-
-        val searchQuery = listOfNotNull(title, artist).joinToString(" ")
-        val searchUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
-            .addQueryParameter("q", searchQuery)
-            .build()
-        val searched = requestText(searchUrl)?.let { body ->
-            runCatching {
-                chooseSearchMatch(JSONArray(body), title, artist, duration)
-            }.getOrNull()
-        }
-
-        // Try the richer aggregator even when LRCLIB has only line timing or
-        // plain text. The selection policy below keeps the strongest match.
-        val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
-        val better = artist?.let { betterLyrics.findLyrics(title, it, albumName, duration, videoId) }
         val best = LyricsSelectionPolicy.best(exact, searched, better, aggregated)
         if (best?.isSynced == true) {
             cache[cacheKey] = best
