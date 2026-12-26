@@ -61,6 +61,19 @@ class NextRequestPolicyDecoderTest {
         }
     }
 
+
+    @Test fun rejectsCookieAboveItsDedicatedFieldLimit() {
+        val length = 65_537
+        val payload = ByteArray(4 + length)
+        payload[0] = 0x3a
+        payload[1] = 0x81.toByte()
+        payload[2] = 0x80.toByte()
+        payload[3] = 0x04
+        assertThrows(IllegalArgumentException::class.java) {
+            NextRequestPolicyDecoder.decode(payload)
+        }
+    }
+
     @Test fun dispatcherReturnsTypedNextRequestPolicy() {
         val decoded = UmpProtocolDecoder.decode(UmpPart(35, byteArrayOf(0x08, 0x2a)))
         assertTrue(decoded is DecodedNextRequestPolicy)
