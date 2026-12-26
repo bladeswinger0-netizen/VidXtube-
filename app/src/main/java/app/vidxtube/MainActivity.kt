@@ -196,15 +196,14 @@ private fun decodeVideoSnapshot(encoded: String?): List<Video> {
         val array = org.json.JSONArray(encoded)
         (0 until minOf(array.length(), 120)).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
-            val id = item.optString("id").takeIf { it.isNotBlank() && it.length <= 128 } ?: return@mapNotNull null
+            val id = item.optString("id").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return@mapNotNull null
             val title = item.optString("title").takeIf { it.isNotBlank() } ?: "Video"
-            val url = item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                ?: "https://www.youtube.com/watch?v=$id"
+            val url = "https://www.youtube.com/watch?v=$id"
             Video(
                 id = id, title = title,
                 channelId = item.optString("channelId").takeIf(String::isNotBlank),
                 channelName = item.optString("channelName").takeIf(String::isNotBlank),
-                thumbnailUrl = item.optString("thumbnailUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                thumbnailUrl = item.optString("thumbnailUrl").takeIf(PlaybackUrlPolicy::isSecureHttpsUrl),
                 durationSeconds = if (item.isNull("durationSeconds")) null else item.optLong("durationSeconds").takeIf { it >= 0L },
                 publishedAtEpochMs = if (item.isNull("publishedAtEpochMs")) null else item.optLong("publishedAtEpochMs").takeIf { it > 0L },
                 viewCount = if (item.isNull("viewCount")) null else item.optLong("viewCount").takeIf { it >= 0L },
@@ -2964,7 +2963,7 @@ private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
     val bitmap by produceState<Bitmap?>(initialValue = null, key1 = url) {
         value = url?.let { ThumbnailMemoryCache.get(it) }
         if (value == null && !url.isNullOrBlank() &&
-            (url.startsWith("https://") || url.startsWith("http://"))) {
+            PlaybackUrlPolicy.isSecureHttpsUrl(url)) {
             val candidates = buildList {
                 // Extractor thumbnails often arrive as hqdefault/mqdefault. Prefer
                 // YouTube's larger standard variants, while retaining the source as
@@ -3264,7 +3263,7 @@ private fun ScrubThumbnailPreview(storyboard: StoryboardPreview, positionMs: Lon
     val sheet by produceState<Bitmap?>(initialValue = null, key1 = mediaId, key2 = sheetUrl) {
         value = sheetUrl?.let { StoryboardSheetCache.get(it) }
         if (value == null && !sheetUrl.isNullOrBlank() &&
-            (sheetUrl.startsWith("https://") || sheetUrl.startsWith("http://"))) {
+            PlaybackUrlPolicy.isSecureHttpsUrl(sheetUrl)) {
             val loaded = withContext(Dispatchers.IO) {
                 var connection: HttpURLConnection? = null
                 try {

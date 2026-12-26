@@ -257,7 +257,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
             val artist = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
             val artworkUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
-                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
             val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
             val activePlayer = player ?: return START_NOT_STICKY
             val audioOnly = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
