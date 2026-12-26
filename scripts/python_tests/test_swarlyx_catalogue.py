@@ -2,6 +2,9 @@ import json
 import pathlib
 import sys
 import unittest
+import types
+
+sys.modules.setdefault("ytmusicapi", types.SimpleNamespace(YTMusic=object))
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "app" / "src" / "main" / "python"))

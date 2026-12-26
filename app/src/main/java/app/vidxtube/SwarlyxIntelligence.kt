@@ -30,7 +30,8 @@ class SwarlyxIntelligence(context: Context) {
                         if (!Python.isStarted()) Python.start(AndroidPlatform(appContext))
                     }
                 }
-                val module = Python.getInstance().getModule("swarlyx_catalogue")
+                val moduleName = if (method == "rank_candidates") "swarlyx_intelligence" else "swarlyx_catalogue"
+                val module = Python.getInstance().getModule(moduleName)
                 module.callAttr(method, *args).toJava(String::class.java)
             }.getOrNull()
         }
