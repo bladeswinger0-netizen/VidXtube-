@@ -18,7 +18,7 @@ data class MediaHeaderMetadata(
     val bitrateBps: Long? = null,
     val startMs: Long? = null,
     val durationMs: Long? = null,
-    val formatId: Int? = null,
+    val formatId: SabrFormatId? = null,
     val segmentLengthBytes: Long? = null,
     /** Nested TimeRange bytes are preserved for a separately versioned decoder. */
     val timeRangePayload: ByteArray? = null,
