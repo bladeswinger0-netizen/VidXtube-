@@ -9,7 +9,8 @@ import org.junit.Test
 class UmpFrameReaderTest {
     @Test fun readsSingleAndMultiplePartsIncludingUnknownTypes() {
         val reader = UmpFrameReader()
-        val parts = reader.feed(byteArrayOf(1, 3, 10, 11, 12, 200.toByte(), 1, 42))
+        // 200 uses UMP's two-byte integer form: 0x88 + (0x03 << 6).
+        val parts = reader.feed(byteArrayOf(1, 3, 10, 11, 12, 0x88.toByte(), 0x03, 1, 42))
         assertEquals(2, parts.size)
         assertEquals(1, parts[0].type)
         assertArrayEquals(byteArrayOf(10, 11, 12), parts[0].payload)
@@ -31,7 +32,8 @@ class UmpFrameReaderTest {
     @Test fun handlesPayloadSplitAcrossChunks() {
         val reader = UmpFrameReader()
         assertTrue(reader.feed(byteArrayOf(3, 4, 1, 2)).isEmpty())
-        assertEquals(2, reader.bufferedByteCount())
+        // The incomplete frame retains its two-byte header and two payload bytes.
+        assertEquals(4, reader.bufferedByteCount())
         val parts = reader.feed(byteArrayOf(3, 4))
         assertEquals(1, parts.size)
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), parts.single().payload)
@@ -40,16 +42,16 @@ class UmpFrameReaderTest {
 
     @Test fun handlesFiveByteUmpIntegerEncoding() {
         val reader = UmpFrameReader()
-        // UMP's five-byte form: marker 0xF0 then a little-endian uint32.
-        val type = 0x123456
+        // Five-byte form is reserved for values >= 2^28.
+        val type = 0x12345678
         val header = byteArrayOf(
             0xF0.toByte(),
             (type and 0xff).toByte(),
             ((type ushr 8) and 0xff).toByte(),
             ((type ushr 16) and 0xff).toByte(),
-            0
+            ((type ushr 24) and 0xff).toByte()
         )
-        val parts = reader.feed(header + byteArrayOf(0, 0x66))
+        val parts = reader.feed(header + byteArrayOf(1, 0x66))
         assertEquals(type, parts.single().type)
         assertArrayEquals(byteArrayOf(0x66), parts.single().payload)
         reader.finish()
