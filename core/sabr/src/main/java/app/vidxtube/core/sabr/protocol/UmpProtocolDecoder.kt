@@ -48,6 +48,12 @@ data class DecodedNextRequestPolicy(
     override val typeId: Int = UmpPartType.NEXT_REQUEST_POLICY.id
 }
 
+data class DecodedRequestCancellationPolicy(
+    val metadata: RequestCancellationPolicyMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.REQUEST_CANCELLATION_POLICY.id
+}
+
 data class DecodedFormatInitialization(
     val metadata: FormatInitializationMetadata
 ) : DecodedUmpPart {
@@ -84,6 +90,9 @@ object UmpProtocolDecoder {
 
             UmpPartType.NEXT_REQUEST_POLICY ->
                 DecodedNextRequestPolicy(NextRequestPolicyDecoder.decode(part.payload))
+
+            UmpPartType.REQUEST_CANCELLATION_POLICY ->
+                DecodedRequestCancellationPolicy(RequestCancellationPolicyDecoder.decode(part.payload))
 
             UmpPartType.FORMAT_INITIALIZATION_METADATA ->
                 DecodedFormatInitialization(FormatInitializationMetadataDecoder.decode(part.payload))
