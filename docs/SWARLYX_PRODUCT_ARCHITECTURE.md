@@ -124,11 +124,11 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 ## Validation status
 
-- Historical validation notes in earlier sections describe earlier commits; the exact current branch-head status is recorded below.
-- GitHub Actions push run `51937078669` and pull-request run `51937074105` both completed successfully on commit `3454b624041429475f76fcd8c63e43f527149f61`.
-- The current branch-head workflows completed source-structure/security checks, `testDebugUnitTest`, Android lint, consolidated source archive creation, debug APK assembly/verification, unsigned release APK assembly/verification, APK structural inventory and release dependency graph capture. Both runs completed all 27 job steps successfully.
-- The release APK inventory reports application ID `app.vidxtube`, version code `9`, version name `1.0.6-peak`, 644 ZIP entries, no duplicate paths and a successful ZIP CRC check. It contains native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64. Inventory is structural only, not an SBOM or license-compliance determination.
-- Exact-head APK SHA-256 values: debug `0e453a26681175ec750b20626da670ff73bb74eb63227f0809310c4648930490`; unsigned release `cc41ae8109d3ab4c7d48d10149a01b08a5a70f2bb233b302ab978207ccf517ef`. The debug APK is the installable test build; the release APK is unsigned and requires the owner's private signing process before normal distribution.
+- Historical validation notes in earlier sections describe earlier commits; this section records the exact current branch head.
+- GitHub Actions push run `51939226537` and pull-request run `51939231633` both completed successfully on commit `68f8fd96bdaeaaeab257afbc4d2ff0b218d22254`.
+- Both current-head workflows passed the Android build, unit tests, lint and source/security checks, and retained the consolidated source archive, debug APK, unsigned release APK, APK inventory, dependency graph and build reports.
+- The current release APK inventory reports application ID `app.vidxtube`, version code `9`, version name `1.0.6-peak`, 644 ZIP entries, no duplicate paths and a successful ZIP CRC check. It contains native libraries for arm64-v8a, armeabi-v7a, x86 and x86_64. Inventory is structural only, not an SBOM or license-compliance determination.
+- Exact current-head APK SHA-256 values: debug `967d94b64e6b7519fcda0353302fd3af29182a992786b409656ed7f1a168f6ac`; unsigned release `f09e3c81b32046be615185d572b2a5317af99bc868be0023968b36c122a95563`. The debug APK is the installable test build; the release APK is unsigned and requires the owner's private signing process before normal distribution.
 - Unit tests and CI do not replace device testing. No physical-device verification has been performed in this workflow. Actual playback, YouTube extraction, audio routing, Bluetooth/headset controls, PiP video surface, notification restoration, mode transitions, process-death recovery and OEM DSP availability still require testing on a real Android device.
 - The app has not been declared production-ready. PR #5 remains open and draft; it has not been merged. PR #4 remains untouched.
 ## Acceptance criteria
