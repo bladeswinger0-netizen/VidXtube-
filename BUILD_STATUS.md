@@ -1,3 +1,11 @@
+## Current Srot handoff state — 2026-12-26
+
+- Product identity: one Srot application with VidxLY (video) and Swarlyx (music); Bhavishya remains deferred.
+- Android application ID, namespace, Room identity and legacy preference keys remain unchanged for upgrade/data compatibility.
+- CI handoff target: unsigned debug APK plus consolidated source archive only; release APK packaging is intentionally excluded from this workflow.
+- Latest recorded CI failure was isolated to missing Gradle dependency-verification trust for the exact Chaquopy 17.2.0 native runtime module. Python tests, Kotlin unit tests, lint and source archive creation passed on that run; the debug APK was not produced.
+- Physical-device testing remains the project owner’s final validation step. Do not describe the app as device-verified until that testing is complete.
+
 ## Consolidated Swarlyx library experience — 2026-12-26
 
 - Split the music library into Songs, Artists and cached Lyrics views. The saved-song filter/sort controls remain available independently of cached lyric search.
@@ -23,7 +31,7 @@
 - Search query/open state is persisted, and missing result lists are re-fetched when the activity is recreated. Returning from PiP restores the search underneath the floating mini-player when the viewer launched playback from search. Search sections are ordered Videos, Playlists, then Channels.
 - Target-device verification is still required for PiP video rendering, free-drag feel and real stream behavior.
 
-# VidxSrot : Peak consolidated source build status
+# Srot — consolidated build status
 
 ## Source implementations included
 

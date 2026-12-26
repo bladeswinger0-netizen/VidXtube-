@@ -1,12 +1,12 @@
 # Srot — the unified Android video and music application
 
 **Application ID:** `app.vidxtube`
-**Version:** `1.0.2-peak` (versionCode 5)
+**Version:** `2.0.0-srot` (versionCode 10)
 **Minimum Android:** 8.0 (API 26)
 **Target SDK:** 36
 **Language/UI:** Kotlin, Jetpack Compose, Media3
 
-Srot is a clean-room Android video client. The application ID remains `app.vidxtube` so this branded upgrade can update existing installations without changing package identity. Morphe is used as a behavioral and UX research reference only. This project does not copy Morphe's proprietary source, modify or redistribute Google's YouTube APK, spoof Google identity, bypass signatures, or promise access to restricted content.
+Srot is one unified Android application with two distinct experiences: VidxLY for YouTube video and Swarlyx for YouTube Music-powered audio. The experiences share the extraction and playback infrastructure while keeping their queues and autoplay behavior separate. The application ID remains `app.vidxtube` so this branded upgrade can update existing installations without changing package identity. Morphe is used as a behavioral and UX research reference only. This project does not copy Morphe's proprietary source, modify or redistribute Google's YouTube APK, spoof Google identity, bypass signatures, or promise access to restricted content.
 
 ## Included systems
 
@@ -34,7 +34,7 @@ Srot is a clean-room Android video client. The application ID remains `app.vidxt
 
 ## Build verification and remaining limitations
 
-The GitHub Actions workflow runs Android unit tests, lint, debug APK assembly and unsigned release APK assembly, and uploads those APKs plus a consolidated source archive. It also produces a structural inventory of the actual release APK: ZIP integrity, package identity, APK hash/size and packaged native libraries grouped by ABI with per-library hashes. Notice-like paths are only candidates, not proof of license compliance. A green CI run confirms those automated checks for the exact commit; it also retains the resolved release runtime dependency graph for compliance review. Neither the inventory nor dependency graph is a complete SBOM, native-license audit or confirmation of physical-device playback, YouTube stream availability or production readiness.
+The GitHub Actions workflow runs Python tests, Android unit tests, lint and debug APK assembly, then uploads the debug APK and consolidated source archive. The handoff is intentionally debug-only and unsigned; no release APK is produced by this workflow. CI success does not establish device playback or production readiness.
 
 Physical-device validation is still required for NewPipe/yt-dlp extraction, DASH synchronization and seeking, HLS, codec compatibility, stream expiry recovery, background playback, notification controls, PiP, subtitles and Room migration/process-death behavior.
 
@@ -48,7 +48,7 @@ Use a JDK and Gradle/Android Gradle Plugin combination compatible with the versi
 
 ```bash
 bash scripts/check_source_only.sh
-gradle test :app:assembleDebug :app:lintDebug --no-daemon --console=plain
+gradle testDebugUnitTest lintDebug assembleDebug --no-daemon --console=plain
 ```
 
 For Termux, follow `scripts/termux-setup-notes.md`, then run:

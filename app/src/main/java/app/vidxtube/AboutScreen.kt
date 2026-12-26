@@ -51,16 +51,16 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("A² PRESENTS", color = Color(0xFFFFC65A),
                             style = MaterialTheme.typography.labelLarge, letterSpacing = 1.8.sp)
-                        Text("Independent Creative & Technology Initiative",
+                        Text("Digital Product Architect",
                             color = Color(0xFFD5C9E2), style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     VidxSrotBrandMark(modifier = Modifier.size(52.dp))
-                    Text("VidxSrot : Peak", color = Color.White,
+                    Text("Srot", color = Color.White,
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
-                Text("A focused YouTube video experience, shaped around the way you discover, watch and continue.",
+                Text("One unified experience with VidxLY for video and Swarlyx for music—built to discover, watch and listen without friction.",
                     color = Color(0xFFE4DCEB), style = MaterialTheme.typography.bodyLarge)
                 Text("Watch Without Limits. Discover Without Boundaries.",
                     color = Color(0xFFFFD48A), style = MaterialTheme.typography.titleSmall,
@@ -82,9 +82,9 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
         }
 
         AboutSection(title = "A² PRESENTS") {
-            Text("A² Presents is an independent creative and technology initiative focused on turning original ideas into purposeful digital experiences.",
+            Text("A² presents is a Digital Product Architect, shaping original ideas into purposeful digital experiences.",
                 color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
-            Text("Independent Digital Architect & Creator",
+            Text("Digital Product Architect",
                 color = Color(0xFFFFC65A), style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold)
         }

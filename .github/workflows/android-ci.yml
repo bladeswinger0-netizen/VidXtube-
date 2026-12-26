@@ -93,48 +93,8 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Srot-debug-build
+          name: Srot-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-      - name: Build unsigned release APK
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
-
-      - name: Verify unsigned release APK
-        run: |
-          test -s app/build/outputs/apk/release/app-release-unsigned.apk
-          sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
-
-      - name: Inventory unsigned release APK
-        run: |
-          AAPT="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -x "$AAPT"
-          python3 scripts/apk_inventory.py app/build/outputs/apk/release/app-release-unsigned.apk \
-            --aapt "$AAPT" --expected-package app.vidxtube \
-            --output Srot-apk-inventory.json
-
-      - name: Upload APK inventory
-        uses: actions/upload-artifact@v4
-        with:
-          name: Srot-apk-inventory
-          path: Srot-apk-inventory.json
-          if-no-files-found: error
-
-      - name: Capture release runtime dependency graph
-        run: gradle :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --console=plain > Srot-release-dependencies.txt
-
-      - name: Upload release dependency graph
-        uses: actions/upload-artifact@v4
-        with:
-          name: Srot-release-dependency-graph
-          path: Srot-release-dependencies.txt
-          if-no-files-found: error
-
-      - name: Upload unsigned release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Srot-release-unsigned
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
 
       - name: Upload build reports
