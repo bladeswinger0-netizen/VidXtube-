@@ -30,6 +30,18 @@ data class DecodedSabrContextUpdate(
     override val typeId: Int = UmpPartType.SABR_CONTEXT_UPDATE.id
 }
 
+data class DecodedLiveMetadata(
+    val metadata: SabrLiveMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.LIVE_METADATA.id
+}
+
+data class DecodedSabrSeek(
+    val metadata: SabrSeekMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.SABR_SEEK.id
+}
+
 data class DecodedSabrError(
     val metadata: SabrErrorMetadata
 ) : DecodedUmpPart {
@@ -115,6 +127,12 @@ object UmpProtocolDecoder {
      */
     fun decode(part: UmpPart): DecodedUmpPart =
         when (UmpPartType.fromId(part.type)) {
+            UmpPartType.LIVE_METADATA ->
+                DecodedLiveMetadata(SabrLiveMetadataDecoder.decode(part.payload))
+
+            UmpPartType.SABR_SEEK ->
+                DecodedSabrSeek(SabrSeekDecoder.decode(part.payload))
+
             UmpPartType.MEDIA_HEADER ->
                 DecodedMediaHeader(MediaHeaderDecoder.decode(part.payload))
 
