@@ -28,8 +28,6 @@ A provider result is not considered playable merely because it contains a URL. L
 - Sprint 4 decision gate: first prototype UMP framing and fixture-driven parsing as an isolated module with strict size limits and bounded memory. Only after parser tests pass should the team design a Media3 `MediaSource`/chunk adapter. Keep standard progressive, DASH and HLS playback as the fallback path.
 - Sprint 5: audit existing SponsorBlock/DeArrow/RYD coverage and add only missing, tested features. Downloads require a separate legal/licensing and user-consent review.
 - Sprint 6: incremental Compose/Swarlyx UX work, retaining existing navigation, player service, accessibility and state restoration.
-- Sprint 5: audit existing SponsorBlock/DeArrow/RYD coverage and add only missing, tested features. Downloads require a separate legal/licensing and user-consent review.
-- Sprint 6: incremental Compose/Swarlyx UX work, retaining existing navigation, player service, accessibility and state restoration.
 
 ## Verification
 
@@ -139,3 +137,12 @@ Added bounded, metadata-only decoders for upstream `RequestIdentifier` (UMP part
 Schema references checked 2026-12-27: MIT-licensed LuanRT/googlevideo `protos/video_streaming/request_identifier.proto`, `stream_protection_status.proto`, `sabr_context_sending_policy.proto`, and `ump_part_id.proto`: https://github.com/LuanRT/googlevideo.
 
 These decoders do not acquire tokens, change stream protection, schedule retries, or apply context policies. The parts remain descriptive metadata only.
+
+
+## Sprint 4 — prewarm and snackbar metadata
+
+Added bounded, metadata-only decoders for the upstream `PrewarmConnection` message (UMP part 65) and `SnackbarMessage` message (UMP part 67). PrewarmConnection validates strict UTF-8 and accepts only absolute HTTP(S) URLs with a valid host and no user-info; its URL is not fetched or followed. SnackbarMessage exposes its optional numeric ID without inventing user-facing text or behavior. Both parts now dispatch to typed results with unit tests for valid, empty, malformed, oversized and unknown-field payloads.
+
+Schema references checked 2026-12-27: MIT-licensed LuanRT/googlevideo, `protos/video_streaming/prewarm_connection.proto`, `snackbar_message.proto`, `ump_part_id.proto`, and corresponding generated TypeScript definitions: https://github.com/LuanRT/googlevideo.
+
+The decoder inventory remains intentionally incomplete: UMP IDs 33, 34, 36, 38, 46, 49, 50, 54–56, 60–66 (except 65), and 68–72 remain opaque unless an authoritative message schema and part-payload mapping are available. In particular, IDs 36/38 and bandwidth-sampling hints have no corresponding message schemas in the inspected upstream video-streaming proto tree. No field layouts or operational behavior are guessed.

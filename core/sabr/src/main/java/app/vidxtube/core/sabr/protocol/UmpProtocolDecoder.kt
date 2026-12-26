@@ -108,6 +108,18 @@ data class DecodedStreamProtectionStatus(
     override val typeId: Int = UmpPartType.STREAM_PROTECTION_STATUS.id
 }
 
+data class DecodedPrewarmConnection(
+    val metadata: PrewarmConnectionMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.PREWARM_CONNECTION.id
+}
+
+data class DecodedSnackbarMessage(
+    val metadata: SnackbarMessageMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.SNACKBAR_MESSAGE.id
+}
+
 data class DecodedSabrContextSendingPolicy(
     val metadata: SabrContextSendingPolicyMetadata
 ) : DecodedUmpPart {
@@ -127,6 +139,12 @@ object UmpProtocolDecoder {
      */
     fun decode(part: UmpPart): DecodedUmpPart =
         when (UmpPartType.fromId(part.type)) {
+            UmpPartType.PREWARM_CONNECTION ->
+                DecodedPrewarmConnection(PrewarmConnectionDecoder.decode(part.payload))
+
+            UmpPartType.SNACKBAR_MESSAGE ->
+                DecodedSnackbarMessage(SnackbarMessageDecoder.decode(part.payload))
+
             UmpPartType.LIVE_METADATA ->
                 DecodedLiveMetadata(SabrLiveMetadataDecoder.decode(part.payload))
 
