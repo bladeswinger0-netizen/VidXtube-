@@ -30,6 +30,12 @@ data class DecodedSabrContextUpdate(
     override val typeId: Int = UmpPartType.SABR_CONTEXT_UPDATE.id
 }
 
+data class DecodedSabrError(
+    val metadata: SabrErrorMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.SABR_ERROR.id
+}
+
 data class DecodedFormatInitialization(
     val metadata: FormatInitializationMetadata
 ) : DecodedUmpPart {
@@ -57,6 +63,9 @@ object UmpProtocolDecoder {
 
             UmpPartType.SABR_CONTEXT_UPDATE ->
                 DecodedSabrContextUpdate(SabrContextUpdateDecoder.decode(part.payload))
+
+            UmpPartType.SABR_ERROR ->
+                DecodedSabrError(SabrErrorDecoder.decode(part.payload))
 
             UmpPartType.FORMAT_INITIALIZATION_METADATA ->
                 DecodedFormatInitialization(FormatInitializationMetadataDecoder.decode(part.payload))
