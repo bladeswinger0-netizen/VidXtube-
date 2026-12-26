@@ -174,6 +174,9 @@ interface VidXtubeDao {
         return addAudioPlaylistTrack(track.copy(playlistId = playlist.playlistId, sortOrder = 0))
     }
 
+    @Query("UPDATE audio_playlists SET name = :name WHERE playlistId = :playlistId")
+    suspend fun renameAudioPlaylist(playlistId: String, name: String)
+
     @Query("DELETE FROM audio_playlists WHERE playlistId = :playlistId")
     suspend fun deleteAudioPlaylist(playlistId: String)
 

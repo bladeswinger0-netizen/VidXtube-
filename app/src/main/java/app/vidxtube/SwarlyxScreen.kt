@@ -472,6 +472,8 @@ internal fun SwarlyxScreen(
     var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
     var createPlaylistOpen by remember { mutableStateOf(false) }
+    var renamePlaylistId by remember { mutableStateOf<String?>(null) }
+    var renamePlaylistName by remember { mutableStateOf("") }
     var clearHistoryConfirm by remember { mutableStateOf(false) }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
@@ -1024,7 +1026,25 @@ internal fun SwarlyxScreen(
                                         Text(playlist.name, color = Color.White, maxLines = 1)
                                         Text("Open playlist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
                                     }
-                                    TextButton(onClick = { scope.launch { database.dao().deleteAudioPlaylist(playlist.playlistId) } }) {
+                                    TextButton(onClick = {
+                                        renamePlaylistId = playlist.playlistId
+                                        renamePlaylistName = playlist.name
+                                    }) {
+                                        Text("Rename", color = Color(0xFFE9C77A))
+                                    }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            try {
+                                                database.dao().deleteAudioPlaylist(playlist.playlistId)
+                                                if (selectedPlaylistId == playlist.playlistId) selectedPlaylistId = null
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (failure: Exception) {
+                                                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                                    ?: "The playlist could not be deleted."
+                                            }
+                                        }
+                                    }) {
                                         Text("Delete", color = Color(0xFFB9AEC8))
                                     }
                                 }
@@ -1566,6 +1586,45 @@ internal fun SwarlyxScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { clearHistoryConfirm = false }) {
+                        Text("Cancel", color = Color(0xFFB9AEC8))
+                    }
+                }
+            )
+        }
+
+        if (renamePlaylistId != null) {
+            AlertDialog(
+                onDismissRequest = { renamePlaylistId = null },
+                containerColor = Color(0xFF171120),
+                title = { Text("Rename playlist", color = Color.White) },
+                text = {
+                    OutlinedTextField(
+                        value = renamePlaylistName,
+                        onValueChange = { renamePlaylistName = it },
+                        singleLine = true,
+                        label = { Text("New playlist name") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(enabled = renamePlaylistName.isNotBlank(), onClick = {
+                        val id = renamePlaylistId ?: return@TextButton
+                        val name = renamePlaylistName.trim().take(80)
+                        scope.launch {
+                            try {
+                                database.dao().renameAudioPlaylist(id, name)
+                                error = null
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                    ?: "The playlist name could not be updated."
+                            }
+                        }
+                        renamePlaylistId = null
+                    }) { Text("Save", color = Color(0xFFE9C77A)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { renamePlaylistId = null }) {
                         Text("Cancel", color = Color(0xFFB9AEC8))
                     }
                 }
