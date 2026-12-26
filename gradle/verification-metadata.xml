@@ -4,6 +4,7 @@
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
+         <trust group="com.chaquo.python" name="target" version="3.11.17-0" reason="Exact Chaquopy Python 3.11.17 target distribution for the four Android ABI archives and its POM; scoped to this pinned interpreter patch release because these plugin-resolved native archives are not in the generated checksum catalogue." />
          <trust group="com.chaquo.python" version="17.2.0" reason="Chaquopy Python runtime and Gradle plugin are pinned to the reviewed 17.2.0 release." />
          <trust group="com.chaquo.python.runtime" name="chaquopy_java" version="17.2.0" reason="Exact Chaquopy Java runtime artifact required by the app; version is pinned to the reviewed runtime." />
          <trust group="com.chaquo.python.runtime" name="bootstrap" version="17.2.0" reason="Chaquopy Python 3.11 bootstrap artifact required by the embedded runtime; pinned to the reviewed Chaquopy version." />
