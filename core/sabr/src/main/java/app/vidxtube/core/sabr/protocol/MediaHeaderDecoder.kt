@@ -50,7 +50,7 @@ object MediaHeaderDecoder {
         var bitrateBps: Long? = null
         var startMs: Long? = null
         var durationMs: Long? = null
-        var formatId: Int? = null
+        var formatId: SabrFormatId? = null
         var segmentLengthBytes: Long? = null
         var timeRangePayload: ByteArray? = null
         var segmentLmt: Long? = null
