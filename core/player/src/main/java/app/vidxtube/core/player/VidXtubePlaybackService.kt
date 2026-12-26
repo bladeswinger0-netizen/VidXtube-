@@ -13,6 +13,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -20,6 +21,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioEqualizerBands
+import app.vidxtube.core.network.HttpRequestHeaderPolicy
 
 /** One long-lived player/session owner. UI surfaces only attach a MediaController. */
 @UnstableApi
@@ -68,15 +70,14 @@ class VidXtubePlaybackService : MediaSessionService() {
         super.onCreate()
         migrateLegacyStreamCheckpoint()
         val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+            .setUserAgent(HttpRequestHeaderPolicy.DEFAULT_USER_AGENT)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(mapOf(
-                "Referer" to "https://www.youtube.com/",
-                "Origin" to "https://www.youtube.com"
-            ))
-        val exo = ExoPlayer.Builder(this)
+            .setDefaultRequestProperties(HttpRequestHeaderPolicy.withYouTubeDefaults(emptyMap()))
+        val renderersFactory = DefaultRenderersFactory(this)
+            .setEnableDecoderFallback(true)
+        val exo = ExoPlayer.Builder(this, renderersFactory)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
             .build().apply {
@@ -434,9 +435,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(mapOf(
-                "Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com"
-            ) + headers)
+            .setDefaultRequestProperties(HttpRequestHeaderPolicy.withYouTubeDefaults(headers))
 
     private fun parseCaptions(encoded: String?): List<MediaItem.SubtitleConfiguration> = runCatching {
         val array = org.json.JSONArray(encoded.orEmpty())
