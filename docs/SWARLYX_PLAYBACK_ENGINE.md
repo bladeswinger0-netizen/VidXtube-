@@ -29,3 +29,5 @@ Unit tests and CI source/build gates cover queue policy, successor identity/URL 
 ## Peak limiting
 
 Swarlyx attempts Android API 28+ `DynamicsProcessing` as a post-EQ peak limiter on the active Media3 audio session (−0.5 dBFS threshold, 5 ms attack, 80 ms release, 20:1 ratio). Availability and enabled state are reported separately. This is platform DSP, not a software PCM limiter; actual limiter behaviour remains subject to OEM implementation and physical-device verification.
+
+- Swarlyx additionally installs a per-player Media3 PCM sample-peak limiter before output. It links channels per frame, applies immediate gain reduction and a smooth 80 ms release, with a -1 dBFS sample ceiling. It does not add look-ahead latency and is not advertised as a true-peak/inter-sample limiter. Unsupported PCM encodings pass through; encoded passthrough/offload paths are not processed by this PCM chain. The optional Android DynamicsProcessing limiter remains a separate OEM effect, not the sole protection path.

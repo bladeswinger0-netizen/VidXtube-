@@ -13,6 +13,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -25,6 +26,7 @@ import app.vidxtube.core.model.AudioEqualizerBands
 @UnstableApi
 class VidXtubePlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private var swarlyxRenderersFactory: SwarlyxRenderersFactory? = null
     private var session: MediaSession? = null
     private var audioEffects: AudioEngineEffects? = null
     private var audioEffectsSessionId: Int = 0
@@ -76,7 +78,10 @@ class VidXtubePlaybackService : MediaSessionService() {
                 "Referer" to "https://www.youtube.com/",
                 "Origin" to "https://www.youtube.com"
             ))
+        val renderersFactory = SwarlyxRenderersFactory(this)
+        swarlyxRenderersFactory = renderersFactory
         val exo = ExoPlayer.Builder(this)
+            .setRenderersFactory(renderersFactory)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
             .build().apply {
@@ -318,6 +323,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
 
     private fun syncAudioEffects(audioSessionId: Int = player?.audioSessionId ?: 0) {
+        swarlyxRenderersFactory?.peakLimiter?.enabled = audioOnlyActive
         if (!audioOnlyActive || audioSessionId <= 0) {
             audioEffects?.release()
             audioEffects = null
@@ -334,6 +340,7 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
 
     private fun applyAudioPreset() {
+        swarlyxRenderersFactory?.peakLimiter?.enabled = audioOnlyActive
         if (!audioOnlyActive) {
             audioEffects?.release()
             audioEffects = null
@@ -508,6 +515,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
         session?.release(); session = null
         player?.release(); player = null
+        swarlyxRenderersFactory = null
         stopSelf()
     }
 
