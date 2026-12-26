@@ -1053,7 +1053,24 @@ internal fun SwarlyxScreen(
                     }
                 } else {
                     Column(Modifier.weight(1f)) {
-                        TextButton(onClick = { selectedPlaylistId = null; closeTopRoute(SwarlyxRoute.PLAYLIST_DETAIL) }) { Text("← All playlists", color = Color(0xFFE9C77A)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { selectedPlaylistId = null; closeTopRoute(SwarlyxRoute.PLAYLIST_DETAIL) }) {
+                                Text("← All playlists", color = Color(0xFFE9C77A))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    audioPlaylists.firstOrNull { it.playlistId == selectedPlaylistId }?.name ?: "Playlist",
+                                    color = Color.White, maxLines = 1, fontWeight = FontWeight.SemiBold
+                                )
+                                Text("${selectedPlaylistTracks.size} tracks", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall)
+                            }
+                            TextButton(onClick = {
+                                audioPlaylists.firstOrNull { it.playlistId == selectedPlaylistId }?.let {
+                                    renamePlaylistId = it.playlistId
+                                    renamePlaylistName = it.name
+                                }
+                            }) { Text("Rename", color = Color(0xFFE9C77A)) }
+                        }
                         if (selectedPlaylistTracks.isEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                 Text("This playlist is empty.", color = Color(0xFFAAA2B9))
@@ -1062,7 +1079,7 @@ internal fun SwarlyxScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(selectedPlaylistTracks, key = AudioTrack::videoId) { track ->
+                            itemsIndexed(selectedPlaylistTracks, key = { _, track -> track.videoId }) { trackIndex, track ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
                                         .background(Color(0xFF171320), RoundedCornerShape(16.dp))
@@ -1074,8 +1091,71 @@ internal fun SwarlyxScreen(
                                         Text(track.title, color = Color.White, maxLines = 1)
                                         Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
                                     }
-                                    TextButton(onClick = { scope.launch { database.dao().removeAudioPlaylistTrack(selectedPlaylistId!!, track.videoId) } }) {
-                                        Text("Remove", color = Color(0xFFB9AEC8))
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Row {
+                                            TextButton(
+                                                enabled = trackIndex > 0,
+                                                onClick = {
+                                                    val id = selectedPlaylistId ?: return@TextButton
+                                                    val reordered = selectedPlaylistTracks.toMutableList().apply {
+                                                        add(trackIndex - 1, removeAt(trackIndex))
+                                                    }
+                                                    scope.launch {
+                                                        try {
+                                                            database.dao().replaceAudioPlaylistTracks(
+                                                                id,
+                                                                reordered.mapIndexed { index, item ->
+                                                                    playlistTrackEntities.first { it.videoId == item.videoId }.copy(sortOrder = index)
+                                                                }
+                                                            )
+                                                        } catch (cancelled: CancellationException) {
+                                                            throw cancelled
+                                                        } catch (failure: Exception) {
+                                                            error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                                                ?: "The playlist order could not be updated."
+                                                        }
+                                                    }
+                                                }
+                                            ) { Text("↑", color = Color(0xFFE9C77A)) }
+                                            TextButton(
+                                                enabled = trackIndex < selectedPlaylistTracks.lastIndex,
+                                                onClick = {
+                                                    val id = selectedPlaylistId ?: return@TextButton
+                                                    val reordered = selectedPlaylistTracks.toMutableList().apply {
+                                                        add(trackIndex + 1, removeAt(trackIndex))
+                                                    }
+                                                    scope.launch {
+                                                        try {
+                                                            database.dao().replaceAudioPlaylistTracks(
+                                                                id,
+                                                                reordered.mapIndexed { index, item ->
+                                                                    playlistTrackEntities.first { it.videoId == item.videoId }.copy(sortOrder = index)
+                                                                }
+                                                            )
+                                                        } catch (cancelled: CancellationException) {
+                                                            throw cancelled
+                                                        } catch (failure: Exception) {
+                                                            error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                                                ?: "The playlist order could not be updated."
+                                                        }
+                                                    }
+                                                }
+                                            ) { Text("↓", color = Color(0xFFE9C77A)) }
+                                        }
+                                        TextButton(onClick = {
+                                            val id = selectedPlaylistId ?: return@TextButton
+                                            scope.launch {
+                                                try {
+                                                    database.dao().removeAudioPlaylistTrack(id, track.videoId)
+                                                    error = null
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (failure: Exception) {
+                                                    error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                                        ?: "The track could not be removed."
+                                                }
+                                            }
+                                        }) { Text("Remove", color = Color(0xFFB9AEC8)) }
                                     }
                                 }
                             }
@@ -1600,7 +1680,7 @@ internal fun SwarlyxScreen(
                 text = {
                     OutlinedTextField(
                         value = renamePlaylistName,
-                        onValueChange = { renamePlaylistName = it },
+                        onValueChange = { renamePlaylistName = it.take(80) },
                         singleLine = true,
                         label = { Text("New playlist name") }
                     )
@@ -1639,7 +1719,7 @@ internal fun SwarlyxScreen(
                 text = {
                     OutlinedTextField(
                         value = newPlaylistName,
-                        onValueChange = { newPlaylistName = it },
+                        onValueChange = { newPlaylistName = it.take(80) },
                         singleLine = true,
                         label = { Text("Playlist name") }
                     )

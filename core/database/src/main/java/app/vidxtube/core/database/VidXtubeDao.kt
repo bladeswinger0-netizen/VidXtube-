@@ -205,4 +205,17 @@ interface VidXtubeDao {
 
     @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId")
     suspend fun clearAudioPlaylistTracks(playlistId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAudioPlaylistTracks(tracks: List<AudioPlaylistTrackEntity>)
+
+    @Transaction
+    suspend fun replaceAudioPlaylistTracks(playlistId: String, tracks: List<AudioPlaylistTrackEntity>) {
+        clearAudioPlaylistTracks(playlistId)
+        if (tracks.isNotEmpty()) {
+            saveAudioPlaylistTracks(tracks.mapIndexed { index, track ->
+                track.copy(playlistId = playlistId, sortOrder = index)
+            })
+        }
+    }
 }
