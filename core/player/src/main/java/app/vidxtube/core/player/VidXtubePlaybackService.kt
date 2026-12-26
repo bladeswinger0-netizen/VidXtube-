@@ -72,7 +72,6 @@ class VidXtubePlaybackService : MediaSessionService() {
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-            .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf(
                 "Referer" to "https://www.youtube.com/",
                 "Origin" to "https://www.youtube.com"
@@ -455,7 +454,6 @@ class VidXtubePlaybackService : MediaSessionService() {
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-            .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf(
                 "Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com"
             ) + headers)
@@ -464,7 +462,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         val array = org.json.JSONArray(encoded.orEmpty())
         (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
-            val url = item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            val url = item.optString("url").takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
                 ?: return@mapNotNull null
             val mime = item.optString("mime")
             if (mime !in setOf(MimeTypes.TEXT_VTT, MimeTypes.APPLICATION_SUBRIP, MimeTypes.APPLICATION_TTML)) return@mapNotNull null
