@@ -13,6 +13,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -20,6 +21,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioEqualizerBands
+import app.vidxtube.core.network.HttpRequestHeaderPolicy
 
 /** One long-lived player/session owner. UI surfaces only attach a MediaController. */
 @UnstableApi
@@ -67,16 +69,10 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         migrateLegacyStreamCheckpoint()
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(30_000)
-            .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(mapOf(
-                "Referer" to "https://www.youtube.com/",
-                "Origin" to "https://www.youtube.com"
-            ))
-        val exo = ExoPlayer.Builder(this)
+        val httpFactory = httpFactory()
+        val renderersFactory = DefaultRenderersFactory(this)
+            .setEnableDecoderFallback(true)
+        val exo = ExoPlayer.Builder(this, renderersFactory)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
             .build().apply {
@@ -428,15 +424,21 @@ class VidXtubePlaybackService : MediaSessionService() {
         super.onTaskRemoved(rootIntent)
     }
 
-    private fun httpFactory(headers: Map<String, String> = emptyMap()): DefaultHttpDataSource.Factory =
-        DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+    private fun httpFactory(headers: Map<String, String> = emptyMap()): DefaultHttpDataSource.Factory {
+        val effectiveHeaders = HttpRequestHeaderPolicy.withYouTubeDefaults(headers)
+        val userAgent = effectiveHeaders.entries.firstOrNull {
+            it.key.equals("User-Agent", ignoreCase = true)
+        }?.value ?: HttpRequestHeaderPolicy.DEFAULT_USER_AGENT
+        val requestProperties = effectiveHeaders.filterKeys {
+            !it.equals("User-Agent", ignoreCase = true)
+        }
+        return DefaultHttpDataSource.Factory()
+            .setUserAgent(userAgent)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(mapOf(
-                "Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com"
-            ) + headers)
+            .setDefaultRequestProperties(requestProperties)
+    }
 
     private fun parseCaptions(encoded: String?): List<MediaItem.SubtitleConfiguration> = runCatching {
         val array = org.json.JSONArray(encoded.orEmpty())

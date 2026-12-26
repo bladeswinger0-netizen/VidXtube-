@@ -1,6 +1,7 @@
 package app.vidxtube.core.extractor
 
 import app.vidxtube.core.network.HttpClientProvider
+import app.vidxtube.core.network.HttpRequestHeaderPolicy
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
@@ -22,8 +23,12 @@ class NewPipeOkHttpDownloader : Downloader() {
             .method(method, body)
 
         request.headers().forEach { (name, values) ->
-            values.forEach { value ->
-                builder.addHeader(name, value)
+            values.forEach { value -> builder.addHeader(name, value) }
+        }
+        val suppliedNames = request.headers().keys
+        HttpRequestHeaderPolicy.withYouTubeDefaults(emptyMap()).forEach { (name, value) ->
+            if (suppliedNames.none { it.equals(name, ignoreCase = true) }) {
+                builder.header(name, value)
             }
         }
 

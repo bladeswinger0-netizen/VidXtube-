@@ -3317,6 +3317,10 @@ private fun PlayerSurface(
     onControllerChanged: (MediaController?) -> Unit
 ) {
     val context = LocalContext.current
+    // The controller listener outlives recompositions; read current callbacks.
+    val latestOnPlayingChanged by rememberUpdatedState(onPlayingChanged)
+    val latestOnProgress by rememberUpdatedState(onProgress)
+    val latestOnRecoverableStreamError by rememberUpdatedState(onRecoverableStreamError)
     var controller by remember(streamUrl, audioUrl) { mutableStateOf<MediaController?>(null) }
     var connectionError by remember(streamUrl, audioUrl) { mutableStateOf<String?>(null) }
     var isPlaying by remember(streamUrl, audioUrl) { mutableStateOf(false) }
@@ -3418,7 +3422,7 @@ private fun PlayerSurface(
                     isPlaying = playing
                     // Persist a fresh resume point when playback is paused or interrupted.
                     if (!playing) {
-                        onProgress(active.currentPosition.coerceAtLeast(0L),
+                        latestOnProgress(active.currentPosition.coerceAtLeast(0L),
                             active.duration.takeIf { it > 0L } ?: 0L)
                     }
                 }
@@ -3429,7 +3433,7 @@ private fun PlayerSurface(
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
                     val recovered = StreamErrorClassifier.isRecoverable(error) &&
-                        onRecoverableStreamError(active.currentPosition.coerceAtLeast(0L))
+                        latestOnRecoverableStreamError(active.currentPosition.coerceAtLeast(0L))
                     if (recovered) PlaybackDiagnostics.record(PlaybackDiagnosticEvent.RECOVERY_REQUESTED)
                     if (!recovered) {
                         playerError = error.message?.takeIf { it.isNotBlank() }
@@ -3443,14 +3447,14 @@ private fun PlayerSurface(
         }
         if (activeController != null) {
             isPlaying = activeController.isPlaying
-            onPlayingChanged(activeController.isPlaying)
+            latestOnPlayingChanged(activeController.isPlaying)
             playbackSpeed = activeController.playbackParameters.speed
         }
         onDispose {
             if (listener != null) activeController?.removeListener(listener)
             // Save the last position when the player surface leaves composition.
             activeController?.let { active ->
-                onProgress(active.currentPosition.coerceAtLeast(0L),
+                latestOnProgress(active.currentPosition.coerceAtLeast(0L),
                     active.duration.takeIf { it > 0L } ?: 0L)
             }
         }
@@ -3464,7 +3468,7 @@ private fun PlayerSurface(
             val total = active.duration.takeIf { it > 0L } ?: 0L
             positionMs = current
             durationMs = total
-            if (!scrubbing && progressSaveTicks++ % 10 == 0) onProgress(current, total)
+            if (!scrubbing && progressSaveTicks++ % 10 == 0) latestOnProgress(current, total)
             delay(500L)
         }
     }
