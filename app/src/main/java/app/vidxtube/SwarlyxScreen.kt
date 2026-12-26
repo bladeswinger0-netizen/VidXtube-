@@ -369,8 +369,7 @@ internal fun SwarlyxScreen(
     }
     LaunchedEffect(controller) {
         val player = controller ?: return@LaunchedEffect
-        var lastSnapshotTick = System.currentTimeMillis()
-        var lastListeningPersistTick = lastSnapshotTick
+        var lastListeningPersistTick = System.currentTimeMillis()
         while (true) {
             val now = System.currentTimeMillis()
             val elapsed = (now - lastListeningPersistTick).coerceIn(0L, 5_000L)
@@ -382,7 +381,6 @@ internal fun SwarlyxScreen(
                 }
                 lastListeningPersistTick = now
             }
-            lastSnapshotTick = now
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
             onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
