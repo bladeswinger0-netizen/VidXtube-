@@ -87,3 +87,10 @@ Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video
 Added a bounded decoder for the upstream `SabrError` protobuf (UMP part ID 44). It exposes the optional error type and signed int32 code, validates UTF-8, rejects malformed/truncated/oversized values, and skips supported unknown protobuf wire types. The UMP dispatcher now returns a typed error metadata result. Error type text is untrusted input and must not be logged verbatim; this decoder does not trigger retries, redirects, session changes, or user-facing error mapping.
 
 Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/sabr_error.ts` and UMP part ID definitions (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
+
+
+## Sprint 4 — typed SABR redirect metadata
+
+Added a bounded decoder for the upstream `SabrRedirect` protobuf (UMP part ID 43). It decodes the URL string with strict UTF-8 validation, enforces payload and URL length limits, and accepts only absolute HTTP(S) URIs with a valid host and no embedded user-info. The UMP dispatcher returns a typed redirect metadata result. The URL is preserved as untrusted metadata; this stage does not follow redirects, change the active endpoint, forward credentials, or log signed query values.
+
+Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/sabr_redirect.ts` and `ump_part_id.ts` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
