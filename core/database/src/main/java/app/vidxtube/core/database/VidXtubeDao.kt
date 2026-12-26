@@ -90,6 +90,9 @@ interface VidXtubeDao {
     @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")
     fun observeAudioLibrary(): Flow<List<AudioLibraryEntity>>
 
+    @Query("DELETE FROM audio_library")
+    suspend fun clearAudioLibrary()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveAudioTrack(item: AudioLibraryEntity)
 
