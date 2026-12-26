@@ -82,7 +82,7 @@ class UmpFrameReader(
             }
             val payloadStart = size.nextOffset
             val payloadEndLong = payloadStart.toLong() + size.value.toLong()
-            require(payloadEndLong <= maxBufferedBytes.toLong()) {
+            require(payloadEndLong - cursor.toLong() <= maxBufferedBytes.toLong()) {
                 "UMP frame exceeds configured buffer limit"
             }
             if (payloadEndLong > pending.size.toLong()) break
