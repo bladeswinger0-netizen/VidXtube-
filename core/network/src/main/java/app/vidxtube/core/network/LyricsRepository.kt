@@ -70,6 +70,11 @@ class LyricsRepository(
             .apply { artist?.let { addQueryParameter("artist_name", it) } }
             .apply { duration?.let { addQueryParameter("duration", ((it + 500L) / 1_000L).toString()) } }
             .build()
+        val searchQuery = listOfNotNull(title, artist).joinToString(" ")
+        val searchUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
+            .addQueryParameter("q", searchQuery)
+            .build()
+
         // Query independent catalogues concurrently so slow providers do not
         // consume their timeout budgets one after another. Matching and quality
         // ranking remain provider-specific and deterministic.
