@@ -181,7 +181,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                         commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)
                             ?.takeIf(String::isNotBlank)?.let(metadataBuilder::setArtist)
                         commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
-                            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                            ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
                             ?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
                         metadataBuilder.setExtras(android.os.Bundle().apply {
                             putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, true)
@@ -250,8 +250,10 @@ class VidXtubePlaybackService : MediaSessionService() {
             return START_NOT_STICKY
         }
         val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
+            ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
         if (!videoUri.isNullOrBlank()) {
-            val audioUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
+            val audioUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)
+                ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
             val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
             val artist = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
             val artworkUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)

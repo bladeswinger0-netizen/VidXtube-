@@ -98,6 +98,7 @@ import app.vidxtube.core.player.AudioSuccessorPolicy
 import app.vidxtube.core.player.HttpRequestHeaderPolicy
 import app.vidxtube.core.player.PlaybackCheckpointPolicy
 import app.vidxtube.core.player.PlaybackDiagnostics
+import app.vidxtube.core.player.PlaybackUrlPolicy
 import app.vidxtube.core.player.PlaybackDiagnosticEvent
 import app.vidxtube.core.player.StreamRecoveryPolicy
 import app.vidxtube.core.player.StreamErrorClassifier
@@ -161,7 +162,7 @@ private fun restoredCaptionTracks(encoded: String?): List<CaptionTrack> = runCat
     val array = org.json.JSONArray(encoded.orEmpty())
     (0 until array.length()).mapNotNull { index ->
         val item = array.optJSONObject(index) ?: return@mapNotNull null
-        val url = item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        val url = item.optString("url").takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
             ?: return@mapNotNull null
         val mime = item.optString("mime")
         if (mime !in setOf("text/vtt", "application/x-subrip", "application/ttml+xml")) return@mapNotNull null
@@ -793,7 +794,7 @@ private fun VidXtubeApp(
                     streamUrl = uri
                     streamMimeType = extras?.getString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE)
                     streamAudioUrl = extras?.getString(PlaybackCommands.EXTRA_AUDIO_URI)
-                        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                        ?.takeIf(PlaybackUrlPolicy::isSecureHttpsUrl)
                     streamHeaders = restoredPlaybackHeaders(extras?.getString(PlaybackCommands.EXTRA_VIDEO_HEADERS))
                     streamAudioHeaders = restoredPlaybackHeaders(extras?.getString(PlaybackCommands.EXTRA_AUDIO_HEADERS))
                     captionTracks = restoredCaptionTracks(extras?.getString(PlaybackCommands.EXTRA_CAPTIONS))
