@@ -575,6 +575,34 @@ internal fun SwarlyxScreen(
         }
     }
 
+    fun moveQueuedTrack(fromIndex: Int, toIndex: Int) {
+        scope.launch {
+            try {
+                audioQueueMutex.withLock {
+                    val latest = database.dao().getAudioQueue().map {
+                        AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                    }
+                    if (fromIndex !in latest.indices || toIndex !in latest.indices) return@withLock
+                    val reordered = AudioQueuePolicy.move(latest, fromIndex, toIndex)
+                    if (reordered == latest) return@withLock
+                    database.dao().replaceAudioQueue(reordered.mapIndexed { order, track ->
+                        AudioQueueEntity(
+                            videoId = track.videoId, title = track.title, artistName = track.artistName,
+                            artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
+                            watchUrl = track.watchUrl, queueOrder = order
+                        )
+                    })
+                    onQueueChanged(reordered)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                error = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The queue order could not be updated."
+            }
+        }
+    }
+
     fun playTracks(source: List<AudioTrack>, selectedIndex: Int) {
         val queue = source.distinctBy(AudioTrack::videoId)
         val index = queue.indexOfFirst { it.videoId == source.getOrNull(selectedIndex)?.videoId }
@@ -1079,28 +1107,41 @@ internal fun SwarlyxScreen(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(queuedTracks, key = AudioTrack::videoId) { queued ->
+                    itemsIndexed(queuedTracks, key = { _, track -> track.videoId }) { index, queued ->
+                        val isCurrentTrack = queued.videoId == activeController?.currentMediaItem?.mediaId
                         Row(
                             modifier = Modifier.fillMaxWidth()
                                 .background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                                .clickable { playTracks(queuedTracks, queuedTracks.indexOfFirst { it.videoId == queued.videoId }) }
+                                .clickable { playTracks(queuedTracks, index) }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(30.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(queued.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(queued.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                Text(
+                                    (if (isCurrentTrack) "NOW PLAYING · " else "") + (queued.artistName ?: "YouTube artist"),
+                                    color = if (isCurrentTrack) Color(0xFFE9C77A) else Color(0xFFAAA2B9),
+                                    maxLines = 1
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                TextButton(
+                                    enabled = index > 0 && !isCurrentTrack,
+                                    onClick = { moveQueuedTrack(index, index - 1) }
+                                ) { Text("↑", color = if (index > 0 && !isCurrentTrack) Color(0xFFE9C77A) else Color(0xFF665B70)) }
+                                TextButton(
+                                    enabled = index < queuedTracks.lastIndex && !isCurrentTrack,
+                                    onClick = { moveQueuedTrack(index, index + 1) }
+                                ) { Text("↓", color = if (index < queuedTracks.lastIndex && !isCurrentTrack) Color(0xFFE9C77A) else Color(0xFF665B70)) }
                             }
                             TextButton(
-                                enabled = queued.videoId != activeController?.currentMediaItem?.mediaId,
+                                enabled = !isCurrentTrack,
                                 onClick = {
                                     scope.launch {
                                         try {
                                             audioQueueMutex.withLock {
-                                                // Read the latest persisted queue under the same lock;
-                                                // the displayed snapshot may already be stale.
                                                 val remaining = database.dao().getAudioQueue()
                                                     .filterNot { it.videoId == queued.videoId }
                                                     .map { item ->

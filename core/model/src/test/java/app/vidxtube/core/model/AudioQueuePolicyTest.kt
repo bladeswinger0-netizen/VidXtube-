@@ -5,6 +5,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AudioQueuePolicyTest {
+    @Test fun movesQueueEntriesInBothDirectionsWithoutMutatingOriginal() {
+        val original = listOf("a", "b", "c", "d")
+        assertEquals(listOf("a", "c", "d", "b"), AudioQueuePolicy.move(original, 1, 3))
+        assertEquals(listOf("c", "a", "b", "d"), AudioQueuePolicy.move(original, 2, 0))
+        assertEquals(listOf("a", "b", "c", "d"), original)
+    }
+
+    @Test fun invalidAndNoOpQueueMovesAreSafe() {
+        val original = listOf("a", "b")
+        assertEquals(original, AudioQueuePolicy.move(original, -1, 1))
+        assertEquals(original, AudioQueuePolicy.move(original, 0, 2))
+        assertEquals(original, AudioQueuePolicy.move(original, 1, 1))
+    }
+
     @Test fun advancesInQueueOrder() {
         assertEquals(2, AudioQueuePolicy.nextIndex(3, 1, AudioRepeatMode.OFF))
     }
