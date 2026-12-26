@@ -29,7 +29,8 @@ class SelectableFormatsDecoderTest {
 
     @Test fun emptyPayloadProducesEmptyListsAndUnknownFieldsAreSkipped() {
         assertTrue(SelectableFormatsDecoder.decode(byteArrayOf()).selectableVideoFormats.isEmpty())
-        assertTrue(SelectableFormatsDecoder.decode(byteArrayOf(0x08, 0x01)).selectableAudioFormatIds.isEmpty())
+        // Field 15 is not defined by SelectableFormats; unknown fields must be skipped.
+        assertTrue(SelectableFormatsDecoder.decode(byteArrayOf(0x78, 0x01)).selectableAudioFormatIds.isEmpty())
     }
 
     @Test fun rejectsMalformedNestedMessagesAndOversizedPayloads() {
