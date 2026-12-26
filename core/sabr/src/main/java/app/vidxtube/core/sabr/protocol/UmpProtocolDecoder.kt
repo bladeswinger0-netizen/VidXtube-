@@ -24,7 +24,13 @@ data class DecodedMediaEnd(
     override val typeId: Int = UmpPartType.MEDIA_END.id
 }
 
-data class DecodedSabrContextUpdate(\n    val metadata: SabrContextUpdate\n) : DecodedUmpPart {\n    override val typeId: Int = UmpPartType.SABR_CONTEXT_UPDATE.id\n}\n\ndata class DecodedFormatInitialization(
+data class DecodedSabrContextUpdate(
+    val metadata: SabrContextUpdate
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.SABR_CONTEXT_UPDATE.id
+}
+
+data class DecodedFormatInitialization(
     val metadata: FormatInitializationMetadata
 ) : DecodedUmpPart {
     override val typeId: Int = UmpPartType.FORMAT_INITIALIZATION_METADATA.id
@@ -49,7 +55,10 @@ object UmpProtocolDecoder {
             UmpPartType.MEDIA_END ->
                 DecodedMediaEnd(MediaEndDecoder.decode(part.payload))
 
-            UmpPartType.SABR_CONTEXT_UPDATE ->\n                DecodedSabrContextUpdate(SabrContextUpdateDecoder.decode(part.payload))\n\n            UmpPartType.FORMAT_INITIALIZATION_METADATA ->
+            UmpPartType.SABR_CONTEXT_UPDATE ->
+                DecodedSabrContextUpdate(SabrContextUpdateDecoder.decode(part.payload))
+
+            UmpPartType.FORMAT_INITIALIZATION_METADATA ->
                 DecodedFormatInitialization(FormatInitializationMetadataDecoder.decode(part.payload))
 
             else -> OpaqueUmpPart(part.type, part.payload.copyOf())
