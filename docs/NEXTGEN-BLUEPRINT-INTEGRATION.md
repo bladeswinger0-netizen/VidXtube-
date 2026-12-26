@@ -21,7 +21,7 @@ A provider result is not considered playable merely because it contains a URL. L
 
 ## Remaining blueprint work
 
-- Sprint 2: a maintained, isolated yt-dlp integration for publicly accessible media, with an explicit capability/availability check and no bundled opaque native executable until ABI, provenance, licensing and reproducible-build checks are complete.
+- Sprint 2: the current branch already wires `YtDlpFallbackProvider` through the `youtubedl-android` runtime as the secondary extraction tier. Audit and test that existing adapter on-device (including native ABI/runtime initialization, headers and cancellation) before changing runtimes; do not add a duplicate Chaquopy stack or bundle an opaque Deno executable until provenance, licensing and reproducible-build checks are complete.
 - Sprint 3: bounded stream refresh and recovery using the existing checkpoint/error policies; evaluate Cronet only after dependency and device compatibility tests.
 - Sprint 4: complete UMP/SABR only against documented, lawful protocol behavior and with parser fixtures; do not assume that a custom DataSource can safely consume unverified binary payloads.
 - Sprint 5: audit existing SponsorBlock/DeArrow/RYD coverage and add only missing, tested features. Downloads require a separate legal/licensing and user-consent review.
