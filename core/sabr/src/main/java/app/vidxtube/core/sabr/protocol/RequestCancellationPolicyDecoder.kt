@@ -99,11 +99,7 @@ object RequestCancellationPolicyDecoder {
             throw IllegalArgumentException("Malformed protobuf varint")
         }
 
-        fun int32(): Int {
-            val raw = varint()
-            require(raw >= 0 || raw < 0) { "Invalid int32 value" }
-            return raw.toInt()
-        }
+        fun int32(): Int = varint().toInt()
 
         fun nonNegativeInt32(fieldName: String): Int {
             val raw = varint()
