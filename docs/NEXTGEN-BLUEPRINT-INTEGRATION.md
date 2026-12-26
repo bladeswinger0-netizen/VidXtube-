@@ -38,7 +38,7 @@ GitHub Actions is the authoritative build gate for this branch. The required che
 
 ## Sprint 4 — typed UMP metadata foundation
 
-The isolated core SABR module now includes a UMP part-ID lookup and bounded protobuf decoders for the current MediaHeader schema (fields 1–18) and FormatInitializationMetadata schema (fields 1–12). Nested FormatId and Range values are decoded using the current `misc/common.proto` field definitions; MediaHeader field 13 is treated as a nested FormatId message, not a scalar. Nested TimeRange bytes and FormatStream bytes remain opaque for later dedicated work. MEDIA_END envelope decoding reads its unsigned header ID and preserves any trailing bytes. Tests cover nested messages, unknown-field skipping, malformed/truncated input, UTF-8 validation and payload limits.
+The isolated core SABR module now includes a UMP part-ID lookup and bounded protobuf decoders for the current MediaHeader schema (fields 1–18) and FormatInitializationMetadata schema (fields 1–12). Nested FormatId and Range values are decoded using the current `misc/common.proto` field definitions; MediaHeader field 13 is treated as a nested FormatId message, not a scalar. Nested TimeRange values are decoded into bounded start-tick, duration-tick and timescale metadata; FormatStream bytes remain opaque for later dedicated work. MEDIA_END envelope decoding reads its unsigned header ID and preserves any trailing bytes. Tests cover nested messages, unknown-field skipping, malformed/truncated input, UTF-8 validation and payload limits.
 
 The framing layer and protobuf payload layer remain separate. This work does not implement SABR session negotiation, request construction, token acquisition, redirects, media assembly, seeking or Media3 delivery. Normal playback is not routed through this module.
 
@@ -66,3 +66,8 @@ Validation remains metadata-only. FormatStream, TimeRange, media bytes, SABR dir
 Schema references checked 2026-12-27:
 - LuanRT/googlevideo (MIT): https://github.com/LuanRT/googlevideo — `format_initialization_metadata.proto`, `media_header.proto`, `ump_part_id.proto` and `misc/common.proto`.
 - LuanRT/googlevideo README / JSR API examples document MEDIA and MEDIA_END payload association through the first header-ID byte: https://jsr.io/@luanrt/googlevideo.
+
+
+## Sprint 4 — typed TimeRange metadata
+
+Added a bounded decoder for the upstream `video_streaming.TimeRange` protobuf and connected it to MediaHeader field 15. The decoder exposes start ticks, duration ticks and timescale, retains the original encoded field bytes for compatibility/inspection, skips supported unknown protobuf wire types, and rejects malformed, truncated, oversized or out-of-range values. Tests cover all known fields, unknown fields, duplicate values and invalid input. This remains metadata parsing only; it does not schedule segments or convert ticks into playback timestamps.
