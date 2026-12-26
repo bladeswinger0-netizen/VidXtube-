@@ -761,10 +761,19 @@ assert 'shouldRepeatCurrent(queueSize: Int' in queue
 assert 'repeatAllUsesNativeRepeatForASingleTrackQueue' in queue_tests
 assert 'repeatOneUsesNativeRepeatForAnyNonEmptyQueue' in queue_tests
 assert 'AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)' in screen
-assert 'java.net.URI(stream)' in successor
-assert 'parsed.scheme.equals("https", ignoreCase = true)' in successor
-assert '!parsed.host.isNullOrBlank()' in successor
-assert 'parsed.rawUserInfo == null' in successor
+assert 'PlaybackUrlPolicy.isSecureHttpsUrl(stream)' in successor
+assert 'rejectsMalformedHostlessAndCredentialBearingStreamUris' in successor_tests
+assert 'https://localhost/audio' in successor_tests
+assert 'https://stream.local/audio' in successor_tests
+audio_health = Path('core/model/src/main/java/app/vidxtube/core/model/AudioStreamHealthPolicy.kt').read_text()
+audio_health_tests = Path('core/model/src/test/java/app/vidxtube/core/model/AudioStreamHealthPolicyTest.kt').read_text()
+assert 'host.endsWith(".localhost")' in audio_health
+assert 'host.endsWith(".local")' in audio_health
+assert 'https://media.local/audio.m4a' in audio_health_tests
+extractor = Path('core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt').read_text()
+extractor_tests = Path('core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt').read_text()
+assert 'AudioStreamHealthPolicy::filterPlayableAudio' in extractor
+assert 'audioOnlyResolutionUsesFallbackWhenPrimaryAudioUrlIsNotSecure' in extractor_tests
 assert 'rejectsInvalidIdentityAndNonHttpsStream' in successor_tests
 assert 'rejectsMalformedHostlessAndCredentialBearingStreamUris' in successor_tests
 assert 'acceptsCaseInsensitiveHttpsSchemeWithARealHost' in successor_tests
