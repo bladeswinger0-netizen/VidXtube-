@@ -50,7 +50,7 @@ class FormatInitializationMetadataDecoderTest {
             FormatInitializationMetadataDecoder.decode(byteArrayOf(0x0a, 0x04, 0x61))
         }
         assertThrows(IllegalArgumentException::class.java) {
-            FormatInitializationMetadataDecoder.decode(byteArrayOf(0x12, 0x02, 0x08, 0x01))
+            FormatInitializationMetadataDecoder.decode(byteArrayOf(0x12, 0x02, 0x0a, 0x00))
         }
         assertThrows(IllegalArgumentException::class.java) {
             FormatInitializationMetadataDecoder.decode(byteArrayOf(0x0b))
