@@ -10,6 +10,9 @@ required=(
   app/src/main/java/app/vidxtube/AboutScreen.kt
   app/src/main/res/layout/player_view_texture.xml
   app/src/main/res/layout/player_view_pip.xml
+  core/intelligence/build.gradle.kts
+  core/intelligence/src/main/java/app/vidxtube/core/intelligence/BhavishyaRankingEngine.kt
+  core/intelligence/src/test/java/app/vidxtube/core/intelligence/BhavishyaRankingEngineTest.kt
   core/model/src/main/java/app/vidxtube/core/model/VideoModels.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioStreamSelector.kt
   core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy.kt

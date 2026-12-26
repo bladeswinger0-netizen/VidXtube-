@@ -11,4 +11,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Srot"
 include(":app", ":core:model", ":core:network", ":core:extractor", ":core:player",
-        ":core:database", ":core:community", ":core:sabr", ":feature:home", ":feature:watch")
+        ":core:database", ":core:intelligence", ":core:community", ":core:sabr", ":feature:home", ":feature:watch")

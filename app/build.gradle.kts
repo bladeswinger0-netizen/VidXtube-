@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":core:extractor"))
     implementation(project(":core:player"))
     implementation(project(":core:database"))
+    implementation(project(":core:intelligence"))
     implementation(project(":core:community"))
     implementation(project(":feature:home"))
     implementation(project(":feature:watch"))
