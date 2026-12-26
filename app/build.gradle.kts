@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 android {
     packaging {
@@ -15,6 +16,7 @@ android {
         applicationId = "app.vidxtube"
         minSdk = 26
         targetSdk = 36
+        ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
         versionCode = 9
         versionName = "1.0.6-peak"
     }
@@ -23,6 +25,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+chaquopy {
+    defaultConfig { version = "3.11" }
 }
 dependencies {
     implementation(project(":core:model"))

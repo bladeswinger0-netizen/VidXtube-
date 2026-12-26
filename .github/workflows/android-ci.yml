@@ -30,7 +30,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Python for Chaquopy\n        uses: actions/setup-python@v5\n        with:\n          python-version: "3.11"\n\n      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,7 +55,7 @@ jobs:
       - name: Validate dependency verification metadata XML
         run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('gradle/verification-metadata.xml')"
 
-      - name: Run source structure and security checks
+      - name: Test local Python intelligence\n        run: python -m unittest discover -s scripts/python_tests -v\n\n      - name: Run source structure and security checks
         run: bash scripts/check_source_only.sh
 
       - name: Unit tests
