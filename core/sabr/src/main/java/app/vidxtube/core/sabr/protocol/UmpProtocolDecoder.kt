@@ -42,6 +42,12 @@ data class DecodedSabrRedirect(
     override val typeId: Int = UmpPartType.SABR_REDIRECT.id
 }
 
+data class DecodedNextRequestPolicy(
+    val metadata: NextRequestPolicyMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.NEXT_REQUEST_POLICY.id
+}
+
 data class DecodedFormatInitialization(
     val metadata: FormatInitializationMetadata
 ) : DecodedUmpPart {
@@ -75,6 +81,9 @@ object UmpProtocolDecoder {
 
             UmpPartType.SABR_REDIRECT ->
                 DecodedSabrRedirect(SabrRedirectDecoder.decode(part.payload))
+
+            UmpPartType.NEXT_REQUEST_POLICY ->
+                DecodedNextRequestPolicy(NextRequestPolicyDecoder.decode(part.payload))
 
             UmpPartType.FORMAT_INITIALIZATION_METADATA ->
                 DecodedFormatInitialization(FormatInitializationMetadataDecoder.decode(part.payload))
