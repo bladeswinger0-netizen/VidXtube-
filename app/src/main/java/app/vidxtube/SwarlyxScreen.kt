@@ -478,6 +478,7 @@ internal fun SwarlyxScreen(
     var clearLibraryConfirm by remember { mutableStateOf(false) }
     var savedLibraryQuery by rememberSaveable { mutableStateOf("") }
     var savedLibrarySort by rememberSaveable { mutableStateOf("recent") }
+    var libraryMode by rememberSaveable { mutableStateOf("saved") }
     val queuedEntities by database.dao().observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
     LaunchedEffect(activeController, repeatMode) {
@@ -1284,97 +1285,158 @@ internal fun SwarlyxScreen(
             }
             libraryOpen -> {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = lyricsSearchQuery,
-                            onValueChange = { lyricsSearchQuery = it },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            label = { Text("Search cached lyric lines") }
-                        )
-                        TextButton(onClick = ::searchCachedLyrics, enabled = !lyricsSearchLoading) {
-                            Text(if (lyricsSearchLoading) "…" else "SEARCH", color = Color(0xFFE9C77A))
-                        }
-                    }
-                    if (lyricsSearchError != null) {
-                        Text(lyricsSearchError.orEmpty(), color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (lyricsSearchQuery.isBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = savedLibraryQuery,
-                                onValueChange = { savedLibraryQuery = it },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                label = { Text("Filter saved songs") }
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp)).padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("saved" to "Songs", "artists" to "Artists", "lyrics" to "Lyrics").forEach { (mode, label) ->
+                            FilterChip(
+                                selected = libraryMode == mode,
+                                onClick = { libraryMode = mode },
+                                label = { Text(label) }
                             )
-                            TextButton(onClick = { clearLibraryConfirm = true }, enabled = savedTracks.isNotEmpty()) {
-                                Text("Clear all", color = Color(0xFFFF8A80))
-                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("recent" to "Recently saved", "title" to "Title", "artist" to "Artist").forEach { (key, label) ->
-                                FilterChip(
-                                    selected = savedLibrarySort == key,
-                                    onClick = { savedLibrarySort = key },
-                                    label = { Text(label) }
+                    }
+                    when (libraryMode) {
+                        "lyrics" -> {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = lyricsSearchQuery,
+                                    onValueChange = { lyricsSearchQuery = it },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    label = { Text("Search cached lyric lines") }
+                                )
+                                TextButton(onClick = ::searchCachedLyrics, enabled = !lyricsSearchLoading) {
+                                    Text(if (lyricsSearchLoading) "…" else "SEARCH", color = Color(0xFFE9C77A))
+                                }
+                            }
+                            if (lyricsSearchError != null) {
+                                Text(lyricsSearchError.orEmpty(), color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (lyricsSearchResults.isEmpty() && !lyricsSearchLoading && lyricsSearchError == null) {
+                                Text(
+                                    if (lyricsSearchQuery.isBlank()) "Search lyrics already cached on this device. No listening history is uploaded."
+                                    else "No cached lyric lines matched. Search only covers lyrics already stored on this device.",
+                                    color = Color(0xFFAAA2B9)
                                 )
                             }
-                        }
-                    }
-                    if (lyricsSearchQuery.isNotBlank()) {
-                        if (lyricsSearchResults.isEmpty() && !lyricsSearchLoading && lyricsSearchError == null) {
-                            Text("Search your on-device cached lyrics. Results appear after you search.", color = Color(0xFFAAA2B9))
-                        }
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(lyricsSearchResults, key = LyricsSearchResult::videoId) { result ->
-                                Row(
-                                    Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                                        .clickable {
-                                            playTracks(
-                                                listOf(AudioTrack(result.videoId, result.trackName, result.artistName, null, null, null,
-                                                    "https://www.youtube.com/watch?v=" + result.videoId)), 0
-                                            )
-                                        }.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(result.trackName, color = Color.White, maxLines = 1)
-                                        Text(result.artistName, color = Color(0xFFAAA2B9), maxLines = 1)
-                                        Text(result.matchedLine, color = Color(0xFFE9C77A), maxLines = 2,
-                                            style = MaterialTheme.typography.bodySmall)
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(lyricsSearchResults, key = LyricsSearchResult::videoId) { result ->
+                                    Row(
+                                        Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                            .clickable {
+                                                playTracks(
+                                                    listOf(AudioTrack(result.videoId, result.trackName, result.artistName, null, null, null,
+                                                        "https://www.youtube.com/watch?v=" + result.videoId)), 0
+                                                )
+                                            }.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(result.trackName, color = Color.White, maxLines = 1)
+                                            Text(result.artistName, color = Color(0xFFAAA2B9), maxLines = 1)
+                                            Text(result.matchedLine, color = Color(0xFFE9C77A), maxLines = 2,
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Icon(Icons.Default.Search, contentDescription = "Play matching track", tint = Color(0xFFE9C77A))
                                     }
-                                    Icon(Icons.Default.Search, contentDescription = "Play matching track", tint = Color(0xFFE9C77A))
                                 }
                             }
                         }
-                    } else if (visibleSavedTracks.isEmpty()) {
-                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Text(
-                                if (savedTracks.isEmpty()) "Songs you save will live here. Cached lyric lines can also be searched above."
-                                else "No saved songs match this filter.",
-                                color = Color(0xFFAAA2B9)
-                            )
-                        }
-                    } else LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(visibleSavedTracks, key = AudioLibraryEntity::videoId) { saved ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
-                                    .clickable { playTracks(visibleSavedTracks.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }, visibleSavedTracks.indexOfFirst { it.videoId == saved.videoId }) }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(36.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                        "artists" -> {
+                            val artistGroups = savedTracks.groupBy {
+                                it.artistName?.trim()?.takeIf(String::isNotEmpty) ?: "Unknown artist"
+                            }.toList().sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.first })
+                            if (artistGroups.isEmpty()) {
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    Text("Save music to build your artist collections.", color = Color(0xFFAAA2B9))
                                 }
-                                IconButton(onClick = { scope.launch { database.dao().removeAudioTrack(saved.videoId) } }) {
-                                    Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
+                            } else {
+                                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(artistGroups, key = { it.first }) { (artistName, artistTracks) ->
+                                        Row(
+                                            Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                                .clickable {
+                                                    savedLibraryQuery = if (artistName == "Unknown artist") "" else artistName
+                                                    libraryMode = "saved"
+                                                }.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(34.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(artistName, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${artistTracks.size} saved ${if (artistTracks.size == 1) "song" else "songs"}",
+                                                    color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            Text("VIEW", color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = savedLibraryQuery,
+                                    onValueChange = { savedLibraryQuery = it },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    label = { Text("Filter saved songs") }
+                                )
+                                TextButton(onClick = { clearLibraryConfirm = true }, enabled = savedTracks.isNotEmpty()) {
+                                    Text("Clear all", color = Color(0xFFFF8A80))
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("recent" to "Recently saved", "title" to "Title", "artist" to "Artist").forEach { (key, label) ->
+                                    FilterChip(
+                                        selected = savedLibrarySort == key,
+                                        onClick = { savedLibrarySort = key },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                            if (visibleSavedTracks.isEmpty()) {
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        if (savedTracks.isEmpty()) "Songs you save will live here."
+                                        else "No saved songs match this filter.",
+                                        color = Color(0xFFAAA2B9)
+                                    )
+                                }
+                            } else LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(visibleSavedTracks, key = AudioLibraryEntity::videoId) { saved ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().background(Color(0xFF171320), RoundedCornerShape(16.dp))
+                                            .clickable {
+                                                val playable = visibleSavedTracks.map {
+                                                    AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                                                }
+                                                playTracks(playable, visibleSavedTracks.indexOfFirst { it.videoId == saved.videoId })
+                                            }
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(36.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                        }
+                                        IconButton(onClick = {
+                                            scope.launch {
+                                                runCatching { database.dao().removeAudioTrack(saved.videoId) }
+                                                    .onFailure { error = it.localizedMessage ?: "Couldn't remove this saved song." }
+                                            }
+                                        }) {
+                                            Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
+                                        }
+                                    }
                                 }
                             }
                         }
