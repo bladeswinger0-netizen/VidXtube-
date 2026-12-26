@@ -24,7 +24,8 @@ data class MediaHeaderMetadata(
     val timeRangePayload: ByteArray? = null,
     val segmentLmt: Long? = null,
     val offsetFromStartOfSegment: Long? = null,
-    val partialBytesToReturn: Long? = null
+    val partialBytesToReturn: Long? = null,
+    val timeRange: SabrTimeRange? = null
 )
 
 /**
@@ -53,6 +54,7 @@ object MediaHeaderDecoder {
         var formatId: SabrFormatId? = null
         var segmentLengthBytes: Long? = null
         var timeRangePayload: ByteArray? = null
+        var timeRange: SabrTimeRange? = null
         var segmentLmt: Long? = null
         var offsetFromStartOfSegment: Long? = null
         var partialBytesToReturn: Long? = null
@@ -78,7 +80,11 @@ object MediaHeaderDecoder {
                 12 -> { reader.requireWire(wire, 0); durationMs = reader.readVarint() }
                 13 -> { reader.requireWire(wire, 2); formatId = FormatInitializationMetadataDecoder.decodeFormatId(reader.readBytes()) }
                 14 -> { reader.requireWire(wire, 0); segmentLengthBytes = reader.readVarint() }
-                15 -> { reader.requireWire(wire, 2); timeRangePayload = reader.readBytes() }
+                15 -> {
+                    reader.requireWire(wire, 2)
+                    timeRangePayload = reader.readBytes()
+                    timeRange = TimeRangeDecoder.decode(timeRangePayload)
+                }
                 16 -> { reader.requireWire(wire, 0); segmentLmt = reader.readVarint() }
                 17 -> { reader.requireWire(wire, 0); offsetFromStartOfSegment = reader.readVarint() }
                 18 -> { reader.requireWire(wire, 0); partialBytesToReturn = reader.readVarint() }
@@ -89,7 +95,7 @@ object MediaHeaderDecoder {
             headerId, videoId, itag, lmt, xtags, segmentByteRangeStart, compressionType,
             isInitializationSegment, segmentNum, bitrateBps, startMs, durationMs, formatId,
             segmentLengthBytes, timeRangePayload, segmentLmt, offsetFromStartOfSegment,
-            partialBytesToReturn
+            partialBytesToReturn, timeRange
         )
     }
 
