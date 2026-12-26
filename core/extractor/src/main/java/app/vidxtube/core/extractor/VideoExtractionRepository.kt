@@ -36,7 +36,7 @@ class VideoExtractionRepository(
         when (first) {
             is ResolveOutcome.Resolved -> first
             is ResolveOutcome.Failed -> {
-                if (YouTubeAccessFailurePolicy.isAuthenticationGate(first.message)) {
+                if (YouTubeAccessFailurePolicy.shouldStopExtractorCascade(first.message)) {
                     return@withContext ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
                 }
                 val secondary = fallback
@@ -44,7 +44,7 @@ class VideoExtractionRepository(
                     try {
                         when (val second = secondary.resolve(url)) {
                             is ResolveOutcome.Resolved -> second
-                            is ResolveOutcome.Failed -> if (YouTubeAccessFailurePolicy.isAuthenticationGate(second.message)) {
+                            is ResolveOutcome.Failed -> if (YouTubeAccessFailurePolicy.shouldStopExtractorCascade(second.message)) {
                                 ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
                             } else ResolveOutcome.Failed(
                                 "${first.message}\nFallback (${secondary.id}): ${second.message}",
@@ -81,7 +81,7 @@ class VideoExtractionRepository(
         val primaryResult = attempt(primary)
         if (hasAudioOnly(primaryResult)) return@withContext primaryResult
         if ((primaryResult as? ResolveOutcome.Failed)?.message
-                ?.let(YouTubeAccessFailurePolicy::isAuthenticationGate) == true) {
+                ?.let(YouTubeAccessFailurePolicy::shouldStopExtractorCascade) == true) {
             return@withContext ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
         }
 
@@ -97,7 +97,7 @@ class VideoExtractionRepository(
         val fallbackResult = attempt(secondary)
         if (hasAudioOnly(fallbackResult)) return@withContext fallbackResult
         if ((fallbackResult as? ResolveOutcome.Failed)?.message
-                ?.let(YouTubeAccessFailurePolicy::isAuthenticationGate) == true) {
+                ?.let(YouTubeAccessFailurePolicy::shouldStopExtractorCascade) == true) {
             return@withContext ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
         }
 

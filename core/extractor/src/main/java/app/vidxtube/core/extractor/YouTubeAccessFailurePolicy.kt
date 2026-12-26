@@ -19,4 +19,12 @@ object YouTubeAccessFailurePolicy {
             "not a bot"
         ).any(normalized::contains)
     }
+
+    fun shouldStopExtractorCascade(message: String): Boolean {
+        val normalized = message.lowercase(Locale.ROOT)
+        return isAuthenticationGate(normalized) || listOf(
+            "http 403", "http 429", "status code 403", "status code 429",
+            "too many requests", "rate limit", "forbidden"
+        ).any(normalized::contains)
+    }
 }
