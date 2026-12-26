@@ -4,16 +4,16 @@
 
 ## Product direction
 
-VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
+Srot is becoming a dual-experience YouTube entertainment app:
 
-- **VidxSrot** remains the video-first YouTube experience and retains its own video autoplay, manual queue, watch flow, recommendations, subscriptions and PiP.
+- **VidxLY** remains the video-first YouTube experience and retains its own video autoplay, manual queue, watch flow, recommendations, subscriptions and PiP.
 - **Swarlyx** is the audio-first experience, entered through the transformation control. It has independent discovery, artist and collection browsing, saved library, local playlists, listening history, audio queue and now-playing controls.
 - Both modes use the same service-owned Media3 player and MediaSession. The transformation changes the stream mode while preserving the current item and playback position where possible.
-- Audio queue state is distinct from the VidxSrot video autoplay list. Audio repeat/shuffle must never consume or reorder the video queue.
+- Audio queue state is distinct from the VidxLY video autoplay list. Audio repeat/shuffle must never consume or reorder the video queue.
 
 ## Non-negotiable constraints
 
-1. Preserve existing VidxSrot behaviour and user data.
+1. Preserve existing VidxLY behaviour and user data.
 2. Keep this work isolated on the current dual-experience PR branch; do not alter PR #4.
 3. Keep the product YouTube-focused. Spotify/YouTube Music interaction patterns are references, not permission to use Spotify APIs, proprietary catalogs or assets.
 4. Use genuine NewPipeExtractor results and actual audio-only streams. Never simulate playback or invent metadata.
@@ -25,15 +25,15 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 ## Current architecture and honest implementation status
 
 - Single-Activity Compose application; navigation and playback orchestration still live primarily in `app/src/main/java/app/vidxtube/MainActivity.kt`.
-- Swarlyx now renders inside a dedicated Compose `Scaffold` with its own branded top bar and persistent transformation control; the VidxSrot app bar and bottom navigation are hidden while that shell is active. The two shell roots now use an explicit persisted `ExperienceMode` independent of VidxSrot's video `Destination`. Swarlyx UI state is wrapped in a dedicated saveable-state namespace, while the VidxSrot destination and watch-page state remain intact when transforming between shells.
+- Swarlyx now renders inside a dedicated Compose `Scaffold` with its own branded top bar and persistent transformation control; the VidxLY app bar and bottom navigation are hidden while that shell is active. The two shell roots now use an explicit persisted `ExperienceMode` independent of VidxLY's video `Destination`. Swarlyx UI state is wrapped in a dedicated saveable-state namespace, while the VidxLY destination and watch-page state remain intact when transforming between shells.
 - The shared Media3 handoff no longer replaces the current stream when entering Swarlyx. The music controller reports its live playhead and `playWhenReady` state to the app coordinator. Returning from a true audio-only track resolves a video rendition at that captured position and restores the prior play/pause intent. Audio-only playback now has a dedicated resolver path: it accepts the primary provider only when it returns a genuine audio-only rendition, otherwise it invokes the configured yt-dlp fallback even if the primary provider returned a successful video-only result. If neither provider returns audio-only media, Swarlyx surfaces a clear resolution failure rather than silently playing a video stream. Swarlyx also observes player errors directly through its MediaController: refreshable failures trigger one fresh audio-only extraction, followed by bounded alternate-bitrate retries when another audio rendition is available.
-- VidxSrot and Swarlyx now compose as mutually exclusive top-level shell roots, each with its own Scaffold and `SaveableStateHolder` namespace (`vidxsrot` and `swarlyx`). The persistent transformation control switches between those roots without nesting Swarlyx inside the VidxSrot Scaffold. Both roots attach to the same service-owned MediaSession; neither creates a second player. Swarlyx retains its own in-shell BackHandler for Now Playing, lyrics, playlist detail, artist detail, collection/album detail and its Discover/Library/Queue/History/Playlists sections. This is an independent shell composition boundary with a dedicated saveable typed route stack for Discover, Library, Queue, History, Playlists, playlist detail, artist detail, collection detail, Now Playing and immersive lyrics. Detail identifiers and artist/collection metadata are saved independently so those destinations can be reconstructed after Activity recreation. VidxSrot's destination remains Activity-level. Stream changes capture the playback snapshot and resolve/replace only when the requested rendition type requires it.
+- VidxLY and Swarlyx now compose as mutually exclusive top-level shell roots, each with its own Scaffold and `SaveableStateHolder` namespace (`vidxsrot` and `swarlyx`). The persistent transformation control switches between those roots without nesting Swarlyx inside the VidxLY Scaffold. Both roots attach to the same service-owned MediaSession; neither creates a second player. Swarlyx retains its own in-shell BackHandler for Now Playing, lyrics, playlist detail, artist detail, collection/album detail and its Discover/Library/Queue/History/Playlists sections. This is an independent shell composition boundary with a dedicated saveable typed route stack for Discover, Library, Queue, History, Playlists, playlist detail, artist detail, collection detail, Now Playing and immersive lyrics. Detail identifiers and artist/collection metadata are saved independently so those destinations can be reconstructed after Activity recreation. VidxLY's destination remains Activity-level. Stream changes capture the playback snapshot and resolve/replace only when the requested rendition type requires it.
 - Modules: `:app`, `:core:model`, `:core:network`, `:core:extractor`, `:core:player`, `:core:database`, `:core:community`, `:feature:home`, `:feature:watch`.
 - `:core:extractor` uses NewPipeExtractor v0.27.1 and retains the existing yt-dlp Android fallback.
 - Swarlyx calls catalogue operations through the provider-neutral `MusicSourceGateway` and `MusicCatalogueProvider` contract. The current adapter is `YouTubeMusicRepository` (`youtube_music`); it provides real YouTube Music song, music-video, artist, album and playlist search, artist-channel catalogue loading and playlist-track loading with continuation pages. The gateway is an architectural seam, not a claim that multiple providers or automatic catalogue failover are already available.
 - Audio entities and queue policy live in `:core:model`; `AudioQueuePolicy` implements repeat-one/all/off, shuffle-order navigation and previous-track restart behaviour.
 - Room is schema version 7. Swarlyx has separate saved-track, audio-queue, audio-history, playlist and playlist-track tables plus a device-local lyrics cache and FTS4 lyric-line index. Registered migrations cover the supported schema path through v7.
-- `VidXtubePlaybackService` remains the only ExoPlayer/MediaSession owner. Audio-only mode uses the extractor's audio resource; the service attaches Android audio effects to the active audio session only while audio mode is active.
+- `SrotPlaybackService` remains the only ExoPlayer/MediaSession owner. Audio-only mode uses the extractor's audio resource; the service attaches Android audio effects to the active audio session only while audio mode is active.
 - `SwarlyxScreen` attaches through MediaController. It does not create a second player.
 
 ## Swarlyx functionality currently present in source (not yet fully device-verified)
@@ -52,7 +52,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - One shared Media3 player and MediaSession for video and audio.
 - Transformation between video and audio-only stream modes, preserving position where possible.
 - Now Playing with artwork, seek, previous, next and play/pause.
-- Separate persistent Swarlyx queue; queue add/remove actions update the active audio autoplay state without changing the VidxSrot video queue.
+- Separate persistent Swarlyx queue; queue add/remove actions update the active audio autoplay state without changing the VidxLY video queue.
 - Audio repeat Off/All/One and deterministic shuffle order, persisted independently.
 - Background playback and system media controls continue to use the existing MediaSession service.
 
@@ -98,7 +98,7 @@ VidxSrot : Peak is becoming a dual-experience YouTube entertainment app:
 - Before Swarlyx accepts any freshly extracted audio-only rendition, `AudioTrackMatchPolicy` compares the selected catalogue item with the extractor's resolved metadata.
 - Canonical YouTube video IDs must match; normalized titles must agree; artist/uploader names must agree when both are available (the common `- Topic` and `VEVO` suffixes are normalized).
 - When both durations are known, a difference greater than five seconds is rejected. Exactly five seconds is accepted. Missing optional artist/duration metadata is tolerated rather than fabricated.
-- Rejected matches enter the existing bounded unavailable-track/queue-skip path. The check runs only for Swarlyx audio-only resolution and does not alter VidxSrot video resolution.
+- Rejected matches enter the existing bounded unavailable-track/queue-skip path. The check runs only for Swarlyx audio-only resolution and does not alter VidxLY video resolution.
 - Unit coverage includes the inclusive five-second boundary, duration mismatch, ID/title/artist mismatch and missing metadata.
 
 ## Known boundaries — not yet complete
@@ -116,10 +116,10 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 
 ## Navigation and recovery details
 
-- Swarlyx queue restoration is observed from its persisted Room queue and handed back to the app-level playback coordinator when the screen is composed. This restores the audio queue after normal process recreation without copying it into the VidxSrot autoplay list.
+- Swarlyx queue restoration is observed from its persisted Room queue and handed back to the app-level playback coordinator when the screen is composed. This restores the audio queue after normal process recreation without copying it into the VidxLY autoplay list.
 - Swarlyx Back handling uses the typed route stack to unwind immersive lyrics, Now Playing, playlist detail, artist detail, collection/album detail and top-level sections in exact reverse navigation order. Artist and collection route payloads are saveable; catalogue detail contents are reloaded from YouTube Music after process recreation.
 - `StreamErrorClassifier` recognizes expired/forbidden signed stream responses (403/410) and bounded transient transport/server failures. It does not treat ordinary non-refreshable 4xx responses as retryable.
-- Recovery is intentionally bounded: one fresh extraction per current video ID, then at most two alternate rendition attempts (three recovery attempts total including refresh). VidxSrot selects a video rendition fallback; Swarlyx selects an audio-only bitrate fallback. Each replacement uses the failing player's captured position and current `playWhenReady` intent. Queue context is not reset during automatic refresh.
+- Recovery is intentionally bounded: one fresh extraction per current video ID, then at most two alternate rendition attempts (three recovery attempts total including refresh). VidxLY selects a video rendition fallback; Swarlyx selects an audio-only bitrate fallback. Each replacement uses the failing player's captured position and current `playWhenReady` intent. Queue context is not reset during automatic refresh.
 - These are source and CI guarantees. They do not prove that a real YouTube stream will resolve or play on every network/device.
 
 ## Validation status
@@ -133,7 +133,7 @@ No offline downloads, Spotify integration, fake catalogues or fabricated AI insi
 - The app has not been declared production-ready. PR #5 remains open and draft; it has not been merged. PR #4 remains untouched.
 ## Acceptance criteria
 
-- VidxSrot video workflows, queue and autoplay remain independent from Swarlyx.
+- VidxLY video workflows, queue and autoplay remain independent from Swarlyx.
 - Swarlyx discovery returns only genuine YouTube-derived results.
 - Selecting a track resolves an actual audio-only stream through the shared service.
 - Switching modes must preserve the current item and live playback position where possible; source-level handoff and recovery policies are implemented, but physical-device acceptance remains outstanding.

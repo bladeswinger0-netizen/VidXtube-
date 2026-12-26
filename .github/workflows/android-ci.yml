@@ -1,4 +1,4 @@
-name: VidxSrot Peak Android CI
+name: Srot Android CI
 
 on:
   push:
@@ -73,13 +73,13 @@ jobs:
         run: gradle lintDebug --no-daemon --stacktrace
 
       - name: Build consolidated source archive
-        run: git archive --format=zip --output=VidxSrot-Peak-source.zip HEAD
+        run: git archive --format=zip --output=Srot-source.zip HEAD
 
       - name: Upload consolidated source archive
         uses: actions/upload-artifact@v4
         with:
-          name: VidxSrot-Peak-source
-          path: VidxSrot-Peak-source.zip
+          name: Srot-source
+          path: Srot-source.zip
           if-no-files-found: error
 
       - name: Build debug APK
@@ -93,7 +93,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: VidxSrot-Peak-debug-build
+          name: Srot-debug-build
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -111,29 +111,29 @@ jobs:
           test -x "$AAPT"
           python3 scripts/apk_inventory.py app/build/outputs/apk/release/app-release-unsigned.apk \
             --aapt "$AAPT" --expected-package app.vidxtube \
-            --output VidxSrot-Peak-apk-inventory.json
+            --output Srot-apk-inventory.json
 
       - name: Upload APK inventory
         uses: actions/upload-artifact@v4
         with:
-          name: VidxSrot-Peak-apk-inventory
-          path: VidxSrot-Peak-apk-inventory.json
+          name: Srot-apk-inventory
+          path: Srot-apk-inventory.json
           if-no-files-found: error
 
       - name: Capture release runtime dependency graph
-        run: gradle :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --console=plain > VidxSrot-Peak-release-dependencies.txt
+        run: gradle :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --console=plain > Srot-release-dependencies.txt
 
       - name: Upload release dependency graph
         uses: actions/upload-artifact@v4
         with:
-          name: VidxSrot-Peak-release-dependency-graph
-          path: VidxSrot-Peak-release-dependencies.txt
+          name: Srot-release-dependency-graph
+          path: Srot-release-dependencies.txt
           if-no-files-found: error
 
       - name: Upload unsigned release APK
         uses: actions/upload-artifact@v4
         with:
-          name: VidxSrot-Peak-release-unsigned
+          name: Srot-release-unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
 
@@ -141,7 +141,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: VidxSrot-Peak-build-reports
+          name: Srot-build-reports
           path: |
             **/build/reports/**
             **/build/test-results/**

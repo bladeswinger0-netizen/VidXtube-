@@ -1329,7 +1329,7 @@ private fun VidXtubeApp(
     }
 
     fun handleVideoEnded() {
-        // Swarlyx owns its own repeat/shuffle queue. The VidxSrot video-autoplay
+        // Swarlyx owns its own repeat/shuffle queue. The VidxLY video-autoplay
         // preference must never disable audio repeat-one/repeat-all or audio queue advance.
         if (!audioOnlyMode && !autoplayEnabled) return
         val currentVideoId = selectedVideo?.id ?: return
@@ -1353,7 +1353,7 @@ private fun VidXtubeApp(
                 )
             }
             // Audio queue exhaustion is terminal for this audio session. Never
-            // fall through into VidxSrot recommendations or the video search queue.
+            // fall through into VidxLY recommendations or the video search queue.
             return
         } else {
             val nextFromList = AutoplayQueuePolicy.nextVideo(autoplayItems, currentVideoId, autoplayIndex)
@@ -1998,7 +1998,7 @@ private fun VidXtubeApp(
                 if (!inPipMode && !playerFullscreen && experienceMode == ExperienceMode.VIDEO) TopAppBar(
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (aboutOpen) "About VidxSrot" else if (experienceMode == ExperienceMode.MUSIC) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXSROT : PEAK",
+                            Text(if (aboutOpen) "About Srot" else if (experienceMode == ExperienceMode.MUSIC) "SWARLYX" else selectedPlaylist?.title ?: browsingChannel?.name ?: if (searchOpen) "Search" else "VIDXLY",
                                 style = MaterialTheme.typography.titleLarge)
                             if (selectedVideo == null || !playerExpanded) {
                                 Text(if (experienceMode == ExperienceMode.MUSIC) "LISTEN WITHOUT LIMITS" else "WATCH WITHOUT THE NOISE",
@@ -2016,10 +2016,10 @@ private fun VidXtubeApp(
                     },
                     actions = {
                         IconButton(onClick = ::switchExperience) {
-                            Icon(Icons.Default.MusicNote, contentDescription = if (experienceMode == ExperienceMode.MUSIC) "Switch to VidxSrot" else "Transform to Swarlyx")
+                            Icon(Icons.Default.MusicNote, contentDescription = if (experienceMode == ExperienceMode.MUSIC) "Switch to VidxLY" else "Switch to Swarlyx")
                         }
                         IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
-                            Icon(Icons.Default.Info, contentDescription = "About VidxSrot")
+                            Icon(Icons.Default.Info, contentDescription = "About Srot")
                         }
                         IconButton(onClick = {
                             searchOpen = !searchOpen
@@ -2989,7 +2989,7 @@ private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
                             connectTimeout = 5000
                             readTimeout = 7000
                             instanceFollowRedirects = true
-                            setRequestProperty("User-Agent", "VidXtube/0.1 Android")
+                            setRequestProperty("User-Agent", "Srot/2.0 Android")
                             setRequestProperty("Referer", "https://www.youtube.com/")
                         }
                         if (connection.responseCode !in 200..299 ||
@@ -3025,7 +3025,7 @@ private fun Thumbnail(url: String?, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Box(contentAlignment = Alignment.Center) { Text("VIDXSROT : PEAK", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Box(contentAlignment = Alignment.Center) { Text("VIDXLY", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
@@ -3272,7 +3272,7 @@ private fun ScrubThumbnailPreview(storyboard: StoryboardPreview, positionMs: Lon
                         connectTimeout = 5_000
                         readTimeout = 7_000
                         instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "VidXtube/1.0 Android")
+                        setRequestProperty("User-Agent", "Srot/2.0 Android")
                         setRequestProperty("Referer", "https://www.youtube.com/")
                     }
                     if (connection.responseCode !in 200..299 ||

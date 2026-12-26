@@ -9,6 +9,6 @@ dependencyResolutionManagement {
         maven("https://jitpack.io")
     }
 }
-rootProject.name = "VidxSrot-Peak"
+rootProject.name = "Srot"
 include(":app", ":core:model", ":core:network", ":core:extractor", ":core:player",
         ":core:database", ":core:community", ":core:sabr", ":feature:home", ":feature:watch")
