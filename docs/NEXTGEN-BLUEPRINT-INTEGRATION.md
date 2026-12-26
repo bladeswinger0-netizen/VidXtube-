@@ -94,3 +94,12 @@ Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video
 Added a bounded decoder for the upstream `SabrRedirect` protobuf (UMP part ID 43). It decodes the URL string with strict UTF-8 validation, enforces payload and URL length limits, and accepts only absolute HTTP(S) URIs with a valid host and no embedded user-info. The UMP dispatcher returns a typed redirect metadata result. The URL is preserved as untrusted metadata; this stage does not follow redirects, change the active endpoint, forward credentials, or log signed query values.
 
 Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/sabr_redirect.ts` and `ump_part_id.ts` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
+
+
+## Sprint 4 — typed NextRequestPolicy metadata
+
+Added a bounded decoder for the upstream `video_streaming.NextRequestPolicy` protobuf (UMP part ID 35). It decodes the six readahead/backoff timing values, opaque playback-cookie bytes, video ID and initial-SABR-request flag. The decoder enforces the overall payload limit, individual cookie/video-ID limits, strict UTF-8, valid boolean encodings, non-negative int32 timing values, supported unknown-field wire types and truncation checks. The UMP dispatcher now returns a typed NextRequestPolicy result.
+
+The playback cookie remains opaque sensitive session data: this stage does not log, persist, forward, or apply it. Timing values and the initial-request flag are metadata only; no scheduling, request construction, session negotiation, or redirect behavior is implemented.
+
+Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/next_request_policy.ts` and `protos/generated/video_streaming/ump_part_id.ts` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
