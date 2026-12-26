@@ -27,6 +27,11 @@ class UmpProtocolDecoderTest {
         assertEquals("a", (decoded as DecodedFormatInitialization).metadata.videoId)
     }
 
+    @Test fun dispatchesPlaybackStartPolicyAndAllowedCachedFormats() {
+        assertTrue(UmpProtocolDecoder.decode(UmpPart(47, byteArrayOf(0x20, 0x2a))) is DecodedPlaybackStartPolicy)
+        assertTrue(UmpProtocolDecoder.decode(UmpPart(48, byteArrayOf())) is DecodedAllowedCachedFormats)
+    }
+
     @Test fun leavesMediaAndUnknownPartsOpaqueAndCopiesPayload() {
         val original = byteArrayOf(4, 5, 6)
         val media = UmpProtocolDecoder.decode(UmpPart(21, original)) as OpaqueUmpPart

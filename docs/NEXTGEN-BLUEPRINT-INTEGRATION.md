@@ -112,3 +112,10 @@ Added a bounded decoder for the upstream `video_streaming.RequestCancellationPol
 This stage does not cancel requests, alter playback, or apply server timing directives. It only decodes and exposes metadata; the unknown item fields remain neutrally named pending authoritative schema semantics.
 
 Schema reference checked 2026-12-27: LuanRT/googlevideo, `protos/generated/video_streaming/request_cancellation_policy.ts` and `protos/generated/video_streaming/ump_part_id.ts` (MIT-licensed upstream project): https://github.com/LuanRT/googlevideo.
+
+
+## Sprint 4 — playback-start and cached-format metadata
+
+Added bounded protobuf decoders for upstream `PlaybackStartPolicy` (UMP part 47) and `AllowedCachedFormats` (UMP part 48). Playback-start metadata exposes start/resume minimum-readahead policies, optional video ID and start/resume timeouts; nested policies are size-limited and timing/bandwidth values are validated as non-negative int32 values. Allowed-cached-formats decodes repeated nested FormatId messages using the already-verified shared FormatId schema, with limits on payload size, nested entry size and entry count. Both parts are now dispatched as typed metadata. No request scheduling, cache lookup, format selection, session mutation or playback behavior is connected to these values.
+
+Schema references checked 2026-12-27: MIT-licensed LuanRT/googlevideo, `playback_start_policy.ts`, `allowed_cached_formats.ts`, `ump_part_id.ts`, and the corresponding protobuf definitions: https://github.com/LuanRT/googlevideo.

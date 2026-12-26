@@ -54,6 +54,18 @@ data class DecodedRequestCancellationPolicy(
     override val typeId: Int = UmpPartType.REQUEST_CANCELLATION_POLICY.id
 }
 
+data class DecodedPlaybackStartPolicy(
+    val metadata: PlaybackStartPolicyMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.PLAYBACK_START_POLICY.id
+}
+
+data class DecodedAllowedCachedFormats(
+    val metadata: AllowedCachedFormatsMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.ALLOWED_CACHED_FORMATS.id
+}
+
 data class DecodedFormatInitialization(
     val metadata: FormatInitializationMetadata
 ) : DecodedUmpPart {
@@ -93,6 +105,12 @@ object UmpProtocolDecoder {
 
             UmpPartType.REQUEST_CANCELLATION_POLICY ->
                 DecodedRequestCancellationPolicy(RequestCancellationPolicyDecoder.decode(part.payload))
+
+            UmpPartType.PLAYBACK_START_POLICY ->
+                DecodedPlaybackStartPolicy(PlaybackStartPolicyDecoder.decode(part.payload))
+
+            UmpPartType.ALLOWED_CACHED_FORMATS ->
+                DecodedAllowedCachedFormats(AllowedCachedFormatsDecoder.decode(part.payload))
 
             UmpPartType.FORMAT_INITIALIZATION_METADATA ->
                 DecodedFormatInitialization(FormatInitializationMetadataDecoder.decode(part.payload))
