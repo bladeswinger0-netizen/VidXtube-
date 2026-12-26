@@ -83,6 +83,35 @@ class VideoExtractionRepositoryTest {
     }
 
     @Test
+    fun audioOnlyResolutionUsesFallbackWhenPrimaryAudioUrlIsNotSecure() = runBlocking {
+        val video = app.vidxtube.core.model.Video(
+            "id", "title", null, null, null, null,
+            url = "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        val primary = FakeProvider("newpipe", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "http://cdn.test/audio.m4a", "audio/mp4", null, 128_000L, true
+            )),
+            "newpipe"
+        ))
+        val fallback = FakeProvider("yt-dlp", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.test/audio.m4a", "audio/mp4", null, 128_000L, true
+            )),
+            "yt-dlp"
+        ))
+
+        val result = VideoExtractionRepository(primary, fallback).resolveAudioOnly(video.url)
+
+        assertTrue(result is ResolveOutcome.Resolved)
+        assertEquals("yt-dlp", (result as ResolveOutcome.Resolved).provider)
+        assertEquals(1, primary.calls)
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test
     fun audioOnlyResolutionDoesNotCallFallbackWhenPrimaryHasAudio() = runBlocking {
         val video = app.vidxtube.core.model.Video(
             "id", "title", null, null, null, null,

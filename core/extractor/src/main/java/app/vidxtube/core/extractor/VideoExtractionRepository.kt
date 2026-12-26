@@ -1,6 +1,7 @@
 package app.vidxtube.core.extractor
 
 import app.vidxtube.core.model.DeliveryType
+import app.vidxtube.core.model.AudioStreamHealthPolicy
 import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.StreamVariant
@@ -68,9 +69,9 @@ class VideoExtractionRepository(
         }
 
         fun hasAudioOnly(outcome: ResolveOutcome): Boolean =
-            (outcome as? ResolveOutcome.Resolved)?.streams?.any {
-                it.isAudioOnly && it.url.isNotBlank()
-            } == true
+            (outcome as? ResolveOutcome.Resolved)?.streams
+                ?.let(AudioStreamHealthPolicy::filterPlayableAudio)
+                ?.isNotEmpty() == true
 
         val primaryResult = attempt(primary)
         if (hasAudioOnly(primaryResult)) return@withContext primaryResult
