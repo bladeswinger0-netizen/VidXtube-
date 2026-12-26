@@ -1,4 +1,11 @@
-## Current Srot handoff state — 2026-12-26
+## Current Srot × Infinity 3.0 handoff state — 2026-12-26
+
+- Official app display name: `Srot × Infinity`.
+- App version: `3.0` (versionCode 10); application ID and namespace remain `app.vidxtube` for upgrade compatibility.
+- Chaquopy dependency-verification fix at `f82153ab5e6faea77e3f909ef33be2adaf723eab` passed both push workflow `51976133740` and PR workflow `51976137387`.
+- CI uploaded the unsigned debug APK (`Srot-debug-apk`, 122,641,856 bytes) and source archive (`Srot-source`, 2,484,290 bytes) from the verified pre-rename commit. The rename commit needs its own CI run before its artifacts are considered current.
+
+## Previous Srot handoff state — 2026-12-26
 
 - Product identity: one Srot application with VidxLY (video) and Swarlyx (music); Bhavishya remains deferred.
 - Android application ID, namespace, Room identity and legacy preference keys remain unchanged for upgrade/data compatibility.

@@ -2455,7 +2455,7 @@ private fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
                         connectTimeout = 5_000
                         readTimeout = 7_000
                         instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "Srot/2.0 Android")
+                        setRequestProperty("User-Agent", "Srot/3.0 Android")
                         setRequestProperty("Referer", "https://www.youtube.com/")
                     }
                     if (connection.responseCode !in 200..299 ||

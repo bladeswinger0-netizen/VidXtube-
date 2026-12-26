@@ -1,7 +1,7 @@
-# Srot — the unified Android video and music application
+# Srot × Infinity — the unified Android video and music application
 
 **Application ID:** `app.vidxtube`
-**Version:** `2.0.0-srot` (versionCode 10)
+**Version:** `3.0` (versionCode 10)
 **Minimum Android:** 8.0 (API 26)
 **Target SDK:** 36
 **Language/UI:** Kotlin, Jetpack Compose, Media3

@@ -1,4 +1,4 @@
-name: Srot Android CI
+name: Srot × Infinity Android CI
 
 on:
   push:
@@ -73,13 +73,13 @@ jobs:
         run: gradle lintDebug --no-daemon --stacktrace
 
       - name: Build consolidated source archive
-        run: git archive --format=zip --output=Srot-source.zip HEAD
+        run: git archive --format=zip --output=Srot-Infinity-source.zip HEAD
 
       - name: Upload consolidated source archive
         uses: actions/upload-artifact@v4
         with:
-          name: Srot-source
-          path: Srot-source.zip
+          name: Srot-Infinity-source
+          path: Srot-Infinity-source.zip
           if-no-files-found: error
 
       - name: Build debug APK
@@ -93,7 +93,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Srot-debug-apk
+          name: Srot-Infinity-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -101,7 +101,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Srot-build-reports
+          name: Srot-Infinity-build-reports
           path: |
             **/build/reports/**
             **/build/test-results/**

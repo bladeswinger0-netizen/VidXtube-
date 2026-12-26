@@ -18,7 +18,7 @@ android {
         targetSdk = 36
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
         versionCode = 10
-        versionName = "2.0.0-srot"
+        versionName = "3.0"
     }
     buildFeatures { compose = true }
     compileOptions {

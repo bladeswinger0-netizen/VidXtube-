@@ -57,12 +57,12 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     VidxSrotBrandMark(modifier = Modifier.size(52.dp))
-                    Text("Srot", color = Color.White,
+                    Text("Srot × Infinity", color = Color.White,
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
                 Text("One unified experience with VidxLY for video and Swarlyx for music—built to discover, watch and listen without friction.",
                     color = Color(0xFFE4DCEB), style = MaterialTheme.typography.bodyLarge)
-                Text("Watch Without Limits. Discover Without Boundaries.",
+                Text("One ecosystem. Two experiences. Infinite possibilities.",
                     color = Color(0xFFFFD48A), style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
                 Text("THINK INDEPENDENTLY. ARCHITECT INTELLIGENTLY. BUILD BEYOND EXPECTATIONS.",
