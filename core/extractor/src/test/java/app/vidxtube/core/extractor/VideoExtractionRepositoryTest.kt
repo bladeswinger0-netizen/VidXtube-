@@ -83,6 +83,20 @@ class VideoExtractionRepositoryTest {
     }
 
     @Test
+    fun audioOnlyAnonymousAccessChallengeDoesNotCallFallback() = runBlocking {
+        val primary = FakeProvider("newpipe", ResolveOutcome.Failed(
+            "LOGIN_REQUIRED: Sign in to confirm that you're not a bot", true
+        ))
+        val fallback = FakeProvider("yt-dlp", ResolveOutcome.Failed("must not run", false))
+        val result = VideoExtractionRepository(primary, fallback).resolveAudioOnly(
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        assertTrue(result is ResolveOutcome.Failed)
+        assertEquals(YouTubeAccessFailurePolicy.userMessage, (result as ResolveOutcome.Failed).message)
+        assertEquals(0, fallback.calls)
+    }
+
+    @Test
     fun audioOnlyResolutionUsesFallbackWhenPrimaryAudioUrlIsNotSecure() = runBlocking {
         val video = app.vidxtube.core.model.Video(
             "id", "title", null, null, null, null,

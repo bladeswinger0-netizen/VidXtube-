@@ -36,12 +36,17 @@ class VideoExtractionRepository(
         when (first) {
             is ResolveOutcome.Resolved -> first
             is ResolveOutcome.Failed -> {
+                if (YouTubeAccessFailurePolicy.isAuthenticationGate(first.message)) {
+                    return@withContext ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
+                }
                 val secondary = fallback
                 if (first.retryable && secondary != null) {
                     try {
                         when (val second = secondary.resolve(url)) {
                             is ResolveOutcome.Resolved -> second
-                            is ResolveOutcome.Failed -> ResolveOutcome.Failed(
+                            is ResolveOutcome.Failed -> if (YouTubeAccessFailurePolicy.isAuthenticationGate(second.message)) {
+                                ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
+                            } else ResolveOutcome.Failed(
                                 "${first.message}\nFallback (${secondary.id}): ${second.message}",
                                 second.retryable
                             )
@@ -75,6 +80,10 @@ class VideoExtractionRepository(
 
         val primaryResult = attempt(primary)
         if (hasAudioOnly(primaryResult)) return@withContext primaryResult
+        if ((primaryResult as? ResolveOutcome.Failed)?.message
+                ?.let(YouTubeAccessFailurePolicy::isAuthenticationGate) == true) {
+            return@withContext ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
+        }
 
         val secondary = fallback ?: return@withContext when (primaryResult) {
             is ResolveOutcome.Resolved -> ResolveOutcome.Failed(
@@ -87,6 +96,10 @@ class VideoExtractionRepository(
         // provider returned video successfully but omitted audio-only formats.
         val fallbackResult = attempt(secondary)
         if (hasAudioOnly(fallbackResult)) return@withContext fallbackResult
+        if ((fallbackResult as? ResolveOutcome.Failed)?.message
+                ?.let(YouTubeAccessFailurePolicy::isAuthenticationGate) == true) {
+            return@withContext ResolveOutcome.Failed(YouTubeAccessFailurePolicy.userMessage, false)
+        }
 
         val primaryMessage = when (primaryResult) {
             is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
@@ -300,6 +313,7 @@ class NewPipeProvider : ExtractionProvider {
         // Alternate extractor can help with transient transport and extractor
         // compatibility failures. Do not retry content that is explicitly gone,
         // private, or unavailable.
+        if (YouTubeAccessFailurePolicy.isAuthenticationGate(message)) return false
         if (listOf("private video", "video unavailable", "has been removed", "age-restricted", "members-only")
                 .any(message::contains)) return false
         return error is IOException || listOf(
