@@ -41,7 +41,7 @@ class MediaHeaderDecoderTest {
         assertEquals(4096L, decoded.bitrateBps)
         assertEquals(10L, decoded.startMs)
         assertEquals(20L, decoded.durationMs)
-        assertEquals(4, decoded.formatId)
+        assertEquals(4, decoded.formatId?.itag)
         assertEquals(64L, decoded.segmentLengthBytes)
         assertArrayEquals(byteArrayOf(0x08, 0x01), decoded.timeRangePayload)
         assertEquals(9L, decoded.segmentLmt)
