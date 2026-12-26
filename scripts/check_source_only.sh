@@ -577,7 +577,11 @@ screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encod
 adapter = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/YouTubeMusicRepository.kt").read_text(encoding="utf-8")
 contract = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/MusicCatalogueProvider.kt").read_text(encoding="utf-8")
 gateway = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/MusicSourceGateway.kt").read_text(encoding="utf-8")
-assert "MusicSourceGateway(YouTubeMusicRepository())" in screen
+assert "MusicSourceGateway(PythonMusicCatalogueProvider(context))" in screen
+python_provider = Path("app/src/main/java/app/vidxtube/PythonMusicCatalogueProvider.kt").read_text(encoding="utf-8")
+assert "class PythonMusicCatalogueProvider(context: Context) : MusicCatalogueProvider" in python_provider
+assert "private val fallback = YouTubeMusicRepository()" in python_provider
+assert "python.searchMusicSongs(query)" in python_provider and "python.loadRadioTracks(seed.videoId)" in python_provider
 assert "class YouTubeMusicRepository : MusicCatalogueProvider" in adapter
 assert 'SOURCE_ID = "youtube_music"' in adapter
 for operation in ("searchSongs", "searchArtists", "searchAlbums", "searchPlaylists", "loadArtistTracks", "loadPlaylistTracks", "loadRadioTracks", "searchMusicVideos"):
