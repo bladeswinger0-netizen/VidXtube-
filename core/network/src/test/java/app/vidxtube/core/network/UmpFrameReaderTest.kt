@@ -57,6 +57,45 @@ class UmpFrameReaderTest {
         reader.finish()
     }
 
+    @Test fun consumesLargeChunkContainingManySmallFramesWithinBufferLimit() {
+        val reader = UmpFrameReader(maxPartBytes = 4, maxBufferedBytes = 14)
+        val frameCount = 100
+        val chunk = ByteArray(frameCount * 3)
+        repeat(frameCount) { index ->
+            chunk[index * 3] = 1
+            chunk[index * 3 + 1] = 1
+            chunk[index * 3 + 2] = index.toByte()
+        }
+
+        val parts = reader.feed(chunk)
+        assertEquals(frameCount, parts.size)
+        parts.forEachIndexed { index, part ->
+            assertEquals(1, part.type)
+            assertArrayEquals(byteArrayOf(index.toByte()), part.payload)
+        }
+        assertEquals(0, reader.bufferedByteCount())
+        reader.finish()
+    }
+
+    @Test fun completesPendingFrameBeforeConsumingLargeFollowingChunk() {
+        val reader = UmpFrameReader(maxPartBytes = 4, maxBufferedBytes = 14)
+        assertTrue(reader.feed(byteArrayOf(2, 3, 0x11)).isEmpty())
+
+        val following = ByteArray(90)
+        repeat(30) { index ->
+            following[index * 3] = 1
+            following[index * 3 + 1] = 1
+            following[index * 3 + 2] = index.toByte()
+        }
+
+        val parts = reader.feed(following)
+        assertEquals(31, parts.size)
+        assertArrayEquals(byteArrayOf(0x11, 1, 1), parts.first().payload)
+        assertEquals(2, parts.first().type)
+        assertEquals(1, parts.last().type)
+        reader.finish()
+    }
+
     @Test fun rejectsPayloadLargerThanConfiguredLimit() {
         val reader = UmpFrameReader(maxPartBytes = 4, maxBufferedBytes = 14)
         assertThrows(IllegalArgumentException::class.java) {
