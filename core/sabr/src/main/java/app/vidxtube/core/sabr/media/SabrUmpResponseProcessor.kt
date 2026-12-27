@@ -1,5 +1,6 @@
 package app.vidxtube.core.sabr.media
 
+import app.vidxtube.core.model.SabrPlaybackFormat
 import app.vidxtube.core.network.UmpFrameReader
 import app.vidxtube.core.sabr.protocol.DecodedMediaEnd
 import app.vidxtube.core.sabr.protocol.DecodedMediaHeader
@@ -115,6 +116,10 @@ class SabrUmpResponseProcessor(
         }
         return SabrResponseBatch(completed, controls)
     }
+
+    /** Merges the response's verified UMP initialization inventory into manifest formats. */
+    @Synchronized fun mergeFormatInitializations(formats: List<SabrPlaybackFormat>): List<SabrPlaybackFormat> =
+        formatInitializationStore.mergeInto(formats)
 
     @Synchronized fun snapshotForNextRequest(): SabrSessionSnapshot =
         SabrSessionSnapshot(contextStore.snapshotForRequest(), policyStore.snapshot(), lifecycleStore.snapshot(),
