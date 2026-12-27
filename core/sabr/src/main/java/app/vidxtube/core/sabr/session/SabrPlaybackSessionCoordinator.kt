@@ -12,6 +12,7 @@ import app.vidxtube.core.sabr.protocol.SabrFormatSelection
 import app.vidxtube.core.sabr.protocol.SabrFormatId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import app.vidxtube.core.sabr.protocol.SabrPlaybackRequest
 import app.vidxtube.core.sabr.protocol.SabrPlaybackRequestEncoder
 import app.vidxtube.core.sabr.protocol.SabrPoTokenProvider
@@ -116,7 +117,9 @@ class SabrPlaybackSessionCoordinator(
         audioItag: Int,
         videoItag: Int?,
         positionMs: Long,
-        processor: SabrUmpResponseProcessor
+        processor: SabrUmpResponseProcessor,
+        playbackPositionMs: () -> Long = { positionMs },
+        isPlaybackActive: () -> Boolean = { true }
     ): SabrStreamingSession {
         require(audioItag != videoItag) { "Audio and video formats must use distinct itags" }
         val selectedItags = buildList {
@@ -127,18 +130,144 @@ class SabrPlaybackSessionCoordinator(
             SabrSegmentPipe(formatId = SabrFormatId(itag = itag))
         }
         val producer = scope.async {
-            startStreaming(
+            startStreamingWithPolicy(
                 videoId = videoId,
                 metadata = metadata,
                 clientInfo = clientInfo,
                 audioItag = audioItag,
                 videoItag = videoItag,
-                positionMs = positionMs,
+                initialPositionMs = positionMs,
+                playbackPositionMs = playbackPositionMs,
+                isPlaybackActive = isPlaybackActive,
                 processor = processor,
                 trackPipes = pipes
             )
         }
         return SabrStreamingSession(pipes, producer)
+    }
+
+    /**
+     * Policy-driven multi-round producer. One persistent set of track pipes is
+     * shared by every HTTP round; only the response-local parser buffers reset
+     * between rounds. Pipes are completed only when playback is explicitly
+     * inactive or the server supplies no actionable next-request policy.
+     *
+     * Playback position must be supplied by the owning player. A fixed position
+     * is accepted for compatibility, but callers should pass a live position
+     * supplier so readahead decisions follow actual playback.
+     */
+    suspend fun startStreamingWithPolicy(
+        videoId: String,
+        metadata: SabrPlaybackMetadata,
+        clientInfo: SabrClientInfo,
+        audioItag: Int,
+        videoItag: Int?,
+        initialPositionMs: Long,
+        playbackPositionMs: () -> Long,
+        isPlaybackActive: () -> Boolean,
+        processor: SabrUmpResponseProcessor,
+        trackPipes: Map<Int, SabrSegmentPipe>,
+        pollIntervalMs: Long = DEFAULT_POLICY_POLL_INTERVAL_MS,
+        maxRounds: Int = DEFAULT_MAX_STREAMING_ROUNDS
+    ): InitialResponse {
+        require(pollIntervalMs in 50L..5_000L) { "Invalid SABR policy polling interval" }
+        require(maxRounds in 1..MAX_STREAMING_ROUNDS) { "Invalid SABR streaming round limit" }
+        require(initialPositionMs >= 0L) { "Playback position must not be negative" }
+        require(audioItag in trackPipes) { "A bounded pipe is required for the selected audio format" }
+        if (videoItag != null) require(videoItag in trackPipes) {
+            "A bounded pipe is required for the selected video format"
+        }
+        require(trackPipes.keys.all { it == audioItag || it == videoItag }) {
+            "Only pipes for selected audio/video formats may be attached"
+        }
+
+        var rounds = 0
+        var latest: InitialResponse? = null
+        var lastRequestStartedNanos = System.nanoTime()
+        var lastDataNanos = lastRequestStartedNanos
+        val onSegment: (CompletedSabrSegment) -> Unit = { segment ->
+            val itag = segment.header.formatId?.itag
+                ?: throw IllegalStateException("SABR media segment is missing its format identifier")
+            val destination = trackPipes[itag]
+                ?: throw IllegalStateException("SABR response contains an unselected format segment: $itag")
+            lastDataNanos = System.nanoTime()
+            try {
+                destination.offer(segment) { Thread.currentThread().isInterrupted }
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw java.io.InterruptedIOException("Interrupted while handing SABR media to Media3")
+            }
+        }
+
+        try {
+            while (isPlaybackActive()) {
+                if (rounds > 0) {
+                    val snapshot = processor.snapshotForNextRequest()
+                    val policy = snapshot.policies.nextRequest ?: break
+                    val now = System.nanoTime()
+                    val elapsedRequestMs = ((now - lastRequestStartedNanos).coerceAtLeast(0L)) / 1_000_000L
+                    val elapsedDataMs = ((now - lastDataNanos).coerceAtLeast(0L)) / 1_000_000L
+                    if (SabrRequestPolicyEvaluator.shouldCancelForNoData(snapshot.policies.cancellation, elapsedDataMs)) {
+                        throw SabrSessionUnavailableException("SABR stream exceeded the server's no-data timeout")
+                    }
+                    val hasTrigger = policy.targetAudioReadaheadMs != null ||
+                        policy.targetVideoReadaheadMs != null ||
+                        policy.maxTimeSinceLastRequestMs != null
+                    if (!hasTrigger) break
+
+                    val position = playbackPositionMs()
+                    require(position >= 0L) { "Playback position must not be negative" }
+                    val decision = SabrRequestPolicyEvaluator.evaluate(
+                        policy,
+                        SabrRequestObservation(
+                            audioReadaheadMs = processor.completedReadaheadMs(audioItag, position),
+                            videoReadaheadMs = videoItag?.let { processor.completedReadaheadMs(it, position) },
+                            elapsedSinceLastRequestMs = elapsedRequestMs
+                        )
+                    )
+                    when (decision) {
+                        SabrRequestDecision.REQUEST_FOR_AUDIO_READAHEAD,
+                        SabrRequestDecision.REQUEST_FOR_VIDEO_READAHEAD,
+                        SabrRequestDecision.REQUEST_FOR_MAX_REQUEST_INTERVAL -> Unit
+                        SabrRequestDecision.WAIT_FOR_BACKOFF,
+                        SabrRequestDecision.WAIT_FOR_MORE_READAHEAD_DATA -> {
+                            delay(pollIntervalMs)
+                            continue
+                        }
+                        SabrRequestDecision.REQUEST_INITIAL,
+                        SabrRequestDecision.SUPPRESS_INITIAL_REQUEST -> break
+                    }
+                }
+
+                val position = if (rounds == 0) initialPositionMs else playbackPositionMs()
+                require(position >= 0L) { "Playback position must not be negative" }
+                lastRequestStartedNanos = System.nanoTime()
+                latest = start(
+                    videoId = videoId,
+                    metadata = metadata,
+                    clientInfo = clientInfo,
+                    audioItag = audioItag,
+                    videoItag = videoItag,
+                    positionMs = position,
+                    processor = processor,
+                    onSegment = onSegment
+                )
+                rounds++
+                if (rounds >= maxRounds && isPlaybackActive()) {
+                    throw SabrSessionUnavailableException("SABR streaming round safety limit reached")
+                }
+                processor.prepareForNextRequest()
+            }
+
+            val completed = latest ?: throw SabrSessionUnavailableException(
+                "SABR playback ended before the initial streaming request"
+            )
+            trackPipes.values.forEach(SabrSegmentPipe::finish)
+            return completed
+        } catch (error: Throwable) {
+            trackPipes.values.forEach { it.fail(error) }
+            throw error
+        }
     }
 
     suspend fun startStreaming(
@@ -223,6 +352,9 @@ class SabrPlaybackSessionCoordinator(
     companion object {
         const val DEFAULT_MAX_RELOAD_ATTEMPTS = 2
         const val MAX_RELOAD_ATTEMPTS = 2
+        const val DEFAULT_POLICY_POLL_INTERVAL_MS = 250L
+        const val DEFAULT_MAX_STREAMING_ROUNDS = 128
+        const val MAX_STREAMING_ROUNDS = 512
     }
 }
 
