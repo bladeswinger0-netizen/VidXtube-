@@ -13,6 +13,7 @@ import app.vidxtube.core.sabr.protocol.DecodedSabrRedirect
 import app.vidxtube.core.sabr.session.SabrSessionContextStore
 import app.vidxtube.core.sabr.session.SabrSessionPolicyStore
 import app.vidxtube.core.sabr.session.SabrRequestLifecycleStore
+import app.vidxtube.core.sabr.session.SabrRequestGenerationGate
 import app.vidxtube.core.sabr.protocol.UmpProtocolDecoder
 
 data class SabrResponseBatch(
@@ -23,7 +24,8 @@ data class SabrResponseBatch(
 data class SabrSessionSnapshot(
     val contexts: SabrSessionContextStore.RequestSnapshot,
     val policies: SabrSessionPolicyStore.Snapshot,
-    val lifecycle: SabrRequestLifecycleStore.Snapshot
+    val lifecycle: SabrRequestLifecycleStore.Snapshot,
+    val transport: SabrRequestGenerationGate.Snapshot
 )
 
 /**
@@ -40,6 +42,7 @@ class SabrUmpResponseProcessor(
     private val contextStore: SabrSessionContextStore = SabrSessionContextStore(),
     private val policyStore: SabrSessionPolicyStore = SabrSessionPolicyStore(),
     private val lifecycleStore: SabrRequestLifecycleStore = SabrRequestLifecycleStore(),
+    private val requestGate: SabrRequestGenerationGate = SabrRequestGenerationGate(),
     private val initialStreamingUrl: String? = null,
     private val allowedRedirectHosts: Set<String> = emptySet()
 ) {
@@ -72,7 +75,7 @@ class SabrUmpResponseProcessor(
 
     @Synchronized
     fun snapshotForNextRequest(): SabrSessionSnapshot =
-        SabrSessionSnapshot(contextStore.snapshotForRequest(), policyStore.snapshot(), lifecycleStore.snapshot())
+        SabrSessionSnapshot(contextStore.snapshotForRequest(), policyStore.snapshot(), lifecycleStore.snapshot(), requestGate.snapshot())
 
     @Synchronized
     fun finish() {
@@ -88,6 +91,6 @@ class SabrUmpResponseProcessor(
         lifecycleStore.clear()
     }
 
-    @Synchronized fun bufferedFrameByteCount(): Int = frameReader.bufferedByteCount()
+    @Synchronized fun beginTransportRequest(): SabrRequestGenerationGate.Ticket = requestGate.beginRequest()\n    @Synchronized fun isCurrentTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.isCurrent(ticket)\n    @Synchronized fun completeTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.complete(ticket)\n    @Synchronized fun cancelTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.cancel(ticket)\n\n    @Synchronized fun bufferedFrameByteCount(): Int = frameReader.bufferedByteCount()
     @Synchronized fun bufferedMediaByteCount(): Int = segmentCollector.bufferedByteCount()
 }
