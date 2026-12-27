@@ -48,16 +48,31 @@ class SabrUmpResponseProcessor(
     private val initialStreamingUrl: String? = null,
     private val allowedRedirectHosts: Set<String> = emptySet(),
     /** Binds response metadata to the active playback item when known. */
-    private val expectedVideoId: String? = null
+    expectedVideoId: String? = null
 ) {
+    @Volatile private var boundVideoId: String? = expectedVideoId
+
     init {
         require(expectedVideoId == null || expectedVideoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
             "Expected SABR video ID is malformed"
         }
     }
 
+    /** Bind once to the playback item; repeated binding to that same item is safe. */
+    @Synchronized fun bindToVideo(videoId: String) {
+        require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) { "Expected SABR video ID is malformed" }
+        val current = boundVideoId
+        if (current != null && current != videoId) {
+            throw IllegalArgumentException("SABR response processor is already bound to another playback video")
+        }
+        boundVideoId = videoId
+    }
+
+    @Synchronized fun boundVideoId(): String? = boundVideoId
+
     private fun validatePartVideoId(partVideoId: String?, partName: String) {
-        if (expectedVideoId != null && partVideoId != null && partVideoId != expectedVideoId) {
+        val activeVideoId = boundVideoId
+        if (activeVideoId != null && partVideoId != null && partVideoId != activeVideoId) {
             throw IllegalArgumentException("$partName belongs to a different playback video")
         }
     }

@@ -129,6 +129,7 @@ class SabrPlaybackSessionCoordinator(
         onSegment: ((CompletedSabrSegment) -> Unit)? = null
     ): InitialResponse {
         require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) { "Invalid YouTube video ID" }
+        processor.bindToVideo(videoId)
         require(positionMs >= 0L) { "Playback position must not be negative" }
         require(metadata.endpoint.startsWith("https://")) { "SABR endpoint must use HTTPS" }
 

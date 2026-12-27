@@ -183,4 +183,19 @@ class SabrUmpResponseProcessorTest {
         }
     }
 
+
+    @Test fun bindsProcessorOnceAndRejectsCrossVideoReuse() {
+        val processor = SabrUmpResponseProcessor()
+        processor.bindToVideo("abcdefghijk")
+        processor.bindToVideo("abcdefghijk")
+        assertEquals("abcdefghijk", processor.boundVideoId())
+        assertThrows(IllegalArgumentException::class.java) {
+            processor.bindToVideo("mnopqrstuvw")
+        }
+        assertEquals("abcdefghijk", processor.boundVideoId())
+        assertThrows(IllegalArgumentException::class.java) {
+            processor.bindToVideo("short")
+        }
+    }
+
 }
