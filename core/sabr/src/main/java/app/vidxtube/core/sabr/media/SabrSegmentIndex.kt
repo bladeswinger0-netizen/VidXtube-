@@ -9,6 +9,8 @@ data class SabrSegmentPoint(
     val durationMs: Long, val byteRangeStart: Long?, val isInitialization: Boolean
 ) { val endMs: Long get() = startMs + durationMs }
 
+data class SabrSeekPoint(val segment: SabrSegmentPoint, val offsetWithinSegmentMs: Long)
+
 /** Seek index with bounded sliding retention for long-running playback sessions. */
 class SabrSegmentIndex(private val maxEntries: Int = DEFAULT_MAX_ENTRIES) {
     private val points = LinkedHashMap<String, SabrSegmentPoint>()
