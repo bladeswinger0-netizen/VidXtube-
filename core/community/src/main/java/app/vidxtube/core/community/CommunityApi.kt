@@ -84,6 +84,45 @@ class CommunityApi {
     }
 
     /** Submit an explicit up/down vote for a loaded SponsorBlock segment. */
+    suspend fun submitSponsorSegment(
+        videoId: String, userId: String, startSeconds: Double, endSeconds: Double,
+        category: String, videoDurationSeconds: Double? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        safeResult {
+            require(isValidSponsorSegmentDraft(videoId, userId, startSeconds, endSeconds, category, videoDurationSeconds)) {
+                "Invalid SponsorBlock segment"
+            }
+            val body = JSONObject()
+                .put("videoID", videoId).put("userID", userId).put("service", "YouTube")
+                .put("segments", JSONArray().put(JSONObject()
+                    .put("segment", JSONArray().put(startSeconds).put(endSeconds)).put("category", category)))
+            if (videoDurationSeconds != null) body.put("videoDuration", videoDurationSeconds)
+            val request = Request.Builder().url("https://sponsor.ajay.app/api/skipSegments")
+                .header("User-Agent", "VidXtube/0.1.0 (Android)")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+            HttpClientProvider.client.newCall(request).execute().use { response ->
+                check(response.isSuccessful) {
+                    val detail = response.body?.string()?.take(240).orEmpty()
+                    "SponsorBlock submission HTTP ${response.code}${if (detail.isBlank()) "" else ": $detail"}"
+                }
+            }
+        }
+    }
+
+    suspend fun voteOnSponsorSegmentCategory(uuid: String, userId: String, category: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            safeResult {
+                val url = sponsorCategoryVoteUrl(uuid, userId, category)
+                    ?: throw IllegalArgumentException("Invalid SponsorBlock category vote")
+                val request = Request.Builder().url(url)
+                    .header("User-Agent", "VidXtube/0.1.0 (Android)")
+                    .post(ByteArray(0).toRequestBody()).build()
+                HttpClientProvider.client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "SponsorBlock category vote HTTP ${response.code}" }
+                }
+            }
+        }
+
     suspend fun voteOnSponsorSegment(uuid: String, userId: String, upvote: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
             safeResult {
@@ -273,4 +312,27 @@ internal fun parseDeArrowBranding(payload: String): DeArrowBranding {
 internal fun cleanDeArrowTitle(raw: String): String? {
     val cleaned = raw.replace(Regex("(^|\\s)>(?=\\S)"), "\$1").trim()
     return cleaned.takeIf { it.isNotBlank() }
+}
+
+
+fun isValidSponsorSegmentDraft(
+    videoId: String, userId: String, startSeconds: Double, endSeconds: Double,
+    category: String, videoDurationSeconds: Double? = null
+): Boolean {
+    if (!videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))) return false
+    if (!userId.matches(Regex("[A-Fa-f0-9-]{36}"))) return false
+    if (category !in SponsorCategories.all) return false
+    if (!startSeconds.isFinite() || !endSeconds.isFinite() || startSeconds < 0.0 || endSeconds <= startSeconds) return false
+    if (videoDurationSeconds != null &&
+        (!videoDurationSeconds.isFinite() || videoDurationSeconds <= 0.0 || endSeconds > videoDurationSeconds)) return false
+    return true
+}
+
+internal fun sponsorCategoryVoteUrl(uuid: String, userId: String, category: String): okhttp3.HttpUrl? {
+    if (!uuid.matches(Regex("[A-Fa-f0-9-]{16,128}"))) return null
+    if (!userId.matches(Regex("[A-Fa-f0-9-]{36}"))) return null
+    if (category !in SponsorCategories.all) return null
+    return "https://sponsor.ajay.app/api/voteOnSponsorTime".toHttpUrl().newBuilder()
+        .addQueryParameter("UUID", uuid).addQueryParameter("userID", userId)
+        .addQueryParameter("category", category).build()
 }

@@ -33,7 +33,7 @@
 - [ ] Implement custom caption styling, bilingual captions, transcript export and caption preference persistence
 - [x] Implement explicit SponsorBlock up/down voting for loaded community segments with a locally generated anonymous voter ID
 - [x] Implement DeArrow candidate up/down voting, title submission and playback-timestamp thumbnail submission using the locally generated anonymous voter ID
-- [ ] Implement SponsorBlock segment submission/category voting and DeArrow thumbnail retry/backoff, thumbnail preview rendering and full feed-wide branding application
+- [x] Implement explicit SponsorBlock segment submission and category voting; bounded DeArrow thumbnail preview retry and watch-page preview rendering\n- [ ] Apply trusted DeArrow titles and thumbnails to feed cards with bounded caching/retry
 - [ ] Implement RYD voting (read-only counts and like-ratio display are present)
 - [ ] Implement full channel pages, channel search, broader discovery/trending and feed paging
 - [ ] Consider casting, Shorts-specific controls, gesture overlays and thumbnail storyboard scrubbing
