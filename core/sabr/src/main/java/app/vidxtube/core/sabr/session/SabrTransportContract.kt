@@ -25,8 +25,8 @@ class SabrTransportRequest private constructor(
                 url = url,
                 method = "POST",
                 headers = linkedMapOf(
-                    "content-type" to REQUEST_CONTENT_TYPE,
-                    "accept" to RESPONSE_CONTENT_TYPE,
+                    "content-type" to SabrTransportContract.REQUEST_CONTENT_TYPE,
+                    "accept" to SabrTransportContract.RESPONSE_CONTENT_TYPE,
                     "accept-encoding" to "identity"
                 ),
                 body = body
