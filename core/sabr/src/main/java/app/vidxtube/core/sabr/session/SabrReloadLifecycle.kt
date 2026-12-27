@@ -57,6 +57,12 @@ class SabrReloadLifecycle(maxReloadAttempts: Int = SabrPlaybackSessionCoordinato
     }
 
     fun beginReload() {
+        if (state == State.EXHAUSTED && remainingAttempts == 0) {
+            throw SabrTerminalException(
+                SabrTerminalException.Reason.RELOAD_BUDGET_EXHAUSTED,
+                "SABR reload retry budget exhausted"
+            )
+        }
         check(state == State.RELOAD_REQUIRED) { "Reload is not required" }
         if (remainingAttempts == 0) {
             state = State.EXHAUSTED
