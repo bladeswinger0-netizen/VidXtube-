@@ -38,8 +38,30 @@ class SabrPlaybackRequestEncoderTest {
             ustreamerConfig = byteArrayOf(),
             sessionContexts = snapshot
         ))
-        val expected = listOf(0x2a, 0x05, 0x08, 0x03, 0x12, 0x01, 0x09, 0x30, 0x04)
-        assertEquals(true, bytes.toList().windowed(expected.size).any { it == expected })
+        // ByteArray.toList() yields signed Byte values; compare wire bytes as bytes.
+        val expected = byteArrayOf(0x2a, 0x05, 0x08, 0x03, 0x12, 0x01, 0x09, 0x30, 0x04)
+        assertEquals(true, bytes.toList().windowed(expected.size).any { it == expected.toList() })
+    }
+
+    @Test fun rejectsOversizedSessionContextSnapshotsBeforeEncoding() {
+        val oversized = SabrSessionContextStore.RequestSnapshot(
+            contextsToSend = listOf(
+                SabrSessionContextStore.ContextValue(
+                    1,
+                    ByteArray(SabrSessionContextStore.DEFAULT_MAX_VALUE_BYTES + 1)
+                )
+            ),
+            unsentContextTypes = emptyList()
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SabrPlaybackRequest(
+                SabrClientInfo(),
+                SabrAbrState(0),
+                SabrFormatSelection(140),
+                byteArrayOf(),
+                sessionContexts = oversized
+            )
+        }
     }
 
     @Test fun omitsAbsentVideoFormatAndOptionalClientFields() {

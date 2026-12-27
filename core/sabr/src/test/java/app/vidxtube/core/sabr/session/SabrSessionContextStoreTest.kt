@@ -44,6 +44,20 @@ class SabrSessionContextStoreTest {
         assertEquals(1, store.totalValueByteCount())
     }
 
+    @Test fun discardRemovesValueButDoesNotImplicitlyClearActiveTypeMarker() {
+        val store = SabrSessionContextStore()
+        store.accept(SabrContextUpdate(type = 8, value = byteArrayOf(1), sendByDefault = true))
+        store.apply(SabrContextSendingPolicyMetadata(
+            startPolicy = emptyList(),
+            stopPolicy = emptyList(),
+            discardPolicy = listOf(8)
+        ))
+        assertEquals(0, store.contextTypeCount())
+        // Match upstream SabrStream: discard deletes the value, not the active-type set.
+        store.accept(SabrContextUpdate(type = 8, value = byteArrayOf(2)))
+        assertEquals(listOf(8), store.snapshotForRequest().contextsToSend.map { it.type })
+    }
+
     @Test fun snapshotsAreDefensiveAndClearResetsState() {
         val store = SabrSessionContextStore()
         store.accept(SabrContextUpdate(type = 7, value = byteArrayOf(4), sendByDefault = true))

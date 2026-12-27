@@ -6,10 +6,11 @@ This milestone connects the bounded UMP response decoder to verified SABR sessio
 
 - `SabrUmpResponseProcessor` consumes UMP part 57 (`SabrContextUpdate`) and part 59 (`SabrContextSendingPolicy`) in stream order.
 - Context values remain opaque in-memory bytes. The store enforces count, per-value, aggregate, and policy-list limits and returns defensive snapshots.
-- Start, stop, and discard lists are applied in upstream order. Discard removes the stored value but intentionally leaves the active-type marker, matching upstream `SabrStream`.
+- Start, stop, and discard lists are applied in upstream order. Discard removes the stored value but does not clear the active-type marker; this matches the upstream `SabrStream` implementation.
 - The processor exposes `snapshotForNextRequest()`; reset clears parser, segment, and context state.
-- `SabrPlaybackRequestEncoder` supports verified `StreamerContext.sabr_contexts` field 5 and `unsent_sabr_contexts` field 6. Nested context uses `type` field 1 and opaque `value` field 2.
+- `SabrPlaybackRequestEncoder` supports verified `StreamerContext.sabr_contexts` field 5 and `unsent_sabr_contexts` field 6. Each nested context uses `type` field 1 and opaque `value` field 2.
 - Snapshot bounds are checked before request encoding.
+- Regression coverage includes start/stop ordering, discard/re-add semantics, defensive snapshots, reset, exact byte handling, and oversized request-context rejection.
 
 ## Protocol basis
 

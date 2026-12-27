@@ -40,7 +40,10 @@ class SabrUmpResponseProcessorTest {
     @Test fun appliesContextPartsAndExposesNextRequestSnapshot() {
         val processor = SabrUmpResponseProcessor()
         val response = UmpPartWriter.encodeAll(listOf(
+            // Type 3 is stored and active by default; type 4 is stored but initially inactive.
             UmpPart(57, byteArrayOf(0x08, 0x03, 0x1a, 0x01, 0x09, 0x20, 0x01)),
+            UmpPart(57, byteArrayOf(0x08, 0x04, 0x1a, 0x01, 0x08)),
+            // Activate type 4 and stop type 3, in upstream policy order.
             UmpPart(59, byteArrayOf(0x08, 0x04, 0x10, 0x03))
         ))
         val batch = processor.feed(response)
@@ -66,8 +69,13 @@ class SabrUmpResponseProcessorTest {
     @Test fun resetClearsFramingAndMediaState() {
         val processor = SabrUmpResponseProcessor()
         processor.feed(
-            UmpPartWriter.encodeAll(listOf(UmpPart(20, byteArrayOf(0x08, 0x01)), UmpPart(21, byteArrayOf(1, 99))))
+            UmpPartWriter.encodeAll(listOf(
+                UmpPart(20, byteArrayOf(0x08, 0x01)),
+                UmpPart(21, byteArrayOf(1, 99)),
+                UmpPart(57, byteArrayOf(0x08, 0x03, 0x1a, 0x01, 0x09, 0x20, 0x01))
+            ))
         )
+        assertEquals(listOf(3), processor.snapshotForNextRequest().contextsToSend.map { it.type })
         processor.reset()
         assertEquals(0, processor.bufferedFrameByteCount())
         assertEquals(0, processor.bufferedMediaByteCount())
