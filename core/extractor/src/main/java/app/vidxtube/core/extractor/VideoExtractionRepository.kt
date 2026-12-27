@@ -258,9 +258,8 @@ class NewPipeProvider : ExtractionProvider {
                 .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
 
             val dash = info.dashMpdUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            // SABR is discovered from the actual MPD supplemental property; a missing
-            // property never blocks the existing DASH/HLS/progressive playback path.
-            val sabrMetadata = SabrManifestMetadataExtractor().extract(dash)
+            // Keep ordinary resolution on the playback-critical path. SABR metadata
+            // discovery is opt-in until its token/reload/MediaSource path is supported.
             val hls = info.hlsUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             // Preserve the manifest URLs as adaptive sources. Media3 selects
             // the DASH/HLS representations at runtime; fixed renditions remain
