@@ -9,6 +9,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoExtractionRepositoryTest {
+
+    @Test
+    fun thirdExtractorRunsOnlyAfterRetryablePrimaryAndSecondaryFailures() = runBlocking {
+        val video = app.vidxtube.core.model.Video(
+            "abcdefghijk", "title", null, null, null, null,
+            url = "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        val primary = FakeProvider("newpipe", ResolveOutcome.Failed("primary timeout", true))
+        val secondary = FakeProvider("yt-dlp", ResolveOutcome.Failed("secondary timeout", true))
+        val tertiary = FakeProvider("innertubex", ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant(
+                "https://cdn.example/video.mp4", "video/mp4", 720, 1_000_000L, false
+            )),
+            "innertubex"
+        ))
+
+        val result = VideoExtractionRepository(primary, secondary, tertiary = tertiary)
+            .resolve(video.url)
+
+        assertTrue(result is ResolveOutcome.Resolved)
+        assertEquals(1, primary.calls)
+        assertEquals(1, secondary.calls)
+        assertEquals(1, tertiary.calls)
+    }
+
+    @Test
+    fun thirdExtractorDoesNotRunAfterNonRetryableSecondaryFailure() = runBlocking {
+        val primary = FakeProvider("newpipe", ResolveOutcome.Failed("primary timeout", true))
+        val secondary = FakeProvider("yt-dlp", ResolveOutcome.Failed("access denied", false))
+        val tertiary = FakeProvider("innertubex", ResolveOutcome.Failed("must not run", false))
+
+        val result = VideoExtractionRepository(primary, secondary, tertiary = tertiary)
+            .resolve("https://www.youtube.com/watch?v=abcdefghijk")
+
+        assertTrue(result is ResolveOutcome.Failed)
+        assertEquals(1, secondary.calls)
+        assertEquals(0, tertiary.calls)
+    }
+
     @Test
     fun ytDlpFallbackEnablesBundledQuickJsAndOfficialEjsScripts() {
         assertEquals(

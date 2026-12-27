@@ -62,13 +62,15 @@ class ExtractionCircuitBreaker(
 class VideoExtractionRepository(
     private val primary: ExtractionProvider,
     private val fallback: ExtractionProvider? = null,
-    private val circuitBreaker: ExtractionCircuitBreaker = ExtractionCircuitBreaker()
+    private val circuitBreaker: ExtractionCircuitBreaker = ExtractionCircuitBreaker(),
+    private val tertiary: ExtractionProvider? = null
 ) {
     suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
         val secondary = fallback
-        if (secondary != null && !circuitBreaker.shouldAttemptPrimary()) {
-            return@withContext resolveFallback(url, secondary,
-                "Primary extractor circuit is open after repeated retryable failures.")
+        if (!circuitBreaker.shouldAttemptPrimary()) {
+            val reason = "Primary extractor circuit is open after repeated retryable failures."
+            return@withContext if (secondary != null) resolveFallback(url, secondary, reason)
+            else resolveTertiary(url, reason)
         }
 
         val first = try { primary.resolve(url) } catch (cancelled: CancellationException) {
@@ -83,8 +85,9 @@ class VideoExtractionRepository(
             }
             is ResolveOutcome.Failed -> {
                 if (first.retryable) circuitBreaker.recordRetryablePrimaryFailure()
-                if (first.retryable && secondary != null) resolveFallback(url, secondary, first.message)
-                else first
+                if (!first.retryable) first
+                else if (secondary != null) resolveFallback(url, secondary, first.message)
+                else resolveTertiary(url, first.message)
             }
         }
     }
@@ -96,10 +99,11 @@ class VideoExtractionRepository(
     ): ResolveOutcome = try {
         when (val second = secondary.resolve(url)) {
             is ResolveOutcome.Resolved -> second
-            is ResolveOutcome.Failed -> ResolveOutcome.Failed(
-                "$primaryMessage\nFallback (${secondary.id}): ${second.message}",
-                second.retryable
-            )
+            is ResolveOutcome.Failed -> {
+                val combined = "$primaryMessage\nFallback (${secondary.id}): ${second.message}"
+                if (second.retryable) resolveTertiary(url, combined)
+                else ResolveOutcome.Failed(combined, false)
+            }
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -108,6 +112,26 @@ class VideoExtractionRepository(
             "$primaryMessage\nFallback (${secondary.id}): ${error.message ?: error.javaClass.simpleName}",
             error is IOException
         )
+    }
+
+    private suspend fun resolveTertiary(url: String, previousMessage: String): ResolveOutcome {
+        val provider = tertiary ?: return ResolveOutcome.Failed(previousMessage, true)
+        return try {
+            when (val result = provider.resolve(url)) {
+                is ResolveOutcome.Resolved -> result
+                is ResolveOutcome.Failed -> ResolveOutcome.Failed(
+                    "$previousMessage\nFallback (${provider.id}): ${result.message}",
+                    result.retryable
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            ResolveOutcome.Failed(
+                "$previousMessage\nFallback (${provider.id}): ${error.message ?: error.javaClass.simpleName}",
+                error is IOException
+            )
+        }
     }
 
     suspend fun resolveAudioOnly(url: String): ResolveOutcome = withContext(Dispatchers.IO) {

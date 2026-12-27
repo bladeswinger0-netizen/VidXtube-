@@ -22,6 +22,8 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:sabr"))
     implementation(libs.newpipe)
+    implementation(libs.innertubex)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.ytdlp.library)
     implementation(libs.okhttp)
     implementation(libs.coroutines.android)

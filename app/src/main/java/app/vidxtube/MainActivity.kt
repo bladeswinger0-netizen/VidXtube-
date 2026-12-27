@@ -716,7 +716,13 @@ private fun VidXtubeApp(
     val subscribedChannelIds = remember(subscriptions) { subscriptions.map { it.channelId }.toSet() }
     // Only register providers that are genuinely implemented. A placeholder
     // fallback must never overwrite the useful primary-provider failure.
-    val extractionRepository = remember { VideoExtractionRepository(NewPipeProvider(), YtDlpFallbackProvider(context.applicationContext)) }
+    val extractionRepository = remember(context) {
+        VideoExtractionRepository(
+            primary = NewPipeProvider(),
+            fallback = YtDlpFallbackProvider(context.applicationContext),
+            tertiary = InnerTubeXProvider(context.applicationContext)
+        )
+    }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
