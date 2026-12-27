@@ -65,3 +65,9 @@ The current implementation now includes a bounded outbound UMP frame writer, a s
 Resource limits are explicit: 8 MiB per incoming UMP part, 16 MiB per assembled segment, 32 MiB aggregate buffered media, and 32 active segments by default. End-of-response validation rejects incomplete frames and unfinished segments. Declared segment length is surfaced as a match/mismatch signal rather than silently truncating or rewriting payloads.
 
 This milestone deliberately does not decompress media, rewrite MP4/WebM containers, apply next-request/cancellation/redirect policies, issue network requests, mint or acquire tokens, follow prewarm URLs, or expose a Media3 DataSource. Those operations require a verified request/session contract and real protocol fixtures. See [SABR_UMP_PIPELINE_MILESTONE.md](SABR_UMP_PIPELINE_MILESTONE.md) for API boundaries and test coverage.
+
+
+
+## Passive session policy metadata milestone
+
+The response pipeline now retains bounded snapshots of NextRequestPolicy (part 35) and RequestCancellationPolicy (part 53). The playback-cookie field is dropped at the session-store boundary. Cancellation and scheduling values are metadata only: no requests are scheduled, throttled, retried, or cancelled by this layer. See [SABR_SESSION_POLICY_METADATA_MILESTONE.md](SABR_SESSION_POLICY_METADATA_MILESTONE.md).

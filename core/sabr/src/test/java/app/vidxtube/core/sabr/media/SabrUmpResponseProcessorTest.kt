@@ -54,6 +54,27 @@ class SabrUmpResponseProcessorTest {
         processor.finish()
     }
 
+
+    @Test fun capturesPassiveNextRequestAndCancellationPolicies() {
+        val processor = SabrUmpResponseProcessor()
+        val response = UmpPartWriter.encodeAll(listOf(
+            // NextRequestPolicy: audio readahead=12000, cookie=[1,2], videoId="v", initial=true.
+            UmpPart(35, byteArrayOf(0x08, 0xE0.toByte(), 0x5D, 0x3A, 0x02, 0x01, 0x02,
+                0x42, 0x01, 0x76, 0x48, 0x01)),
+            // RequestCancellationPolicy: interval=1000, no-data timeout=8000.
+            UmpPart(53, byteArrayOf(0x08, 0xE8.toByte(), 0x07, 0x18, 0xC0.toByte(), 0x3E))
+        ))
+        val batch = processor.feed(response)
+        assertTrue(batch.controlParts.isEmpty())
+        val policies = processor.snapshotForNextRequest().policies
+        assertEquals(12_000, policies.nextRequest!!.targetAudioReadaheadMs)
+        assertEquals("v", policies.nextRequest!!.videoId)
+        assertEquals(true, policies.nextRequest!!.sendInitialSabrRequest)
+        assertEquals(1_000, policies.cancellation!!.policyEnforcementIntervalMs)
+        assertEquals(8_000, policies.cancellation!!.noDataTimeoutMs)
+        processor.finish()
+    }
+
     @Test fun rejectsIncompleteFrameAndIncompleteSegmentAtEof() {
         val truncatedFrame = SabrUmpResponseProcessor()
         truncatedFrame.feed(byteArrayOf(20, 3, 8))
@@ -66,7 +87,7 @@ class SabrUmpResponseProcessorTest {
         assertThrows(IllegalStateException::class.java) { incompleteSegment.finish() }
     }
 
-    @Test fun resetClearsFramingAndMediaState() {
+    @Test fun resetClearsFramingMediaAndSessionPolicyState() {
         val processor = SabrUmpResponseProcessor()
         processor.feed(
             UmpPartWriter.encodeAll(listOf(
@@ -75,11 +96,15 @@ class SabrUmpResponseProcessorTest {
                 UmpPart(57, byteArrayOf(0x08, 0x03, 0x1a, 0x01, 0x09, 0x20, 0x01))
             ))
         )
-        assertEquals(listOf(3), processor.snapshotForNextRequest().contextsToSend.map { it.type })
+        assertEquals(listOf(3), processor.snapshotForNextRequest().contexts.contextsToSend.map { it.type })
+        processor.feed(UmpPartWriter.encode(UmpPart(35, byteArrayOf(0x08, 0x01))))
+        assertEquals(1, processor.snapshotForNextRequest().policies.nextRequest!!.targetAudioReadaheadMs)
         processor.reset()
         assertEquals(0, processor.bufferedFrameByteCount())
         assertEquals(0, processor.bufferedMediaByteCount())
-        assertTrue(processor.snapshotForNextRequest().contextsToSend.isEmpty())
+        assertTrue(processor.snapshotForNextRequest().contexts.contextsToSend.isEmpty())
+        assertNull(processor.snapshotForNextRequest().policies.nextRequest)
+        assertNull(processor.snapshotForNextRequest().policies.cancellation)
         processor.finish()
     }
 }
