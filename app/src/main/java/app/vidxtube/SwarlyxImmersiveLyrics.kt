@@ -403,7 +403,13 @@ private suspend fun sampleSwarlyxArtworkColors(url: String?): List<Color>? =
                     }
                 }
                 buckets.entries.sortedByDescending { it.value }.take(3)
-                    .map { Color(\n                        red = android.graphics.Color.red(it.key) / 255f,\n                        green = android.graphics.Color.green(it.key) / 255f,\n                        blue = android.graphics.Color.blue(it.key) / 255f\n                    ).copy(alpha = 0.72f) }.takeIf { it.size == 3 }
+                    .map { swatch ->
+                        Color(
+                            red = android.graphics.Color.red(swatch.key) / 255f,
+                            green = android.graphics.Color.green(swatch.key) / 255f,
+                            blue = android.graphics.Color.blue(swatch.key) / 255f
+                        ).copy(alpha = 0.72f)
+                    }.takeIf { it.size == 3 }
             } finally {
                 bitmap.recycle()
             }
