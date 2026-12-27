@@ -15,7 +15,9 @@
 - `:core:sabr` now has an initial UMP session coordinator. It validates the video ID and selected audio/video itags against the extracted manifest, builds the verified protobuf request, includes only context snapshots, uses the validated HTTPS endpoint, and delegates to the existing redirect-disabled cancellable transport.
 - When manifest metadata indicates proof-token material is needed, the coordinator requires an injected supported provider. Missing provider/token fails closed before network I/O; no dummy token is generated.
 - The upstream PipePipeExtractor fork was not imported: its current initialization path globally trusts all TLS certificates/hostnames. That is unacceptable for the app. The integration instead uses the existing NewPipe extractor's DASH manifest output and VidXtube's own hardened SABR transport.
-- Batch 1 is not complete yet: the extractor path needs CI compile/test verification, and ReloadPlaybackContext/part-46 is still opaque. A reload callback contract and typed decoder must be implemented before claiming full UMP session lifecycle coverage.
+- Batch 1's initial extractor/session integration now passes the complete GitHub Android CI pipeline (unit tests, lint, debug APK and unsigned release APK). This is build evidence, not device playback evidence.
+- UMP part 46 now has a schema-backed bounded decoder for `ReloadPlaybackContext.reload_playback_params.token`; token values are redacted from string rendering. `startWithReload` accepts an injected ordinary `/player` reloader, validates fresh metadata and format selection through the normal request path, and limits reload attempts to two. Per-response buffers reset while session contexts, policies and request numbering survive.
+- The actual `/player` reload adapter is not wired yet: NewPipe's public extractor API does not expose `reloadPlaybackContext`, so the callback must be implemented against a supported player endpoint before this path is production-ready.
 
 
 - Focused tests cover proof-token fail-closed behaviour, endpoint/config redaction, and rejection of unsafe manifest URL schemes. CI is explicitly enabled for this working branch.
@@ -27,9 +29,9 @@ Compared with LuanRT/googlevideo source revision 3909ef1 (2026-11-30), the SABR 
 ## Still required before Sprint 4 is complete
 
 1. A working, supported BotGuard/PoToken minting implementation and refresh lifecycle.
-2. ReloadPlaybackContext handling that obtains a fresh player response and replaces streaming URL/ustreamer config.
+2. Wire and test a supported `/player` reloader that sends the decoded `reloadPlaybackContext` token and returns fresh streaming URL/ustreamer config/format inventory.
 3. Onesie prewarming request construction, crypto/config handling and response parsing.
-4. A Media3 DataSource that schedules SABR requests, maps formats and emits initialization plus media segments in order.
+4. A production Media3 DataSource/MediaSource scheduler that performs sequential SABR rounds, maps audio/video formats and emits initialization plus media segments in order with bounded backpressure.
 5. Real public-video sample playback on Android, including seek, quality changes, audio/video synchronization and expired-token recovery.
 
 The current UMP processor remains metadata-oriented and does not execute server scheduling/cancellation policies. No SABR sample playback is claimed complete.

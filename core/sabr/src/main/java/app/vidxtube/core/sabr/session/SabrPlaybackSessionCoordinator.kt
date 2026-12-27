@@ -2,6 +2,8 @@ package app.vidxtube.core.sabr.session
 
 import app.vidxtube.core.model.SabrPlaybackMetadata
 import app.vidxtube.core.sabr.media.SabrUmpResponseProcessor
+import app.vidxtube.core.sabr.protocol.DecodedReloadPlayerResponse
+import app.vidxtube.core.sabr.protocol.ReloadPlaybackContextMetadata
 import app.vidxtube.core.sabr.protocol.SabrAbrState
 import app.vidxtube.core.sabr.protocol.SabrClientInfo
 import app.vidxtube.core.sabr.protocol.SabrFormatSelection
@@ -11,10 +13,20 @@ import app.vidxtube.core.sabr.protocol.SabrPoTokenProvider
 import java.util.Base64
 import okhttp3.OkHttpClient
 
+data class SabrReloadMaterial(
+    val metadata: SabrPlaybackMetadata,
+    val audioItag: Int,
+    val videoItag: Int?
+)
+
+/** Adapter must issue a normal supported /player request with reloadPlaybackContext. */
+fun interface SabrPlayerResponseReloader {
+    suspend fun reload(videoId: String, context: ReloadPlaybackContextMetadata): SabrReloadMaterial?
+}
+
 /**
- * Starts one real UMP playback request from extractor-supplied SABR metadata.
- * This coordinator deliberately does not invent proof tokens, cookies, client
- * identities, or undocumented request fields.
+ * Initial UMP coordinator plus bounded part-46 recovery. The app must inject a
+ * supported player-response adapter; this class never fabricates tokens/client identity.
  */
 class SabrPlaybackSessionCoordinator(
     private val tokenProvider: SabrPoTokenProvider?,
@@ -25,7 +37,8 @@ class SabrPlaybackSessionCoordinator(
     data class InitialResponse(
         val responseCode: Int,
         val responseContentType: String,
-        val batch: SabrStreamPumpResult
+        val batch: SabrStreamPumpResult,
+        val reloadCount: Int = 0
     )
 
     suspend fun start(
@@ -48,7 +61,6 @@ class SabrPlaybackSessionCoordinator(
                 "Selected SABR video format is not present in the extracted manifest"
             }
         }
-        // Keep the selection tied to the real manifest; no arbitrary itag fallback.
         require(audio.itag == audioItag)
 
         val token = if (metadata.requiresProofOfOriginToken) {
@@ -66,30 +78,70 @@ class SabrPlaybackSessionCoordinator(
             }
         } ?: ByteArray(0)
 
+        val snapshot = processor.snapshotForNextRequest()
         val request = SabrPlaybackRequest(
             clientInfo = clientInfo,
             abrState = SabrAbrState(playerTimeMs = positionMs),
             formats = SabrFormatSelection(audioItag = audioItag, videoItag = videoItag),
             ustreamerConfig = config,
-            sessionContexts = processor.snapshotForNextRequest().contexts,
+            sessionContexts = snapshot.contexts,
             poToken = token
         )
         val body = SabrPlaybackRequestEncoder.encode(request)
         val transportRequest = SabrTransportContract.buildRequest(
             streamingUrl = metadata.endpoint,
-            requestNumber = processor.snapshotForNextRequest().transport.nextRequestNumber,
+            requestNumber = snapshot.transport.nextRequestNumber,
             protobufBody = body
         )
         val response = transport.execute(transportRequest, processor)
-        return InitialResponse(
-            responseCode = response.statusCode,
-            responseContentType = response.contentType,
-            batch = response.stream
-        )
+        return InitialResponse(response.statusCode, response.contentType, response.stream)
+    }
+
+    /**
+     * Reload parts invalidate bytes from that response. Response buffers are reset,
+     * while session contexts/policies and monotonically increasing request numbers survive.
+     */
+    suspend fun startWithReload(
+        videoId: String,
+        initialMetadata: SabrPlaybackMetadata,
+        clientInfo: SabrClientInfo,
+        initialAudioItag: Int,
+        initialVideoItag: Int?,
+        positionMs: Long,
+        processor: SabrUmpResponseProcessor,
+        reloader: SabrPlayerResponseReloader,
+        maxReloadAttempts: Int = DEFAULT_MAX_RELOAD_ATTEMPTS
+    ): InitialResponse {
+        require(maxReloadAttempts in 0..MAX_RELOAD_ATTEMPTS) { "Invalid reload attempt limit" }
+        var metadata = initialMetadata
+        var audioItag = initialAudioItag
+        var videoItag = initialVideoItag
+        var reloads = 0
+        while (true) {
+            val response = start(videoId, metadata, clientInfo, audioItag, videoItag, positionMs, processor)
+            val directive = response.batch.controlParts
+                .filterIsInstance<DecodedReloadPlayerResponse>()
+                .firstOrNull()
+                ?: return response.copy(reloadCount = reloads)
+            if (reloads >= maxReloadAttempts) {
+                throw SabrSessionUnavailableException("SABR player-response reload budget exhausted")
+            }
+            val replacement = reloader.reload(videoId, directive.metadata)
+                ?: throw SabrSessionUnavailableException("The configured player reloader could not refresh SABR playback")
+            metadata = replacement.metadata
+            audioItag = replacement.audioItag
+            videoItag = replacement.videoItag
+            processor.prepareForNextRequest()
+            reloads++
+        }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_RELOAD_ATTEMPTS = 2
+        const val MAX_RELOAD_ATTEMPTS = 2
     }
 }
 
-/** Signals that SABR cannot be started without unsupported authentication material. */
 class SabrSessionUnavailableException(
     message: String,
     cause: Throwable? = null

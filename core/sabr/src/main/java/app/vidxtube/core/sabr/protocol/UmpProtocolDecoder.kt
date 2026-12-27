@@ -24,6 +24,12 @@ data class DecodedMediaEnd(
     override val typeId: Int = UmpPartType.MEDIA_END.id
 }
 
+data class DecodedReloadPlayerResponse(
+    val metadata: ReloadPlaybackContextMetadata
+) : DecodedUmpPart {
+    override val typeId: Int = UmpPartType.RELOAD_PLAYER_RESPONSE.id
+}
+
 data class DecodedSabrContextUpdate(
     val metadata: SabrContextUpdate
 ) : DecodedUmpPart {
@@ -156,6 +162,9 @@ object UmpProtocolDecoder {
 
             UmpPartType.MEDIA_END ->
                 DecodedMediaEnd(MediaEndDecoder.decode(part.payload))
+
+            UmpPartType.RELOAD_PLAYER_RESPONSE ->
+                DecodedReloadPlayerResponse(ReloadPlaybackContextDecoder.decode(part.payload))
 
             UmpPartType.SABR_CONTEXT_UPDATE ->
                 DecodedSabrContextUpdate(SabrContextUpdateDecoder.decode(part.payload))

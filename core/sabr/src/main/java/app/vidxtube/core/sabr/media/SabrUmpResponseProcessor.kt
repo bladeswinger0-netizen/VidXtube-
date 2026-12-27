@@ -93,6 +93,15 @@ class SabrUmpResponseProcessor(
         segmentCollector.finish()
     }
 
+    /** Reset response-local buffers while retaining server session contexts and policies. */
+    @Synchronized fun prepareForNextRequest() {
+        check(requestGate.snapshot().activeRequestNumber == null) {
+            "Cannot reset response buffers while a transport request is active"
+        }
+        frameReader.reset()
+        segmentCollector.reset()
+    }
+
     @Synchronized fun reset() {
         frameReader.reset()
         segmentCollector.reset()
