@@ -98,8 +98,12 @@ class LyricsRepository(
         // plain text. The selection policy below keeps the strongest match.
         val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
         val better = artist?.let { betterLyrics.findLyrics(title, it, albumName, duration, videoId) }
-        val python = artist?.let { pythonEngine.findLyrics(title, it, albumName, duration, videoId) }
-        val best = LyricsSelectionPolicy.best(exact, searched, better, aggregated, python)
+        val nativeBest = LyricsSelectionPolicy.best(exact, searched, better, aggregated)
+        // Avoid an extra remote hop when a native provider already returned
+        // word-timed lyrics; the Python engine is a quality fallback, not a tax.
+        val python = if (nativeBest?.lines?.any { it.words.isNotEmpty() } == true) null
+            else artist?.let { pythonEngine.findLyrics(title, it, albumName, duration, videoId) }
+        val best = LyricsSelectionPolicy.best(nativeBest, python)
         if (best?.isSynced == true) {
             cache[cacheKey] = best
             return@withContext best

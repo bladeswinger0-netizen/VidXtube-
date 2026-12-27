@@ -29,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +97,16 @@ internal fun SwarlyxImmersiveLyricsDialog(
         userOffsetMs = initialOffsetMs.coerceIn(-500L, 500L)
     }
     var userIsScrolling by remember { mutableStateOf(false) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
 
     // Frame-aligned playback sampling: word fills are recomposed on the display
     // frame clock while playing, and the loop sleeps entirely while paused.
@@ -248,7 +259,10 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                         .graphicsLayer { scaleX = activeScale; scaleY = activeScale; alpha = activeAlpha }
                                         .blur(if (abs(index - activeIndex) > 1) 2.dp else 0.dp)
                                         .clickable(enabled = line.timestampMs != null) {
-                                            line.timestampMs?.let(player::seekTo)
+                                            line.timestampMs?.let { timestamp ->
+                                                player.seekTo(timestamp)
+                                                playheadMs = timestamp
+                                            }
                                         }.padding(vertical = 5.dp)
                                 ) {
                                     Text(

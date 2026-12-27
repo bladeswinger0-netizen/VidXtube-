@@ -695,7 +695,9 @@ assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepo
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt" '/v2/lyrics/get'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt" 'parsesLyricsPlusWordTimedTimelineWithoutLosingPrecision'
 
-assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'LyricsSelectionPolicy.best(exact, searched, better, aggregated)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val nativeBest = LyricsSelectionPolicy.best(exact, searched, better, aggregated)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'nativeBest?.lines?.any { it.words.isNotEmpty() }'
+assert_contains "$LYRICS_UI" 'DisposableEffect(player)'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'wordSyncedLyricsBeatLineSyncedAndPlainResults'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'stableSourceOrderBreaksEqualQualityTies'
