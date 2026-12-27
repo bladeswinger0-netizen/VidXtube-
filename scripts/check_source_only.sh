@@ -33,6 +33,9 @@ required=(
   core/network/src/test/java/app/vidxtube/core/network/LyricsRepositoryTest.kt
   core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt
   core/network/src/main/java/app/vidxtube/core/network/BetterLyricsProvider.kt
+  core/network/src/main/java/app/vidxtube/core/network/SwarlyxLyricsEngineProvider.kt
+  core/network/src/test/java/app/vidxtube/core/network/SwarlyxLyricsEngineProviderTest.kt
+  lyrics-service/main.py lyrics-service/requirements.txt lyrics-service/tests/test_policy.py
   core/network/src/main/java/app/vidxtube/core/network/LyricsSelectionPolicy.kt
   core/network/src/test/java/app/vidxtube/core/network/BetterLyricsProviderTest.kt
   app/src/main/java/app/vidxtube/SwarlyxRomanizer.kt

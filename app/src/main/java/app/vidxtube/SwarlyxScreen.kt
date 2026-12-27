@@ -255,7 +255,7 @@ internal fun SwarlyxScreen(
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsFullScreenOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsRomanizationEnabled by rememberSaveable { mutableStateOf(false) }
-    val lyricsRepository = remember { LyricsRepository() }
+    val lyricsRepository = remember { LyricsRepository(aggregatorBaseUrl = BuildConfig.SWARLYX_LYRICS_API_BASE_URL) }
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
@@ -1963,6 +1963,7 @@ internal fun SwarlyxScreen(
                     trackId = currentMediaId ?: "swarlyx-current",
                     title = playingTitle ?: "Now playing",
                     artist = playingArtist ?: "YouTube Music",
+                    artworkUrl = lyricsPlayer.mediaMetadata.artworkUri?.toString(),
                     document = lyricsDocument,
                     player = lyricsPlayer,
                     loading = lyricsLoading,

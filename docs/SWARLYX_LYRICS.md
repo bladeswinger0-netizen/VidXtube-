@@ -99,3 +99,23 @@ reference; its TypeScript renderer is not bundled into the Android app.
 Better Lyrics remains credited in the lyrics UI. Its API's public cache-first
 and keyless fallback boundaries are respected; no extension API key, cookies,
 or private endpoints are used.
+
+
+## Optional Python lyrics engine
+
+The repository now includes `lyrics-service/`, a deployable FastAPI service.
+It is deliberately off-device: no Python interpreter, scraper runtime, or
+additional native library is added to the Android APK. The service is optional
+and uses SQLite WAL caching with bounded input and response sizes.
+
+The Android provider is enabled only when the build receives
+`SWARLYX_LYRICS_API_BASE_URL` (or Gradle property
+`swarlyxLyricsApiBaseUrl`) pointing to an HTTPS deployment. An unset endpoint
+does not disable native Better Lyrics, LRCLIB, LyricsPlus or Lyrics.ovh lookup.
+Room remains the device-local cache and cached lyrics remain available offline.
+
+The server runs documented Better Lyrics endpoints and LRCLIB in parallel,
+preferring the higher-precision Better Lyrics response. The optional
+`syncedlyrics` fallback is disabled by default and must be explicitly enabled
+on the server after reviewing its upstream provider terms. No JioSaavn or Genius
+scraper, private extension endpoint, account credential, or stream URL is used.
