@@ -20,6 +20,12 @@ import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import app.vidxtube.core.community.CommunityApi
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -154,6 +160,35 @@ fun HomeScreen(
     }
 
     val videosById = remember(orderedVideos) { orderedVideos.associateBy(Video::id) }
+    // Apply trusted DeArrow branding to the subscribed-channel feed, not only the watch page.
+    // Keep lookups bounded and cached so a large feed never fans out unbounded requests.
+    val communityApi = remember { CommunityApi() }
+    val brandedVideos by produceState(initialValue = emptyMap<String, Video>(), key1 = orderedVideos) {
+        val semaphore = Semaphore(4)
+        value = coroutineScope {
+            orderedVideos.take(40).map { video ->
+                async {
+                    semaphore.withPermit {
+                        val branding = communityApi.deArrowBranding(video.id).getOrNull()
+                        val brandedTitle = branding?.title?.takeIf { it.isNotBlank() && it != video.title }
+                        val brandedThumbnail = if (branding != null && !branding.thumbnailIsOriginal) {
+                            branding.thumbnailTimestampSeconds?.let { communityApi.deArrowThumbnailUrl(video.id, it) }
+                        } else null
+                        if (brandedTitle != null || brandedThumbnail != null) {
+                            video.id to video.copy(
+                                title = brandedTitle ?: video.title,
+                                thumbnailUrl = brandedThumbnail ?: video.thumbnailUrl
+                            )
+                        } else null
+                    }
+                }
+            }.awaitAll().filterNotNull().toMap()
+        }
+    }
+    val displayVideos = remember(orderedVideos, brandedVideos) {
+        orderedVideos.map { brandedVideos[it.id] ?: it }
+    }
+    val displayVideosById = remember(displayVideos) { displayVideos.associateBy(Video::id) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -260,14 +295,14 @@ fun HomeScreen(
             }
         } else {
             items(feed, key = { "home-feed:${it.videoId}" }) { item ->
-                val video = videosById[item.videoId]
+                val video = displayVideosById[item.videoId] ?: videosById[item.videoId]
                 if (video != null) {
                     HomeFeedRow(
-                        title = item.title,
+                        title = video.title,
                         channel = channelNames[item.channelId] ?: item.channelId,
-                        thumbnailUrl = item.thumbnailUrl,
+                        thumbnailUrl = video.thumbnailUrl,
                         publishedAt = item.publishedAt,
-                        onClick = { onVideo(video, orderedVideos) }
+                        onClick = { onVideo(video, displayVideos) }
                     )
                 }
             }
