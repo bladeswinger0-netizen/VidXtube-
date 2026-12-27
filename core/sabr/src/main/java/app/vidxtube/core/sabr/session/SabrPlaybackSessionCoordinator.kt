@@ -119,8 +119,8 @@ class SabrPlaybackSessionCoordinator(
         videoItag: Int?,
         positionMs: Long,
         processor: SabrUmpResponseProcessor,
-        playbackPositionMs: () -> Long = { positionMs },
-        isPlaybackActive: () -> Boolean = { true }
+        playbackPositionMs: (() -> Long)? = null,
+        isPlaybackActive: (() -> Boolean)? = null
     ): SabrStreamingSession {
         require(audioItag != videoItag) { "Audio and video formats must use distinct itags" }
         val selectedItags = buildList {
@@ -130,19 +130,35 @@ class SabrPlaybackSessionCoordinator(
         val pipes = selectedItags.associateWith { itag ->
             SabrSegmentPipe(formatId = SabrFormatId(itag = itag))
         }
+        require((playbackPositionMs == null) == (isPlaybackActive == null)) {
+            "Live playback position and active-state callbacks must be supplied together"
+        }
         val producer = scope.async {
-            startStreamingWithPolicy(
-                videoId = videoId,
-                metadata = metadata,
-                clientInfo = clientInfo,
-                audioItag = audioItag,
-                videoItag = videoItag,
-                initialPositionMs = positionMs,
-                playbackPositionMs = playbackPositionMs,
-                isPlaybackActive = isPlaybackActive,
-                processor = processor,
-                trackPipes = pipes
-            )
+            if (playbackPositionMs != null && isPlaybackActive != null) {
+                startStreamingWithPolicy(
+                    videoId = videoId,
+                    metadata = metadata,
+                    clientInfo = clientInfo,
+                    audioItag = audioItag,
+                    videoItag = videoItag,
+                    initialPositionMs = positionMs,
+                    playbackPositionMs = playbackPositionMs,
+                    isPlaybackActive = isPlaybackActive,
+                    processor = processor,
+                    trackPipes = pipes
+                )
+            } else {
+                startStreaming(
+                    videoId = videoId,
+                    metadata = metadata,
+                    clientInfo = clientInfo,
+                    audioItag = audioItag,
+                    videoItag = videoItag,
+                    positionMs = positionMs,
+                    processor = processor,
+                    trackPipes = pipes
+                )
+            }
         }
         return SabrStreamingSession(pipes, producer)
     }
