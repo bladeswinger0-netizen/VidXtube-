@@ -12,6 +12,7 @@ on:
       - vidxtube-nextgen-blueprint-sprint1-20261226
       - sprint4-batch1-extractor-ump-20261227
       - sprint5-community-feedback-20261228
+      - sprint6-dearrow-community-20261228
   pull_request:
     branches:
       - main
