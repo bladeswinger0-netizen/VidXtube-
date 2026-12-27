@@ -14,5 +14,7 @@ android {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:network"))
+    implementation(libs.serialization.json)
+    implementation("androidx.media3:media3-common:1.11.1")
     testImplementation(libs.junit)
 }
