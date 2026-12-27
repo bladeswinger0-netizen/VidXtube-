@@ -50,6 +50,7 @@ class SabrUmpResponseProcessor(
 ) {
     private val frameReader = UmpFrameReader(maxPartBytes, maxBufferedFrameBytes)
     private val segmentCollector = SabrSegmentCollector(maxSegmentBytes, maxBufferedMediaBytes, maxActiveSegments)
+    private val completedSegmentIndex = SabrCompletedSegmentIndex()
 
     @Synchronized fun feed(networkChunk: ByteArray): SabrResponseBatch {
         val completed = ArrayList<CompletedSabrSegment>()
@@ -66,7 +67,9 @@ class SabrUmpResponseProcessor(
                 }
                 is DecodedMediaEnd -> {
                     val id = decoded.metadata.headerId
-                    completed += segmentCollector.complete(id, formatInitializationStore.find(segmentCollector.formatIdFor(id)))
+                    val segment = segmentCollector.complete(id, formatInitializationStore.find(segmentCollector.formatIdFor(id)))
+                    completed += segment
+                    completedSegmentIndex.record(segment)
                 }
                 is DecodedFormatInitialization -> formatInitializationStore.accept(decoded.metadata)
                 is DecodedSabrContextUpdate -> contextStore.accept(decoded.metadata)
@@ -87,6 +90,10 @@ class SabrUmpResponseProcessor(
 
     @Synchronized fun resolveSeek(positionMs: Long, formatId: app.vidxtube.core.sabr.protocol.SabrFormatId? = null): SabrSeekPoint? =
         segmentIndex.resolveSeek(positionMs, formatId)
+
+    /** Actual completed-media coverage, suitable for request-policy observations. */
+    @Synchronized fun completedReadaheadMs(itag: Int, positionMs: Long): Long? =
+        completedSegmentIndex.readaheadMs(itag, positionMs)
 
     @Synchronized fun finish() {
         frameReader.finish()
@@ -110,6 +117,7 @@ class SabrUmpResponseProcessor(
         lifecycleStore.clear()
         formatInitializationStore.clear()
         segmentIndex.clear()
+        completedSegmentIndex.clear()
         requestGate.clear()
     }
 
@@ -127,6 +135,7 @@ class SabrUmpResponseProcessor(
         lifecycleStore.clear()
         formatInitializationStore.clear()
         segmentIndex.clear()
+        completedSegmentIndex.clear()
         return true
     }
 
