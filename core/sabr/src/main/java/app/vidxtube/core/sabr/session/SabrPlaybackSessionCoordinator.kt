@@ -14,6 +14,7 @@ import app.vidxtube.core.sabr.protocol.SabrFormatId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import app.vidxtube.core.sabr.protocol.SabrPlaybackRequest
 import app.vidxtube.core.sabr.protocol.SabrPlaybackRequestEncoder
 import app.vidxtube.core.sabr.protocol.SabrPoTokenProvider
