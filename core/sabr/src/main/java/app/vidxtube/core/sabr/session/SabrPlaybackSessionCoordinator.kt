@@ -406,7 +406,7 @@ class SabrPlaybackSessionCoordinator(
                                 )
                             } else {
                                 SabrReloadMaterialValidator.validate(replacement!!, videoId)
-                                SabrReloadMaterialValidator.validateTrackIdentity(
+                                SabrReloadTrackValidator.validate(
                                     currentMetadata = activeMetadata,
                                     refreshed = replacement!!,
                                     audioItag = activeAudioItag,
