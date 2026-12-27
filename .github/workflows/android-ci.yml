@@ -44,13 +44,15 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
-      - name: Resolve pinned upstream artifact outside the app
+      - name: Compile pinned InnerTubeX Android variant in isolation
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/innertubex-proof
-          cat > /tmp/innertubex-proof/settings.gradle.kts <<'EOF'
-          pluginManagement { repositories { gradlePluginPortal(); mavenCentral(); google() } }
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0" || sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          mkdir -p /tmp/innertubex-android-proof
+          cat > /tmp/innertubex-android-proof/settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement {
               repositories {
                   google()
@@ -63,22 +65,38 @@ jobs:
                   }
               }
           }
-          rootProject.name = "innertubex-artifact-proof"
+          rootProject.name = "innertubex-android-proof"
+          include(":proof")
           EOF
-          cat > /tmp/innertubex-proof/build.gradle.kts <<'EOF'
-          configurations.create("innertubexAudit")
-          dependencies {
-              add("innertubexAudit", "com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
+          cat > /tmp/innertubex-android-proof/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.library") version "9.3.1" apply false
           }
-          tasks.register("resolveInnerTubeX") {
+          EOF
+          mkdir -p /tmp/innertubex-android-proof/proof/src/main
+          cat > /tmp/innertubex-android-proof/proof/build.gradle.kts <<'EOF'
+          plugins { id("com.android.library") }
+          android {
+              namespace = "proof.innertubex"
+              compileSdk = 37
+              defaultConfig { minSdk = 26 }
+          }
+          dependencies {
+              implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
+          }
+          tasks.register("verifyInnerTubeXAndroidVariant") {
               doLast {
-                  val files = configurations["innertubexAudit"].resolve().sortedBy { it.name }
-                  check(files.isNotEmpty()) { "Pinned InnerTubeX artifact resolved no files" }
-                  files.forEach { println("RESOLVED_ARTIFACT: ${it.name} (${it.length()} bytes)") }
+                  val configuration = configurations.getByName("debugCompileClasspath")
+                  val files = configuration.resolve().sortedBy { it.name }
+                  check(files.any { it.name.contains("innertubex") }) {
+                      "No InnerTubeX artifact selected for Android compile classpath"
+                  }
+                  files.filter { it.name.contains("innertubex") || it.name.contains("quackjs") }
+                      .forEach { println("ANDROID_VARIANT_ARTIFACT: ${it.name} (${it.length()} bytes)") }
               }
           }
           EOF
-          gradle -p /tmp/innertubex-proof resolveInnerTubeX --no-daemon --stacktrace --console=plain
+          gradle -p /tmp/innertubex-android-proof :proof:verifyInnerTubeXAndroidVariant :proof:compileDebugJavaWithJavac --no-daemon --stacktrace --console=plain
 
   build:
     name: Build, test and lint Android app
