@@ -76,11 +76,15 @@ jobs:
           cat > /tmp/innertubex-android-proof/build.gradle.kts <<'EOF'
           plugins {
               id("com.android.library") version "9.3.1" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
           }
           EOF
           mkdir -p /tmp/innertubex-android-proof/proof/src/main
           cat > /tmp/innertubex-android-proof/proof/build.gradle.kts <<'EOF'
-          plugins { id("com.android.library") }
+          plugins {
+              id("com.android.library")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
           android {
               namespace = "proof.innertubex"
               compileSdk = 37
@@ -101,7 +105,28 @@ jobs:
               }
           }
           EOF
-          gradle -p /tmp/innertubex-android-proof :proof:verifyInnerTubeXAndroidVariant :proof:compileDebugJavaWithJavac --no-daemon --stacktrace --console=plain
+          mkdir -p /tmp/innertubex-android-proof/proof/src/main/kotlin/proof
+          cat > /tmp/innertubex-android-proof/proof/src/main/kotlin/proof/InnerTubeXApiSmoke.kt <<'EOF'
+          package proof
+
+          import com.metrolist.innertubex.extraction.StreamExtractor
+          import com.metrolist.innertubex.extraction.TokenProvider
+          import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+          import com.metrolist.innertubex.sabr.SabrAudioStream
+          import com.metrolist.innertubex.sabr.SabrChunk
+          import com.metrolist.innertubex.sabr.SabrVideoStream
+          import kotlinx.coroutines.flow.Flow
+
+          internal val extractorPrewarm: suspend (StreamExtractor) -> Unit = StreamExtractor::prewarm
+          internal val tokenProviderPrewarm: suspend (TokenProvider) -> Unit = TokenProvider::prewarm
+
+          @OptIn(ExperimentalSabrApi::class)
+          internal fun verifySabrApi(
+              audio: SabrAudioStream,
+              video: SabrVideoStream,
+          ): Pair<Flow<SabrChunk>, Flow<SabrChunk>> = audio.chunks() to video.chunks()
+          EOF
+          gradle -p /tmp/innertubex-android-proof :proof:verifyInnerTubeXAndroidVariant :proof:compileDebugKotlin --no-daemon --stacktrace --console=plain
 
   build:
     name: Build, test and lint Android app
