@@ -1,0 +1,22 @@
+# Sprint 4 — SABR protocol integration status
+
+## Implemented foundation
+
+- Bounded UMP framing, protobuf subset decoding and request encoding.
+- Incremental response pumping, transport cancellation/generation isolation and segment assembly.
+- Session context, request-policy, format-initialization and segment-index stores.
+- Optional Proof-of-Origin token bytes are now encoded into verified StreamerContext field 2. SabrPoTokenProvider defines the boundary for a real token minter; it does not pretend to mint tokens itself.
+
+## Current protocol alignment
+
+Compared with LuanRT/googlevideo source revision 3909ef1 (2026-11-30), the SABR request uses application/x-protobuf, application/vnd.yt-ump and accept-encoding: identity. This transport deliberately requests identity encoding. We are not adding the old, unmaintained org.brotli:dec 0.1.2 artifact to this path; a separate Brotli feature needs a real endpoint that negotiates br and a maintained Android-compatible decoder.
+
+## Still required before Sprint 4 is complete
+
+1. A working, supported BotGuard/PoToken minting implementation and refresh lifecycle.
+2. ReloadPlaybackContext handling that obtains a fresh player response and replaces streaming URL/ustreamer config.
+3. Onesie prewarming request construction, crypto/config handling and response parsing.
+4. A Media3 DataSource that schedules SABR requests, maps formats and emits initialization plus media segments in order.
+5. Real public-video sample playback on Android, including seek, quality changes, audio/video synchronization and expired-token recovery.
+
+The current UMP processor remains metadata-oriented and does not execute server scheduling/cancellation policies. No SABR sample playback is claimed complete.

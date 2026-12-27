@@ -52,8 +52,10 @@ data class SabrPlaybackRequest(
     /** Exact decoded bytes of video_playback_ustreamer_config, not its Base64 text. */
     val ustreamerConfig: ByteArray,
     val maxEncodedBytes: Int = DEFAULT_MAX_ENCODED_BYTES,
-    /** Opaque session contexts only; playback cookies and proof tokens are excluded. */
-    val sessionContexts: SabrSessionContextStore.RequestSnapshot? = null
+    /** Opaque session contexts only; playback cookies are excluded. */
+    val sessionContexts: SabrSessionContextStore.RequestSnapshot? = null,
+    /** Optional raw proof-of-origin token bytes supplied by an external minting provider. */
+    val poToken: ByteArray? = null
 ) {
     init {
         require(maxEncodedBytes in 1..DEFAULT_MAX_ENCODED_BYTES) {
@@ -61,6 +63,9 @@ data class SabrPlaybackRequest(
         }
         require(ustreamerConfig.size <= MAX_USTREAMER_CONFIG_BYTES) {
             "UStreamer config exceeds configured limit"
+        }
+        require(poToken == null || poToken.isNotEmpty() && poToken.size <= MAX_PO_TOKEN_BYTES) {
+            "Proof-of-origin token exceeds configured limit"
         }
         sessionContexts?.let { snapshot ->
             require(snapshot.contextsToSend.size <= SabrSessionContextStore.DEFAULT_MAX_CONTEXT_TYPES)
@@ -74,6 +79,7 @@ data class SabrPlaybackRequest(
     companion object {
         const val DEFAULT_MAX_ENCODED_BYTES = 1024 * 1024
         const val MAX_USTREAMER_CONFIG_BYTES = 256 * 1024
+        const val MAX_PO_TOKEN_BYTES = 16 * 1024
     }
 }
 
@@ -124,6 +130,7 @@ object SabrPlaybackRequestEncoder {
         }.toByteArray()
         val streamerContext = BoundedProtoWriter(request.maxEncodedBytes).apply {
             message(1, clientInfo)
+            request.poToken?.let { bytes(2, it) }
             request.sessionContexts?.let { snapshot ->
                 snapshot.contextsToSend.forEach { context ->
                     val encodedContext = BoundedProtoWriter(SabrSessionContextStore.DEFAULT_MAX_VALUE_BYTES + 32).apply {

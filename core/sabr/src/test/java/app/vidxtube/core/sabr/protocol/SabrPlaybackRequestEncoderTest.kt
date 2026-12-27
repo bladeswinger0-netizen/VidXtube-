@@ -76,6 +76,29 @@ class SabrPlaybackRequestEncoderTest {
         assertEquals(false, bytes.isEmpty())
     }
 
+    @Test fun encodesProofOfOriginTokenInStreamerContextFieldTwo() {
+        val token = byteArrayOf(0x11, 0x22, 0x33)
+        val bytes = SabrPlaybackRequestEncoder.encode(SabrPlaybackRequest(
+            clientInfo = SabrClientInfo(),
+            abrState = SabrAbrState(playerTimeMs = 0),
+            formats = SabrFormatSelection(audioItag = 140),
+            ustreamerConfig = byteArrayOf(),
+            poToken = token
+        ))
+        val tokenField = byteArrayOf(0x12, 0x03, 0x11, 0x22, 0x33).toList()
+        assertEquals(true, bytes.toList().windowed(tokenField.size).any { it == tokenField })
+    }
+
+    @Test fun rejectsOversizedProofOfOriginToken() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SabrPlaybackRequest(
+                clientInfo = SabrClientInfo(), abrState = SabrAbrState(0),
+                formats = SabrFormatSelection(140), ustreamerConfig = byteArrayOf(),
+                poToken = ByteArray(SabrPlaybackRequest.MAX_PO_TOKEN_BYTES + 1)
+            )
+        }
+    }
+
     @Test fun rejectsInvalidFormatAndAbrValues() {
         assertThrows(IllegalArgumentException::class.java) { SabrFormatSelection(0) }
         assertThrows(IllegalArgumentException::class.java) { SabrAbrState(-1) }
