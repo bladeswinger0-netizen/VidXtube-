@@ -25,7 +25,7 @@ These require supported physical Android hardware and cannot be substituted by G
 - [ ] Validate yt-dlp initialization, QuickJS/native ABI compatibility and returned stream headers on ARM64.
 - [ ] Test foreground playback, notification actions, audio focus, process death, task removal and playback restoration.
 - [ ] Verify PiP shows the actual video surface, supports expected actions and restores correctly.
-- [ ] Validate SponsorBlock category selection and seek/skip boundaries against live examples.
+- [ ] Validate SponsorBlock category selection, explicit up/down vote responses, rate/moderation errors and seek/skip boundaries against live examples.
 - [ ] Validate DeArrow title/thumbnail behavior, Return YouTube Dislike values and community-service failure isolation.
 - [ ] Validate caption language selection, VTT/SRT/TTML playback and transcript clipboard export.
 - [ ] Exercise Room migrations from existing user databases, queue persistence and resume history.

@@ -88,6 +88,24 @@ class CommunityApiTest {
     }
 
     @Test
+    fun sponsorVoteUrlEncodesExplicitUpAndDownVotes() {
+        val uuid = "a".repeat(64)
+        val userId = "123e4567-e89b-12d3-a456-426614174000"
+        val up = sponsorVoteUrl(uuid, userId, true)!!
+        val down = sponsorVoteUrl(uuid, userId, false)!!
+        assertEquals(uuid, up.queryParameter("UUID"))
+        assertEquals(userId, up.queryParameter("userID"))
+        assertEquals("1", up.queryParameter("type"))
+        assertEquals("0", down.queryParameter("type"))
+    }
+
+    @Test
+    fun sponsorVoteUrlRejectsMalformedSegmentAndLocalIdentity() {
+        assertNull(sponsorVoteUrl("not-a-segment", "123e4567-e89b-12d3-a456-426614174000", true))
+        assertNull(sponsorVoteUrl("a".repeat(64), "not-a-uuid", false))
+    }
+
+    @Test
     fun sponsorCategoriesExposeExpectedSupportedSet() {
         assertEquals(
             setOf("sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "music_offtopic"),

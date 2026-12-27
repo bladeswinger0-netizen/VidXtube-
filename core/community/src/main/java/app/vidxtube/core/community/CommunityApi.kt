@@ -13,6 +13,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -74,6 +75,23 @@ class CommunityApi {
             }
         }
     }
+
+    /** Submit an explicit up/down vote for a loaded SponsorBlock segment. */
+    suspend fun voteOnSponsorSegment(uuid: String, userId: String, upvote: Boolean): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            safeResult {
+                val url = sponsorVoteUrl(uuid, userId, upvote)
+                    ?: throw IllegalArgumentException("Invalid SponsorBlock vote identity")
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "VidxSrot/1.0.0 (Android)")
+                    .post(ByteArray(0).toRequestBody())
+                    .build()
+                HttpClientProvider.client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "SponsorBlock vote HTTP ${response.code}" }
+                }
+            }
+        }
 
     suspend fun returnDislikeStats(videoId: String): Result<ReturnDislikeStats?> = withContext(Dispatchers.IO) {
         safeResult {
@@ -164,6 +182,16 @@ internal fun parseSponsorSegments(payload: String, requestedVideoId: String): Li
         }
     }
     return output.sortedBy { it.startSeconds }
+}
+
+internal fun sponsorVoteUrl(uuid: String, userId: String, upvote: Boolean): okhttp3.HttpUrl? {
+    if (!uuid.matches(Regex("[A-Fa-f0-9-]{16,128}"))) return null
+    if (!userId.matches(Regex("[A-Fa-f0-9-]{36}"))) return null
+    return "https://sponsor.ajay.app/api/voteOnSponsorTime".toHttpUrl().newBuilder()
+        .addQueryParameter("UUID", uuid)
+        .addQueryParameter("userID", userId)
+        .addQueryParameter("type", if (upvote) "1" else "0")
+        .build()
 }
 
 internal fun cleanDeArrowTitle(raw: String): String? {

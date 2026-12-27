@@ -31,7 +31,8 @@
 - [ ] Test Room migrations from real v1/v2 databases and process-death queue restoration
 - [ ] Verify SponsorBlock segment timing, category preferences, seek-back behavior and no false skips
 - [ ] Implement custom caption styling, bilingual captions, transcript export and caption preference persistence
-- [ ] Implement DeArrow thumbnail selection/retry/backoff/voting and SponsorBlock category/voting/segment submission UI
+- [x] Implement explicit SponsorBlock up/down voting for loaded community segments with a locally generated anonymous voter ID
+- [ ] Implement SponsorBlock segment submission/category voting and DeArrow thumbnail selection/retry/backoff/voting
 - [ ] Implement RYD voting and like-ratio display
 - [ ] Implement full channel pages, channel search, broader discovery/trending and feed paging
 - [ ] Consider casting, Shorts-specific controls, gesture overlays and thumbnail storyboard scrubbing

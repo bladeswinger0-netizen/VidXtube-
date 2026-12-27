@@ -101,6 +101,7 @@ import app.vidxtube.core.player.StreamErrorClassifier
 import app.vidxtube.core.player.VidXtubePlaybackService
 import app.vidxtube.core.community.CommunityApi
 import app.vidxtube.core.community.SponsorCategories
+import app.vidxtube.core.community.SponsorSegment
 import app.vidxtube.core.community.ReturnDislikeStats
 import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
@@ -255,6 +256,16 @@ private enum class Destination(val label: String) {
 }
 
 @UnstableApi
+private fun sponsorBlockLocalUserId(context: android.content.Context): String {
+    val prefs = context.getSharedPreferences("vidxtube_sponsorblock", android.content.Context.MODE_PRIVATE)
+    val existing = prefs.getString("local_user_id", null)
+        ?.takeIf { it.matches(Regex("[A-Fa-f0-9-]{36}")) }
+    if (existing != null) return existing
+    return java.util.UUID.randomUUID().toString().also { generated ->
+        prefs.edit().putString("local_user_id", generated).apply()
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var playbackActive = false
     private var playbackIsPlaying = false
@@ -650,6 +661,8 @@ private fun VidXtubeApp(
     var autoRefreshAttemptCount by remember { mutableIntStateOf(0) }
     var subscriptionMessage by remember { mutableStateOf<String?>(null) }
     var deArrowTitle by remember { mutableStateOf<String?>(null) }
+    var sponsorSegments by remember { mutableStateOf<List<SponsorSegment>>(emptyList()) }
+    var sponsorVoteStatus by remember { mutableStateOf<String?>(null) }
     var returnDislikeStats by remember { mutableStateOf<ReturnDislikeStats?>(null) }
     var deArrowThumbnailUrl by remember { mutableStateOf<String?>(null) }
     var communityStatus by remember { mutableStateOf("Loading community enhancements…") }
@@ -995,6 +1008,8 @@ private fun VidXtubeApp(
         transcriptLoading = false
         attachToExistingSession = false
         deArrowTitle = null
+        sponsorSegments = emptyList()
+        sponsorVoteStatus = null
         returnDislikeStats = null
         deArrowThumbnailUrl = null
         communityStatus = "Loading community enhancements…"
@@ -1007,10 +1022,13 @@ private fun VidXtubeApp(
             val sponsorResult = if (sponsorBlockEnabled) communityApi.sponsorSegments(video.id, sponsorCategories)
                 else Result.success(emptyList())
             sponsorResult.onSuccess { segments ->
-                if (requestId == playbackRequest) PlaybackCommands.updateSponsorSegments(
-                    context.applicationContext,
-                    segments.map { it.startSeconds to it.endSeconds }
-                )
+                if (requestId == playbackRequest) {
+                    sponsorSegments = segments
+                    PlaybackCommands.updateSponsorSegments(
+                        context.applicationContext,
+                        segments.map { it.startSeconds to it.endSeconds }
+                    )
+                }
             }
             val brandingResult = communityApi.deArrowBranding(video.id)
             if (requestId == playbackRequest) brandingResult.onSuccess { branding ->
@@ -2057,6 +2075,7 @@ private fun VidXtubeApp(
                                         scope.launch {
                                             PlaybackPreferences.setSponsorBlockEnabled(context, enabled)
                                             val segments = if (enabled) communityApi.sponsorSegments(video.id, sponsorCategories).getOrDefault(emptyList()) else emptyList()
+                                            if (selectedVideo?.id == video.id) sponsorSegments = segments
                                             PlaybackCommands.updateSponsorSegments(context.applicationContext,
                                                 segments.map { it.startSeconds to it.endSeconds })
                                         }
@@ -2066,8 +2085,24 @@ private fun VidXtubeApp(
                                             PlaybackPreferences.setSponsorCategories(context, updated)
                                             if (sponsorBlockEnabled) {
                                                 val segments = communityApi.sponsorSegments(video.id, updated).getOrDefault(emptyList())
+                                                if (selectedVideo?.id == video.id) sponsorSegments = segments
                                                 PlaybackCommands.updateSponsorSegments(context.applicationContext,
                                                     segments.map { it.startSeconds to it.endSeconds })
+                                            }
+                                        }
+                                    },
+                                    sponsorSegments = sponsorSegments,
+                                    sponsorVoteStatus = sponsorVoteStatus,
+                                    onVoteSponsorSegment = { segment, upvote ->
+                                        scope.launch {
+                                            val result = communityApi.voteOnSponsorSegment(
+                                                segment.uuid, sponsorBlockLocalUserId(context), upvote
+                                            )
+                                            if (selectedVideo?.id == video.id) {
+                                                sponsorVoteStatus = result.fold(
+                                                    { if (upvote) "Upvote submitted to SponsorBlock." else "Downvote submitted to SponsorBlock." },
+                                                    { "SponsorBlock vote failed: ${it.message ?: "service unavailable"}" }
+                                                )
                                             }
                                         }
                                     },
@@ -3301,6 +3336,9 @@ private fun PlayerSurface(
     sponsorCategories: Set<String>,
     onSponsorBlockEnabledChange: (Boolean) -> Unit,
     onSponsorCategoriesChange: (Set<String>) -> Unit,
+    sponsorSegments: List<SponsorSegment>,
+    sponsorVoteStatus: String?,
+    onVoteSponsorSegment: (SponsorSegment, Boolean) -> Unit,
     chapters: List<StreamChapter>,
     storyboard: StoryboardPreview?,
     artist: String?,
@@ -3933,6 +3971,36 @@ private fun PlayerSurface(
                                             if (categoryRow.size == 1) Spacer(Modifier.weight(1f))
                                         }
                                     }
+                                }
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                Text("Community segment feedback", color = Color.White,
+                                    style = MaterialTheme.typography.titleSmall)
+                                if (sponsorSegments.isEmpty()) {
+                                    Text("No voteable segments are currently loaded for this video.",
+                                        color = Color(0xFFAAA5BA), style = MaterialTheme.typography.labelSmall)
+                                } else {
+                                    sponsorSegments.take(8).forEach { segment ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("${segment.startSeconds}s – ${segment.endSeconds}s",
+                                                    color = Color.White, style = MaterialTheme.typography.labelMedium)
+                                                Text(segment.category.replace('_', ' '),
+                                                    color = Color(0xFFAAA5BA), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            TextButton(enabled = segment.uuid.isNotBlank(),
+                                                onClick = { onVoteSponsorSegment(segment, true) }) { Text("Upvote") }
+                                            TextButton(enabled = segment.uuid.isNotBlank(),
+                                                onClick = { onVoteSponsorSegment(segment, false) }) { Text("Downvote") }
+                                        }
+                                    }
+                                    if (sponsorSegments.size > 8) {
+                                        Text("Showing 8 of ${sponsorSegments.size} segments.",
+                                            color = Color(0xFFAAA5BA), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                sponsorVoteStatus?.let {
+                                    Text(it, color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text("Only enabled features and real provider data are shown.",
                                     color = Color(0xFFAAA5BA), style = MaterialTheme.typography.labelSmall)
