@@ -26,7 +26,7 @@ These require supported physical Android hardware and cannot be substituted by G
 - [ ] Test foreground playback, notification actions, audio focus, process death, task removal and playback restoration.
 - [ ] Verify PiP shows the actual video surface, supports expected actions and restores correctly.
 - [ ] Validate SponsorBlock category selection, explicit up/down vote responses, rate/moderation errors and seek/skip boundaries against live examples.
-- [ ] Validate DeArrow title/thumbnail behavior, Return YouTube Dislike values and community-service failure isolation.
+- [ ] Validate DeArrow candidate voting, title submission, timestamp-thumbnail submission/preview generation, Return YouTube Dislike values and community-service failure isolation.
 - [ ] Validate caption language selection, VTT/SRT/TTML playback and transcript clipboard export.
 - [ ] Exercise Room migrations from existing user databases, queue persistence and resume history.
 
@@ -63,6 +63,6 @@ These require supported physical Android hardware and cannot be substituted by G
 - No physical Android device, emulator or ADB validation was available during this source/CI work.
 - CI produces an unsigned release APK; no signing key or signed release artifact is configured.
 - The dependency inventory is not yet a complete generated SBOM or native-license audit.
-- Crossfade, offline audio downloads, playlist import, podcast tools, AGSL visualizers, AutoEQ, Android Auto/Wear OS/widget integrations, community voting/submission, bilingual simultaneous captions, casting and in-app video downloads are not implemented.
+- Crossfade, offline audio downloads, playlist import, podcast tools, AGSL visualizers, AutoEQ, Android Auto/Wear OS/widget integrations, SponsorBlock segment submission/category voting, RYD voting, bilingual simultaneous captions, casting and in-app video downloads are not implemented.
 - Playlist staging is implemented but **true gapless playback is not claimed** until measured on physical devices.
 - YouTube extraction, PiP, background playback and native yt-dlp behavior remain subject to real-device and upstream-service validation.
