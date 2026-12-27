@@ -1,6 +1,6 @@
 package app.vidxtube.core.extractor
 
-import app.vidxtube.core.sabr.manifest.SabrFormatId
+import app.vidxtube.core.sabr.protocol.SabrFormatId
 import app.vidxtube.core.sabr.manifest.SabrManifestFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
