@@ -26,6 +26,56 @@ data class SabrReloadMaterial(
     val videoItag: Int?
 )
 
+/**
+ * Treats reload adapter output as untrusted until its endpoint, selected formats,
+ * and opaque streamer configuration have passed bounded validation.
+ */
+internal object SabrReloadMaterialValidator {
+    private const val MAX_FORMATS = 256
+    private const val MAX_CONFIG_BASE64_CHARS = 512 * 1024
+    private const val MAX_CONFIG_BYTES = 384 * 1024
+
+    fun validate(material: SabrReloadMaterial) {
+        val metadata = material.metadata
+        val endpoint = try { java.net.URI(metadata.endpoint) } catch (error: Exception) {
+            throw SabrSessionUnavailableException("Reloaded SABR endpoint is invalid", error)
+        }
+        val host = endpoint.host?.lowercase(java.util.Locale.ROOT).orEmpty()
+        if (!endpoint.scheme.equals("https", true) || host.isBlank() ||
+            !(host == "googlevideo.com" || host.endsWith(".googlevideo.com")) ||
+            endpoint.rawUserInfo != null || endpoint.rawFragment != null
+        ) {
+            throw SabrSessionUnavailableException("Reloaded SABR endpoint failed HTTPS host validation")
+        }
+        if (metadata.formats.isEmpty() || metadata.formats.size > MAX_FORMATS) {
+            throw SabrSessionUnavailableException("Reloaded SABR format inventory is empty or exceeds its limit")
+        }
+        if (material.audioItag <= 0 || material.videoItag?.let { it <= 0 || it == material.audioItag } == true) {
+            throw SabrSessionUnavailableException("Reloaded SABR format selection is invalid")
+        }
+        val audio = metadata.formats.firstOrNull { it.itag == material.audioItag }
+        if (audio == null || !audio.isAudio || audio.isVideo) {
+            throw SabrSessionUnavailableException("Reloaded SABR audio format is not present in the refreshed inventory")
+        }
+        val video = material.videoItag?.let { itag -> metadata.formats.firstOrNull { it.itag == itag } }
+        if (material.videoItag != null && (video == null || !video.isVideo)) {
+            throw SabrSessionUnavailableException("Reloaded SABR video format is not present in the refreshed inventory")
+        }
+        val config = metadata.streamerConfigBase64()
+        if (config != null) {
+            if (config.length > MAX_CONFIG_BASE64_CHARS) {
+                throw SabrSessionUnavailableException("Reloaded SABR streamer configuration exceeds its encoded limit")
+            }
+            val decoded = try { Base64.getDecoder().decode(config) } catch (error: IllegalArgumentException) {
+                throw SabrSessionUnavailableException("Reloaded SABR streamer configuration is invalid", error)
+            }
+            if (decoded.size > MAX_CONFIG_BYTES) {
+                throw SabrSessionUnavailableException("Reloaded SABR streamer configuration exceeds its decoded limit")
+            }
+        }
+    }
+}
+
 /** Adapter must issue a normal supported /player request with reloadPlaybackContext. */
 fun interface SabrPlayerResponseReloader {
     suspend fun reload(videoId: String, context: ReloadPlaybackContextMetadata): SabrReloadMaterial?
@@ -383,6 +433,7 @@ class SabrPlaybackSessionCoordinator(
             }
             val replacement = reloader.reload(videoId, directive.metadata)
                 ?: throw SabrSessionUnavailableException("The configured player reloader could not refresh SABR playback")
+            SabrReloadMaterialValidator.validate(replacement)
             metadata = replacement.metadata
             audioItag = replacement.audioItag
             videoItag = replacement.videoItag
