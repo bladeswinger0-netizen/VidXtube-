@@ -1,5 +1,7 @@
 package app.vidxtube.core.sabr.session
 
+import app.vidxtube.core.model.SabrPlaybackByteRange
+import app.vidxtube.core.model.SabrPlaybackFormat
 import app.vidxtube.core.sabr.protocol.FormatInitializationMetadata
 import app.vidxtube.core.sabr.protocol.SabrFormatId
 
@@ -39,6 +41,25 @@ class SabrFormatInitializationStore(
         return found.copy(formatStream = found.formatStream?.copyOf())
     }
 
+    /**
+     * Enriches the manifest inventory with the matching UMP initialization
+     * metadata. Identity is the complete (itag, lastModified, xtags) tuple;
+     * opaque FormatStream bytes are deliberately not converted into media bytes.
+     */
+    @Synchronized fun mergeInto(manifestFormats: List<SabrPlaybackFormat>): List<SabrPlaybackFormat> {
+        val merged = manifestFormats.map { base ->
+            val metadata = entries[Key(base.itag, base.lastModified, base.xtags)]
+            if (metadata == null) base else base.withInitialization(metadata)
+        }.toMutableList()
+        val known = manifestFormats.mapTo(HashSet()) { Key(it.itag, it.lastModified, it.xtags) }
+        entries.forEach { (key, metadata) ->
+            if (key !in known) {
+                metadata.toPlaybackFormatOrNull()?.let(merged::add)
+            }
+        }
+        return merged
+    }
+
     @Synchronized fun snapshot() = Snapshot(entries.values.map {
         it.copy(formatStream = it.formatStream?.copyOf())
     }, totalBytes)
@@ -50,6 +71,50 @@ class SabrFormatInitializationStore(
     private fun key(id: SabrFormatId): Key? {
         val itag = id.itag?.takeIf { it > 0 } ?: return null
         return Key(itag, id.lastModified, id.xtags)
+    }
+
+    private fun FormatInitializationMetadata.toPlaybackFormatOrNull(): SabrPlaybackFormat? {
+        val id = formatId ?: return null
+        val itag = id.itag?.takeIf { it > 0 } ?: return null
+        return SabrPlaybackFormat(
+            itag = itag,
+            mimeType = mimeType?.takeIf(String::isNotBlank),
+            codecs = null,
+            width = null,
+            height = null,
+            bitrate = null,
+            audioTrackId = null,
+            language = null,
+            isDrc = false,
+            durationMs = endTimeMs?.takeIf { it >= 0L },
+            lastModified = id.lastModified,
+            xtags = id.xtags,
+            initializationRange = initSegmentRange.toPlaybackRange(),
+            indexRange = indexRange.toPlaybackRange(),
+            endSegmentNum = endSegmentNum,
+            endTimeTicks = endTimeTicks,
+            endTimeTimescale = endTimeTimescale,
+            clipId = clipId
+        )
+    }
+
+    private fun SabrPlaybackFormat.withInitialization(metadata: FormatInitializationMetadata) = copy(
+        mimeType = metadata.mimeType?.takeIf(String::isNotBlank) ?: mimeType,
+        durationMs = metadata.endTimeMs?.takeIf { it >= 0L } ?: durationMs,
+        initializationRange = metadata.initSegmentRange.toPlaybackRange() ?: initializationRange,
+        indexRange = metadata.indexRange.toPlaybackRange() ?: indexRange,
+        endSegmentNum = metadata.endSegmentNum ?: endSegmentNum,
+        endTimeTicks = metadata.endTimeTicks ?: endTimeTicks,
+        endTimeTimescale = metadata.endTimeTimescale ?: endTimeTimescale,
+        clipId = metadata.clipId ?: clipId
+    )
+
+    private fun app.vidxtube.core.sabr.protocol.SabrByteRange?.toPlaybackRange(): SabrPlaybackByteRange? {
+        this ?: return null
+        val start = (start ?: legacyStart)?.toLong() ?: return null
+        val end = (end ?: legacyEnd)?.toLong() ?: return null
+        if (start < 0L || end < start) return null
+        return SabrPlaybackByteRange(start, end)
     }
 
     companion object {

@@ -10,9 +10,7 @@ class SabrPlaybackMetadata(
     private val encodedStreamerConfig: String?,
     val formats: List<SabrPlaybackFormat>,
     val requiresProofOfOriginToken: Boolean,
-    /** DASH presentation duration, when the MPD declares a static duration. */
     val durationMs: Long? = null,
-    /** Live/dynamic MPDs must not be treated as finite VOD timelines. */
     val isDynamic: Boolean = false
 ) {
     fun streamerConfigBase64(): String? = encodedStreamerConfig
@@ -21,7 +19,7 @@ class SabrPlaybackMetadata(
         "SabrPlaybackMetadata(formats=${formats.size}, durationMs=$durationMs, isDynamic=$isDynamic, requiresProofOfOriginToken=$requiresProofOfOriginToken, endpoint=[REDACTED], config=[REDACTED])"
 }
 
-/** Inclusive byte range from DASH initialization or index metadata. */
+/** Inclusive byte range from DASH or UMP initialization/index metadata. */
 data class SabrPlaybackByteRange(val start: Long, val end: Long) {
     init {
         require(start >= 0L && end >= start) { "Invalid SABR byte range" }
@@ -46,7 +44,12 @@ data class SabrPlaybackFormat(
     val lastModified: Long? = null,
     val xtags: String? = null,
     val initializationRange: SabrPlaybackByteRange? = null,
-    val indexRange: SabrPlaybackByteRange? = null
+    val indexRange: SabrPlaybackByteRange? = null,
+    /** UMP FORMAT_INITIALIZATION_METADATA timeline fields, when advertised. */
+    val endSegmentNum: Long? = null,
+    val endTimeTicks: Long? = null,
+    val endTimeTimescale: Long? = null,
+    val clipId: String? = null
 ) {
     val isVideo: Boolean get() = mimeType?.startsWith("video/") == true || (width ?: 0) > 0
     val isAudio: Boolean get() = mimeType?.startsWith("audio/") == true || (!isVideo && audioTrackId != null)
