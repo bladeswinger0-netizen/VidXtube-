@@ -1,9 +1,12 @@
 package app.vidxtube.core.extractor
 
+import app.vidxtube.core.model.SabrPlaybackByteRange
 import app.vidxtube.core.model.SabrPlaybackFormat
 import app.vidxtube.core.model.SabrPlaybackMetadata
 import app.vidxtube.core.network.HttpClientProvider
 import app.vidxtube.core.network.HttpRequestHeaderPolicy
+import app.vidxtube.core.sabr.manifest.SabrManifestDescriptor
+import app.vidxtube.core.sabr.manifest.SabrManifestFormat
 import app.vidxtube.core.sabr.manifest.SabrManifestParser
 import java.io.ByteArrayOutputStream
 import java.net.URI
@@ -46,29 +49,7 @@ internal class SabrManifestMetadataExtractor {
                         output.write(buffer, 0, read)
                     }
                 }
-                val descriptor = SabrManifestParser.parse(output.toString(Charsets.UTF_8.name()))
-                val endpoint = descriptor.endpointForTransport() ?: return null
-                val formats = descriptor.formats.mapNotNull { format ->
-                    val itag = format.formatId.itag ?: return@mapNotNull null
-                    SabrPlaybackFormat(
-                        itag = itag,
-                        mimeType = format.mimeType,
-                        codecs = format.codecs,
-                        width = format.width,
-                        height = format.height,
-                        bitrate = format.bitrate,
-                        audioTrackId = format.audioTrackId,
-                        language = format.language,
-                        isDrc = format.isDrc
-                    )
-                }
-                if (formats.isEmpty()) return null
-                SabrPlaybackMetadata(
-                    endpoint = endpoint,
-                    encodedStreamerConfig = descriptor.ustreamerConfigForRequest(),
-                    formats = formats,
-                    requiresProofOfOriginToken = descriptor.hasProofOfOriginToken
-                )
+                SabrManifestParser.parse(output.toString(Charsets.UTF_8.name())).toPlaybackMetadata()
             }
         }.getOrNull()
     }
@@ -85,4 +66,47 @@ internal class SabrManifestMetadataExtractor {
     companion object {
         private const val MAX_MPD_BYTES = 2 * 1024 * 1024
     }
+}
+
+/** Preserve the format inventory needed by a future DASH-style SABR MediaSource. */
+internal fun SabrManifestDescriptor.toPlaybackMetadata(): SabrPlaybackMetadata? {
+    val endpoint = endpointForTransport() ?: return null
+    val playbackFormats = formats.mapNotNull(SabrManifestFormat::toPlaybackFormat)
+    if (playbackFormats.isEmpty()) return null
+    return SabrPlaybackMetadata(
+        endpoint = endpoint,
+        encodedStreamerConfig = ustreamerConfigForRequest(),
+        formats = playbackFormats,
+        requiresProofOfOriginToken = hasProofOfOriginToken,
+        durationMs = durationMs,
+        isDynamic = isDynamic
+    )
+}
+
+internal fun SabrManifestFormat.toPlaybackFormat(): SabrPlaybackFormat? {
+    val itag = formatId.itag?.takeIf { it > 0 } ?: return null
+    fun range(start: Long?, end: Long?): SabrPlaybackByteRange? {
+        if (start == null || end == null || start < 0L || end < start) return null
+        return SabrPlaybackByteRange(start, end)
+    }
+    return SabrPlaybackFormat(
+        itag = itag,
+        mimeType = mimeType,
+        codecs = codecs,
+        width = width,
+        height = height,
+        bitrate = bitrate,
+        audioTrackId = audioTrackId,
+        language = language,
+        isDrc = isDrc,
+        quality = quality,
+        qualityLabel = qualityLabel,
+        durationMs = durationMs,
+        audioChannels = audioChannels,
+        sampleRate = sampleRate,
+        lastModified = formatId.lastModified,
+        xtags = formatId.xtags,
+        initializationRange = range(initRangeStart, initRangeEnd),
+        indexRange = range(indexRangeStart, indexRangeEnd)
+    )
 }
