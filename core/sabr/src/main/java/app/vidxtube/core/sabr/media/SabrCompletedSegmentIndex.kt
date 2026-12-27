@@ -30,12 +30,12 @@ class SabrCompletedSegmentIndex(
         val duration = header.durationMs?.takeIf { it > 0L } ?: return false
         require(start <= Long.MAX_VALUE - duration) { "Completed segment timeline overflows" }
         val end = start + duration
-        val list = intervals.getOrPut(itag) { mutableListOf() }
-        if (list.any { it.startMs == start && it.endMs == end }) return false
+        if (intervals[itag]?.any { it.startMs == start && it.endMs == end } == true) return false
 
         if (insertionOrder.size >= maxEntries) evictOldest()
         check(sequence < Long.MAX_VALUE) { "Completed segment index sequence exhausted" }
         val interval = Interval(start, end)
+        val list = intervals.getOrPut(itag) { mutableListOf() }
         list += interval
         list.sortBy { it.startMs }
         insertionOrder["${itag}:${start}:${end}:${sequence++}"] = Entry(itag, interval)
