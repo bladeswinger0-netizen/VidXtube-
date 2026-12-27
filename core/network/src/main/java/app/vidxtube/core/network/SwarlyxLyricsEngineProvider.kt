@@ -5,7 +5,13 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -66,12 +72,15 @@ internal class SwarlyxLyricsEngineProvider(
             durationMs: Long?,
             videoId: String?
         ): LyricsDocument? {
-            val root = runCatching { JSONObject(response) }.getOrNull() ?: return null
-            val format = root.optString("format")
-            val source = root.optString("source")
-            val lyrics = root.optString("lyrics").takeIf(String::isNotBlank) ?: return null
+            val root = runCatching { Json.parseToJsonElement(response).jsonObject }.getOrNull()
+                ?: return null
+            fun string(key: String): String =
+                root[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val format = string("format")
+            val source = string("source")
+            val lyrics = string("lyrics").takeIf(String::isNotBlank) ?: return null
             if (source == "betterlyrics") {
-                val endpoint = root.optString("endpoint").ifBlank {
+                val endpoint = string("endpoint").ifBlank {
                     when (format) {
                         "ttml" -> "/getLyrics"
                         "qrc" -> "/qq/getLyrics"
@@ -80,9 +89,10 @@ internal class SwarlyxLyricsEngineProvider(
                     }
                 }
                 val key = if (format == "ttml") "ttml" else "lyrics"
-                val body = JSONObject().put(key, lyrics)
-                    .apply { if (root.has("score")) put("score", root.optDouble("score")) }
-                    .toString()
+                val body = buildJsonObject {
+                    put(key, lyrics)
+                    root["score"]?.jsonPrimitive?.doubleOrNull?.let { put("score", it) }
+                }.toString()
                 return BetterLyricsProvider.parsePayload(
                     body, endpoint, title, artist, durationMs, videoId
                 )
