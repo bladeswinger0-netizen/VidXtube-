@@ -162,7 +162,9 @@ class SabrUmpResponseProcessorTest {
         val matching = SabrUmpResponseProcessor(expectedVideoId = activeVideo)
         matching.feed(UmpPartWriter.encodeAll(listOf(
             UmpPart(42, formatInitialization(activeVideo)),
-            UmpPart(20, mediaHeader(activeVideo))
+            UmpPart(20, mediaHeader(activeVideo)),
+            UmpPart(21, byteArrayOf(7, 1, 2)),
+            UmpPart(22, byteArrayOf(7))
         )))
         matching.finish()
 
