@@ -315,7 +315,7 @@ internal fun cleanDeArrowTitle(raw: String): String? {
 }
 
 
-internal fun isValidSponsorSegmentDraft(
+fun isValidSponsorSegmentDraft(
     videoId: String, userId: String, startSeconds: Double, endSeconds: Double,
     category: String, videoDurationSeconds: Double? = null
 ): Boolean {
