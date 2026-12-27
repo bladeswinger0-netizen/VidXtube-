@@ -595,32 +595,34 @@ internal fun SwarlyxScreen(
                     continuation = page.continuation
                     pages++
                 }
-                val existing = database.dao().getAudioQueue().map {
-                    AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
-                }
-                val recommendations = AudioRadioPolicy.select(seed, existing, candidates, limit = 30)
-                if (recommendations.isEmpty()) {
-                    radioMessage = "YouTube Music didn't return enough distinct related songs. Your queue is unchanged."
-                } else {
-                    audioQueueMutex.withLock {
-                        val current = database.dao().getAudioQueue().map {
-                            AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
-                        }
-                        val additions = AudioRadioPolicy.select(seed, current, candidates, limit = 30)
-                        if (additions.isNotEmpty()) {
-                            val updated = current + additions
-                            database.dao().replaceAudioQueue(updated.mapIndexed { order, track ->
-                                AudioQueueEntity(
-                                    videoId = track.videoId, title = track.title, artistName = track.artistName,
-                                    artistId = track.artistId, artworkUrl = track.artworkUrl,
-                                    durationMs = track.durationMs, watchUrl = track.watchUrl, queueOrder = order
-                                )
-                            })
-                            onQueueChanged(updated)
-                            radioMessage = "Radio added ${additions.size} distinct songs to Up Next."
-                        } else {
-                            radioMessage = "Your current queue already contains these recommendations."
-                        }
+                audioQueueMutex.withLock {
+                    // A radio lookup can outlive the track it was requested for.
+                    // Never splice its recommendations into a different song's queue.
+                    if (activeController?.currentMediaItem?.mediaId != seed.videoId) {
+                        radioMessage = "The playing track changed before radio finished. Your queue is unchanged."
+                        return@withLock
+                    }
+                    val current = database.dao().getAudioQueue().map {
+                        AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                    }
+                    val additions = AudioRadioPolicy.select(seed, current, candidates, limit = 30)
+                    if (additions.isNotEmpty()) {
+                        // Radio tracks become the actual next items, not merely
+                        // recommendations appended behind stale search results.
+                        // The persisted queue is also the source for UI, manual Next,
+                        // service pre-resolution and automatic end-of-track advance.
+                        val updated = AudioRadioPolicy.insertAfterSeed(seed, current, additions)
+                        database.dao().replaceAudioQueue(updated.mapIndexed { order, track ->
+                            AudioQueueEntity(
+                                videoId = track.videoId, title = track.title, artistName = track.artistName,
+                                artistId = track.artistId, artworkUrl = track.artworkUrl,
+                                durationMs = track.durationMs, watchUrl = track.watchUrl, queueOrder = order
+                            )
+                        })
+                        onQueueChanged(updated)
+                        radioMessage = "Radio added ${additions.size} songs directly to the front of Up Next."
+                    } else {
+                        radioMessage = "Your current queue already contains these recommendations."
                     }
                 }
             } catch (cancelled: CancellationException) {
