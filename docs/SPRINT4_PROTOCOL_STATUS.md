@@ -17,6 +17,9 @@
 - The upstream PipePipeExtractor fork was not imported: its current initialization path globally trusts all TLS certificates/hostnames. That is unacceptable for the app. The integration instead uses the existing NewPipe extractor's DASH manifest output and VidXtube's own hardened SABR transport.
 - Batch 1 is not complete yet: the extractor path needs CI compile/test verification, and ReloadPlaybackContext/part-46 is still opaque. A reload callback contract and typed decoder must be implemented before claiming full UMP session lifecycle coverage.
 
+
+- Focused tests cover proof-token fail-closed behaviour, endpoint/config redaction, and rejection of unsafe manifest URL schemes. CI is explicitly enabled for this working branch.
+
 ## Current protocol alignment
 
 Compared with LuanRT/googlevideo source revision 3909ef1 (2026-11-30), the SABR request uses application/x-protobuf, application/vnd.yt-ump and accept-encoding: identity. This transport deliberately requests identity encoding. We are not adding the old, unmaintained org.brotli:dec 0.1.2 artifact to this path; a separate Brotli feature needs a real endpoint that negotiates br and a maintained Android-compatible decoder.
