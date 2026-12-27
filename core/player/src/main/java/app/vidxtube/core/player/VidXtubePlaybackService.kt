@@ -32,6 +32,19 @@ import androidx.media3.session.MediaSessionService
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioEqualizerBands
 import app.vidxtube.core.network.HttpRequestHeaderPolicy
+import app.vidxtube.core.extractor.NewPipeProvider
+import app.vidxtube.core.extractor.VideoExtractionRepository
+import app.vidxtube.core.extractor.YtDlpFallbackProvider
+import app.vidxtube.core.model.ResolveOutcome
+import app.vidxtube.core.model.StreamVariantSelector
+import app.vidxtube.core.model.AudioStreamSelector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One long-lived player/session owner. UI surfaces only attach a MediaController. */
 @UnstableApi
@@ -41,6 +54,12 @@ class VidXtubePlaybackService : MediaSessionService() {
     private var cronetEngine: CronetEngine? = null
     private val cronetExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var session: MediaSession? = null
+    private val recoveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var recoveryJob: Job? = null
+    private var recoveryGeneration = 0L
+    private val extractionRepository by lazy {
+        VideoExtractionRepository(NewPipeProvider(), YtDlpFallbackProvider(applicationContext))
+    }
     private var audioEffects: AudioEngineEffects? = null
     private var audioEffectsSessionId: Int = 0
     private var audioOnlyActive: Boolean = false
@@ -142,8 +161,8 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                // Coarse event only: never retain exception text or media/request details.
                 PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
+                if (StreamErrorClassifier.isRecoverable(error)) recoverCurrentPlayback()
             }
         })
         val activityIntent = Intent().setClassName(this, "app.vidxtube.MainActivity")
@@ -262,6 +281,8 @@ class VidXtubePlaybackService : MediaSessionService() {
             val artworkUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
+            recoveryGeneration += 1L
+            recoveryJob?.cancel()
             val activePlayer = player ?: return START_NOT_STICKY
             val audioOnly = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
             audioOnlyActive = audioOnly
@@ -293,6 +314,10 @@ class VidXtubePlaybackService : MediaSessionService() {
                 putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
                 putString(PlaybackCommands.EXTRA_CAPTIONS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
                 putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnly)
+                putString(PlaybackCommands.EXTRA_SOURCE_URL, commandIntent.getStringExtra(PlaybackCommands.EXTRA_SOURCE_URL))
+                putInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, commandIntent.getIntExtra(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1))
+                putInt("recovery_attempt_count", 0)
+                putInt("recovery_stream_index", -1)
             }
             metadataBuilder.setExtras(sessionExtras)
             val metadata = metadataBuilder.build()
@@ -323,6 +348,73 @@ class VidXtubePlaybackService : MediaSessionService() {
             mainHandler.post(checkpointTicker)
         }
         return if (player?.currentMediaItem != null) START_STICKY else START_NOT_STICKY
+    }
+
+    /** Service-owned bounded recovery; signed stream URLs remain transient. */
+    private fun recoverCurrentPlayback() {
+        val active = player ?: return
+        val item = active.currentMediaItem ?: return
+        val extras = item.mediaMetadata.extras ?: return
+        val sourceUrl = extras.getString(PlaybackCommands.EXTRA_SOURCE_URL)
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return
+        val mediaId = item.mediaId
+        val positionMs = active.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = active.playWhenReady
+        val audioOnly = extras.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
+        val previousAttempt = extras.getInt("recovery_attempt_count", 0).coerceIn(0, StreamRecoveryPolicy.MAX_ATTEMPTS_PER_ITEM)
+        if (previousAttempt >= StreamRecoveryPolicy.MAX_ATTEMPTS_PER_ITEM) return
+        recoveryJob?.cancel()
+        val generation = ++recoveryGeneration
+        recoveryJob = recoveryScope.launch {
+            val outcome = withContext(Dispatchers.IO) { extractionRepository.resolve(sourceUrl) }
+            if (generation != recoveryGeneration || player !== active || active.currentMediaItem?.mediaId != mediaId) return@launch
+            val resolved = outcome as? ResolveOutcome.Resolved ?: return@launch
+            val streams = resolved.streams
+            if (streams.isEmpty()) return@launch
+            val oldIndex = extras.getInt("recovery_stream_index", -1)
+            val preferredHeight = extras.getInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1).takeIf { it > 0 }
+            val initialIndex = if (audioOnly) AudioStreamSelector.bestIndex(streams) else StreamVariantSelector.selectIndex(streams, preferredHeight)
+            val selectedIndex = if (previousAttempt == 0) initialIndex else {
+                val base = oldIndex.takeIf { it in streams.indices } ?: initialIndex
+                if (audioOnly) AudioStreamSelector.fallbackIndex(streams, base) ?: -1
+                else StreamVariantSelector.fallbackIndex(streams, base) ?: -1
+            }
+            val variant = streams.getOrNull(selectedIndex) ?: return@launch
+            val nextAttempt = if (previousAttempt == 0) StreamRecoveryPolicy.INITIAL_REFRESH_ATTEMPT
+                else StreamRecoveryPolicy.nextFallbackAttemptCount(previousAttempt, true) ?: return@launch
+            val encodedCaptions = org.json.JSONArray().apply { resolved.captions.forEach { track -> put(org.json.JSONObject().apply {
+                put("url", track.url); put("mime", track.mimeType); put("language", track.languageTag)
+                put("label", track.label); put("auto", track.autoGenerated)
+            }) } }.toString()
+            val updatedExtras = android.os.Bundle(extras).apply {
+                putInt("recovery_attempt_count", nextAttempt); putInt("recovery_stream_index", selectedIndex)
+                putInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, variant.height ?: -1)
+                putString(PlaybackCommands.EXTRA_AUDIO_URI, variant.audioUrl)
+                putString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, variant.mimeType)
+                putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, org.json.JSONObject(variant.httpHeaders).toString())
+                putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, org.json.JSONObject(variant.audioHeaders).toString())
+                putString(PlaybackCommands.EXTRA_CAPTIONS, encodedCaptions)
+            }
+            val metadata = MediaMetadata.Builder().setTitle(item.mediaMetadata.title)
+                .setArtist(item.mediaMetadata.artist).setArtworkUri(item.mediaMetadata.artworkUri)
+                .setExtras(updatedExtras).build()
+            val replacement = MediaItem.Builder().setMediaId(mediaId).setUri(variant.url)
+                .setMediaMetadata(metadata).setSubtitleConfigurations(parseCaptions(encodedCaptions))
+                .apply { variant.mimeType?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }.build()
+            val videoFactory = cacheFactory(httpFactory(variant.httpHeaders), variant.httpHeaders)
+            val source = if (audioOnly || variant.audioUrl.isNullOrBlank()) {
+                DefaultMediaSourceFactory(videoFactory).createMediaSource(replacement)
+            } else {
+                val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(variant.audioUrl!!)
+                    .apply { variant.audioMimeType?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }.build()
+                val videoSource = ProgressiveMediaSource.Factory(videoFactory).createMediaSource(replacement)
+                val audioSource = ProgressiveMediaSource.Factory(cacheFactory(httpFactory(variant.audioHeaders), variant.audioHeaders)).createMediaSource(audioItem)
+                MergingMediaSource(videoSource, audioSource)
+            }
+            if (generation != recoveryGeneration || player !== active || active.currentMediaItem?.mediaId != mediaId) return@launch
+            active.setMediaSource(source, positionMs); active.prepare(); active.playWhenReady = wasPlaying
+            PlaybackDiagnostics.record(PlaybackDiagnosticEvent.RECOVERY_REQUESTED)
+        }
     }
 
     private fun syncAudioEffects(audioSessionId: Int = player?.audioSessionId ?: 0) {
@@ -542,6 +634,9 @@ class VidXtubePlaybackService : MediaSessionService() {
         // Capture the final live state before stopAndRelease stops/releases ExoPlayer.
         persistCheckpointPosition(commitToDisk = true)
         stopAndRelease(clearCheckpoint = false)
+        recoveryGeneration += 1L
+        recoveryJob?.cancel()
+        recoveryScope.cancel()
         runCatching { playbackCache?.release() }
         playbackCache = null
         runCatching { cronetEngine?.shutdown() }

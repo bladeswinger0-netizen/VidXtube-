@@ -871,7 +871,9 @@ private fun VidXtubeApp(
                 media.thumbnailUrl,
                 streamMimeType,
                 audioOnlyMode,
-                currentPlaybackPlayWhenReady
+                currentPlaybackPlayWhenReady,
+                sourceUrl = media.url,
+                preferredHeight = streamVariants.getOrNull(selectedStreamIndex)?.height
             )
         }
     }

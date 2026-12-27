@@ -5,6 +5,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StreamRecoveryPolicyTest {
+    @Test fun onlyStartsFreshExtractionBeforeAnyRecoveryAttempt() {
+        assertEquals(true, StreamRecoveryPolicy.canStartFreshExtraction(0))
+        assertEquals(false, StreamRecoveryPolicy.canStartFreshExtraction(1))
+        assertEquals(false, StreamRecoveryPolicy.canStartFreshExtraction(3))
+    }
+
     @Test fun allowsTwoFallbacksAfterTheFreshExtraction() {
         assertEquals(2, StreamRecoveryPolicy.nextFallbackAttemptCount(1, true))
         assertEquals(3, StreamRecoveryPolicy.nextFallbackAttemptCount(2, true))
