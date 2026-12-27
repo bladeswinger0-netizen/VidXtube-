@@ -8,8 +8,11 @@ import app.vidxtube.core.sabr.protocol.DecodedSabrContextUpdate
 import app.vidxtube.core.sabr.protocol.DecodedSabrContextSendingPolicy
 import app.vidxtube.core.sabr.protocol.DecodedNextRequestPolicy
 import app.vidxtube.core.sabr.protocol.DecodedRequestCancellationPolicy
+import app.vidxtube.core.sabr.protocol.DecodedRequestIdentifier
+import app.vidxtube.core.sabr.protocol.DecodedSabrRedirect
 import app.vidxtube.core.sabr.session.SabrSessionContextStore
 import app.vidxtube.core.sabr.session.SabrSessionPolicyStore
+import app.vidxtube.core.sabr.session.SabrRequestLifecycleStore
 import app.vidxtube.core.sabr.protocol.UmpProtocolDecoder
 
 data class SabrResponseBatch(
@@ -19,7 +22,8 @@ data class SabrResponseBatch(
 
 data class SabrSessionSnapshot(
     val contexts: SabrSessionContextStore.RequestSnapshot,
-    val policies: SabrSessionPolicyStore.Snapshot
+    val policies: SabrSessionPolicyStore.Snapshot,
+    val lifecycle: SabrRequestLifecycleStore.Snapshot
 )
 
 /**
@@ -34,7 +38,10 @@ class SabrUmpResponseProcessor(
     maxBufferedMediaBytes: Int = SabrSegmentCollector.DEFAULT_MAX_BUFFERED_BYTES,
     maxActiveSegments: Int = SabrSegmentCollector.DEFAULT_MAX_ACTIVE_SEGMENTS,
     private val contextStore: SabrSessionContextStore = SabrSessionContextStore(),
-    private val policyStore: SabrSessionPolicyStore = SabrSessionPolicyStore()
+    private val policyStore: SabrSessionPolicyStore = SabrSessionPolicyStore(),
+    private val lifecycleStore: SabrRequestLifecycleStore = SabrRequestLifecycleStore(),
+    private val initialStreamingUrl: String? = null,
+    private val allowedRedirectHosts: Set<String> = emptySet()
 ) {
     private val frameReader = UmpFrameReader(maxPartBytes, maxBufferedFrameBytes)
     private val segmentCollector = SabrSegmentCollector(maxSegmentBytes, maxBufferedMediaBytes, maxActiveSegments)
@@ -55,6 +62,8 @@ class SabrUmpResponseProcessor(
                 is DecodedSabrContextSendingPolicy -> contextStore.apply(decoded.metadata)
                 is DecodedNextRequestPolicy -> policyStore.acceptNextRequestPolicy(decoded.metadata)
                 is DecodedRequestCancellationPolicy -> policyStore.acceptCancellationPolicy(decoded.metadata)
+                is DecodedRequestIdentifier -> lifecycleStore.acceptRequestIdentifier(decoded.metadata)
+                is DecodedSabrRedirect -> lifecycleStore.acceptRedirect(decoded.metadata, initialStreamingUrl, allowedRedirectHosts)
                 else -> controls += decoded
             }
         }
@@ -63,7 +72,7 @@ class SabrUmpResponseProcessor(
 
     @Synchronized
     fun snapshotForNextRequest(): SabrSessionSnapshot =
-        SabrSessionSnapshot(contextStore.snapshotForRequest(), policyStore.snapshot())
+        SabrSessionSnapshot(contextStore.snapshotForRequest(), policyStore.snapshot(), lifecycleStore.snapshot())
 
     @Synchronized
     fun finish() {
@@ -76,6 +85,7 @@ class SabrUmpResponseProcessor(
         segmentCollector.reset()
         contextStore.clear()
         policyStore.clear()
+        lifecycleStore.clear()
     }
 
     @Synchronized fun bufferedFrameByteCount(): Int = frameReader.bufferedByteCount()
