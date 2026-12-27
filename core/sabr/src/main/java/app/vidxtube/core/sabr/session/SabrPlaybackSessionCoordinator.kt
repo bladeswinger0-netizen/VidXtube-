@@ -32,6 +32,19 @@ data class SabrReloadMaterial(
  * Treats reload adapter output as untrusted until its endpoint, selected formats,
  * and opaque streamer configuration have passed bounded validation.
  */
+internal object SabrSessionVideoIdentity {
+    fun validate(expectedVideoId: String, policyVideoId: String?) {
+        require(expectedVideoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+            "Invalid active SABR video ID"
+        }
+        if (policyVideoId != null && policyVideoId != expectedVideoId) {
+            throw SabrSessionUnavailableException(
+                "SABR next-request policy belongs to a different playback video"
+            )
+        }
+    }
+}
+
 internal object SabrReloadMaterialValidator {
     private const val MAX_FORMATS = 256
     private const val MAX_CONFIG_BASE64_CHARS = 512 * 1024
@@ -281,6 +294,7 @@ class SabrPlaybackSessionCoordinator(
             while (isPlaybackActive()) {
                 if (rounds > 0) {
                     val snapshot = processor.snapshotForNextRequest()
+                    SabrSessionVideoIdentity.validate(videoId, snapshot.policies.nextRequest?.videoId)
                     val policy = snapshot.policies.nextRequest ?: break
                     val now = System.nanoTime()
                     val elapsedRequestMs = ((now - lastRequestStartedNanos).coerceAtLeast(0L)) / 1_000_000L

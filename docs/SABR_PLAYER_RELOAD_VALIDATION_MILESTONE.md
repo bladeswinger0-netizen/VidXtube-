@@ -28,3 +28,8 @@ Regression tests cover valid material, cross-video and malformed video identity,
 - A Media3 `MediaSource` / `MediaPeriod` scheduler and Android device playback validation.
 
 SABR remains fail-closed for sessions requiring a token when no supported provider is available. Normal DASH/HLS/progressive playback is unaffected.
+
+
+## Next-request policy identity guard
+
+The coordinator now checks an optional server-supplied next-request video ID against the active 11-character playback ID before scheduling another SABR request. A mismatched or malformed identity fails closed instead of allowing session policy from another video to influence the active stream. Regression tests cover absent, matching, mismatched, and malformed identities.

@@ -73,6 +73,24 @@ class SabrPlaybackSessionCoordinatorTest {
     }
 
     @Test
+    fun nextRequestPolicyCannotSwitchActiveVideoIdentity() {
+        SabrSessionVideoIdentity.validate("abcdefghijk", null)
+        SabrSessionVideoIdentity.validate("abcdefghijk", "abcdefghijk")
+        val error = runCatching {
+            SabrSessionVideoIdentity.validate("abcdefghijk", "lmnopqrstuv")
+        }.exceptionOrNull()
+        assertTrue(error is SabrSessionUnavailableException)
+    }
+
+    @Test
+    fun malformedActiveVideoIdentityIsRejected() {
+        val error = runCatching {
+            SabrSessionVideoIdentity.validate("short", null)
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+    }
+
+    @Test
     fun metadataStringDoesNotExposeEndpointOrConfig() {
         val rendered = metadata.toString()
         assertTrue(!rendered.contains("example.invalid"))
