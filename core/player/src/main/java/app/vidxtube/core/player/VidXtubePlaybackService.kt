@@ -12,6 +12,16 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cronet.CronetDataSource
+import org.chromium.net.CronetEngine
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -27,6 +37,9 @@ import app.vidxtube.core.network.HttpRequestHeaderPolicy
 @UnstableApi
 class VidXtubePlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private var playbackCache: SimpleCache? = null
+    private var cronetEngine: CronetEngine? = null
+    private val cronetExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var session: MediaSession? = null
     private var audioEffects: AudioEngineEffects? = null
     private var audioEffectsSessionId: Int = 0
@@ -69,12 +82,11 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         migrateLegacyStreamCheckpoint()
-        val httpFactory = httpFactory()
         val renderersFactory = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
         val exo = ExoPlayer.Builder(this, renderersFactory)
             .setWakeMode(C.WAKE_MODE_LOCAL)
-            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(cacheFactory(httpFactory())))
             .build().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
@@ -290,7 +302,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 .setMediaMetadata(metadata).setSubtitleConfigurations(captions).build()
             val videoHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
             val audioHeaders = parseHeaders(commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
-            val videoFactory = httpFactory(videoHeaders)
+            val videoFactory = cacheFactory(httpFactory(videoHeaders), videoHeaders)
             // Swarlyx resolves a genuine audio-only rendition into videoUri. Never
             // merge that single-track stream with an optional secondary audio URL:
             // MergingMediaSource is reserved for video + separate DASH/HLS audio.
@@ -302,7 +314,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             } else {
                 val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(audioUri).build()
                 val videoSource = ProgressiveMediaSource.Factory(videoFactory).createMediaSource(videoItem)
-                val audioSource = ProgressiveMediaSource.Factory(httpFactory(audioHeaders)).createMediaSource(audioItem)
+                val audioSource = ProgressiveMediaSource.Factory(cacheFactory(httpFactory(audioHeaders), audioHeaders)).createMediaSource(audioItem)
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
             }
             activePlayer.prepare()
@@ -424,7 +436,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         super.onTaskRemoved(rootIntent)
     }
 
-    private fun httpFactory(headers: Map<String, String> = emptyMap()): DefaultHttpDataSource.Factory {
+    private fun httpFactory(headers: Map<String, String> = emptyMap()): DataSource.Factory {
         val effectiveHeaders = HttpRequestHeaderPolicy.withYouTubeDefaults(headers)
         val userAgent = effectiveHeaders.entries.firstOrNull {
             it.key.equals("User-Agent", ignoreCase = true)
@@ -432,12 +444,41 @@ class VidXtubePlaybackService : MediaSessionService() {
         val requestProperties = effectiveHeaders.filterKeys {
             !it.equals("User-Agent", ignoreCase = true)
         }
-        return DefaultHttpDataSource.Factory()
+        val fallback = DefaultHttpDataSource.Factory()
             .setUserAgent(userAgent)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(requestProperties)
+        // Cronet negotiates HTTP/2 or HTTP/3 when supported; preserve a normal HTTP fallback.
+        return runCatching {
+            val engine = cronetEngine ?: CronetEngine.Builder(applicationContext)
+                .enableQuic(true).build().also { cronetEngine = it }
+            CronetDataSource.Factory(engine, cronetExecutor)
+                .setUserAgent(userAgent)
+                .setConnectionTimeoutMs(15_000)
+                .setReadTimeoutMs(30_000)
+                .setDefaultRequestProperties(requestProperties)
+        }.getOrDefault(fallback)
+    }
+
+    private fun cacheFactory(upstream: DataSource.Factory, headers: Map<String, String> = emptyMap()): DataSource.Factory {
+        // Avoid persisting responses requested with caller credentials or cookies.
+        val credentialed = headers.keys.any {
+            it.equals("Cookie", true) || it.equals("Authorization", true) ||
+                it.equals("Proxy-Authorization", true)
+        }
+        if (credentialed) return upstream
+        val cache = playbackCache ?: SimpleCache(
+            File(cacheDir, "vidxtube-playback-cache"),
+            LeastRecentlyUsedCacheEvictor(512L * 1024L * 1024L),
+            StandaloneDatabaseProvider(applicationContext)
+        ).also { playbackCache = it }
+        return CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(upstream)
+            .setCacheKeyFactory { dataSpec -> PlaybackCacheKey.fromUri(dataSpec.uri.toString()) }
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
     private fun parseCaptions(encoded: String?): List<MediaItem.SubtitleConfiguration> = runCatching {
@@ -501,6 +542,11 @@ class VidXtubePlaybackService : MediaSessionService() {
         // Capture the final live state before stopAndRelease stops/releases ExoPlayer.
         persistCheckpointPosition(commitToDisk = true)
         stopAndRelease(clearCheckpoint = false)
+        runCatching { playbackCache?.release() }
+        playbackCache = null
+        runCatching { cronetEngine?.shutdown() }
+        cronetEngine = null
+        cronetExecutor.shutdown()
         super.onDestroy()
     }
 }
