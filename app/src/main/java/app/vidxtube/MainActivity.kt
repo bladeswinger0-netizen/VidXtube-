@@ -266,7 +266,7 @@ private fun sponsorBlockLocalUserId(context: android.content.Context): String {
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 class MainActivity : ComponentActivity() {
     private var playbackActive = false
     private var playbackIsPlaying = false
