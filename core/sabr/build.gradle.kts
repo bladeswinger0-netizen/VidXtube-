@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.serialization.json)
     implementation("androidx.media3:media3-common:1.11.1")
     implementation("androidx.media3:media3-datasource:1.11.1")
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation(libs.okhttp)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
