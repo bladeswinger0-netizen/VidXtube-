@@ -16,6 +16,12 @@ object AudioSuccessorPolicy {
         return stream.isNotBlank() && id != currentMediaId
     }
 
+    /** True only when the service-owned next item is the exact queue target. */
+    fun matchesPreparedSuccessor(expectedMediaId: String?, preparedMediaId: String?): Boolean {
+        val expected = expectedMediaId?.takeIf(canonicalMediaId::matches) ?: return false
+        return expected == preparedMediaId
+    }
+
     fun insertIndex(currentIndex: Int, mediaItemCount: Int): Int? =
         if (currentIndex >= 0 && currentIndex < mediaItemCount) currentIndex + 1 else null
 }

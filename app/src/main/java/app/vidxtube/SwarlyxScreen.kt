@@ -24,6 +24,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.vidxtube.core.player.VidXtubePlaybackService
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.AudioSuccessorPolicy
 import app.vidxtube.core.player.StreamErrorClassifier
 import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.background
@@ -338,7 +339,7 @@ internal fun SwarlyxScreen(
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
             onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
-            delay(100L)
+            delay(50L)
         }
     }
 
@@ -1435,9 +1436,13 @@ internal fun SwarlyxScreen(
         val activeLyricIndex = lyricsDocument?.let { document ->
             LyricsTimeline.activeLineIndex(document.lines, positionMs, lyricOffsetMs)
         } ?: -1
-        LaunchedEffect(activeLyricIndex, nowPlayingOpen) {
+        LaunchedEffect(activeLyricIndex, nowPlayingOpen, currentMediaId) {
             if (nowPlayingOpen && activeLyricIndex >= 0) {
-                lyricsListState.animateScrollToItem(activeLyricIndex)
+                val viewportHeight = lyricsListState.layoutInfo.viewportSize.height
+                lyricsListState.animateScrollToItem(
+                    activeLyricIndex,
+                    scrollOffset = if (viewportHeight > 0) -(viewportHeight / 3) else 0
+                )
             }
         }
         if (activeController?.currentMediaItem != null) {
@@ -1736,7 +1741,7 @@ internal fun SwarlyxScreen(
                             ) {
                                 itemsIndexed(lyricsDocument!!.lines) { index, line ->
                                     val lineIsActive = lyricsDocument!!.isSynced && index == activeLyricIndex
-                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, positionMs)
+                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, positionMs, lyricOffsetMs)
                                     val lyricText = buildAnnotatedString {
                                         if (line.words.isNotEmpty()) {
                                             line.words.forEachIndexed { wordIndex, word ->
@@ -1912,7 +1917,23 @@ internal fun SwarlyxScreen(
                             }
                             TextButton(
                                 enabled = nextIndex != null,
-                                onClick = { nextIndex?.let { playTracks(queuedTracks, it) } }
+                                onClick = {
+                                    val target = nextIndex?.let(queuedTracks::getOrNull) ?: return@TextButton
+                                    val preparedNextId = if (activeController.hasNextMediaItem()) {
+                                        runCatching {
+                                            activeController.getMediaItemAt(activeController.currentMediaItemIndex + 1).mediaId
+                                        }.getOrNull()
+                                    } else null
+                                    if (AudioSuccessorPolicy.matchesPreparedSuccessor(target.videoId, preparedNextId)) {
+                                        // The service already owns this validated successor. Advance its
+                                        // Media3 playlist instead of tearing down and re-extracting the song.
+                                        activeController.seekToNextMediaItem()
+                                    } else {
+                                        // The look-ahead request may still be resolving or may have failed.
+                                        // Keep the established extraction path as a bounded fallback.
+                                        playTracks(queuedTracks, nextIndex)
+                                    }
+                                }
                             ) { Text("Next", color = Color(0xFFB9AEC8)) }
                         }
                     }

@@ -82,3 +82,20 @@ SimpMusic source code or community lyrics are copied.
 
 No scraper is copied into this application. Providers are isolated so a
 failure or retirement cannot break YouTube Music playback.
+
+
+## Android playback and rendering
+
+Swarlyx consumes Better Lyrics' documented public API rather than the browser
+extension's private runtime or credentials. TTML parsing preserves nested
+formatting spans while collecting only the outermost timed syllable/word unit,
+preventing duplicate text and overlapping word cues. The player clock is read
+at 20 Hz; active lyric rows are smoothly centered in the viewport, and word
+highlighting uses the same playback position and user sync offset.
+
+The browser renderer's clock-following and auto-scroll behavior in
+[Braccato](https://github.com/better-lyrics/braccato) is used as an architectural
+reference; its TypeScript renderer is not bundled into the Android app.
+Better Lyrics remains credited in the lyrics UI. Its API's public cache-first
+and keyless fallback boundaries are respected; no extension API key, cookies,
+or private endpoints are used.
