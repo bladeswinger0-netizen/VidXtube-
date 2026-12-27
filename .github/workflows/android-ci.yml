@@ -139,16 +139,32 @@ jobs:
           cat > /tmp/innertubex-kotlin-proof/src/main/kotlin/proof/InnerTubeXApiSmoke.kt <<'EOF'
           package proof
 
+          import com.metrolist.innertubex.extraction.PoTokenResult
           import com.metrolist.innertubex.extraction.StreamExtractor
           import com.metrolist.innertubex.extraction.TokenProvider
+          import com.metrolist.innertubex.models.YouTubeClient
+          import com.metrolist.innertubex.models.response.PlayerResponse
           import com.metrolist.innertubex.sabr.ExperimentalSabrApi
           import com.metrolist.innertubex.sabr.SabrAudioStream
+          import com.metrolist.innertubex.sabr.SabrBootstrap
           import com.metrolist.innertubex.sabr.SabrChunk
           import com.metrolist.innertubex.sabr.SabrVideoStream
+          import com.metrolist.innertubex.sabr.toSabrBootstrap
           import kotlinx.coroutines.flow.Flow
 
           internal val extractorPrewarm: suspend (StreamExtractor) -> Unit = StreamExtractor::prewarm
           internal val tokenProviderPrewarm: suspend (TokenProvider) -> Unit = TokenProvider::prewarm
+          internal val tokenProviderMint: suspend (TokenProvider, String, String, String?) -> PoTokenResult? =
+              { provider, videoId, visitorData, cookie ->
+                  provider.getPoToken(videoId, visitorData, cookie)
+              }
+
+          @OptIn(ExperimentalSabrApi::class)
+          internal fun createBootstrap(
+              response: PlayerResponse,
+              client: YouTubeClient,
+              audioFormat: PlayerResponse.StreamingData.Format,
+          ): SabrBootstrap = response.toSabrBootstrap(client, audioFormat)
 
           @OptIn(ExperimentalSabrApi::class)
           internal fun verifySabrApi(
