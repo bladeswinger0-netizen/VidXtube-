@@ -74,8 +74,12 @@ class SabrPlaybackSessionCoordinator(
         val token = if (metadata.requiresProofOfOriginToken) {
             val provider = tokenProvider
                 ?: throw SabrSessionUnavailableException("This SABR session requires a supported proof-token provider")
-            provider.mintFor(videoId)
+            val supplied = provider.mintFor(videoId)
                 ?: throw SabrSessionUnavailableException("No supported proof token is available for this playback session")
+            if (supplied.isEmpty() || supplied.size > SabrPlaybackRequest.MAX_PO_TOKEN_BYTES) {
+                throw SabrSessionUnavailableException("The proof-token provider returned an invalid token size")
+            }
+            supplied.copyOf()
         } else null
 
         val config = metadata.streamerConfigBase64()?.let { encoded ->

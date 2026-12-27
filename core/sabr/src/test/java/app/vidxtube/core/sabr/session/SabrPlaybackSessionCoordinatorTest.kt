@@ -35,6 +35,43 @@ class SabrPlaybackSessionCoordinatorTest {
         assertTrue(error is SabrSessionUnavailableException)
     }
 
+    
+    @Test
+    fun emptyProofTokenFailsClosedBeforeNetwork() = runBlocking {
+        val error = runCatching {
+            SabrPlaybackSessionCoordinator(tokenProvider = app.vidxtube.core.sabr.protocol.SabrPoTokenProvider {
+                ByteArray(0)
+            }).start(
+                videoId = "abcdefghijk",
+                metadata = metadata,
+                clientInfo = SabrClientInfo(clientName = 1, clientVersion = "test"),
+                audioItag = 140,
+                videoItag = 137,
+                positionMs = 0,
+                processor = SabrUmpResponseProcessor()
+            )
+        }.exceptionOrNull()
+        assertTrue(error is SabrSessionUnavailableException)
+    }
+
+    @Test
+    fun oversizedProofTokenFailsClosedBeforeNetwork() = runBlocking {
+        val error = runCatching {
+            SabrPlaybackSessionCoordinator(tokenProvider = app.vidxtube.core.sabr.protocol.SabrPoTokenProvider {
+                ByteArray(app.vidxtube.core.sabr.protocol.SabrPlaybackRequest.MAX_PO_TOKEN_BYTES + 1)
+            }).start(
+                videoId = "abcdefghijk",
+                metadata = metadata,
+                clientInfo = SabrClientInfo(clientName = 1, clientVersion = "test"),
+                audioItag = 140,
+                videoItag = 137,
+                positionMs = 0,
+                processor = SabrUmpResponseProcessor()
+            )
+        }.exceptionOrNull()
+        assertTrue(error is SabrSessionUnavailableException)
+    }
+
     @Test
     fun metadataStringDoesNotExposeEndpointOrConfig() {
         val rendered = metadata.toString()
