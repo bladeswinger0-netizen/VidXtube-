@@ -2259,7 +2259,7 @@ private fun VidXtubeApp(
                                                     TextButton(onClick = {
                                                         scope.launch {
                                                             deArrowActionStatus = "Sending title vote…"
-                                                            communityApi.voteDeArrowTitle(video.id, sponsorBlockLocalUserId(context), candidate.title, false)
+                                                            communityApi.voteDeArrowTitle(video.id, sponsorBlockLocalUserId(context), candidate.title, false, candidate.original)
                                                                 .onSuccess { deArrowActionStatus = "Title upvote sent." }
                                                                 .onFailure { deArrowActionStatus = it.localizedMessage ?: "Title vote failed." }
                                                         }
@@ -2267,7 +2267,7 @@ private fun VidXtubeApp(
                                                     TextButton(onClick = {
                                                         scope.launch {
                                                             deArrowActionStatus = "Sending title vote…"
-                                                            communityApi.voteDeArrowTitle(video.id, sponsorBlockLocalUserId(context), candidate.title, true)
+                                                            communityApi.voteDeArrowTitle(video.id, sponsorBlockLocalUserId(context), candidate.title, true, candidate.original)
                                                                 .onSuccess { deArrowActionStatus = "Title downvote sent." }
                                                                 .onFailure { deArrowActionStatus = it.localizedMessage ?: "Title vote failed." }
                                                         }
