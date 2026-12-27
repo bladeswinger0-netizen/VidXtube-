@@ -10,10 +10,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -34,10 +36,15 @@ data class ReturnDislikeStats(
         get() = (likes + dislikes).takeIf { it > 0L }?.let { likes * 100.0 / it }
 }
 
+data class DeArrowTitleCandidate(val title: String, val original: Boolean, val votes: Int, val locked: Boolean, val uuid: String)
+data class DeArrowThumbnailCandidate(val timestampSeconds: Double?, val original: Boolean, val votes: Int, val locked: Boolean, val uuid: String)
+
 data class DeArrowBranding(
     val title: String?,
     val thumbnailTimestampSeconds: Double?,
-    val thumbnailIsOriginal: Boolean
+    val thumbnailIsOriginal: Boolean,
+    val titles: List<DeArrowTitleCandidate> = emptyList(),
+    val thumbnails: List<DeArrowThumbnailCandidate> = emptyList()
 )
 
 object SponsorCategories {
@@ -120,20 +127,57 @@ class CommunityApi {
                 .header("User-Agent", "VidxSrot/1.0.0 (Android)").build()
             HttpClientProvider.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                val json = JSONObject(response.body?.string().orEmpty())
-                val title = json.optJSONArray("titles")?.optJSONObject(0)?.let { item ->
-                    if (item.optBoolean("original", false) || (!item.optBoolean("locked", false) && item.optInt("votes", -1) < 0)) null
-                    else cleanDeArrowTitle(item.optString("title"))
-                }
-                val thumbnail = json.optJSONArray("thumbnails")?.optJSONObject(0)
-                val timestamp = thumbnail?.optDouble("timestamp")?.takeIf {
-                    it.isFinite() && it >= 0.0 && !thumbnail.optBoolean("original", false) &&
-                        (thumbnail.optBoolean("locked", false) || thumbnail.optInt("votes", -1) >= 0)
-                }
-                DeArrowBranding(title, timestamp, thumbnail?.optBoolean("original", false) ?: true)
+                val parsed = parseDeArrowBranding(response.body?.string().orEmpty())
+                parsed
             }
         }
     }
+
+    suspend fun voteDeArrowTitle(videoId: String, userId: String, title: String, downvote: Boolean): Result<Unit> =
+        postDeArrowBranding(videoId, userId, JSONObject().put("title", JSONObject().put("title", title)), downvote)
+
+    suspend fun submitDeArrowTitle(videoId: String, userId: String, title: String): Result<Unit> =
+        postDeArrowBranding(videoId, userId, JSONObject().put("title", JSONObject().put("title", title)), false)
+
+    suspend fun voteDeArrowThumbnail(videoId: String, userId: String, candidate: DeArrowThumbnailCandidate, downvote: Boolean): Result<Unit> {
+        val thumbnail = if (candidate.original) JSONObject().put("original", true)
+            else JSONObject().put("original", false).put("timestamp", candidate.timestampSeconds)
+        return postDeArrowBranding(videoId, userId, JSONObject().put("thumbnail", thumbnail), downvote)
+    }
+
+    suspend fun submitDeArrowThumbnail(videoId: String, userId: String, timestampSeconds: Double): Result<Unit> {
+        if (!timestampSeconds.isFinite() || timestampSeconds < 0.0) {
+            return Result.failure(IllegalArgumentException("Invalid thumbnail timestamp"))
+        }
+        val thumbnail = JSONObject().put("original", false).put("timestamp", timestampSeconds)
+        return postDeArrowBranding(videoId, userId, JSONObject().put("thumbnail", thumbnail), false)
+    }
+
+    private suspend fun postDeArrowBranding(videoId: String, userId: String, submission: JSONObject, downvote: Boolean): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            safeResult {
+                require(videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))) { "Invalid video ID" }
+                require(userId.matches(Regex("[A-Fa-f0-9-]{36}"))) { "Invalid local user identity" }
+                val body = JSONObject()
+                    .put("videoID", videoId)
+                    .put("userID", userId)
+                    .put("userAgent", "VidXtube/0.1.0 (Android)")
+                    .put("service", "YouTube")
+                    .put("downvote", downvote)
+                    .put("autoLock", false)
+                    .put("wasWarned", true)
+                    .put("casualMode", false)
+                submission.keys().forEach { key -> body.put(key, submission.get(key)) }
+                val request = Request.Builder()
+                    .url("https://sponsor.ajay.app/api/branding")
+                    .header("User-Agent", "VidXtube/0.1.0 (Android)")
+                    .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+                HttpClientProvider.client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "DeArrow submission HTTP ${response.code}: ${response.body?.string()?.take(240).orEmpty()}" }
+                }
+            }
+        }
 
     fun deArrowThumbnailUrl(videoId: String, timestampSeconds: Double): String? {
         if (!videoId.matches(Regex("[A-Za-z0-9_-]{6,20}")) ||
@@ -192,6 +236,39 @@ internal fun sponsorVoteUrl(uuid: String, userId: String, upvote: Boolean): okht
         .addQueryParameter("userID", userId)
         .addQueryParameter("type", if (upvote) "1" else "0")
         .build()
+}
+
+internal fun parseDeArrowBranding(payload: String): DeArrowBranding {
+    val root = Json.parseToJsonElement(payload) as? JsonObject ?: return DeArrowBranding(null, null, true)
+    val titles = (root["titles"] as? JsonArray).orEmpty().mapNotNull { element ->
+        val item = element as? JsonObject ?: return@mapNotNull null
+        val title = (item["title"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        val clean = cleanDeArrowTitle(title) ?: return@mapNotNull null
+        DeArrowTitleCandidate(
+            clean,
+            (item["original"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+            (item["votes"] as? JsonPrimitive)?.intOrNull ?: -1,
+            (item["locked"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+            (item["UUID"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        )
+    }
+    val thumbnails = (root["thumbnails"] as? JsonArray).orEmpty().mapNotNull { element ->
+        val item = element as? JsonObject ?: return@mapNotNull null
+        val original = (item["original"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() ?: false
+        val timestamp = (item["timestamp"] as? JsonPrimitive)?.doubleOrNull
+        if (!original && (timestamp == null || !timestamp.isFinite() || timestamp < 0.0)) return@mapNotNull null
+        DeArrowThumbnailCandidate(
+            timestamp, original,
+            (item["votes"] as? JsonPrimitive)?.intOrNull ?: -1,
+            (item["locked"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+            (item["UUID"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        )
+    }
+    val trustedTitle = titles.firstOrNull { it.locked || it.votes >= 0 }
+        ?.takeUnless { it.original }?.title
+    val trustedThumbnail = thumbnails.firstOrNull { it.locked || it.votes >= 0 }
+    return DeArrowBranding(trustedTitle, trustedThumbnail?.timestampSeconds?.takeUnless { trustedThumbnail.original },
+        trustedThumbnail?.original ?: true, titles, thumbnails)
 }
 
 internal fun cleanDeArrowTitle(raw: String): String? {
