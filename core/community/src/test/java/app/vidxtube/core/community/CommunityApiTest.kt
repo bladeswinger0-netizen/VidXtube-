@@ -88,6 +88,40 @@ class CommunityApiTest {
     }
 
     @Test
+    fun deArrowBrandingParsesAndPreservesCandidatesButOnlyAppliesTrustedEntries() {
+        val parsed = parseDeArrowBranding(
+            """{"titles":[
+                {"title":"Unverified","original":false,"votes":-1,"locked":false,"UUID":"u1"},
+                {"title":"A Better Title","original":false,"votes":2,"locked":false,"UUID":"t2"},
+                {"title":"Original title","original":true,"votes":4,"locked":true,"UUID":"t3"}
+            ],"thumbnails":[
+                {"timestamp":18.5,"original":false,"votes":-1,"locked":false,"UUID":"p1"},
+                {"timestamp":42.0,"original":false,"votes":3,"locked":false,"UUID":"p2"},
+                {"original":true,"votes":2,"locked":true,"UUID":"p3"}
+            ]}"""
+        )
+        assertEquals("A Better Title", parsed.title)
+        assertEquals(42.0, parsed.thumbnailTimestampSeconds!!, 0.0)
+        assertEquals(3, parsed.titles.size)
+        assertEquals(3, parsed.thumbnails.size)
+        assertEquals(true, parsed.thumbnails.last().original)
+    }
+
+    @Test
+    fun deArrowBrandingRejectsInvalidThumbnailTimesAndKeepsOriginalFallback() {
+        val parsed = parseDeArrowBranding(
+            """{"titles":[],"thumbnails":[
+                {"timestamp":-4,"original":false,"votes":3,"locked":false},
+                {"timestamp":"NaN","original":false,"votes":2,"locked":false}
+            ]}"""
+        )
+        assertNull(parsed.title)
+        assertNull(parsed.thumbnailTimestampSeconds)
+        assertEquals(true, parsed.thumbnailIsOriginal)
+        assertEquals(0, parsed.thumbnails.size)
+    }
+
+    @Test
     fun sponsorVoteUrlEncodesExplicitUpAndDownVotes() {
         val uuid = "a".repeat(64)
         val userId = "123e4567-e89b-12d3-a456-426614174000"
