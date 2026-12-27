@@ -76,14 +76,12 @@ jobs:
           cat > /tmp/innertubex-android-proof/build.gradle.kts <<'EOF'
           plugins {
               id("com.android.library") version "9.3.1" apply false
-              id("org.jetbrains.kotlin.android") version "2.5.0" apply false
           }
           EOF
           mkdir -p /tmp/innertubex-android-proof/proof/src/main
           cat > /tmp/innertubex-android-proof/proof/build.gradle.kts <<'EOF'
           plugins {
               id("com.android.library")
-              id("org.jetbrains.kotlin.android")
           }
           android {
               namespace = "proof.innertubex"
@@ -105,8 +103,33 @@ jobs:
               }
           }
           EOF
-          mkdir -p /tmp/innertubex-android-proof/proof/src/main/kotlin/proof
-          cat > /tmp/innertubex-android-proof/proof/src/main/kotlin/proof/InnerTubeXApiSmoke.kt <<'EOF'
+          gradle -p /tmp/innertubex-android-proof :proof:verifyInnerTubeXAndroidVariant --no-daemon --stacktrace --console=plain
+
+          # Keep Android-variant selection separate from Kotlin metadata compilation:
+          # AGP 9 owns its built-in Kotlin compiler, while this pinned AAR publishes Kotlin 2.5 metadata.
+          AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.github.MetrolistGroup.innertubex/innertubex/v0.14.0" -type f -name '*.aar' | head -n 1)"
+          test -n "$AAR"
+          mkdir -p /tmp/innertubex-api/classes
+          unzip -p "$AAR" classes.jar > /tmp/innertubex-api/classes/innertubex.jar
+          test -s /tmp/innertubex-api/classes/innertubex.jar
+
+          mkdir -p /tmp/innertubex-kotlin-proof/src/main/kotlin/proof
+          cat > /tmp/innertubex-kotlin-proof/settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }
+          dependencyResolutionManagement { repositories { mavenCentral() } }
+          rootProject.name = "innertubex-kotlin-api-proof"
+          EOF
+          cat > /tmp/innertubex-kotlin-proof/build.gradle.kts <<'EOF'
+          plugins {
+              id("org.jetbrains.kotlin.jvm") version "2.5.0"
+          }
+          kotlin { jvmToolchain(21) }
+          dependencies {
+              implementation(files("/tmp/innertubex-api/classes/innertubex.jar"))
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+          }
+          EOF
+          cat > /tmp/innertubex-kotlin-proof/src/main/kotlin/proof/InnerTubeXApiSmoke.kt <<'EOF'
           package proof
 
           import com.metrolist.innertubex.extraction.StreamExtractor
@@ -126,7 +149,7 @@ jobs:
               video: SabrVideoStream,
           ): Pair<Flow<SabrChunk>, Flow<SabrChunk>> = audio.chunks() to video.chunks()
           EOF
-          gradle -p /tmp/innertubex-android-proof :proof:verifyInnerTubeXAndroidVariant :proof:compileDebugKotlin --no-daemon --stacktrace --console=plain
+          gradle -p /tmp/innertubex-kotlin-proof compileKotlin --no-daemon --stacktrace --console=plain
 
   build:
     name: Build, test and lint Android app
