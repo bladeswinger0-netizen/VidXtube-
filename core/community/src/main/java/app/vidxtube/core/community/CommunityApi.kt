@@ -133,11 +133,11 @@ class CommunityApi {
         }
     }
 
-    suspend fun voteDeArrowTitle(videoId: String, userId: String, title: String, downvote: Boolean): Result<Unit> =
-        postDeArrowBranding(videoId, userId, JSONObject().put("title", JSONObject().put("title", title)), downvote)
+    suspend fun voteDeArrowTitle(videoId: String, userId: String, title: String, downvote: Boolean, original: Boolean = false): Result<Unit> =
+        postDeArrowBranding(videoId, userId, JSONObject().put("title", JSONObject().put("title", title).put("original", original)), downvote)
 
     suspend fun submitDeArrowTitle(videoId: String, userId: String, title: String): Result<Unit> =
-        postDeArrowBranding(videoId, userId, JSONObject().put("title", JSONObject().put("title", title)), false)
+        postDeArrowBranding(videoId, userId, JSONObject().put("title", JSONObject().put("title", title).put("original", false)), false)
 
     suspend fun voteDeArrowThumbnail(videoId: String, userId: String, candidate: DeArrowThumbnailCandidate, downvote: Boolean): Result<Unit> {
         val thumbnail = if (candidate.original) JSONObject().put("original", true)
@@ -264,8 +264,7 @@ internal fun parseDeArrowBranding(payload: String): DeArrowBranding {
             (item["UUID"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         )
     }
-    val trustedTitle = titles.firstOrNull { it.locked || it.votes >= 0 }
-        ?.takeUnless { it.original }?.title
+    val trustedTitle = titles.firstOrNull { (it.locked || it.votes >= 0) && !it.original }?.title
     val trustedThumbnail = thumbnails.firstOrNull { it.locked || it.votes >= 0 }
     return DeArrowBranding(trustedTitle, trustedThumbnail?.timestampSeconds?.takeUnless { trustedThumbnail.original },
         trustedThumbnail?.original ?: true, titles, thumbnails)
