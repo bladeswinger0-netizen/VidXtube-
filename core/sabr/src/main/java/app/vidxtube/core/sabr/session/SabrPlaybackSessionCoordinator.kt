@@ -5,6 +5,7 @@ import app.vidxtube.core.sabr.media.SabrUmpResponseProcessor
 import app.vidxtube.core.sabr.media.CompletedSabrSegment
 import app.vidxtube.core.sabr.media.SabrSegmentPipe
 import app.vidxtube.core.sabr.protocol.DecodedReloadPlayerResponse
+import app.vidxtube.core.sabr.protocol.DecodedSabrError
 import app.vidxtube.core.sabr.protocol.ReloadPlaybackContextMetadata
 import app.vidxtube.core.sabr.protocol.SabrAbrState
 import app.vidxtube.core.sabr.protocol.SabrClientInfo
@@ -252,6 +253,7 @@ class SabrPlaybackSessionCoordinator(
                     processor = processor,
                     onSegment = onSegment
                 )
+                validateStreamingRound(latest!!, processor)
                 rounds++
                 if (rounds >= maxRounds && isPlaybackActive()) {
                     throw SabrSessionUnavailableException("SABR streaming round safety limit reached")
@@ -307,6 +309,26 @@ class SabrPlaybackSessionCoordinator(
         } catch (error: Throwable) {
             trackPipes.values.forEach { it.fail(error) }
             throw error
+        }
+    }
+
+    /** Fail closed for decoded controls that require an adapter or authorization. */
+    private fun validateStreamingRound(
+        response: InitialResponse,
+        processor: SabrUmpResponseProcessor
+    ) {
+        if (response.batch.controlParts.any { it is DecodedSabrError }) {
+            throw SabrSessionUnavailableException("The SABR server returned a playback error")
+        }
+        if (response.batch.controlParts.any { it is DecodedReloadPlayerResponse }) {
+            throw SabrSessionUnavailableException(
+                "This SABR round requires a configured player-response reload adapter"
+            )
+        }
+        if (processor.snapshotForNextRequest().lifecycle.redirect != null) {
+            throw SabrSessionUnavailableException(
+                "This SABR round requested a redirect that requires explicit endpoint authorization"
+            )
         }
     }
 
