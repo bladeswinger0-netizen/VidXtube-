@@ -574,7 +574,7 @@ assert_contains "core/database/src/main/java/app/vidxtube/core/database/VidXtube
 assert_contains "core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt" 'val MIGRATION_5_6'
 assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'VidXtubeDatabase.MIGRATION_5_6'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'fun parseCachedLyrics('
-assert_contains "$LYRICS_UI" 'player::seekTo'
+assert_contains "$LYRICS_UI" 'player.seekTo(timestamp)'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/SwarlyxLyricsEngineProvider.kt" 'if (url.scheme != "https")'
 assert_contains "app/build.gradle.kts" 'SWARLYX_LYRICS_API_BASE_URL'
 assert_contains "lyrics-service/main.py" 'CREATE TABLE IF NOT EXISTS lyrics_cache'
