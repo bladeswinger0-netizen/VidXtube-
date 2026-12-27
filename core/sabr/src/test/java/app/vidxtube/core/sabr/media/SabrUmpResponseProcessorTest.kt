@@ -4,6 +4,7 @@ import app.vidxtube.core.network.UmpPart
 import app.vidxtube.core.network.UmpPartWriter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,8 +50,8 @@ class SabrUmpResponseProcessorTest {
         val batch = processor.feed(response)
         assertTrue(batch.controlParts.isEmpty())
         val snapshot = processor.snapshotForNextRequest()
-        assertEquals(listOf(4), snapshot.contextsToSend.map { it.type })
-        assertEquals(listOf(3), snapshot.unsentContextTypes)
+        assertEquals(listOf(4), snapshot.contexts.contextsToSend.map { it.type })
+        assertEquals(listOf(3), snapshot.contexts.unsentContextTypes)
         processor.finish()
     }
 
