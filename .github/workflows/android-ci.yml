@@ -27,6 +27,56 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  innertubex-artifact-proof:
+    name: Isolated InnerTubeX artifact compatibility proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Resolve pinned upstream artifact outside the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/innertubex-proof
+          cat > /tmp/innertubex-proof/settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { gradlePluginPortal(); mavenCentral(); google() } }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven("https://jitpack.io") {
+                      content { includeGroup("com.github.MetrolistGroup.innertubex") }
+                  }
+              }
+          }
+          rootProject.name = "innertubex-artifact-proof"
+          EOF
+          cat > /tmp/innertubex-proof/build.gradle.kts <<'EOF'
+          configurations.create("innertubexAudit")
+          dependencies {
+              add("innertubexAudit", "com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
+          }
+          tasks.register("resolveInnerTubeX") {
+              doLast {
+                  val files = configurations["innertubexAudit"].resolve().sortedBy { it.name }
+                  check(files.isNotEmpty()) { "Pinned InnerTubeX artifact resolved no files" }
+                  files.forEach { println("RESOLVED_ARTIFACT: ${it.name} (${it.length()} bytes)") }
+              }
+          }
+          EOF
+          gradle -p /tmp/innertubex-proof resolveInnerTubeX --no-daemon --stacktrace --console=plain
+
   build:
     name: Build, test and lint Android app
     runs-on: ubuntu-latest
