@@ -23,40 +23,91 @@ interface ExtractionProvider {
     suspend fun resolve(url: String): ResolveOutcome
 }
 
+internal class ExtractionCircuitBreaker(
+    private val failureThreshold: Int = 3,
+    private val cooldownMs: Long = 15 * 60_000L,
+    private val clockMs: () -> Long = System::currentTimeMillis
+) {
+    private val lock = Any()
+    private var consecutiveRetryableFailures = 0
+    private var openUntilMs = 0L
+
+    init {
+        require(failureThreshold > 0)
+        require(cooldownMs > 0L)
+    }
+
+    fun shouldAttemptPrimary(): Boolean = synchronized(lock) {
+        if (consecutiveRetryableFailures < failureThreshold) return@synchronized true
+        if (clockMs() < openUntilMs) return@synchronized false
+        consecutiveRetryableFailures = 0
+        openUntilMs = 0L
+        true
+    }
+
+    fun recordPrimarySuccess() = synchronized(lock) {
+        consecutiveRetryableFailures = 0
+        openUntilMs = 0L
+    }
+
+    fun recordRetryablePrimaryFailure() = synchronized(lock) {
+        if (consecutiveRetryableFailures < failureThreshold) consecutiveRetryableFailures++
+        if (consecutiveRetryableFailures >= failureThreshold) {
+            val now = clockMs()
+            openUntilMs = if (Long.MAX_VALUE - now < cooldownMs) Long.MAX_VALUE else now + cooldownMs
+        }
+    }
+}
+
 class VideoExtractionRepository(
     private val primary: ExtractionProvider,
-    private val fallback: ExtractionProvider? = null
+    private val fallback: ExtractionProvider? = null,
+    private val circuitBreaker: ExtractionCircuitBreaker = ExtractionCircuitBreaker()
 ) {
     suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
+        val secondary = fallback
+        if (secondary != null && !circuitBreaker.shouldAttemptPrimary()) {
+            return@withContext resolveFallback(url, secondary,
+                "Primary extractor circuit is open after repeated retryable failures.")
+        }
+
         val first = try { primary.resolve(url) } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             ResolveOutcome.Failed(error.message ?: error.javaClass.simpleName, error is IOException)
         }
         when (first) {
-            is ResolveOutcome.Resolved -> first
+            is ResolveOutcome.Resolved -> {
+                circuitBreaker.recordPrimarySuccess()
+                first
+            }
             is ResolveOutcome.Failed -> {
-                val secondary = fallback
-                if (first.retryable && secondary != null) {
-                    try {
-                        when (val second = secondary.resolve(url)) {
-                            is ResolveOutcome.Resolved -> second
-                            is ResolveOutcome.Failed -> ResolveOutcome.Failed(
-                                "${first.message}\nFallback (${secondary.id}): ${second.message}",
-                                second.retryable
-                            )
-                        }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        ResolveOutcome.Failed(
-                            "${first.message}\nFallback (${secondary.id}): ${error.message ?: error.javaClass.simpleName}",
-                            error is IOException
-                        )
-                    }
-                } else first
+                if (first.retryable) circuitBreaker.recordRetryablePrimaryFailure()
+                if (first.retryable && secondary != null) resolveFallback(url, secondary, first.message)
+                else first
             }
         }
+    }
+
+    private suspend fun resolveFallback(
+        url: String,
+        secondary: ExtractionProvider,
+        primaryMessage: String
+    ): ResolveOutcome = try {
+        when (val second = secondary.resolve(url)) {
+            is ResolveOutcome.Resolved -> second
+            is ResolveOutcome.Failed -> ResolveOutcome.Failed(
+                "$primaryMessage\nFallback (${secondary.id}): ${second.message}",
+                second.retryable
+            )
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        ResolveOutcome.Failed(
+            "$primaryMessage\nFallback (${secondary.id}): ${error.message ?: error.javaClass.simpleName}",
+            error is IOException
+        )
     }
 
     suspend fun resolveAudioOnly(url: String): ResolveOutcome = withContext(Dispatchers.IO) {

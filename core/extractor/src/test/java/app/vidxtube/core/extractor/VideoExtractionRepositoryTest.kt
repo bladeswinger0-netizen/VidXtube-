@@ -29,6 +29,71 @@ class VideoExtractionRepositoryTest {
     }
 
     @Test
+    fun primaryCircuitOpensAfterThresholdAndRoutesRequestsToFallback() = runBlocking {
+        var now = 10_000L
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("temporary outage", true))
+        val fallback = FakeProvider("fallback", ResolveOutcome.Failed("fallback unavailable", true))
+        val breaker = ExtractionCircuitBreaker(2, 5_000L) { now }
+        val repository = VideoExtractionRepository(primary, fallback, breaker)
+
+        repeat(3) { repository.resolve("https://example.test/watch") }
+
+        assertEquals(2, primary.calls)
+        assertEquals(3, fallback.calls)
+    }
+
+    @Test
+    fun primaryCircuitAutomaticallyHalfOpensAfterCooldown() = runBlocking {
+        var now = 10_000L
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("temporary outage", true))
+        val fallback = FakeProvider("fallback", ResolveOutcome.Failed("fallback unavailable", true))
+        val breaker = ExtractionCircuitBreaker(2, 5_000L) { now }
+        val repository = VideoExtractionRepository(primary, fallback, breaker)
+
+        repeat(3) { repository.resolve("https://example.test/watch") }
+        assertEquals(2, primary.calls)
+
+        now += 5_001L
+        repository.resolve("https://example.test/watch")
+
+        assertEquals(3, primary.calls)
+        assertEquals(4, fallback.calls)
+    }
+
+    @Test
+    fun primarySuccessClosesCircuitAndResetsFailureCount() = runBlocking {
+        var now = 10_000L
+        var next = ResolveOutcome.Failed("temporary outage", true)
+        val primary = object : ExtractionProvider {
+            override val id = "primary"
+            var calls = 0
+            override suspend fun resolve(url: String): ResolveOutcome {
+                calls++
+                return next
+            }
+        }
+        val fallback = FakeProvider("fallback", ResolveOutcome.Failed("fallback unavailable", true))
+        val breaker = ExtractionCircuitBreaker(2, 5_000L) { now }
+        val repository = VideoExtractionRepository(primary, fallback, breaker)
+        val video = app.vidxtube.core.model.Video("id", "title", null, null, null, null, url = "https://example.test/watch")
+        val success = ResolveOutcome.Resolved(
+            video,
+            listOf(app.vidxtube.core.model.StreamVariant("https://cdn.test/v", "video/mp4", 720, 1_000_000L, false)),
+            "primary"
+        )
+
+        repeat(2) { repository.resolve(video.url) }
+        next = success
+        now += 5_001L
+        repository.resolve(video.url)
+        next = ResolveOutcome.Failed("temporary outage", true)
+        repository.resolve(video.url)
+        repository.resolve(video.url)
+
+        assertEquals(5, primary.calls)
+    }
+
+    @Test
     fun nonRetryableFailureDoesNotCallFallback() = runBlocking {
         val primary = FakeProvider("primary", ResolveOutcome.Failed("blocked", false))
         val fallback = FakeProvider("fallback", ResolveOutcome.Failed("unused", false))
