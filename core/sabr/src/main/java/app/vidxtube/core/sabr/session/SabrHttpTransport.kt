@@ -55,7 +55,7 @@ class SabrHttpTransport(
 
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, error: IOException) {
-                processor.cancelTransportRequest(ticket)
+                processor.abortTransportRequest(ticket)
                 if (continuation.isActive) continuation.resumeWith(Result.failure(error))
             }
 
@@ -93,7 +93,7 @@ class SabrHttpTransport(
                             ))
                         }
                     } catch (error: Exception) {
-                        processor.cancelTransportRequest(ticket)
+                        processor.abortTransportRequest(ticket)
                         if (continuation.isActive) continuation.resumeWith(Result.failure(error))
                     }
                 }

@@ -124,7 +124,15 @@ class SabrUmpResponseProcessorTest {
         val second = processor.beginTransportRequest()
         assertTrue(!processor.abortTransportRequest(first))
         assertTrue(processor.isCurrentTransportRequest(second))
+        val fresh = processor.feed(UmpPartWriter.encodeAll(listOf(
+            UmpPart(20, byteArrayOf(0x08, 0x02)),
+            UmpPart(21, byteArrayOf(2, 7, 8)),
+            UmpPart(22, byteArrayOf(2))
+        )))
+        assertEquals(1, fresh.completedSegments.size)
+        assertArrayEquals(byteArrayOf(7, 8), fresh.completedSegments.single().data)
         assertTrue(processor.completeTransportRequest(second))
+        processor.finish()
     }
 
     @Test fun attachesMatchingFormatInitializationToCompletedMedia() {
