@@ -310,6 +310,20 @@ class NewPipeProvider : ExtractionProvider {
 }
 
 /**
+ * yt-dlp Android 0.18.1 bundles QuickJS support. Enable yt-dlp's current
+ * YouTube challenge scripts through the official EJS GitHub component source.
+ * Keep these arguments centralized so the runtime contract is covered by tests.
+ */
+internal object YtDlpExtractionOptions {
+    val arguments: List<String> = listOf(
+        "--no-warnings",
+        "--no-playlist",
+        "--js-runtimes", "quickjs",
+        "--remote-components", "ejs:github"
+    )
+}
+
+/**
  * yt-dlp Android adapter. Reflection isolates the app from wrapper API changes
  * while using its documented getInfo(YoutubeDLRequest) path. It does not add
  * cookies, spoof identity, or attempt to bypass access restrictions.
@@ -333,7 +347,7 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
             val requestClass = Class.forName("com.yausername.youtubedl_android.YoutubeDLRequest")
             val request = requestClass.getConstructor(String::class.java).newInstance(url)
             val addOption = requestClass.getMethod("addOption", String::class.java)
-            listOf("--no-warnings", "--no-playlist").forEach { addOption.invoke(request, it) }
+            YtDlpExtractionOptions.arguments.forEach { addOption.invoke(request, it) }
             val getInfo = root.getMethod("getInfo", requestClass)
             val info = getInfo.invoke(singleton, request)
                 ?: throw IllegalStateException("yt-dlp returned no video information")
