@@ -28,7 +28,7 @@ class SabrMedia3DataSource(
         transferInitializing(dataSpec)
         transferStarted(dataSpec)
         opened = true
-        return C.LENGTH_UNSET
+        return C.LENGTH_UNSET.toLong()
     }
 
     @Throws(IOException::class)
