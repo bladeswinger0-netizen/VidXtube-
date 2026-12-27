@@ -76,14 +76,12 @@ jobs:
           cat > /tmp/innertubex-android-proof/build.gradle.kts <<'EOF'
           plugins {
               id("com.android.library") version "9.3.1" apply false
-              id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
           }
           EOF
           mkdir -p /tmp/innertubex-android-proof/proof/src/main
           cat > /tmp/innertubex-android-proof/proof/build.gradle.kts <<'EOF'
           plugins {
               id("com.android.library")
-              id("org.jetbrains.kotlin.plugin.compose")
           }
           android {
               namespace = "proof.innertubex"
