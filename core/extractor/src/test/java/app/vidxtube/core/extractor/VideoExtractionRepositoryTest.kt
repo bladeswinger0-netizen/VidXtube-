@@ -116,7 +116,7 @@ class VideoExtractionRepositoryTest {
     @Test
     fun retryableFailureReturnsFallbackSuccess() = runBlocking {
         val video = app.vidxtube.core.model.Video("id", "title", null, null, null, null, url = "https://example.test/watch")
-        val primary = FakeProvider("primary", ResolveOutcome.Failed("sign in to confirm not a bot", true))
+        val primary = FakeProvider("primary", ResolveOutcome.Failed("temporary extractor parsing error", true))
         val fallback = FakeProvider("fallback", ResolveOutcome.Resolved(
             video, listOf(app.vidxtube.core.model.StreamVariant("https://cdn.test/v", "video/mp4", 1080, 1_000_000, false)), "yt-dlp"
         ))
@@ -125,6 +125,36 @@ class VideoExtractionRepositoryTest {
         assertEquals(1, fallback.calls)
     }
 
+
+
+    @Test
+    fun accessControlChallengeDoesNotTriggerAlternateExtractor() = runBlocking {
+        val primary = FakeProvider("newpipe", ResolveOutcome.Failed(
+            "Sign in to confirm you are not a bot", false
+        ))
+        val fallback = FakeProvider("yt-dlp", ResolveOutcome.Failed("must not run", false))
+        val result = VideoExtractionRepository(primary, fallback).resolve(
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        assertTrue(result is ResolveOutcome.Failed)
+        assertEquals("Sign in to confirm you are not a bot", (result as ResolveOutcome.Failed).message)
+        assertEquals(1, primary.calls)
+        assertEquals(0, fallback.calls)
+    }
+
+    @Test
+    fun audioOnlyAccessControlChallengeDoesNotTriggerAlternateExtractor() = runBlocking {
+        val primary = FakeProvider("newpipe", ResolveOutcome.Failed(
+            "Sign in to confirm you are not a bot", false
+        ))
+        val fallback = FakeProvider("yt-dlp", ResolveOutcome.Failed("must not run", false))
+        val result = VideoExtractionRepository(primary, fallback).resolveAudioOnly(
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        )
+        assertTrue(result is ResolveOutcome.Failed)
+        assertEquals(1, primary.calls)
+        assertEquals(0, fallback.calls)
+    }
 
     @Test
     fun audioOnlyResolutionUsesFallbackWhenPrimarySucceedsWithoutAudioFormats() = runBlocking {

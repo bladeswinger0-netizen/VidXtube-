@@ -156,8 +156,15 @@ class VideoExtractionRepository(
             is ResolveOutcome.Failed -> primaryResult
         }
 
-        // Audio-only mode must try the configured fallback even when the primary
-        // provider returned video successfully but omitted audio-only formats.
+        // Do not retry explicit access-control or other non-retryable failures
+        // through a second extractor. A successful video-only result is different:
+        // it may legitimately lack audio-only renditions, so fallback can help.
+        if (primaryResult is ResolveOutcome.Failed && !primaryResult.retryable) {
+            return@withContext primaryResult
+        }
+
+        // Audio-only mode may try fallback when the primary failed transiently
+        // or succeeded but did not expose a genuine audio-only rendition.
         val fallbackResult = attempt(secondary)
         if (hasAudioOnly(fallbackResult)) return@withContext fallbackResult
 
@@ -380,7 +387,7 @@ class NewPipeProvider : ExtractionProvider {
                 .any(message::contains)) return false
         return error is IOException || listOf(
             "timeout", "temporarily unavailable", "connection reset", "connection refused",
-            "sign in to confirm", "not a bot", "bot", "extract", "parsing", "unsupported"
+            "extract", "parsing", "unsupported"
         ).any(message::contains)
     }
 }
