@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Locale
+import java.net.URI
 import android.content.Context
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -309,6 +310,20 @@ class NewPipeProvider : ExtractionProvider {
 }
 
 /**
+ * yt-dlp Android 0.18.1 bundles QuickJS support. Enable yt-dlp's current
+ * YouTube challenge scripts through the official EJS GitHub component source.
+ * Keep these arguments centralized so the runtime contract is covered by tests.
+ */
+internal object YtDlpExtractionOptions {
+    val arguments: List<String> = listOf(
+        "--no-warnings",
+        "--no-playlist",
+        "--js-runtimes", "quickjs",
+        "--remote-components", "ejs:github"
+    )
+}
+
+/**
  * yt-dlp Android adapter. Reflection isolates the app from wrapper API changes
  * while using its documented getInfo(YoutubeDLRequest) path. It does not add
  * cookies, spoof identity, or attempt to bypass access restrictions.
@@ -316,21 +331,23 @@ class NewPipeProvider : ExtractionProvider {
 class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
     override val id: String = "yt-dlp"
 
+    private fun isHttpUrl(value: String?): Boolean = runCatching {
+        val uri = URI(value ?: return false)
+        (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
+            !uri.host.isNullOrBlank()
+    }.getOrDefault(false)
+
     override suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
         try {
             YouTubeUrlValidator.requireValid(url)
             val root = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
             val singleton = root.getMethod("getInstance").invoke(null)
-            val init = root.methods.firstOrNull {
-                it.name == "init" && it.parameterTypes.size == 1 &&
-                    it.parameterTypes[0].isAssignableFrom(context.applicationContext.javaClass)
-            } ?: throw IllegalStateException("yt-dlp Android runtime has no supported init(Context) method")
-            init.invoke(singleton, context.applicationContext)
+            YtDlpRuntimeBootstrap.initialize(root, singleton, context.applicationContext)
 
             val requestClass = Class.forName("com.yausername.youtubedl_android.YoutubeDLRequest")
             val request = requestClass.getConstructor(String::class.java).newInstance(url)
             val addOption = requestClass.getMethod("addOption", String::class.java)
-            listOf("--no-warnings", "--no-playlist").forEach { addOption.invoke(request, it) }
+            YtDlpExtractionOptions.arguments.forEach { addOption.invoke(request, it) }
             val getInfo = root.getMethod("getInfo", requestClass)
             val info = getInfo.invoke(singleton, request)
                 ?: throw IllegalStateException("yt-dlp returned no video information")
@@ -366,7 +383,7 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
             )
             val parsed = rawFormats.mapNotNull { raw ->
                 val item = raw ?: return@mapNotNull null
-                val mediaUrl = string(item, "Url")?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+                val mediaUrl = string(item, "Url")?.takeIf(::isHttpUrl) ?: return@mapNotNull null
                 val vcodec = string(item, "Vcodec") ?: "none"
                 val acodec = string(item, "Acodec") ?: "none"
                 val hasVideo = vcodec != "none"
@@ -419,18 +436,18 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
                 title = string(info, "Title") ?: "Untitled video",
                 channelId = string(info, "ChannelId") ?: string(info, "UploaderId"),
                 channelName = string(info, "Channel") ?: string(info, "Uploader"),
-                thumbnailUrl = string(info, "Thumbnail")?.takeIf { it.startsWith("http") },
+                thumbnailUrl = string(info, "Thumbnail")?.takeIf(::isHttpUrl),
                 durationSeconds = number(info, "Duration").takeIf { it > 0L },
                 publishedAtEpochMs = uploadDate,
                 viewCount = number(info, "ViewCount").takeIf { it > 0L },
-                url = string(info, "WebpageUrl")?.takeIf { it.startsWith("http") } ?: url
+                url = string(info, "WebpageUrl")?.takeIf(::isHttpUrl) ?: url
             )
             ResolveOutcome.Resolved(video, streams, id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             val rootCause = error.cause ?: error
-            ResolveOutcome.Failed("yt-dlp fallback: ${rootCause.message ?: rootCause.javaClass.simpleName}", false)
+            ResolveOutcome.Failed("yt-dlp fallback: ${ExtractionDiagnostics.safeMessage(rootCause)}", false)
         }
     }
 }

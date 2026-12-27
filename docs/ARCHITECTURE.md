@@ -6,7 +6,7 @@
 
 ## Extraction pipeline
 
-`VideoExtractionRepository` invokes `NewPipeProvider` first. A failure can be sent to the optional yt-dlp Android adapter only when classified as eligible for an alternate extractor. The fallback calls the wrapper's `getInfo(YoutubeDLRequest)` API, reads its format list and maps combined formats or separate video/audio formats into `StreamVariant` objects.
+`VideoExtractionRepository` invokes `NewPipeProvider` first. A failure can be sent to the optional yt-dlp Android adapter only when classified as eligible for an alternate extractor. The fallback calls the wrapper's `getInfo(YoutubeDLRequest)` API, reads its format list and maps combined formats or separate video/audio formats into `StreamVariant` objects. The pinned `youtubedl-android` 0.18.1 runtime supplies QuickJS, so the adapter explicitly selects `--js-runtimes quickjs` and enables the official yt-dlp EJS scripts through `--remote-components ejs:github`. The Android manifest opts into native-library extraction as required by the wrapper. This deliberately uses the supported Android QuickJS integration instead of adding a second Python/Chaquopy runtime or shipping an unverified Deno binary. EJS script retrieval requires network access to GitHub; if that source is unavailable, yt-dlp may still fail to solve YouTube's JavaScript challenges.
 
 A `StreamVariant` may be:
 

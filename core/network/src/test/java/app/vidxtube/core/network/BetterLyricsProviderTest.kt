@@ -19,6 +19,15 @@ class BetterLyricsProviderTest {
         assertEquals(listOf(10_000L, 10_400L), result?.lines?.single()?.words?.map { it.startTimeMs })
     }
 
+    @Test fun parsesNestedFormattingSpansWithoutDuplicatingWords() {
+        val nested = """{"score":0.99,"ttml":"<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"00:00:10.000\" end=\"00:00:12.000\"><span begin=\"00:00:10.000\" end=\"00:00:10.700\"><span>Good </span><span>morning </span></span><span begin=\"00:00:10.700\" end=\"00:00:12.000\"><span>everyone</span></span></p></div></body></tt>"}"""
+        val result = BetterLyricsProvider.parsePayload(nested, "/getLyrics", "Good morning", "Artist", 180_000L, "abcdefghijk")
+        assertNotNull(result)
+        assertEquals("Good morning everyone", result?.lines?.single()?.text)
+        assertEquals(listOf("Good morning ", "everyone"), result?.lines?.single()?.words?.map { it.text })
+        assertEquals(listOf(10_000L, 10_700L), result?.lines?.single()?.words?.map { it.startTimeMs })
+    }
+
     @Test fun rejectsLowConfidenceTtmlMatches() {
         assertNull(BetterLyricsProvider.parsePayload(ttml.replace("0.97", "0.42"),
             "/getLyrics", "Hello", "Adele", 295_000L, "abcdefghijk"))

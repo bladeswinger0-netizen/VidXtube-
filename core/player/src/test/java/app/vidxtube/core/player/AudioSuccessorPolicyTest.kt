@@ -25,6 +25,13 @@ class AudioSuccessorPolicyTest {
         ))
     }
 
+    @Test fun preparedSuccessorMustExactlyMatchTheQueueTarget() {
+        assertTrue(AudioSuccessorPolicy.matchesPreparedSuccessor("abcdefghijk", "abcdefghijk"))
+        assertFalse(AudioSuccessorPolicy.matchesPreparedSuccessor("abcdefghijk", "12345678901"))
+        assertFalse(AudioSuccessorPolicy.matchesPreparedSuccessor("short", "short"))
+        assertFalse(AudioSuccessorPolicy.matchesPreparedSuccessor("abcdefghijk", null))
+    }
+
     @Test fun insertsImmediatelyAfterCurrentItemOnlyForValidPlayerIndex() {
         assertEquals(1, AudioSuccessorPolicy.insertIndex(0, 1))
         assertEquals(4, AudioSuccessorPolicy.insertIndex(3, 5))

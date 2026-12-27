@@ -6,6 +6,35 @@
       <trusted-artifacts>
          <trust group="androidx.media3" name="media3-exoplayer-dash" version="1.11.1" reason="Exact DASH playback module from the official Google Maven repository; artifact is pinned to the Media3 version already used by the app." />
          <trust group="com.android.tools.build" name="aapt2" version="9.3.1-15703166" reason="Exact Android resource compiler artifact; checksum unavailable from current upstream metadata."/>
+         <trust group="androidx.annotation" name="annotation-experimental" version="1.5.1" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="org.chromium.net" name="cronet" version="500.1.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="org.chromium.net" name="cronet-api" version="143.7445.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="org.chromium.net" name="cronet-api" version="500.1.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="org.chromium.net" name="cronet-common" version="500.1.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="org.chromium.net" name="cronet-fallback" version="500.1.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="org.chromium.net" name="cronet-shared" version="500.1.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="org.chromium.net" name="httpengine-native-provider" version="500.1.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="androidx.media3" name="media3-datasource-cronet" version="1.11.1" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="com.google.android.gms" name="play-services-base" version="18.0.1" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="com.google.android.gms" name="play-services-basement" version="18.0.0" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="com.google.android.gms" name="play-services-cronet" version="18.0.1" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+         <trust group="com.google.android.gms" name="play-services-tasks" version="18.0.1" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository." />
+               <trust group="androidx.asynclayoutinflater" name="asynclayoutinflater" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.coordinatorlayout" name="coordinatorlayout" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.documentfile" name="documentfile" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.fragment" name="fragment" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.legacy" name="legacy-support-core-ui" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.legacy" name="legacy-support-core-utils" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.lifecycle" name="lifecycle-livedata" version="2.8.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.lifecycle" name="lifecycle-livedata-core" version="2.8.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.lifecycle" name="lifecycle-livedata-core-ktx" version="2.8.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.lifecycle" name="lifecycle-viewmodel" version="2.8.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.lifecycle" name="lifecycle-viewmodel-android" version="2.8.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.localbroadcastmanager" name="localbroadcastmanager" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.print" name="print" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.slidingpanelayout" name="slidingpanelayout" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+         <trust group="androidx.swiperefreshlayout" name="swiperefreshlayout" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available." />
+               <trust group="androidx.lifecycle" name="lifecycle-viewmodel-desktop" version="2.8.0" reason="Exact AndroidX desktop variant metadata artifact required transitively by the pinned Android lint toolchain." />
       </trusted-artifacts>
    </configuration>
    <components>
@@ -724,6 +753,7 @@
          <artifact name="core-ktx-1.9.0.module">
             <sha256 value="4d46646066c794f2812d5b33a9422d37e4f918c4d809cd1fb2579c7022ef2818" origin="Generated by Gradle"/>
          </artifact>
+         <artifact name="core-ktx-1.9.0.aar"><sha256 value="1542a1df7be908c95fee91b8dbc03fd974f53f11d84a85d881f95a52551c4051" origin="Generated by Gradle"/></artifact>
       </component>
       <component group="androidx.core" name="core-viewtree" version="1.0.0">
          <artifact name="core-viewtree-1.0.0.aar">
@@ -1718,6 +1748,7 @@
          <artifact name="savedstate-1.2.1.module">
             <sha256 value="5bb656fc760d9e3996b535160cbb4106033c9f736e9089e6ef4eb0c669785066" origin="Generated by Gradle"/>
          </artifact>
+         <artifact name="savedstate-1.2.1.aar"><sha256 value="21a7d4bcf6bdb94ad7b9283801529300b4fbb8808ca4f191e0cdce6fd8e4705a" origin="Generated by Gradle"/></artifact>
       </component>
       <component group="androidx.savedstate" name="savedstate" version="1.3.0">
          <artifact name="savedstate-1.3.0.module">
@@ -4864,6 +4895,57 @@
          <artifact name="sqlite-jdbc-3.41.2.2.pom">
             <sha256 value="ae11a3b11dcbac1b6403689e3fd8d82b2ceea55e82dbfc4bb32aededf8ccac8e" origin="Generated by Gradle"/>
          </artifact>
+      </component>
+   
+      <component group="com.github.TeamNewPipe" name="NewPipeExtractor" version="v0.27.2">
+         <artifact name="NewPipeExtractor-v0.27.2.jar">
+            <sha256 value="5550a096003a43b8030fd08a7f3fe7e29c4e6a70e9ae857e4984f61a7b730e3f" origin="Generated by Gradle"/>
+         </artifact>
+         <artifact name="NewPipeExtractor-v0.27.2.module">
+            <sha256 value="2fee2654bb92f6a131659f15edc61acb48b3526c8b04ee73519df3b12dc3a42b" origin="Generated by Gradle"/>
+         </artifact>
+      </component>
+      <component group="com.google.protobuf" name="protobuf-bom" version="4.37.0">
+         <artifact name="protobuf-bom-4.37.0.pom">
+            <sha256 value="af004348ce21d5083c056e197aff4fc09ca47bf259e87a6daad17cea4cb863d3" origin="Generated by Gradle"/>
+         </artifact>
+      </component>
+      <component group="com.google.protobuf" name="protobuf-javalite" version="4.37.0">
+         <artifact name="protobuf-javalite-4.37.0.jar">
+            <sha256 value="6f3b270f8d5ce252328c62d103f180bb3f8ca02528652288e4536fc059f890f8" origin="Generated by Gradle"/>
+         </artifact>
+         <artifact name="protobuf-javalite-4.37.0.pom">
+            <sha256 value="ed0a2452e5b4878870cb51c02c754f8505d6ffd546c321e5d8a4ae4eea1f5e7f" origin="Generated by Gradle"/>
+         </artifact>
+      </component>
+      <component group="com.google.protobuf" name="protobuf-parent" version="4.37.0">
+         <artifact name="protobuf-parent-4.37.0.pom">
+            <sha256 value="589a4b77f7236d1f9edc90d9a1a333c19885c5f87a550673aee3c8829ff71f60" origin="Generated by Gradle"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains.kotlin" name="kotlin-stdlib" version="2.5.0">
+         <artifact name="kotlin-stdlib-2.5.0.jar">
+            <sha256 value="6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7" origin="Generated by Gradle"/>
+         </artifact>
+         <artifact name="kotlin-stdlib-2.5.0.module">
+            <sha256 value="cd3c4dba3b806257e8fb6b7fe0e1ad4ec936bb81efe2ea9ae960810a070cb5f8" origin="Generated by Gradle"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains.kotlin" name="kotlin-stdlib-common" version="2.5.0">
+         <artifact name="kotlin-stdlib-common-2.5.0.module">
+            <sha256 value="b8f8dbf601d559f0f47020beef659c6994dbff2c245b4bfa36d53c146e299b58" origin="Generated by Gradle"/>
+         </artifact>
+      </component>
+         <component group="androidx.lifecycle" name="lifecycle-process" version="2.8.0">
+         <artifact name="lifecycle-process-2.8.0.aar"><sha256 value="68fb5e8a196764eeafee6a035bcdf781ba447f269bfecae77eae3145b1ed5084" origin="Generated by Gradle"/></artifact>
+         <artifact name="lifecycle-process-2.8.0.module"><sha256 value="f09cdbcce38f4705ef77dfd177b082aa8446e94ace237a3230aefc191a1e927f" origin="Generated by Gradle"/></artifact>
+      </component>
+         <component group="androidx.lifecycle" name="lifecycle-viewmodel-savedstate" version="2.8.0">
+         <artifact name="lifecycle-viewmodel-savedstate-2.8.0.aar"><sha256 value="b905ae59b6f6b0991f66fe23601c4bd843e752468f913f5a3d2060242021cc50" origin="Generated by Gradle"/></artifact>
+         <artifact name="lifecycle-viewmodel-savedstate-2.8.0.module"><sha256 value="e2a13e9b56de9b898953b86af7676b83a5480c69286bece2748cae789a251a70" origin="Generated by Gradle"/></artifact>
+      </component>
+         <component group="org.jetbrains.kotlin" name="kotlin-stdlib-jdk8" version="1.7.22">
+         <artifact name="kotlin-stdlib-jdk8-1.7.22.pom"><sha256 value="eaf3c2d3e37a514f42eb4c95561a4656915a265749796af9dcae28c7ca604358" origin="Generated by Gradle"/></artifact>
       </component>
    </components>
 </verification-metadata>

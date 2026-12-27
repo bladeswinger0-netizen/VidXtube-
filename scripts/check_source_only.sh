@@ -33,6 +33,9 @@ required=(
   core/network/src/test/java/app/vidxtube/core/network/LyricsRepositoryTest.kt
   core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt
   core/network/src/main/java/app/vidxtube/core/network/BetterLyricsProvider.kt
+  core/network/src/main/java/app/vidxtube/core/network/SwarlyxLyricsEngineProvider.kt
+  core/network/src/test/java/app/vidxtube/core/network/SwarlyxLyricsEngineProviderTest.kt
+  lyrics-service/main.py lyrics-service/requirements.txt lyrics-service/tests/test_policy.py
   core/network/src/main/java/app/vidxtube/core/network/LyricsSelectionPolicy.kt
   core/network/src/test/java/app/vidxtube/core/network/BetterLyricsProviderTest.kt
   app/src/main/java/app/vidxtube/SwarlyxRomanizer.kt
@@ -557,7 +560,11 @@ echo 'PASS: source structure and required integrations are present'
 LYRICS_UI=app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt
 assert_contains "$SWARLYX" 'lyricsFullScreenOpen'
 assert_contains "$SWARLYX" 'SwarlyxImmersiveLyricsDialog('
-assert_contains "$LYRICS_UI" 'delay(50L)'
+assert_contains "$LYRICS_UI" 'withFrameNanos'
+assert_contains "$LYRICS_UI" 'LaunchedEffect(player, isPlaying)'
+assert_contains "$LYRICS_UI" 'delay(3_000L)'
+assert_contains "$LYRICS_UI" 'InstrumentalBreakVisualizer()'
+assert_contains "$LYRICS_UI" 'SwarlyxAmbientMesh(artworkUrl'
 assert_contains "$LYRICS_UI" 'listState.animateScrollToItem('
 assert_contains "$LYRICS_UI" 'userOffsetMs'
 assert_contains "$LYRICS_UI" 'onOffsetChange(userOffsetMs)'
@@ -567,7 +574,10 @@ assert_contains "core/database/src/main/java/app/vidxtube/core/database/VidXtube
 assert_contains "core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt" 'val MIGRATION_5_6'
 assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'VidXtubeDatabase.MIGRATION_5_6'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'fun parseCachedLyrics('
-assert_contains "$LYRICS_UI" 'player::seekTo'
+assert_contains "$LYRICS_UI" 'player.seekTo(timestamp)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/SwarlyxLyricsEngineProvider.kt" 'if (url.scheme != "https")'
+assert_contains "app/build.gradle.kts" 'SWARLYX_LYRICS_API_BASE_URL'
+assert_contains "lyrics-service/main.py" 'CREATE TABLE IF NOT EXISTS lyrics_cache'
 assert_contains "$LYRICS_UI" 'Tap a timed line to seek'
 echo 'PASS: Swarlyx immersive lyrics uses the shared player clock and manual sync controls'
 
@@ -685,7 +695,9 @@ assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepo
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsPlusProvider.kt" '/v2/lyrics/get'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsPlusProviderTest.kt" 'parsesLyricsPlusWordTimedTimelineWithoutLosingPrecision'
 
-assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'LyricsSelectionPolicy.best(exact, searched, better, aggregated)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val nativeBest = LyricsSelectionPolicy.best(exact, searched, better, aggregated)'
+assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'nativeBest?.lines?.any { it.words.isNotEmpty() }'
+assert_contains "$LYRICS_UI" 'DisposableEffect(player)'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'wordSyncedLyricsBeatLineSyncedAndPlainResults'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'stableSourceOrderBreaksEqualQualityTies'

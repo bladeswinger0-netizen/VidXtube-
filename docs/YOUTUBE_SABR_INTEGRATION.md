@@ -54,3 +54,20 @@ Until those steps are complete, the existing progressive/HLS playback remains th
 The isolated `:core:sabr` Android library module is now registered. Its first protocol component is `UmpPartReader`, a bounded UMP envelope decoder with compact-integer framing, truncation checks, maximum part size and part-count limits. Unit fixtures cover all compact-integer width boundaries, multiple parts, binary payload preservation, truncation and configured resource limits.
 
 This is a protocol foundation only. It does not yet parse SABR protobuf payloads, establish an HTTP session, generate PoTokens, fetch media segments or provide a Media3 source. Normal playback is not routed through this module.
+
+
+## UMP framing and media assembly milestone
+
+The current implementation now includes a bounded outbound UMP frame writer, a segment collector, and an incremental response processor. The writer emits only the UMP outer type/length/payload envelope; it does not construct `VideoPlaybackAbrRequest` or any other SABR request protobuf.
+
+`SabrUmpResponseProcessor` consumes arbitrary network chunks through the existing incremental `UmpFrameReader`, dispatches known metadata through `UmpProtocolDecoder`, and assembles interleaved MEDIA payloads by the one-byte header ID until the matching MEDIA_END. It returns completed byte-preserving segments and decoded control parts to a future session coordinator.
+
+Resource limits are explicit: 8 MiB per incoming UMP part, 16 MiB per assembled segment, 32 MiB aggregate buffered media, and 32 active segments by default. End-of-response validation rejects incomplete frames and unfinished segments. Declared segment length is surfaced as a match/mismatch signal rather than silently truncating or rewriting payloads.
+
+This milestone deliberately does not decompress media, rewrite MP4/WebM containers, apply next-request/cancellation/redirect policies, issue network requests, mint or acquire tokens, follow prewarm URLs, or expose a Media3 DataSource. Those operations require a verified request/session contract and real protocol fixtures. See [SABR_UMP_PIPELINE_MILESTONE.md](SABR_UMP_PIPELINE_MILESTONE.md) for API boundaries and test coverage.
+
+
+
+## Passive session policy metadata milestone
+
+The response pipeline now retains bounded snapshots of NextRequestPolicy (part 35) and RequestCancellationPolicy (part 53). The playback-cookie field is dropped at the session-store boundary. Cancellation and scheduling values are metadata only: no requests are scheduled, throttled, retried, or cancelled by this layer. See [SABR_SESSION_POLICY_METADATA_MILESTONE.md](SABR_SESSION_POLICY_METADATA_MILESTONE.md).

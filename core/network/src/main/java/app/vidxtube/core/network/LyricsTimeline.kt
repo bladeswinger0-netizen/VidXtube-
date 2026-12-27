@@ -1,15 +1,15 @@
 package app.vidxtube.core.network
 
 /**
- * Resolves the lyric row aligned with the live Media3 playhead.
+ * Resolves lyric rows and word cues against the live Media3 playhead.
  *
  * Plain lyrics and section labels have no timestamp and are never assigned an
- * invented playback position. The lookup also tolerates provider rows arriving
- * out of order, so a malformed response cannot move highlighting backwards.
+ * invented playback position. Offset is applied consistently at word level;
+ * callers that already adjusted their playhead can continue using the default.
  */
 object LyricsTimeline {
-    fun activeWordIndex(line: LyricLine, positionMs: Long): Int {
-        val playhead = positionMs.coerceAtLeast(0L)
+    fun activeWordIndex(line: LyricLine, positionMs: Long, offsetMs: Long = 0L): Int {
+        val playhead = (positionMs - offsetMs).coerceAtLeast(0L)
         return line.words.indexOfLast { it.startTimeMs <= playhead && playhead < it.endTimeMs }
     }
 

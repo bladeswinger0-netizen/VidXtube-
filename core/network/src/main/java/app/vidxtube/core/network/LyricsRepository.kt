@@ -41,11 +41,13 @@ data class LyricsDocument(
  * checked, rather than short-circuiting before LyricsPlus can return a timeline.
  */
 class LyricsRepository(
-    private val client: OkHttpClient = defaultClient()
+    private val client: OkHttpClient = defaultClient(),
+    aggregatorBaseUrl: String = ""
 ) {
     private val cache = ConcurrentHashMap<String, LyricsDocument>()
     private val lyricsPlus = LyricsPlusProvider(client)
     private val betterLyrics = BetterLyricsProvider(client)
+    private val pythonEngine = SwarlyxLyricsEngineProvider(aggregatorBaseUrl, client)
 
     suspend fun findLyrics(
         trackName: String,
@@ -96,7 +98,12 @@ class LyricsRepository(
         // plain text. The selection policy below keeps the strongest match.
         val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
         val better = artist?.let { betterLyrics.findLyrics(title, it, albumName, duration, videoId) }
-        val best = LyricsSelectionPolicy.best(exact, searched, better, aggregated)
+        val nativeBest = LyricsSelectionPolicy.best(exact, searched, better, aggregated)
+        // Avoid an extra remote hop when a native provider already returned
+        // word-timed lyrics; the Python engine is a quality fallback, not a tax.
+        val python = if (nativeBest?.lines?.any { it.words.isNotEmpty() } == true) null
+            else artist?.let { pythonEngine.findLyrics(title, it, albumName, duration, videoId) }
+        val best = LyricsSelectionPolicy.best(nativeBest, python)
         if (best?.isSynced == true) {
             cache[cacheKey] = best
             return@withContext best

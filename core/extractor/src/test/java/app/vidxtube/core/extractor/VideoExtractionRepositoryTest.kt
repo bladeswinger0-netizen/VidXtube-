@@ -9,6 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoExtractionRepositoryTest {
+    @Test
+    fun ytDlpFallbackEnablesBundledQuickJsAndOfficialEjsScripts() {
+        assertEquals(
+            listOf("--no-warnings", "--no-playlist", "--js-runtimes", "quickjs", "--remote-components", "ejs:github"),
+            YtDlpExtractionOptions.arguments
+        )
+    }
+
     private class FakeProvider(
         override val id: String,
         private val result: ResolveOutcome

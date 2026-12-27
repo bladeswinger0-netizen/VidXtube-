@@ -1,4 +1,12 @@
 package app.vidxtube
+import android.graphics.BitmapFactory
+import java.net.URL
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -19,6 +29,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -29,6 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
@@ -43,7 +59,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsTimeline
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Full-screen Swarlyx karaoke UI driven by the shared Media3 playback clock. */
@@ -52,6 +72,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
     trackId: String,
     title: String,
     artist: String,
+    artworkUrl: String?,
     document: LyricsDocument?,
     player: Player,
     loading: Boolean,
@@ -76,12 +97,28 @@ internal fun SwarlyxImmersiveLyricsDialog(
     }
     var userIsScrolling by remember { mutableStateOf(false) }
 
-    // 20 Hz clock: no UI ticker or second player is introduced.
-    LaunchedEffect(player) {
-        while (true) {
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    // Frame-aligned playback sampling: word fills are recomposed on the display
+    // frame clock while playing, and the loop sleeps entirely while paused.
+    LaunchedEffect(player, isPlaying) {
+        if (!isPlaying) {
             playheadMs = player.currentPosition.coerceAtLeast(0L)
-            isPlaying = player.isPlaying
-            delay(50L)
+            return@LaunchedEffect
+        }
+        while (true) {
+            withFrameNanos {
+                playheadMs = player.currentPosition.coerceAtLeast(0L)
+                isPlaying = player.isPlaying
+            }
         }
     }
 
@@ -97,7 +134,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
         if (listState.isScrollInProgress) {
             userIsScrolling = true
         } else if (userIsScrolling) {
-            delay(2_500L)
+            delay(3_000L)
             userIsScrolling = false
         }
     }
@@ -121,6 +158,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                 )
             )
         ) {
+            SwarlyxAmbientMesh(artworkUrl, Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -178,34 +216,54 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 key = { index, line -> "${index}_${line.timestampMs ?: -1L}" }
                             ) { index, line ->
                                 val isActive = document.isSynced && index == activeIndex
-                                val activeWordIndex = LyricsTimeline.activeWordIndex(line, effectivePositionMs)
+                                val activeScale by animateFloatAsState(
+                                    if (isActive) 1.045f else 1f, label = "lyric-line-scale"
+                                )
+                                val activeAlpha by animateFloatAsState(
+                                    if (isActive) 1f else 0.48f, label = "lyric-line-alpha"
+                                )
                                 val lyric = buildAnnotatedString {
                                     if (line.words.isNotEmpty()) {
-                                        line.words.forEachIndexed { wordIndex, word ->
-                                            withStyle(
-                                                SpanStyle(
-                                                    color = when {
-                                                        isActive && wordIndex == activeWordIndex -> Color(0xFFFFD36E)
-                                                        isActive -> Color(0xFFFFE6AE)
-                                                        else -> Color(0xFFB9AEC8).copy(alpha = 0.58f)
-                                                    },
-                                                    fontWeight = if (isActive && wordIndex == activeWordIndex) FontWeight.ExtraBold
-                                                        else if (isActive) FontWeight.Bold else FontWeight.Medium
-                                                )
-                                            ) { append(word.text) }
+                                        line.words.forEach { word ->
+                                            val progress = if (word.endTimeMs > word.startTimeMs) {
+                                                ((effectivePositionMs - word.startTimeMs).toFloat() /
+                                                    (word.endTimeMs - word.startTimeMs).toFloat()).coerceIn(0f, 1f)
+                                            } else if (effectivePositionMs >= word.startTimeMs) 1f else 0f
+                                            val gold = Color(0xFFFFD36E)
+                                            val muted = Color(0xFFB9AEC8).copy(alpha = 0.58f)
+                                            val fill = if (isActive) {
+                                                when {
+                                                    progress <= 0f -> Brush.horizontalGradient(listOf(muted, muted))
+                                                    progress >= 1f -> Brush.horizontalGradient(listOf(gold, gold))
+                                                    else -> Brush.horizontalGradient(colorStops = arrayOf(
+                                                        0f to gold, progress to gold,
+                                                        (progress + 0.002f).coerceAtMost(1f) to muted, 1f to muted
+                                                    ))
+                                                }
+                                            } else Brush.horizontalGradient(listOf(muted, muted))
+                                            withStyle(SpanStyle(
+                                                brush = fill,
+                                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
+                                            )) { append(word.text) }
                                         }
                                     } else {
-                                        withStyle(
-                                            SpanStyle(
-                                                color = if (isActive) Color.White else Color(0xFFB9AEC8).copy(alpha = 0.62f),
-                                                fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold
-                                            )
-                                        ) { append(line.text) }
+                                        withStyle(SpanStyle(
+                                            color = if (isActive) Color.White else Color(0xFFB9AEC8).copy(alpha = 0.62f),
+                                            fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        )) { append(line.text) }
                                     }
                                 }
-                                Column(Modifier.fillMaxWidth().clickable(enabled = line.timestampMs != null) {
-                                    line.timestampMs?.let(player::seekTo)
-                                }.padding(vertical = 5.dp)) {
+                                Column(
+                                    Modifier.fillMaxWidth()
+                                        .graphicsLayer { scaleX = activeScale; scaleY = activeScale; alpha = activeAlpha }
+                                        .blur(if (abs(index - activeIndex) > 1) 2.dp else 0.dp)
+                                        .clickable(enabled = line.timestampMs != null) {
+                                            line.timestampMs?.let { timestamp ->
+                                                player.seekTo(timestamp)
+                                                playheadMs = timestamp
+                                            }
+                                        }.padding(vertical = 5.dp)
+                                ) {
                                     Text(
                                         text = lyric,
                                         style = MaterialTheme.typography.headlineSmall.copy(
@@ -216,6 +274,12 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                     romanizedLines.getOrNull(index)?.let { romanized ->
                                         Text(romanized, color = Color(0xFFB9AEC8),
                                             style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp))
+                                    }
+                                    val nextStart = document.lines.getOrNull(index + 1)?.timestampMs
+                                    val start = line.timestampMs
+                                    if (isActive && start != null && nextStart != null &&
+                                        nextStart - start > 5_000L && effectivePositionMs < nextStart) {
+                                        InstrumentalBreakVisualizer()
                                     }
                                 }
                             }
@@ -253,3 +317,107 @@ internal fun SwarlyxImmersiveLyricsDialog(
         }
     }
 }
+
+
+@Composable
+private fun InstrumentalBreakVisualizer() {
+    val transition = rememberInfiniteTransition(label = "instrumental-break")
+    Row(
+        Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(3) { index ->
+            val scale by transition.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 520, delayMillis = index * 150),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "instrumental-dot-$index"
+            )
+            Box(
+                Modifier.padding(horizontal = 5.dp).size(7.dp)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .background(Color(0xFFFFD36E), CircleShape)
+            )
+        }
+    }
+}
+
+/** Small, bounded album-art sampling keeps the ambient mesh native and dependency-free. */
+@Composable
+private fun SwarlyxAmbientMesh(artworkUrl: String?, modifier: Modifier = Modifier) {
+    val fallback = remember {
+        listOf(Color(0xFF3A245B), Color(0xFF211A48), Color(0xFF4A233F))
+    }
+    val colors by produceState(initialValue = fallback, key1 = artworkUrl) {
+        value = sampleSwarlyxArtworkColors(artworkUrl) ?: fallback
+    }
+    val transition = rememberInfiniteTransition(label = "swarlyx-mesh-drift")
+    val drift by transition.animateFloat(
+        initialValue = -110f, targetValue = 110f,
+        animationSpec = infiniteRepeatable(tween(18_000), RepeatMode.Reverse),
+        label = "swarlyx-mesh-drift-value"
+    )
+    Box(
+        modifier.background(
+            Brush.linearGradient(
+                colors = colors.map { it.copy(alpha = 0.42f) },
+                start = Offset(drift, 0f),
+                end = Offset(900f + drift, 1_500f)
+            )
+        )
+    )
+}
+
+private suspend fun sampleSwarlyxArtworkColors(url: String?): List<Color>? =
+    withContext(Dispatchers.IO) {
+        if (url.isNullOrBlank() || !url.startsWith("https://")) return@withContext null
+        var connection: java.net.HttpURLConnection? = null
+        try {
+            connection = (URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 3_000
+                readTimeout = 4_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Swarlyx/1.3 Android")
+            }
+            if (connection.responseCode !in 200..299 ||
+                connection.contentLengthLong > 4L * 1024L * 1024L) return@withContext null
+            val bitmap = connection.inputStream.use { input ->
+                BitmapFactory.decodeStream(input)
+            } ?: return@withContext null
+            try {
+                val buckets = mutableMapOf<Int, Int>()
+                val stepX = (bitmap.width / 8).coerceAtLeast(1)
+                val stepY = (bitmap.height / 8).coerceAtLeast(1)
+                for (y in 0 until bitmap.height step stepY) {
+                    for (x in 0 until bitmap.width step stepX) {
+                        val pixel = bitmap.getPixel(x, y)
+                        val r = (android.graphics.Color.red(pixel) / 32) * 32
+                        val g = (android.graphics.Color.green(pixel) / 32) * 32
+                        val b = (android.graphics.Color.blue(pixel) / 32) * 32
+                        val key = android.graphics.Color.rgb(r, g, b)
+                        buckets[key] = (buckets[key] ?: 0) + 1
+                    }
+                }
+                buckets.entries.sortedByDescending { it.value }.take(3)
+                    .map { swatch ->
+                        Color(
+                            red = android.graphics.Color.red(swatch.key) / 255f,
+                            green = android.graphics.Color.green(swatch.key) / 255f,
+                            blue = android.graphics.Color.blue(swatch.key) / 255f
+                        ).copy(alpha = 0.72f)
+                    }.takeIf { it.size == 3 }
+            } finally {
+                bitmap.recycle()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }

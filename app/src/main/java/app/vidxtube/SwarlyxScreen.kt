@@ -24,6 +24,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.vidxtube.core.player.VidXtubePlaybackService
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.AudioSuccessorPolicy
 import app.vidxtube.core.player.StreamErrorClassifier
 import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.background
@@ -249,11 +250,12 @@ internal fun SwarlyxScreen(
     }
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
+    var lyricPositionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsFullScreenOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsRomanizationEnabled by rememberSaveable { mutableStateOf(false) }
-    val lyricsRepository = remember { LyricsRepository() }
+    val lyricsRepository = remember { LyricsRepository(aggregatorBaseUrl = BuildConfig.SWARLYX_LYRICS_API_BASE_URL) }
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
@@ -339,6 +341,15 @@ internal fun SwarlyxScreen(
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
             onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
             delay(100L)
+        }
+    }
+    // A separate 20 Hz UI clock keeps word highlighting fluid without changing
+    // the 10 Hz shared-session handoff/checkpoint contract above.
+    LaunchedEffect(controller) {
+        val player = controller ?: return@LaunchedEffect
+        while (true) {
+            lyricPositionMs = player.currentPosition.coerceAtLeast(0L)
+            delay(50L)
         }
     }
 
@@ -584,32 +595,34 @@ internal fun SwarlyxScreen(
                     continuation = page.continuation
                     pages++
                 }
-                val existing = database.dao().getAudioQueue().map {
-                    AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
-                }
-                val recommendations = AudioRadioPolicy.select(seed, existing, candidates, limit = 30)
-                if (recommendations.isEmpty()) {
-                    radioMessage = "YouTube Music didn't return enough distinct related songs. Your queue is unchanged."
-                } else {
-                    audioQueueMutex.withLock {
-                        val current = database.dao().getAudioQueue().map {
-                            AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
-                        }
-                        val additions = AudioRadioPolicy.select(seed, current, candidates, limit = 30)
-                        if (additions.isNotEmpty()) {
-                            val updated = current + additions
-                            database.dao().replaceAudioQueue(updated.mapIndexed { order, track ->
-                                AudioQueueEntity(
-                                    videoId = track.videoId, title = track.title, artistName = track.artistName,
-                                    artistId = track.artistId, artworkUrl = track.artworkUrl,
-                                    durationMs = track.durationMs, watchUrl = track.watchUrl, queueOrder = order
-                                )
-                            })
-                            onQueueChanged(updated)
-                            radioMessage = "Radio added ${additions.size} distinct songs to Up Next."
-                        } else {
-                            radioMessage = "Your current queue already contains these recommendations."
-                        }
+                audioQueueMutex.withLock {
+                    // A radio lookup can outlive the track it was requested for.
+                    // Never splice its recommendations into a different song's queue.
+                    if (activeController?.currentMediaItem?.mediaId != seed.videoId) {
+                        radioMessage = "The playing track changed before radio finished. Your queue is unchanged."
+                        return@withLock
+                    }
+                    val current = database.dao().getAudioQueue().map {
+                        AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
+                    }
+                    val additions = AudioRadioPolicy.select(seed, current, candidates, limit = 30)
+                    if (additions.isNotEmpty()) {
+                        // Radio tracks become the actual next items, not merely
+                        // recommendations appended behind stale search results.
+                        // The persisted queue is also the source for UI, manual Next,
+                        // service pre-resolution and automatic end-of-track advance.
+                        val updated = AudioRadioPolicy.insertAfterSeed(seed, current, additions)
+                        database.dao().replaceAudioQueue(updated.mapIndexed { order, track ->
+                            AudioQueueEntity(
+                                videoId = track.videoId, title = track.title, artistName = track.artistName,
+                                artistId = track.artistId, artworkUrl = track.artworkUrl,
+                                durationMs = track.durationMs, watchUrl = track.watchUrl, queueOrder = order
+                            )
+                        })
+                        onQueueChanged(updated)
+                        radioMessage = "Radio added ${additions.size} songs directly to the front of Up Next."
+                    } else {
+                        radioMessage = "Your current queue already contains these recommendations."
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -1433,11 +1446,15 @@ internal fun SwarlyxScreen(
         }
 
         val activeLyricIndex = lyricsDocument?.let { document ->
-            LyricsTimeline.activeLineIndex(document.lines, positionMs, lyricOffsetMs)
+            LyricsTimeline.activeLineIndex(document.lines, lyricPositionMs, lyricOffsetMs)
         } ?: -1
-        LaunchedEffect(activeLyricIndex, nowPlayingOpen) {
+        LaunchedEffect(activeLyricIndex, nowPlayingOpen, currentMediaId) {
             if (nowPlayingOpen && activeLyricIndex >= 0) {
-                lyricsListState.animateScrollToItem(activeLyricIndex)
+                val viewportHeight = lyricsListState.layoutInfo.viewportSize.height
+                lyricsListState.animateScrollToItem(
+                    activeLyricIndex,
+                    scrollOffset = if (viewportHeight > 0) -(viewportHeight / 3) else 0
+                )
             }
         }
         if (activeController?.currentMediaItem != null) {
@@ -1736,7 +1753,7 @@ internal fun SwarlyxScreen(
                             ) {
                                 itemsIndexed(lyricsDocument!!.lines) { index, line ->
                                     val lineIsActive = lyricsDocument!!.isSynced && index == activeLyricIndex
-                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, positionMs)
+                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, lyricPositionMs, lyricOffsetMs)
                                     val lyricText = buildAnnotatedString {
                                         if (line.words.isNotEmpty()) {
                                             line.words.forEachIndexed { wordIndex, word ->
@@ -1912,7 +1929,23 @@ internal fun SwarlyxScreen(
                             }
                             TextButton(
                                 enabled = nextIndex != null,
-                                onClick = { nextIndex?.let { playTracks(queuedTracks, it) } }
+                                onClick = {
+                                    val target = nextIndex?.let(queuedTracks::getOrNull) ?: return@TextButton
+                                    val preparedNextId = if (activeController.hasNextMediaItem()) {
+                                        runCatching {
+                                            activeController.getMediaItemAt(activeController.currentMediaItemIndex + 1).mediaId
+                                        }.getOrNull()
+                                    } else null
+                                    if (AudioSuccessorPolicy.matchesPreparedSuccessor(target.videoId, preparedNextId)) {
+                                        // The service already owns this validated successor. Advance its
+                                        // Media3 playlist instead of tearing down and re-extracting the song.
+                                        activeController.seekToNextMediaItem()
+                                    } else {
+                                        // The look-ahead request may still be resolving or may have failed.
+                                        // Keep the established extraction path as a bounded fallback.
+                                        playTracks(queuedTracks, nextIndex)
+                                    }
+                                }
                             ) { Text("Next", color = Color(0xFFB9AEC8)) }
                         }
                     }
@@ -1930,6 +1963,7 @@ internal fun SwarlyxScreen(
                     trackId = currentMediaId ?: "swarlyx-current",
                     title = playingTitle ?: "Now playing",
                     artist = playingArtist ?: "YouTube Music",
+                    artworkUrl = lyricsPlayer.mediaMetadata.artworkUri?.toString(),
                     document = lyricsDocument,
                     player = lyricsPlayer,
                     loading = lyricsLoading,

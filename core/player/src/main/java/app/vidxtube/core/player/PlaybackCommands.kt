@@ -27,6 +27,7 @@ object PlaybackCommands {
     const val EXTRA_MEDIA_URI = "media_uri"
     const val EXTRA_VIDEO_MIME_TYPE = "video_mime_type"
     const val EXTRA_AUDIO_URI = "audio_uri"
+    const val EXTRA_AUDIO_MIME_TYPE = "audio_mime_type"
     const val EXTRA_TITLE = "media_title"
     const val EXTRA_MEDIA_ID = "media_id"
     const val EXTRA_START_POSITION = "start_position_ms"
@@ -37,6 +38,9 @@ object PlaybackCommands {
     const val EXTRA_ARTWORK_URI = "media_artwork_uri"
     const val EXTRA_AUDIO_ONLY = "audio_only_mode"
     const val EXTRA_PLAY_WHEN_READY = "play_when_ready"
+    const val EXTRA_SOURCE_URL = "canonical_source_url"
+    const val EXTRA_PREFERRED_HEIGHT = "preferred_stream_height"
+    const val EXTRA_PREFERRED_BITRATE = "preferred_stream_bitrate"
 
     fun play(
         context: Context, uri: String, title: String, mediaId: String,
@@ -44,12 +48,18 @@ object PlaybackCommands {
         videoHeaders: Map<String, String> = emptyMap(), audioHeaders: Map<String, String> = emptyMap(),
         captions: List<CaptionTrack> = emptyList(), artist: String? = null, artworkUri: String? = null,
         videoMimeType: String? = null, audioOnly: Boolean = false,
-        playWhenReady: Boolean = true
+        playWhenReady: Boolean = true,
+        sourceUrl: String? = null,
+        preferredHeight: Int? = null,
+        audioMimeType: String? = null,
+        preferredBitrate: Long? = null
     ) {
         val intent = Intent(context, VidXtubePlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
             putExtra(EXTRA_VIDEO_MIME_TYPE, videoMimeType)
             putExtra(EXTRA_AUDIO_URI, audioUri)
+            putExtra(EXTRA_AUDIO_MIME_TYPE, audioMimeType)
+            putExtra(EXTRA_PREFERRED_BITRATE, preferredBitrate ?: -1L)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_MEDIA_ID, mediaId)
             putExtra(EXTRA_START_POSITION, startPositionMs.coerceAtLeast(0L))
@@ -59,6 +69,8 @@ object PlaybackCommands {
             putExtra(EXTRA_ARTWORK_URI, artworkUri)
             putExtra(EXTRA_AUDIO_ONLY, audioOnly)
             putExtra(EXTRA_PLAY_WHEN_READY, playWhenReady)
+            putExtra(EXTRA_SOURCE_URL, sourceUrl)
+            putExtra(EXTRA_PREFERRED_HEIGHT, preferredHeight ?: -1)
             putExtra(EXTRA_CAPTIONS, org.json.JSONArray().apply {
                 captions.forEach { track -> put(org.json.JSONObject().apply {
                     put("url", track.url); put("mime", track.mimeType); put("language", track.languageTag)

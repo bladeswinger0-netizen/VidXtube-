@@ -46,6 +46,29 @@ object AudioRadioPolicy {
         return result
     }
 
+    /**
+     * Places newly discovered radio recommendations immediately after the active
+     * seed. Existing upcoming tracks remain queued after the recommendations,
+     * so the visible Up Next order and every playback advance use one sequence.
+     */
+    fun insertAfterSeed(
+        seed: AudioTrack,
+        existingQueue: List<AudioTrack>,
+        recommendations: List<AudioTrack>
+    ): List<AudioTrack> {
+        val queue = existingQueue.distinctBy(AudioTrack::videoId)
+        val seedIndex = queue.indexOfFirst { it.videoId == seed.videoId }
+        val prefix = if (seedIndex >= 0) queue.take(seedIndex + 1) else listOf(seed)
+        val suffix = if (seedIndex >= 0) queue.drop(seedIndex + 1)
+            else queue.filterNot { it.videoId == seed.videoId }
+        val prefixIds = prefix.map(AudioTrack::videoId).toSet()
+        val additions = recommendations.distinctBy(AudioTrack::videoId)
+            .filterNot { it.videoId in prefixIds }
+        val additionIds = additions.map(AudioTrack::videoId).toSet()
+        return (prefix + additions + suffix.filterNot { it.videoId in additionIds })
+            .distinctBy(AudioTrack::videoId)
+    }
+
     /** Normalize YouTube aliases such as "Artist - Topic" and "Artist VEVO". */
     internal fun artistKey(value: String?): String? {
         var artist = value?.trim()?.lowercase() ?: return null

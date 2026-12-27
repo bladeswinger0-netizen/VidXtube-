@@ -104,22 +104,61 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
         private fun parseTtml(source: String): List<LyricLine> {
             val document = parseXml(source) ?: return emptyList()
             return descendants(document.documentElement, "p").mapNotNull { paragraph ->
-                val spans = descendants(paragraph, "span")
-                val words = spans.mapNotNull { span ->
-                    val text = span.textContent.orEmpty()
-                    val start = parseTime(span.getAttribute("begin")) ?: return@mapNotNull null
-                    if (text.isEmpty()) return@mapNotNull null
-                    val end = parseTime(span.getAttribute("end"))?.takeIf { it > start } ?: start
-                    LyricWord(start, end, text)
-                }.sortedBy { it.startTimeMs }
-                val text = if (spans.isNotEmpty()) spans.joinToString("") { it.textContent.orEmpty() }
+                // Better Lyrics TTML can wrap timed syllables in untimed formatting spans,
+                // or nest timed spans. Collect only the outermost timed text unit so nested
+                // formatting never duplicates the lyric text or creates overlapping words.
+                val words = mutableListOf<LyricWord>()
+                fun hasTimedDescendant(element: Element): Boolean {
+                    var child = element.firstChild
+                    while (child != null) {
+                        if (child.nodeType == Node.ELEMENT_NODE) {
+                            val nested = child as Element
+                            val name = nested.localName ?: nested.tagName.substringAfter(':')
+                            if (name == "span" &&
+                                (parseTime(nested.getAttribute("begin")) != null || hasTimedDescendant(nested))) {
+                                return true
+                            }
+                            if (hasTimedDescendant(nested)) return true
+                        }
+                        child = child.nextSibling
+                    }
+                    return false
+                }
+                fun collectTimedSpans(parent: Element) {
+                    var child = parent.firstChild
+                    while (child != null) {
+                        if (child.nodeType == Node.ELEMENT_NODE) {
+                            val element = child as Element
+                            val name = element.localName ?: element.tagName.substringAfter(':')
+                            if (name == "span") {
+                                val start = parseTime(element.getAttribute("begin"))
+                                if (start != null && !hasTimedDescendant(element)) {
+                                    val text = element.textContent.orEmpty()
+                                    if (text.isNotEmpty()) {
+                                        val end = parseTime(element.getAttribute("end"))?.takeIf { it > start } ?: start
+                                        words += LyricWord(start, end, text)
+                                    }
+                                } else {
+                                    collectTimedSpans(element)
+                                }
+                            } else {
+                                collectTimedSpans(element)
+                            }
+                        }
+                        child = child.nextSibling
+                    }
+                }
+                collectTimedSpans(paragraph)
+                words.sortBy { it.startTimeMs }
+                val text = if (words.isNotEmpty()) words.joinToString("") { it.text }
                     else paragraph.textContent.orEmpty()
                 if (text.isBlank()) return@mapNotNull null
                 val lineStart = parseTime(paragraph.getAttribute("begin")) ?: words.firstOrNull()?.startTimeMs
                 val lineEnd = parseTime(paragraph.getAttribute("end"))
                 val completedWords = words.mapIndexed { index, word ->
                     if (word.endTimeMs > word.startTimeMs) word else {
-                        val end = words.getOrNull(index + 1)?.startTimeMs ?: lineEnd ?: (word.startTimeMs + 500L)
+                        val nextStart = words.drop(index + 1).firstOrNull { it.startTimeMs > word.startTimeMs }?.startTimeMs
+                        val end = nextStart ?: lineEnd ?: (word.startTimeMs + 500L)
                         word.copy(endTimeMs = end.coerceAtLeast(word.startTimeMs + 1L))
                     }
                 }

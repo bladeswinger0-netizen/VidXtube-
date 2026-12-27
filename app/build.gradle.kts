@@ -17,8 +17,11 @@ android {
         targetSdk = 36
         versionCode = 9
         versionName = "1.0.6-peak"
+        val lyricsApiBaseUrl = providers.gradleProperty("swarlyxLyricsApiBaseUrl").orNull
+            ?: System.getenv("SWARLYX_LYRICS_API_BASE_URL").orEmpty()
+        buildConfigField("String", "SWARLYX_LYRICS_API_BASE_URL", "\"$lyricsApiBaseUrl\"")
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

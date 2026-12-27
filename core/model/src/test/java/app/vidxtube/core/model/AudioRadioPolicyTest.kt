@@ -75,6 +75,52 @@ class AudioRadioPolicyTest {
         )
     }
 
+    @Test fun insertsRadioRecommendationsImmediatelyAfterTheActiveSeed() {
+        val before = track("before00001", "Earlier Track", "Artist A")
+        val seed = track("seed0000001", "Current Track", "Seed Artist")
+        val searchNext = track("search00001", "Search Result Next", "Artist B")
+        val searchLater = track("search00002", "Another Search Result", "Artist C")
+        val radioOne = track("radio000001", "Relevant Radio One", "Artist D")
+        val radioTwo = track("radio000002", "Relevant Radio Two", "Artist E")
+
+        assertEquals(
+            listOf("before00001", "seed0000001", "radio000001", "radio000002",
+                "search00001", "search00002"),
+            AudioRadioPolicy.insertAfterSeed(
+                seed,
+                listOf(before, seed, searchNext, searchLater),
+                listOf(radioOne, radioTwo)
+            ).map { it.videoId }
+        )
+    }
+
+    @Test fun radioInsertionDeduplicatesAndDoesNotDuplicateTheSeed() {
+        val seed = track("seed0000001", "Current Track", "Seed Artist")
+        val queued = track("queued00001", "Already Queued", "Artist A")
+        val radio = track("radio000001", "Radio Track", "Artist B")
+
+        assertEquals(
+            listOf("seed0000001", "radio000001", "queued00001"),
+            AudioRadioPolicy.insertAfterSeed(
+                seed,
+                listOf(seed, queued),
+                listOf(radio, queued, seed, radio)
+            ).map { it.videoId }
+        )
+    }
+
+    @Test fun radioInsertionRetainsTheSeedWhenItIsNotInTheSavedQueue() {
+        val seed = track("seed0000001", "Current Track", "Seed Artist")
+        val queued = track("queued00001", "Saved Track", "Artist A")
+        val radio = track("radio000001", "Radio Track", "Artist B")
+
+        assertEquals(
+            listOf("seed0000001", "radio000001", "queued00001"),
+            AudioRadioPolicy.insertAfterSeed(seed, listOf(queued), listOf(radio))
+                .map { it.videoId }
+        )
+    }
+
     @Test fun capsResultCount() {
         val seed = track("seed0000001", "Seed Song", "Seed Artist")
         val candidates = listOf(
