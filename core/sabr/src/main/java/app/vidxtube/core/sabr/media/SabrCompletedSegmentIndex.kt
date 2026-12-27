@@ -6,13 +6,18 @@ import app.vidxtube.core.sabr.protocol.SabrFormatId
  * Timeline coverage derived only from fully assembled MEDIA segments.
  * Readahead is contiguous coverage from the requested playhead; gaps are never
  * bridged and initialization segments are excluded.
+ *
+ * Capacity is a sliding window: the oldest received interval is evicted rather
+ * than allowing a long playback session to fail when the index reaches its cap.
  */
 class SabrCompletedSegmentIndex(
     private val maxEntries: Int = DEFAULT_MAX_ENTRIES
 ) {
     private data class Interval(val startMs: Long, val endMs: Long)
+    private data class Entry(val itag: Int, val interval: Interval)
     private val intervals = LinkedHashMap<Int, MutableList<Interval>>()
-    private var entryCount = 0
+    private val insertionOrder = LinkedHashMap<String, Entry>()
+    private var sequence = 0L
 
     init { require(maxEntries in 1..DEFAULT_MAX_ENTRIES) }
 
@@ -27,10 +32,13 @@ class SabrCompletedSegmentIndex(
         val end = start + duration
         val list = intervals.getOrPut(itag) { mutableListOf() }
         if (list.any { it.startMs == start && it.endMs == end }) return false
-        require(entryCount < maxEntries) { "Completed segment index is full" }
-        list += Interval(start, end)
+
+        if (insertionOrder.size >= maxEntries) evictOldest()
+        check(sequence < Long.MAX_VALUE) { "Completed segment index sequence exhausted" }
+        val interval = Interval(start, end)
+        list += interval
         list.sortBy { it.startMs }
-        entryCount++
+        insertionOrder["${itag}:${start}:${end}:${sequence++}"] = Entry(itag, interval)
         return true
     }
 
@@ -50,8 +58,20 @@ class SabrCompletedSegmentIndex(
         return if (found) cursor - positionMs else null
     }
 
-    @Synchronized fun size(): Int = entryCount
-    @Synchronized fun clear() { intervals.clear(); entryCount = 0 }
+    @Synchronized fun size(): Int = insertionOrder.size
+    @Synchronized fun clear() { intervals.clear(); insertionOrder.clear(); sequence = 0L }
+
+    private fun evictOldest() {
+        val oldest = insertionOrder.entries.iterator()
+        if (!oldest.hasNext()) return
+        val entry = oldest.next()
+        val value = entry.value
+        oldest.remove()
+        intervals[value.itag]?.let { list ->
+            list.remove(value.interval)
+            if (list.isEmpty()) intervals.remove(value.itag)
+        }
+    }
 
     companion object { const val DEFAULT_MAX_ENTRIES = 4096 }
 }

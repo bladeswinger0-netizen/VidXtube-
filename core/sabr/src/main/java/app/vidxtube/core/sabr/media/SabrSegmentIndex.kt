@@ -9,8 +9,7 @@ data class SabrSegmentPoint(
     val durationMs: Long, val byteRangeStart: Long?, val isInitialization: Boolean
 ) { val endMs: Long get() = startMs + durationMs }
 
-data class SabrSeekPoint(val segment: SabrSegmentPoint, val offsetWithinSegmentMs: Long)
-
+/** Seek index with bounded sliding retention for long-running playback sessions. */
 class SabrSegmentIndex(private val maxEntries: Int = DEFAULT_MAX_ENTRIES) {
     private val points = LinkedHashMap<String, SabrSegmentPoint>()
     init { require(maxEntries in 1..DEFAULT_MAX_ENTRIES) }
@@ -22,7 +21,11 @@ class SabrSegmentIndex(private val maxEntries: Int = DEFAULT_MAX_ENTRIES) {
         val point = SabrSegmentPoint(header.formatId, header.segmentNum, start, duration,
             header.segmentByteRangeStart?.takeIf { it >= 0 }, header.isInitializationSegment == true)
         val key = listOf(header.formatId?.let(::formatKey) ?: "unknown", header.segmentNum ?: -1, start).joinToString(":")
-        if (key !in points) require(points.size < maxEntries) { "SABR segment index is full" }
+        if (key in points) return false
+        if (points.size >= maxEntries) {
+            val oldest = points.entries.iterator()
+            if (oldest.hasNext()) { oldest.next(); oldest.remove() }
+        }
         points[key] = point
         return true
     }
@@ -30,10 +33,10 @@ class SabrSegmentIndex(private val maxEntries: Int = DEFAULT_MAX_ENTRIES) {
     /** Resolves only observed timing; returns null if no known segment covers the requested position. */
     @Synchronized fun resolveSeek(positionMs: Long, formatId: SabrFormatId? = null): SabrSeekPoint? {
         require(positionMs >= 0) { "Seek position must not be negative" }
-        val candidates = points.values.asSequence()
+        val match = points.values.asSequence()
             .filter { !it.isInitialization && (formatId == null || it.formatId == formatId) }
             .sortedWith(compareBy<SabrSegmentPoint> { it.startMs }.thenBy { it.segmentNumber ?: Int.MAX_VALUE })
-        val match = candidates.firstOrNull { positionMs >= it.startMs && positionMs < it.endMs } ?: return null
+            .firstOrNull { positionMs >= it.startMs && positionMs < it.endMs } ?: return null
         return SabrSeekPoint(match, positionMs - match.startMs)
     }
 

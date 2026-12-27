@@ -51,10 +51,20 @@ class SabrCompletedSegmentIndexTest {
         assertNull(index.readaheadMs(140, 0))
     }
 
-    @Test fun enforcesBoundedEntriesAndDeduplicates() {
+    @Test fun evictsOldestCompletedMediaInsteadOfFailingLongSessions() {
+        val index = SabrCompletedSegmentIndex(maxEntries = 2)
+        assertTrue(index.record(segment(140, 0, 1000)))
+        assertTrue(index.record(segment(140, 1000, 1000)))
+        assertTrue(index.record(segment(140, 2000, 1000)))
+        assertEquals(2, index.size())
+        assertNull(index.readaheadMs(140, 0))
+        assertEquals(2000L, index.readaheadMs(140, 1000))
+    }
+
+    @Test fun duplicateIntervalIsIgnoredEvenAtCapacity() {
         val index = SabrCompletedSegmentIndex(maxEntries = 1)
         assertTrue(index.record(segment(140, 0, 1000)))
         assertFalse(index.record(segment(140, 0, 1000)))
-        assertThrows(IllegalArgumentException::class.java) { index.record(segment(140, 1000, 1000)) }
+        assertEquals(1, index.size())
     }
 }
