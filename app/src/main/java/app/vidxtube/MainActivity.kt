@@ -103,6 +103,7 @@ import app.vidxtube.core.community.CommunityApi
 import app.vidxtube.core.community.SponsorCategories
 import app.vidxtube.core.community.SponsorSegment
 import app.vidxtube.core.community.ReturnDislikeStats
+import app.vidxtube.core.community.DeArrowBranding
 import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
@@ -662,6 +663,9 @@ private fun VidXtubeApp(
     var autoRefreshAttemptCount by remember { mutableIntStateOf(0) }
     var subscriptionMessage by remember { mutableStateOf<String?>(null) }
     var deArrowTitle by remember { mutableStateOf<String?>(null) }
+    var deArrowCandidates by remember { mutableStateOf<DeArrowBranding?>(null) }
+    var deArrowTitleDraft by remember { mutableStateOf("") }
+    var deArrowActionStatus by remember { mutableStateOf<String?>(null) }
     var sponsorSegments by remember { mutableStateOf<List<SponsorSegment>>(emptyList()) }
     var sponsorVoteStatus by remember { mutableStateOf<String?>(null) }
     var returnDislikeStats by remember { mutableStateOf<ReturnDislikeStats?>(null) }
@@ -1009,6 +1013,9 @@ private fun VidXtubeApp(
         transcriptLoading = false
         attachToExistingSession = false
         deArrowTitle = null
+        deArrowCandidates = null
+        deArrowTitleDraft = video.title
+        deArrowActionStatus = null
         sponsorSegments = emptyList()
         sponsorVoteStatus = null
         returnDislikeStats = null
@@ -1033,6 +1040,7 @@ private fun VidXtubeApp(
             }
             val brandingResult = communityApi.deArrowBranding(video.id)
             if (requestId == playbackRequest) brandingResult.onSuccess { branding ->
+                deArrowCandidates = branding
                 deArrowTitle = branding?.title
                 deArrowThumbnailUrl = branding?.thumbnailTimestampSeconds?.let {
                     communityApi.deArrowThumbnailUrl(video.id, it)
@@ -2201,6 +2209,122 @@ private fun VidXtubeApp(
                                     Text(it, Modifier.padding(top = 4.dp),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("DeArrow community", style = MaterialTheme.typography.titleSmall)
+                                        Text("Vote on community titles and thumbnails, or contribute a clearer alternative.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        OutlinedTextField(
+                                            value = deArrowTitleDraft,
+                                            onValueChange = { deArrowTitleDraft = it.take(180) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("Suggested video title") },
+                                            singleLine = false,
+                                            maxLines = 2
+                                        )
+                                        Button(
+                                            enabled = deArrowTitleDraft.isNotBlank() && deArrowTitleDraft.trim() != video.title,
+                                            onClick = {
+                                                scope.launch {
+                                                    deArrowActionStatus = "Submitting title…"
+                                                    communityApi.submitDeArrowTitle(video.id, sponsorBlockLocalUserId(context), deArrowTitleDraft.trim())
+                                                        .onSuccess {
+                                                            deArrowActionStatus = "Title submitted. It may require community verification."
+                                                            communityApi.deArrowBranding(video.id).onSuccess { refreshed ->
+                                                                deArrowCandidates = refreshed
+                                                                deArrowTitle = refreshed?.title
+                                                            }
+                                                        }.onFailure {
+                                                            deArrowActionStatus = it.localizedMessage ?: "Title submission was rejected."
+                                                        }
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Submit title") }
+
+                                        val titleCandidates = deArrowCandidates?.titles.orEmpty().take(5)
+                                        if (titleCandidates.isNotEmpty()) {
+                                            Text("Title candidates", style = MaterialTheme.typography.labelLarge)
+                                            titleCandidates.forEach { candidate ->
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(candidate.title, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                                                        Text("${candidate.votes} votes${if (candidate.locked) " · locked" else ""}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    TextButton(onClick = {
+                                                        scope.launch {
+                                                            deArrowActionStatus = "Sending title vote…"
+                                                            communityApi.voteDeArrowTitle(video.id, sponsorBlockLocalUserId(context), candidate.title, false)
+                                                                .onSuccess { deArrowActionStatus = "Title upvote sent." }
+                                                                .onFailure { deArrowActionStatus = it.localizedMessage ?: "Title vote failed." }
+                                                        }
+                                                    }) { Text("↑") }
+                                                    TextButton(onClick = {
+                                                        scope.launch {
+                                                            deArrowActionStatus = "Sending title vote…"
+                                                            communityApi.voteDeArrowTitle(video.id, sponsorBlockLocalUserId(context), candidate.title, true)
+                                                                .onSuccess { deArrowActionStatus = "Title downvote sent." }
+                                                                .onFailure { deArrowActionStatus = it.localizedMessage ?: "Title vote failed." }
+                                                        }
+                                                    }) { Text("↓") }
+                                                }
+                                            }
+                                        }
+
+                                        val thumbnailCandidates = deArrowCandidates?.thumbnails.orEmpty().take(5)
+                                        if (thumbnailCandidates.isNotEmpty()) {
+                                            Text("Thumbnail candidates", style = MaterialTheme.typography.labelLarge)
+                                            thumbnailCandidates.forEach { candidate ->
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        if (candidate.original) "Original thumbnail" else "Frame at ${candidate.timestampSeconds}s",
+                                                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                    TextButton(onClick = {
+                                                        scope.launch {
+                                                            deArrowActionStatus = "Sending thumbnail vote…"
+                                                            communityApi.voteDeArrowThumbnail(video.id, sponsorBlockLocalUserId(context), candidate, false)
+                                                                .onSuccess { deArrowActionStatus = "Thumbnail upvote sent." }
+                                                                .onFailure { deArrowActionStatus = it.localizedMessage ?: "Thumbnail vote failed." }
+                                                        }
+                                                    }) { Text("↑") }
+                                                    TextButton(onClick = {
+                                                        scope.launch {
+                                                            deArrowActionStatus = "Sending thumbnail vote…"
+                                                            communityApi.voteDeArrowThumbnail(video.id, sponsorBlockLocalUserId(context), candidate, true)
+                                                                .onSuccess { deArrowActionStatus = "Thumbnail downvote sent." }
+                                                                .onFailure { deArrowActionStatus = it.localizedMessage ?: "Thumbnail vote failed." }
+                                                        }
+                                                    }) { Text("↓") }
+                                                }
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    val timestamp = (currentPlaybackPositionMs.coerceAtLeast(0L) / 1000.0)
+                                                    deArrowActionStatus = "Submitting frame at ${timestamp}s…"
+                                                    communityApi.submitDeArrowThumbnail(video.id, sponsorBlockLocalUserId(context), timestamp)
+                                                        .onSuccess {
+                                                            deArrowActionStatus = "Thumbnail timestamp submitted. The service generates the preview asynchronously."
+                                                            communityApi.deArrowBranding(video.id).onSuccess { deArrowCandidates = it }
+                                                        }.onFailure {
+                                                            deArrowActionStatus = it.localizedMessage ?: "Thumbnail submission was rejected."
+                                                        }
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Submit current playback frame as thumbnail") }
+                                        deArrowActionStatus?.let {
+                                            Text(it, style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
