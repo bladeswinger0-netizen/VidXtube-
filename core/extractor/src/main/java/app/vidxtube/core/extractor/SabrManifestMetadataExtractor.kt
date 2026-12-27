@@ -43,17 +43,18 @@ internal class SabrManifestMetadataExtractor {
                 }
                 val descriptor = SabrManifestParser.parse(output.toString(Charsets.UTF_8.name()))
                 val endpoint = descriptor.endpointForTransport() ?: return null
-                val formats = descriptor.formats.map {
+                val formats = descriptor.formats.mapNotNull { format ->
+                    val itag = format.formatId.itag ?: return@mapNotNull null
                     SabrPlaybackFormat(
-                        itag = it.formatId.itag,
-                        mimeType = it.mimeType,
-                        codecs = it.codecs,
-                        width = it.width,
-                        height = it.height,
-                        bitrate = it.bitrate,
-                        audioTrackId = it.audioTrackId,
-                        language = it.language,
-                        isDrc = it.isDrc
+                        itag = itag,
+                        mimeType = format.mimeType,
+                        codecs = format.codecs,
+                        width = format.width,
+                        height = format.height,
+                        bitrate = format.bitrate,
+                        audioTrackId = format.audioTrackId,
+                        language = format.language,
+                        isDrc = format.isDrc
                     )
                 }
                 if (formats.isEmpty()) return null
