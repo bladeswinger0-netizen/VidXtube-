@@ -147,4 +147,26 @@ class CommunityApiTest {
         )
     }
 
+    @Test
+    fun sponsorSubmissionValidationRejectsInvalidRangesAndAcceptsBoundedDrafts() {
+        val user = "123e4567-e89b-12d3-a456-426614174000"
+        assertEquals(true, isValidSponsorSegmentDraft("abcdefghijk", user, 10.0, 18.0, "sponsor", 120.0))
+        assertEquals(false, isValidSponsorSegmentDraft("abcdefghijk", user, -1.0, 18.0, "sponsor", 120.0))
+        assertEquals(false, isValidSponsorSegmentDraft("abcdefghijk", user, 18.0, 18.0, "sponsor", 120.0))
+        assertEquals(false, isValidSponsorSegmentDraft("abcdefghijk", user, 10.0, 121.0, "sponsor", 120.0))
+        assertEquals(false, isValidSponsorSegmentDraft("abcdefghijk", user, 10.0, 18.0, "unknown", 120.0))
+    }
+
+    @Test
+    fun sponsorCategoryVoteUrlValidatesAndEncodesCategory() {
+        val uuid = "a".repeat(64)
+        val user = "123e4567-e89b-12d3-a456-426614174000"
+        val url = sponsorCategoryVoteUrl(uuid, user, "intro")!!
+        assertEquals(uuid, url.queryParameter("UUID"))
+        assertEquals(user, url.queryParameter("userID"))
+        assertEquals("intro", url.queryParameter("category"))
+        assertNull(sponsorCategoryVoteUrl(uuid, user, "invalid"))
+        assertNull(sponsorCategoryVoteUrl("bad", user, "intro"))
+    }
+
 }
