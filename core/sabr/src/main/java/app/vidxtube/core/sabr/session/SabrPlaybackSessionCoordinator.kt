@@ -21,6 +21,8 @@ import java.util.Base64
 import okhttp3.OkHttpClient
 
 data class SabrReloadMaterial(
+    /** Video identity is repeated in adapter output to prevent cross-video session reuse. */
+    val videoId: String,
     val metadata: SabrPlaybackMetadata,
     val audioItag: Int,
     val videoItag: Int?
@@ -35,7 +37,12 @@ internal object SabrReloadMaterialValidator {
     private const val MAX_CONFIG_BASE64_CHARS = 512 * 1024
     private const val MAX_CONFIG_BYTES = 384 * 1024
 
-    fun validate(material: SabrReloadMaterial) {
+    fun validate(material: SabrReloadMaterial, expectedVideoId: String) {
+        if (!expectedVideoId.matches(Regex("[A-Za-z0-9_-]{11}")) ||
+            material.videoId != expectedVideoId
+        ) {
+            throw SabrSessionUnavailableException("Reloaded SABR material belongs to a different playback video")
+        }
         val metadata = material.metadata
         val endpoint = try { java.net.URI(metadata.endpoint) } catch (error: Exception) {
             throw SabrSessionUnavailableException("Reloaded SABR endpoint is invalid", error)
@@ -433,7 +440,7 @@ class SabrPlaybackSessionCoordinator(
             }
             val replacement = reloader.reload(videoId, directive.metadata)
                 ?: throw SabrSessionUnavailableException("The configured player reloader could not refresh SABR playback")
-            SabrReloadMaterialValidator.validate(replacement)
+            SabrReloadMaterialValidator.validate(replacement, videoId)
             metadata = replacement.metadata
             audioItag = replacement.audioItag
             videoItag = replacement.videoItag

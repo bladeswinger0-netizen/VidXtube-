@@ -7,11 +7,13 @@ import org.junit.Test
 
 class SabrReloadMaterialValidatorTest {
     private fun material(
+        videoId: String = "abcdefghijk",
         endpoint: String = "https://rr1.googlevideo.com/videoplayback",
         audioItag: Int = 140,
         videoItag: Int? = 137,
         config: String? = "AQID"
     ) = SabrReloadMaterial(
+        videoId = videoId,
         metadata = SabrPlaybackMetadata(
             endpoint = endpoint,
             encodedStreamerConfig = config,
@@ -26,45 +28,57 @@ class SabrReloadMaterialValidatorTest {
     )
 
     @Test fun acceptsValidRefreshedMetadata() {
-        SabrReloadMaterialValidator.validate(material())
+        SabrReloadMaterialValidator.validate(material(), "abcdefghijk")
+    }
+
+    @Test fun rejectsCrossVideoAndMalformedVideoIdentity() {
+        assertThrows(SabrSessionUnavailableException::class.java) {
+            SabrReloadMaterialValidator.validate(material(videoId = "lmnopqrstuv"), "abcdefghijk")
+        }
+        assertThrows(SabrSessionUnavailableException::class.java) {
+            SabrReloadMaterialValidator.validate(material(videoId = "short"), "abcdefghijk")
+        }
+        assertThrows(SabrSessionUnavailableException::class.java) {
+            SabrReloadMaterialValidator.validate(material(), "invalid")
+        }
     }
 
     @Test fun rejectsNonHttpsAndUntrustedEndpointHosts() {
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(endpoint = "http://rr1.googlevideo.com/videoplayback"))
+            SabrReloadMaterialValidator.validate(material(endpoint = "http://rr1.googlevideo.com/videoplayback"), "abcdefghijk")
         }
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(endpoint = "https://attacker.example/videoplayback"))
+            SabrReloadMaterialValidator.validate(material(endpoint = "https://attacker.example/videoplayback"), "abcdefghijk")
         }
     }
 
     @Test fun rejectsEndpointUserInfoAndFragments() {
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(endpoint = "https://user@rr1.googlevideo.com/videoplayback"))
+            SabrReloadMaterialValidator.validate(material(endpoint = "https://user@rr1.googlevideo.com/videoplayback"), "abcdefghijk")
         }
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(endpoint = "https://rr1.googlevideo.com/videoplayback#fragment"))
+            SabrReloadMaterialValidator.validate(material(endpoint = "https://rr1.googlevideo.com/videoplayback#fragment"), "abcdefghijk")
         }
     }
 
     @Test fun rejectsMissingOrWrongSelectedFormats() {
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(audioItag = 137))
+            SabrReloadMaterialValidator.validate(material(audioItag = 137), "abcdefghijk")
         }
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(videoItag = 140))
+            SabrReloadMaterialValidator.validate(material(videoItag = 140), "abcdefghijk")
         }
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(videoItag = 140, audioItag = 140))
+            SabrReloadMaterialValidator.validate(material(videoItag = 140, audioItag = 140), "abcdefghijk")
         }
     }
 
     @Test fun rejectsMalformedAndOversizedStreamerConfig() {
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(config = "not-base64!"))
+            SabrReloadMaterialValidator.validate(material(config = "not-base64!"), "abcdefghijk")
         }
         assertThrows(SabrSessionUnavailableException::class.java) {
-            SabrReloadMaterialValidator.validate(material(config = "A".repeat(512 * 1024 + 1)))
+            SabrReloadMaterialValidator.validate(material(config = "A".repeat(512 * 1024 + 1)), "abcdefghijk")
         }
     }
 }

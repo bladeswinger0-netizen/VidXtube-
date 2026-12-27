@@ -15,9 +15,10 @@ The coordinator now validates every `SabrReloadMaterial` returned by an injected
 - Selected audio itag must exist and actually be audio; selected video itag, when present, must exist and actually be video.
 - Audio/video itags must be positive and distinct.
 - Optional streamer config must be valid Base64 and within encoded and decoded byte limits.
+- Adapter output repeats the 11-character video ID; it must exactly match the active playback ID before any metadata is accepted.
 - Validation occurs before the refreshed metadata can be used for another SABR request.
 
-Regression tests cover valid material, endpoint attacks, wrong/missing formats, malformed config, and oversized config.
+Regression tests cover valid material, cross-video and malformed video identity, endpoint attacks, wrong/missing formats, malformed config, and oversized config.
 
 ## Still not implemented
 
