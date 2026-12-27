@@ -40,6 +40,7 @@ object PlaybackCommands {
     const val EXTRA_PLAY_WHEN_READY = "play_when_ready"
     const val EXTRA_SOURCE_URL = "canonical_source_url"
     const val EXTRA_PREFERRED_HEIGHT = "preferred_stream_height"
+    const val EXTRA_PREFERRED_BITRATE = "preferred_stream_bitrate"
 
     fun play(
         context: Context, uri: String, title: String, mediaId: String,
@@ -50,13 +51,15 @@ object PlaybackCommands {
         playWhenReady: Boolean = true,
         sourceUrl: String? = null,
         preferredHeight: Int? = null,
-        audioMimeType: String? = null
+        audioMimeType: String? = null,
+        preferredBitrate: Long? = null
     ) {
         val intent = Intent(context, VidXtubePlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
             putExtra(EXTRA_VIDEO_MIME_TYPE, videoMimeType)
             putExtra(EXTRA_AUDIO_URI, audioUri)
             putExtra(EXTRA_AUDIO_MIME_TYPE, audioMimeType)
+            putExtra(EXTRA_PREFERRED_BITRATE, preferredBitrate ?: -1L)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_MEDIA_ID, mediaId)
             putExtra(EXTRA_START_POSITION, startPositionMs.coerceAtLeast(0L))

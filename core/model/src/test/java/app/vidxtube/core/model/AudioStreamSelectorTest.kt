@@ -45,4 +45,13 @@ class AudioStreamSelectorTest {
             listOf(stream("https://cdn.test/video.mp4", false, 5_000_000L)), 0
         ))
     }
+    @Test fun remapsPreferredBitrateAfterFreshExtractionReordersFormats() {
+        val streams = listOf(
+            StreamVariant("high", "audio/mp4", null, 256_000, true),
+            StreamVariant("low", "audio/mp4", null, 64_000, true),
+            StreamVariant("mid", "audio/mp4", null, 128_000, true)
+        )
+        assertEquals(2, AudioStreamSelector.selectIndex(streams, 128_000))
+        assertEquals(1, AudioStreamSelector.selectIndex(streams, 96_000))
+    }
 }

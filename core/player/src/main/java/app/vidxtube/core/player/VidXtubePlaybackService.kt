@@ -25,7 +25,6 @@ import java.util.concurrent.Executors
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -317,6 +316,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnly)
                 putString(PlaybackCommands.EXTRA_SOURCE_URL, commandIntent.getStringExtra(PlaybackCommands.EXTRA_SOURCE_URL))
                 putInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, commandIntent.getIntExtra(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1))
+                putLong(PlaybackCommands.EXTRA_PREFERRED_BITRATE, commandIntent.getLongExtra(PlaybackCommands.EXTRA_PREFERRED_BITRATE, -1L))
                 putInt("recovery_attempt_count", 0)
                 putInt("recovery_stream_index", -1)
             }
@@ -341,8 +341,8 @@ class VidXtubePlaybackService : MediaSessionService() {
                 val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(audioUri)
                     .apply { commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_MIME_TYPE)?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }
                     .build()
-                val videoSource = ProgressiveMediaSource.Factory(videoFactory).createMediaSource(videoItem)
-                val audioSource = ProgressiveMediaSource.Factory(cacheFactory(httpFactory(audioHeaders), audioHeaders)).createMediaSource(audioItem)
+                val videoSource = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
+                val audioSource = DefaultMediaSourceFactory(cacheFactory(httpFactory(audioHeaders), audioHeaders)).createMediaSource(audioItem)
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
             }
             activePlayer.prepare()
@@ -374,9 +374,13 @@ class VidXtubePlaybackService : MediaSessionService() {
             val resolved = outcome as? ResolveOutcome.Resolved ?: return@launch
             val streams = resolved.streams
             if (streams.isEmpty()) return@launch
-            val oldIndex = extras.getInt("recovery_stream_index", -1)
             val preferredHeight = extras.getInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1).takeIf { it > 0 }
-            val initialIndex = if (audioOnly) AudioStreamSelector.bestIndex(streams) else StreamVariantSelector.selectIndex(streams, preferredHeight)
+            val preferredBitrate = extras.getLong(PlaybackCommands.EXTRA_PREFERRED_BITRATE, -1L).takeIf { it > 0L }
+            val initialIndex = if (audioOnly) AudioStreamSelector.selectIndex(streams, preferredBitrate) else {
+                val videoIndices = streams.indices.filter { !streams[it].isAudioOnly && streams[it].url.isNotBlank() }
+                val selected = StreamVariantSelector.selectIndex(videoIndices.map(streams::get), preferredHeight)
+                videoIndices.getOrNull(selected) ?: -1
+            }
             val selectedIndex = if (previousAttempt == 0) initialIndex else {
                 // Re-map the previous quality against refreshed results; provider ordering is not stable.
                 val base = initialIndex
@@ -393,6 +397,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             val updatedExtras = android.os.Bundle(extras).apply {
                 putInt("recovery_attempt_count", nextAttempt); putInt("recovery_stream_index", selectedIndex)
                 putInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, variant.height ?: -1)
+                putLong(PlaybackCommands.EXTRA_PREFERRED_BITRATE, variant.bitrate ?: -1L)
                 putString(PlaybackCommands.EXTRA_AUDIO_URI, variant.audioUrl)
                 putString(PlaybackCommands.EXTRA_AUDIO_MIME_TYPE, variant.audioMimeType)
                 putString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, variant.mimeType)
@@ -617,6 +622,8 @@ class VidXtubePlaybackService : MediaSessionService() {
     }.sortedBy { it.first }
 
     private fun stopAndRelease(clearCheckpoint: Boolean = true) {
+        recoveryGeneration += 1L
+        recoveryJob?.cancel()
         player?.currentMediaItem?.let { active ->
             checkpointPrefs.edit().putLong("position_ms", player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
                 .putBoolean("was_playing", player?.playWhenReady == true).apply()

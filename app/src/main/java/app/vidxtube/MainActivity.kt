@@ -874,7 +874,8 @@ private fun VidXtubeApp(
                 currentPlaybackPlayWhenReady,
                 sourceUrl = media.url,
                 preferredHeight = streamVariants.getOrNull(selectedStreamIndex)?.height,
-                audioMimeType = streamVariants.getOrNull(selectedStreamIndex)?.audioMimeType
+                audioMimeType = streamVariants.getOrNull(selectedStreamIndex)?.audioMimeType,
+                preferredBitrate = streamVariants.getOrNull(selectedStreamIndex)?.bitrate
             )
         }
     }
