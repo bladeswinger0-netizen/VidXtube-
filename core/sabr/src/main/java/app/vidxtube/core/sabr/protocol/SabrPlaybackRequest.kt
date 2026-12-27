@@ -1,5 +1,7 @@
 package app.vidxtube.core.sabr.protocol
 
+import app.vidxtube.core.sabr.session.SabrSessionContextStore
+
 /**
  * Minimal schema-backed VideoPlaybackAbrRequest encoder.
  *
@@ -49,7 +51,9 @@ data class SabrPlaybackRequest(
     val formats: SabrFormatSelection,
     /** Exact decoded bytes of video_playback_ustreamer_config, not its Base64 text. */
     val ustreamerConfig: ByteArray,
-    val maxEncodedBytes: Int = DEFAULT_MAX_ENCODED_BYTES
+    val maxEncodedBytes: Int = DEFAULT_MAX_ENCODED_BYTES,
+    /** Opaque session contexts only; playback cookies and proof tokens are excluded. */
+    val sessionContexts: SabrSessionContextStore.RequestSnapshot? = null
 ) {
     init {
         require(maxEncodedBytes in 1..DEFAULT_MAX_ENCODED_BYTES) {
@@ -57,6 +61,13 @@ data class SabrPlaybackRequest(
         }
         require(ustreamerConfig.size <= MAX_USTREAMER_CONFIG_BYTES) {
             "UStreamer config exceeds configured limit"
+        }
+        sessionContexts?.let { snapshot ->
+            require(snapshot.contextsToSend.size <= SabrSessionContextStore.DEFAULT_MAX_CONTEXT_TYPES)
+            require(snapshot.unsentContextTypes.size <= SabrSessionContextStore.DEFAULT_MAX_CONTEXT_TYPES)
+            require((snapshot.contextsToSend.map { it.type } + snapshot.unsentContextTypes).all { it >= 0 })
+            require(snapshot.contextsToSend.all { it.value.size <= SabrSessionContextStore.DEFAULT_MAX_VALUE_BYTES })
+            require(snapshot.contextsToSend.sumOf { it.value.size } <= SabrSessionContextStore.DEFAULT_MAX_TOTAL_VALUE_BYTES)
         }
     }
 
@@ -111,8 +122,18 @@ object SabrPlaybackRequestEncoder {
             request.clientInfo.osName?.let { string(18, it) }
             request.clientInfo.osVersion?.let { string(19, it) }
         }.toByteArray()
-        val streamerContext = BoundedProtoWriter(32 * 1024).apply {
+        val streamerContext = BoundedProtoWriter(request.maxEncodedBytes).apply {
             message(1, clientInfo)
+            request.sessionContexts?.let { snapshot ->
+                snapshot.contextsToSend.forEach { context ->
+                    val encodedContext = BoundedProtoWriter(SabrSessionContextStore.DEFAULT_MAX_VALUE_BYTES + 32).apply {
+                        int32(1, context.type)
+                        bytes(2, context.value)
+                    }.toByteArray()
+                    message(5, encodedContext)
+                }
+                snapshot.unsentContextTypes.forEach { int32(6, it) }
+            }
         }.toByteArray()
         writer.message(19, streamerContext)
 

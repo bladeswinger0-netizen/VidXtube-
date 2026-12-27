@@ -1,5 +1,6 @@
 package app.vidxtube.core.sabr.protocol
 
+import app.vidxtube.core.sabr.session.SabrSessionContextStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -23,6 +24,22 @@ class SabrPlaybackRequestEncoderTest {
             ),
             SabrPlaybackRequestEncoder.encode(request)
         )
+    }
+
+    @Test fun encodesOpaqueSabrContextsAndUnsentTypes() {
+        val snapshot = SabrSessionContextStore.RequestSnapshot(
+            contextsToSend = listOf(SabrSessionContextStore.ContextValue(3, byteArrayOf(9))),
+            unsentContextTypes = listOf(4)
+        )
+        val bytes = SabrPlaybackRequestEncoder.encode(SabrPlaybackRequest(
+            clientInfo = SabrClientInfo(language = "en"),
+            abrState = SabrAbrState(playerTimeMs = 0),
+            formats = SabrFormatSelection(audioItag = 140),
+            ustreamerConfig = byteArrayOf(),
+            sessionContexts = snapshot
+        ))
+        val expected = listOf(0x2a, 0x05, 0x08, 0x03, 0x12, 0x01, 0x09, 0x30, 0x04)
+        assertEquals(true, bytes.toList().windowed(expected.size).any { it == expected })
     }
 
     @Test fun omitsAbsentVideoFormatAndOptionalClientFields() {

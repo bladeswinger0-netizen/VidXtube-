@@ -37,6 +37,20 @@ class SabrUmpResponseProcessorTest {
         processor.finish()
     }
 
+    @Test fun appliesContextPartsAndExposesNextRequestSnapshot() {
+        val processor = SabrUmpResponseProcessor()
+        val response = UmpPartWriter.encodeAll(listOf(
+            UmpPart(57, byteArrayOf(0x08, 0x03, 0x1a, 0x01, 0x09, 0x20, 0x01)),
+            UmpPart(59, byteArrayOf(0x08, 0x04, 0x10, 0x03))
+        ))
+        val batch = processor.feed(response)
+        assertTrue(batch.controlParts.isEmpty())
+        val snapshot = processor.snapshotForNextRequest()
+        assertEquals(listOf(4), snapshot.contextsToSend.map { it.type })
+        assertEquals(listOf(3), snapshot.unsentContextTypes)
+        processor.finish()
+    }
+
     @Test fun rejectsIncompleteFrameAndIncompleteSegmentAtEof() {
         val truncatedFrame = SabrUmpResponseProcessor()
         truncatedFrame.feed(byteArrayOf(20, 3, 8))
@@ -57,6 +71,7 @@ class SabrUmpResponseProcessorTest {
         processor.reset()
         assertEquals(0, processor.bufferedFrameByteCount())
         assertEquals(0, processor.bufferedMediaByteCount())
+        assertTrue(processor.snapshotForNextRequest().contextsToSend.isEmpty())
         processor.finish()
     }
 }
