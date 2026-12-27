@@ -108,4 +108,25 @@ class SabrUmpResponseProcessorTest {
         assertNull(processor.snapshotForNextRequest().policies.cancellation)
         processor.finish()
     }
+    @Test fun attachesMatchingFormatInitializationToCompletedMedia() {
+        val response = UmpPartWriter.encodeAll(listOf(
+            // FORMAT_INITIALIZATION_METADATA: format_id.itag=137, mime_type=video/mp4.
+            UmpPart(42, byteArrayOf(
+                0x12, 0x03, 0x08, 0x89.toByte(), 0x01,
+                0x2A, 0x09, 0x76, 0x69, 0x64, 0x65, 0x6F, 0x2F, 0x6D, 0x70, 0x34
+            )),
+            // MEDIA_HEADER: header_id=7, format_id.itag=137.
+            UmpPart(20, byteArrayOf(0x08, 0x07, 0x6A, 0x03, 0x08, 0x89.toByte(), 0x01)),
+            UmpPart(21, byteArrayOf(7, 1, 2, 3)),
+            UmpPart(22, byteArrayOf(7))
+        ))
+        val processor = SabrUmpResponseProcessor()
+        val batch = processor.feed(response)
+        processor.finish()
+        assertEquals(1, batch.completedSegments.size)
+        assertEquals("video/mp4", batch.completedSegments.single().initialization?.mimeType)
+        assertEquals(137, batch.completedSegments.single().header.formatId?.itag)
+        assertEquals(1, processor.snapshotForNextRequest().formatInitializations.entries.size)
+    }
+
 }

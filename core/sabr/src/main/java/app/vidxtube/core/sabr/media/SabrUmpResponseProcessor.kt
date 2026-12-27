@@ -3,6 +3,8 @@ package app.vidxtube.core.sabr.media
 import app.vidxtube.core.network.UmpFrameReader
 import app.vidxtube.core.sabr.protocol.DecodedMediaEnd
 import app.vidxtube.core.sabr.protocol.DecodedMediaHeader
+import app.vidxtube.core.sabr.protocol.DecodedFormatInitialization
+import app.vidxtube.core.sabr.session.SabrFormatInitializationStore
 import app.vidxtube.core.sabr.protocol.DecodedUmpPart
 import app.vidxtube.core.sabr.protocol.DecodedSabrContextUpdate
 import app.vidxtube.core.sabr.protocol.DecodedSabrContextSendingPolicy
@@ -25,7 +27,8 @@ data class SabrSessionSnapshot(
     val contexts: SabrSessionContextStore.RequestSnapshot,
     val policies: SabrSessionPolicyStore.Snapshot,
     val lifecycle: SabrRequestLifecycleStore.Snapshot,
-    val transport: SabrRequestGenerationGate.Snapshot
+    val transport: SabrRequestGenerationGate.Snapshot,
+    val formatInitializations: SabrFormatInitializationStore.Snapshot
 )
 
 /**
@@ -43,6 +46,7 @@ class SabrUmpResponseProcessor(
     private val policyStore: SabrSessionPolicyStore = SabrSessionPolicyStore(),
     private val lifecycleStore: SabrRequestLifecycleStore = SabrRequestLifecycleStore(),
     private val requestGate: SabrRequestGenerationGate = SabrRequestGenerationGate(),
+    private val formatInitializationStore: SabrFormatInitializationStore = SabrFormatInitializationStore(),
     private val initialStreamingUrl: String? = null,
     private val allowedRedirectHosts: Set<String> = emptySet()
 ) {
@@ -60,7 +64,11 @@ class SabrUmpResponseProcessor(
             }
             when (val decoded = UmpProtocolDecoder.decode(frame)) {
                 is DecodedMediaHeader -> segmentCollector.begin(decoded.metadata)
-                is DecodedMediaEnd -> completed += segmentCollector.complete(decoded.metadata.headerId)
+                is DecodedMediaEnd -> {
+                    val id = decoded.metadata.headerId
+                    completed += segmentCollector.complete(id, formatInitializationStore.find(segmentCollector.formatIdFor(id)))
+                }
+                is DecodedFormatInitialization -> formatInitializationStore.accept(decoded.metadata)
                 is DecodedSabrContextUpdate -> contextStore.accept(decoded.metadata)
                 is DecodedSabrContextSendingPolicy -> contextStore.apply(decoded.metadata)
                 is DecodedNextRequestPolicy -> policyStore.acceptNextRequestPolicy(decoded.metadata)
@@ -75,7 +83,7 @@ class SabrUmpResponseProcessor(
 
     @Synchronized
     fun snapshotForNextRequest(): SabrSessionSnapshot =
-        SabrSessionSnapshot(contextStore.snapshotForRequest(), policyStore.snapshot(), lifecycleStore.snapshot(), requestGate.snapshot())
+        SabrSessionSnapshot(contextStore.snapshotForRequest(), policyStore.snapshot(), lifecycleStore.snapshot(), requestGate.snapshot(), formatInitializationStore.snapshot())
 
     @Synchronized
     fun finish() {
@@ -89,6 +97,7 @@ class SabrUmpResponseProcessor(
         contextStore.clear()
         policyStore.clear()
         lifecycleStore.clear()
+        formatInitializationStore.clear()
         requestGate.clear()
     }
 

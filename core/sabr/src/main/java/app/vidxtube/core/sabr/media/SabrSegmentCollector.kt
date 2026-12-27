@@ -4,6 +4,8 @@ import app.vidxtube.core.sabr.protocol.DecodedMediaEnd
 import app.vidxtube.core.sabr.protocol.DecodedMediaHeader
 import app.vidxtube.core.sabr.protocol.DecodedUmpPart
 import app.vidxtube.core.sabr.protocol.MediaHeaderMetadata
+import app.vidxtube.core.sabr.protocol.FormatInitializationMetadata
+import app.vidxtube.core.sabr.protocol.SabrFormatId
 import app.vidxtube.core.sabr.protocol.OpaqueUmpPart
 import java.io.ByteArrayOutputStream
 
@@ -12,7 +14,8 @@ data class CompletedSabrSegment(
     val header: MediaHeaderMetadata,
     val data: ByteArray,
     val declaredLengthBytes: Long?,
-    val declaredLengthMatches: Boolean?
+    val declaredLengthMatches: Boolean?,
+    val initialization: FormatInitializationMetadata? = null
 )
 
 /**
@@ -79,7 +82,7 @@ class SabrSegmentCollector(
     }
 
     @Synchronized
-    fun complete(headerId: Int): CompletedSabrSegment {
+    fun complete(headerId: Int, initialization: FormatInitializationMetadata? = null): CompletedSabrSegment {
         require(headerId in 0..255) { "MEDIA_END ID must fit in one byte" }
         val segment = pending.remove(headerId)
             ?: throw IllegalArgumentException("MEDIA_END references unknown header ID: $headerId")
@@ -90,9 +93,13 @@ class SabrSegmentCollector(
             header = segment.header,
             data = data,
             declaredLengthBytes = declared,
-            declaredLengthMatches = declared?.let { it == data.size.toLong() }
+            declaredLengthMatches = declared?.let { it == data.size.toLong() },
+            initialization = initialization?.copy(formatStream = initialization.formatStream?.copyOf())
         )
     }
+
+    @Synchronized
+    fun formatIdFor(headerId: Int): SabrFormatId? = pending[headerId]?.header?.formatId
 
     @Synchronized
     fun finish() {
