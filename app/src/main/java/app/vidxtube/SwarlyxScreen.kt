@@ -250,6 +250,7 @@ internal fun SwarlyxScreen(
     }
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
+    var lyricPositionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsFullScreenOpen by rememberSaveable { mutableStateOf(false) }
@@ -339,6 +340,15 @@ internal fun SwarlyxScreen(
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
             onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
+            delay(100L)
+        }
+    }
+    // A separate 20 Hz UI clock keeps word highlighting fluid without changing
+    // the 10 Hz shared-session handoff/checkpoint contract above.
+    LaunchedEffect(controller) {
+        val player = controller ?: return@LaunchedEffect
+        while (true) {
+            lyricPositionMs = player.currentPosition.coerceAtLeast(0L)
             delay(50L)
         }
     }
@@ -1434,7 +1444,7 @@ internal fun SwarlyxScreen(
         }
 
         val activeLyricIndex = lyricsDocument?.let { document ->
-            LyricsTimeline.activeLineIndex(document.lines, positionMs, lyricOffsetMs)
+            LyricsTimeline.activeLineIndex(document.lines, lyricPositionMs, lyricOffsetMs)
         } ?: -1
         LaunchedEffect(activeLyricIndex, nowPlayingOpen, currentMediaId) {
             if (nowPlayingOpen && activeLyricIndex >= 0) {
@@ -1741,7 +1751,7 @@ internal fun SwarlyxScreen(
                             ) {
                                 itemsIndexed(lyricsDocument!!.lines) { index, line ->
                                     val lineIsActive = lyricsDocument!!.isSynced && index == activeLyricIndex
-                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, positionMs, lyricOffsetMs)
+                                    val activeWordIndex = LyricsTimeline.activeWordIndex(line, lyricPositionMs, lyricOffsetMs)
                                     val lyricText = buildAnnotatedString {
                                         if (line.words.isNotEmpty()) {
                                             line.words.forEachIndexed { wordIndex, word ->
