@@ -108,6 +108,25 @@ class SabrUmpResponseProcessorTest {
         assertNull(processor.snapshotForNextRequest().policies.cancellation)
         processor.finish()
     }
+    @Test fun abortingTransportClearsPartialResponseAndRejectsStaleAbort() {
+        val processor = SabrUmpResponseProcessor()
+        val first = processor.beginTransportRequest()
+        processor.feed(UmpPartWriter.encodeAll(listOf(
+            UmpPart(57, byteArrayOf(0x08, 0x03, 0x1a, 0x01, 0x09, 0x20, 0x01)),
+            UmpPart(20, byteArrayOf(0x08, 0x01)),
+            UmpPart(21, byteArrayOf(1, 99))
+        )))
+        assertTrue(processor.abortTransportRequest(first))
+        assertEquals(0, processor.bufferedFrameByteCount())
+        assertEquals(0, processor.bufferedMediaByteCount())
+        assertTrue(processor.snapshotForNextRequest().contexts.contextsToSend.isEmpty())
+
+        val second = processor.beginTransportRequest()
+        assertTrue(!processor.abortTransportRequest(first))
+        assertTrue(processor.isCurrentTransportRequest(second))
+        assertTrue(processor.completeTransportRequest(second))
+    }
+
     @Test fun attachesMatchingFormatInitializationToCompletedMedia() {
         val response = UmpPartWriter.encodeAll(listOf(
             // FORMAT_INITIALIZATION_METADATA: format_id.itag=137, mime_type=video/mp4.

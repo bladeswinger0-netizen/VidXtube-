@@ -48,7 +48,7 @@ class SabrHttpTransport(
         continuation.invokeOnCancellation {
             cancelled.set(true)
             call.cancel()
-            processor.cancelTransportRequest(ticket)
+            processor.abortTransportRequest(ticket)
         }
 
         call.enqueue(object : Callback {

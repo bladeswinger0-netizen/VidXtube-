@@ -17,3 +17,8 @@ This adapter is not yet called by the playback service or extraction repository.
 
 ## Tests
 The stream pump is tested for small-chunk incremental processing, multiple control parts, aggregate response limits, truncated EOF, and cancellation. HTTP call integration still requires device/server validation before being enabled in playback.
+
+
+## Failed-response isolation
+
+A failed or cancelled HTTP response is now aborted atomically through its request-generation ticket. Only the current ticket may clear the processor; stale callbacks cannot erase a newer request. Because a partial response may already have changed context or policy metadata, abort discards all session metadata and partial framing/media state rather than carrying an uncertain prefix into a retry. The caller must establish a fresh SABR session after an aborted transport.

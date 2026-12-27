@@ -104,6 +104,23 @@ class SabrUmpResponseProcessor(
         requestGate.clear()
     }
 
+    /**
+     * Atomically abandons a failed/cancelled response. A stale callback cannot
+     * clear a newer request. Session metadata is discarded because it may have
+     * been updated by only a prefix of the failed response.
+     */
+    @Synchronized fun abortTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean {
+        if (!requestGate.cancel(ticket)) return false
+        frameReader.reset()
+        segmentCollector.reset()
+        contextStore.clear()
+        policyStore.clear()
+        lifecycleStore.clear()
+        formatInitializationStore.clear()
+        segmentIndex.clear()
+        return true
+    }
+
     @Synchronized fun beginTransportRequest(): SabrRequestGenerationGate.Ticket = requestGate.beginRequest()
     @Synchronized fun isCurrentTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.isCurrent(ticket)
     @Synchronized fun completeTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.complete(ticket)
