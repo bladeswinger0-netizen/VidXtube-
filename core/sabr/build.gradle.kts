@@ -16,5 +16,7 @@ dependencies {
     implementation(project(":core:network"))
     implementation(libs.serialization.json)
     implementation("androidx.media3:media3-common:1.11.1")
+    implementation(libs.okhttp)
+    implementation(libs.coroutines.android)
     testImplementation(libs.junit)
 }
