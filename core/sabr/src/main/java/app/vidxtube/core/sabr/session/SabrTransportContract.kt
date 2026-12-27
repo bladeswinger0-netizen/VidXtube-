@@ -144,6 +144,15 @@ class SabrRequestGenerationGate {
         return true
     }
 
+    /** Invalidates every ticket from the prior generation without resetting request numbering. */
+    @Synchronized
+    fun invalidateGeneration(): Long {
+        check(active == null) { "Cannot reload while a SABR transport request is active" }
+        check(generation < Long.MAX_VALUE) { "SABR request generation exhausted" }
+        generation++
+        return generation
+    }
+
     @Synchronized
     fun snapshot(): Snapshot = Snapshot(nextRequestNumber, active?.requestNumber, generation)
 

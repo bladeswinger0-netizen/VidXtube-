@@ -11,6 +11,7 @@ import app.vidxtube.core.sabr.protocol.SabrAbrState
 import app.vidxtube.core.sabr.protocol.SabrClientInfo
 import app.vidxtube.core.sabr.protocol.SabrFormatSelection
 import app.vidxtube.core.sabr.protocol.SabrFormatId
+import app.vidxtube.core.model.SabrPlaybackFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -196,7 +197,9 @@ class SabrPlaybackSessionCoordinator(
         positionMs: Long,
         processor: SabrUmpResponseProcessor,
         playbackPositionMs: (() -> Long)? = null,
-        isPlaybackActive: (() -> Boolean)? = null
+        isPlaybackActive: (() -> Boolean)? = null,
+        reloader: SabrPlayerResponseReloader? = null,
+        maxReloadAttempts: Int = DEFAULT_MAX_RELOAD_ATTEMPTS
     ): SabrStreamingSession {
         require(audioItag != videoItag) { "Audio and video formats must use distinct itags" }
         val selectedItags = buildList {
@@ -221,7 +224,9 @@ class SabrPlaybackSessionCoordinator(
                     playbackPositionMs = playbackPositionMs,
                     isPlaybackActive = isPlaybackActive,
                     processor = processor,
-                    trackPipes = pipes
+                    trackPipes = pipes,
+                    reloader = reloader,
+                    maxReloadAttempts = maxReloadAttempts
                 )
             } else {
                 startStreaming(
@@ -261,10 +266,13 @@ class SabrPlaybackSessionCoordinator(
         processor: SabrUmpResponseProcessor,
         trackPipes: Map<Int, SabrSegmentPipe>,
         pollIntervalMs: Long = DEFAULT_POLICY_POLL_INTERVAL_MS,
-        maxRounds: Int = DEFAULT_MAX_STREAMING_ROUNDS
+        maxRounds: Int = DEFAULT_MAX_STREAMING_ROUNDS,
+        reloader: SabrPlayerResponseReloader? = null,
+        maxReloadAttempts: Int = DEFAULT_MAX_RELOAD_ATTEMPTS
     ): InitialResponse {
         require(pollIntervalMs in 50L..5_000L) { "Invalid SABR policy polling interval" }
         require(maxRounds in 1..MAX_STREAMING_ROUNDS) { "Invalid SABR streaming round limit" }
+        require(maxReloadAttempts in 0..MAX_RELOAD_ATTEMPTS) { "Invalid reload attempt limit" }
         require(initialPositionMs >= 0L) { "Playback position must not be negative" }
         require(audioItag in trackPipes) { "A bounded pipe is required for the selected audio format" }
         if (videoItag != null) require(videoItag in trackPipes) {
@@ -275,6 +283,10 @@ class SabrPlaybackSessionCoordinator(
         }
 
         var rounds = 0
+        var activeMetadata = metadata
+        var activeAudioItag = audioItag
+        var activeVideoItag = videoItag
+        val reloadLifecycle = SabrReloadLifecycle(maxReloadAttempts)
         var latest: InitialResponse? = null
         var lastRequestStartedNanos = System.nanoTime()
         var lastDataNanos = lastRequestStartedNanos
@@ -344,10 +356,10 @@ class SabrPlaybackSessionCoordinator(
                     try {
                         latest = start(
                             videoId = videoId,
-                            metadata = metadata,
+                            metadata = activeMetadata,
                             clientInfo = clientInfo,
-                            audioItag = audioItag,
-                            videoItag = videoItag,
+                            audioItag = activeAudioItag,
+                            videoItag = activeVideoItag,
                             positionMs = position,
                             processor = processor,
                             onSegment = onSegment
@@ -364,6 +376,65 @@ class SabrPlaybackSessionCoordinator(
                     }
                 }
                 validateStreamingRound(latest!!, processor)
+                val reloadDirective = latest!!.batch.controlParts
+                    .filterIsInstance<DecodedReloadPlayerResponse>()
+                    .firstOrNull()
+                if (reloadDirective != null) {
+                    reloadLifecycle.requireReload()
+                    if (reloader == null || reloadLifecycle.remainingAttempts == 0) {
+                        reloadLifecycle.exhaust()
+                        throw SabrTerminalException(
+                            if (reloader == null) SabrTerminalException.Reason.MISSING_RELOADER
+                            else SabrTerminalException.Reason.RELOAD_BUDGET_EXHAUSTED,
+                            "SABR reload cannot proceed without an adapter or remaining retry budget"
+                        )
+                    }
+                    var replacement: SabrReloadMaterial? = null
+                    var lastReloadError: Throwable? = null
+                    while (reloadLifecycle.state == SabrReloadLifecycle.State.RELOAD_REQUIRED) {
+                        reloadLifecycle.beginReload()
+                        // Fence the old response generation before waiting or issuing a replacement request.
+                        processor.invalidateGenerationForReload()
+                        val backoffMs = processor.snapshotForNextRequest()
+                            .policies.nextRequest?.backoffTimeMs?.toLong() ?: 0L
+                        if (backoffMs > 0L) delay(backoffMs)
+                        try {
+                            replacement = reloader.reload(videoId, reloadDirective.metadata)
+                            if (replacement == null) {
+                                lastReloadError = SabrSessionUnavailableException(
+                                    "The configured player reloader returned no refreshed playback material"
+                                )
+                            } else {
+                                SabrReloadMaterialValidator.validate(replacement!!, videoId)
+                                SabrReloadMaterialValidator.validateTrackIdentity(
+                                    currentMetadata = activeMetadata,
+                                    refreshed = replacement!!,
+                                    audioItag = activeAudioItag,
+                                    videoItag = activeVideoItag
+                                )
+                                reloadLifecycle.succeed()
+                                break
+                            }
+                        } catch (error: Throwable) {
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            if (error is SabrTerminalException) throw error
+                            lastReloadError = error
+                        }
+                        reloadLifecycle.retryOrExhaust()
+                    }
+                    if (replacement == null || reloadLifecycle.state != SabrReloadLifecycle.State.ACTIVE) {
+                        throw SabrTerminalException(
+                            SabrTerminalException.Reason.RELOAD_FAILED,
+                            "SABR player-response reload attempts were exhausted",
+                            lastReloadError
+                        )
+                    }
+                    activeMetadata = replacement!!.metadata
+                    // Track IDs are deliberately immutable while Media3 owns the attached pipes.
+                    activeAudioItag = audioItag
+                    activeVideoItag = videoItag
+                    processor.prepareForNextRequest()
+                }
                 rounds++
                 if (rounds >= maxRounds && isPlaybackActive()) {
                     throw SabrSessionUnavailableException("SABR streaming round safety limit reached")
@@ -430,11 +501,6 @@ class SabrPlaybackSessionCoordinator(
         if (response.batch.controlParts.any { it is DecodedSabrError }) {
             throw SabrSessionUnavailableException("The SABR server returned a playback error")
         }
-        if (response.batch.controlParts.any { it is DecodedReloadPlayerResponse }) {
-            throw SabrSessionUnavailableException(
-                "This SABR round requires a configured player-response reload adapter"
-            )
-        }
         if (processor.snapshotForNextRequest().lifecycle.redirect != null) {
             throw SabrSessionUnavailableException(
                 "This SABR round requested a redirect that requires explicit endpoint authorization"
@@ -498,7 +564,7 @@ class SabrPlaybackSessionCoordinator(
     }
 }
 
-class SabrSessionUnavailableException(
+open class SabrSessionUnavailableException(
     message: String,
     cause: Throwable? = null
 ) : IllegalStateException(message, cause)

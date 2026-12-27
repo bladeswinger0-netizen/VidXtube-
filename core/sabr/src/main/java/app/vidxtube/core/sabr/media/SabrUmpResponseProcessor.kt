@@ -138,6 +138,19 @@ class SabrUmpResponseProcessor(
     }
 
     /** Reset response-local buffers while retaining server session contexts and policies. */
+    /**
+     * Starts a new session generation when a reload begins. In-flight transport
+     * tickets are forbidden; completed segment indexes and already-buffered
+     * track pipes remain intact so playback can continue at its current position.
+     */
+    @Synchronized fun invalidateGenerationForReload(): Long {
+        val generation = requestGate.invalidateGeneration()
+        frameReader.reset()
+        segmentCollector.reset()
+        formatInitializationStore.clear()
+        return generation
+    }
+
     @Synchronized fun prepareForNextRequest() {
         check(requestGate.snapshot().activeRequestNumber == null) {
             "Cannot reset response buffers while a transport request is active"
