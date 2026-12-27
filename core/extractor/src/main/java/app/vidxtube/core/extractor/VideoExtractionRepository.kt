@@ -149,7 +149,7 @@ class VideoExtractionRepository(
             circuitBreaker.recordRetryablePrimaryFailure()
         }
 
-        val secondary = fallback ?: return@withContext when (primaryResult) {
+        if (secondary == null) return@withContext when (primaryResult) {
             is ResolveOutcome.Resolved -> ResolveOutcome.Failed(
                 "The primary extractor did not return a genuine audio-only stream.", false
             )
