@@ -27,6 +27,7 @@ object PlaybackCommands {
     const val EXTRA_MEDIA_URI = "media_uri"
     const val EXTRA_VIDEO_MIME_TYPE = "video_mime_type"
     const val EXTRA_AUDIO_URI = "audio_uri"
+    const val EXTRA_AUDIO_MIME_TYPE = "audio_mime_type"
     const val EXTRA_TITLE = "media_title"
     const val EXTRA_MEDIA_ID = "media_id"
     const val EXTRA_START_POSITION = "start_position_ms"
@@ -48,12 +49,14 @@ object PlaybackCommands {
         videoMimeType: String? = null, audioOnly: Boolean = false,
         playWhenReady: Boolean = true,
         sourceUrl: String? = null,
-        preferredHeight: Int? = null
+        preferredHeight: Int? = null,
+        audioMimeType: String? = null
     ) {
         val intent = Intent(context, VidXtubePlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
             putExtra(EXTRA_VIDEO_MIME_TYPE, videoMimeType)
             putExtra(EXTRA_AUDIO_URI, audioUri)
+            putExtra(EXTRA_AUDIO_MIME_TYPE, audioMimeType)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_MEDIA_ID, mediaId)
             putExtra(EXTRA_START_POSITION, startPositionMs.coerceAtLeast(0L))

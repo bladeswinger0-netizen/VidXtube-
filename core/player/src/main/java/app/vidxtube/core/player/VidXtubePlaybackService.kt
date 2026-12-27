@@ -309,6 +309,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             // or the extractor's per-resource request headers.
             val sessionExtras = android.os.Bundle().apply {
                 putString(PlaybackCommands.EXTRA_AUDIO_URI, audioUri)
+                putString(PlaybackCommands.EXTRA_AUDIO_MIME_TYPE, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_MIME_TYPE))
                 putString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE))
                 putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
                 putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
@@ -337,7 +338,9 @@ class VidXtubePlaybackService : MediaSessionService() {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
                 activePlayer.setMediaSource(source, resumePosition)
             } else {
-                val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(audioUri).build()
+                val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(audioUri)
+                    .apply { commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_MIME_TYPE)?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }
+                    .build()
                 val videoSource = ProgressiveMediaSource.Factory(videoFactory).createMediaSource(videoItem)
                 val audioSource = ProgressiveMediaSource.Factory(cacheFactory(httpFactory(audioHeaders), audioHeaders)).createMediaSource(audioItem)
                 activePlayer.setMediaSource(MergingMediaSource(videoSource, audioSource), resumePosition)
@@ -375,7 +378,8 @@ class VidXtubePlaybackService : MediaSessionService() {
             val preferredHeight = extras.getInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1).takeIf { it > 0 }
             val initialIndex = if (audioOnly) AudioStreamSelector.bestIndex(streams) else StreamVariantSelector.selectIndex(streams, preferredHeight)
             val selectedIndex = if (previousAttempt == 0) initialIndex else {
-                val base = oldIndex.takeIf { it in streams.indices } ?: initialIndex
+                // Re-map the previous quality against refreshed results; provider ordering is not stable.
+                val base = initialIndex
                 if (audioOnly) AudioStreamSelector.fallbackIndex(streams, base) ?: -1
                 else StreamVariantSelector.fallbackIndex(streams, base) ?: -1
             }
@@ -390,6 +394,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 putInt("recovery_attempt_count", nextAttempt); putInt("recovery_stream_index", selectedIndex)
                 putInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, variant.height ?: -1)
                 putString(PlaybackCommands.EXTRA_AUDIO_URI, variant.audioUrl)
+                putString(PlaybackCommands.EXTRA_AUDIO_MIME_TYPE, variant.audioMimeType)
                 putString(PlaybackCommands.EXTRA_VIDEO_MIME_TYPE, variant.mimeType)
                 putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, org.json.JSONObject(variant.httpHeaders).toString())
                 putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, org.json.JSONObject(variant.audioHeaders).toString())
@@ -407,8 +412,8 @@ class VidXtubePlaybackService : MediaSessionService() {
             } else {
                 val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(variant.audioUrl!!)
                     .apply { variant.audioMimeType?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }.build()
-                val videoSource = ProgressiveMediaSource.Factory(videoFactory).createMediaSource(replacement)
-                val audioSource = ProgressiveMediaSource.Factory(cacheFactory(httpFactory(variant.audioHeaders), variant.audioHeaders)).createMediaSource(audioItem)
+                val videoSource = DefaultMediaSourceFactory(videoFactory).createMediaSource(replacement)
+                val audioSource = DefaultMediaSourceFactory(cacheFactory(httpFactory(variant.audioHeaders), variant.audioHeaders)).createMediaSource(audioItem)
                 MergingMediaSource(videoSource, audioSource)
             }
             if (generation != recoveryGeneration || player !== active || active.currentMediaItem?.mediaId != mediaId) return@launch
