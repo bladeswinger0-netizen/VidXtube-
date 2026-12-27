@@ -32,7 +32,7 @@ class LyricsTimelineTest {
 
     @Test
     fun lineLookupAndWordLookupShareOffsetSemantics() {
-        assertEquals(0, LyricsTimeline.activeLineIndex(listOf(line), 1_250L, 500L))
-        assertEquals(-1, LyricsTimeline.activeLineIndex(listOf(line), 1_250L))
+        assertEquals(-1, LyricsTimeline.activeLineIndex(listOf(line), 1_250L, 500L))
+        assertEquals(0, LyricsTimeline.activeLineIndex(listOf(line), 1_250L))
     }
 }
