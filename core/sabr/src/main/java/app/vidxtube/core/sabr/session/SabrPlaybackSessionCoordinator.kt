@@ -9,6 +9,9 @@ import app.vidxtube.core.sabr.protocol.ReloadPlaybackContextMetadata
 import app.vidxtube.core.sabr.protocol.SabrAbrState
 import app.vidxtube.core.sabr.protocol.SabrClientInfo
 import app.vidxtube.core.sabr.protocol.SabrFormatSelection
+import app.vidxtube.core.sabr.protocol.SabrFormatId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import app.vidxtube.core.sabr.protocol.SabrPlaybackRequest
 import app.vidxtube.core.sabr.protocol.SabrPlaybackRequestEncoder
 import app.vidxtube.core.sabr.protocol.SabrPoTokenProvider
@@ -98,6 +101,44 @@ class SabrPlaybackSessionCoordinator(
         )
         val response = transport.execute(transportRequest, processor, onSegment)
         return InitialResponse(response.statusCode, response.contentType, response.stream)
+    }
+
+    /**
+     * Opens a live streaming session and returns immediately with one bounded pipe
+     * per selected track. Media3 can begin reading while the UMP response is still
+     * arriving; the producer remains owned by the returned session.
+     */
+    fun openStreamingSession(
+        scope: CoroutineScope,
+        videoId: String,
+        metadata: SabrPlaybackMetadata,
+        clientInfo: SabrClientInfo,
+        audioItag: Int,
+        videoItag: Int?,
+        positionMs: Long,
+        processor: SabrUmpResponseProcessor
+    ): SabrStreamingSession {
+        require(audioItag != videoItag) { "Audio and video formats must use distinct itags" }
+        val selectedItags = buildList {
+            add(audioItag)
+            videoItag?.let(::add)
+        }
+        val pipes = selectedItags.associateWith { itag ->
+            SabrSegmentPipe(formatId = SabrFormatId(itag = itag))
+        }
+        val producer = scope.async {
+            startStreaming(
+                videoId = videoId,
+                metadata = metadata,
+                clientInfo = clientInfo,
+                audioItag = audioItag,
+                videoItag = videoItag,
+                positionMs = positionMs,
+                processor = processor,
+                trackPipes = pipes
+            )
+        }
+        return SabrStreamingSession(pipes, producer)
     }
 
     suspend fun startStreaming(
