@@ -25,7 +25,10 @@ class SabrSegmentIndexTest {
         assertTrue(index.record(MediaHeaderMetadata(segmentNum=1, startMs=0, durationMs=1000)))
         assertTrue(index.record(MediaHeaderMetadata(segmentNum=2, startMs=1000, durationMs=1000)))
         assertNull(index.resolveSeek(500))
-        assertEquals(0L, index.resolveSeek(1500)?.offsetWithinSegmentMs)
+        val seekPoint = index.resolveSeek(1500)
+        assertNotNull(seekPoint)
+        assertEquals(1000L, seekPoint!!.segment.startMs)
+        assertEquals(500L, seekPoint.offsetWithinSegmentMs)
         assertEquals(1, index.size())
     }
 }
