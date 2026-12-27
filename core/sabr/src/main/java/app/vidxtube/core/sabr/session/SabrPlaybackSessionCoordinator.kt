@@ -2,6 +2,8 @@ package app.vidxtube.core.sabr.session
 
 import app.vidxtube.core.model.SabrPlaybackMetadata
 import app.vidxtube.core.sabr.media.SabrUmpResponseProcessor
+import app.vidxtube.core.sabr.media.CompletedSabrSegment
+import app.vidxtube.core.sabr.media.SabrSegmentPipe
 import app.vidxtube.core.sabr.protocol.DecodedReloadPlayerResponse
 import app.vidxtube.core.sabr.protocol.ReloadPlaybackContextMetadata
 import app.vidxtube.core.sabr.protocol.SabrAbrState
@@ -48,7 +50,8 @@ class SabrPlaybackSessionCoordinator(
         audioItag: Int,
         videoItag: Int?,
         positionMs: Long,
-        processor: SabrUmpResponseProcessor
+        processor: SabrUmpResponseProcessor,
+        onSegment: ((CompletedSabrSegment) -> Unit)? = null
     ): InitialResponse {
         require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) { "Invalid YouTube video ID" }
         require(positionMs >= 0L) { "Playback position must not be negative" }
@@ -93,8 +96,48 @@ class SabrPlaybackSessionCoordinator(
             requestNumber = snapshot.transport.nextRequestNumber,
             protobufBody = body
         )
-        val response = transport.execute(transportRequest, processor)
+        val response = transport.execute(transportRequest, processor, onSegment)
         return InitialResponse(response.statusCode, response.contentType, response.stream)
+    }
+
+    suspend fun startStreaming(
+        videoId: String,
+        metadata: SabrPlaybackMetadata,
+        clientInfo: SabrClientInfo,
+        audioItag: Int,
+        videoItag: Int?,
+        positionMs: Long,
+        processor: SabrUmpResponseProcessor,
+        trackPipes: Map<Int, SabrSegmentPipe>
+    ): InitialResponse {
+        require(audioItag in trackPipes) { "A bounded pipe is required for the selected audio format" }
+        if (videoItag != null) require(videoItag in trackPipes) {
+            "A bounded pipe is required for the selected video format"
+        }
+        require(trackPipes.keys.all { it == audioItag || it == videoItag }) {
+            "Only pipes for selected audio/video formats may be attached"
+        }
+        return try {
+            val result = start(
+                videoId, metadata, clientInfo, audioItag, videoItag, positionMs, processor,
+                onSegment = { segment ->
+                    val itag = segment.header.formatId?.itag
+                        ?: throw IllegalStateException("SABR media segment is missing its format identifier")
+                    val destination = trackPipes[itag]
+                        ?: throw IllegalStateException("SABR response contains an unselected format segment: $itag")
+                    try { destination.offer(segment) { Thread.currentThread().isInterrupted } }
+                    catch (error: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw java.io.InterruptedIOException("Interrupted while handing SABR media to Media3")
+                    }
+                }
+            )
+            trackPipes.values.forEach(SabrSegmentPipe::finish)
+            result
+        } catch (error: Throwable) {
+            trackPipes.values.forEach { it.fail(error) }
+            throw error
+        }
     }
 
     /**

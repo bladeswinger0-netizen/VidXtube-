@@ -31,7 +31,7 @@ Compared with LuanRT/googlevideo source revision 3909ef1 (2026-11-30), the SABR 
 1. A working, supported BotGuard/PoToken minting implementation and refresh lifecycle.
 2. Wire and test a supported `/player` reloader that sends the decoded `reloadPlaybackContext` token and returns fresh streaming URL/ustreamer config/format inventory.
 3. Onesie prewarming request construction, crypto/config handling and response parsing.
-4. A production Media3 DataSource/MediaSource scheduler that performs sequential SABR rounds, maps audio/video formats and emits initialization plus media segments in order with bounded backpressure.
+4. A production Media3 MediaSource/MediaPeriod scheduler that performs sequential SABR rounds, coordinates independent audio/video DataSources, handles initialization/media ordering, seek and server scheduling policies. A bounded segment pipe, callback-based response pump, transport handoff and Media3 DataSource now provide the lower-level byte bridge, but do not constitute the complete scheduler.
 5. Real public-video sample playback on Android, including seek, quality changes, audio/video synchronization and expired-token recovery.
 
-The current UMP processor remains metadata-oriented and does not execute server scheduling/cancellation policies. No SABR sample playback is claimed complete.
+The response pump can now hand completed segments directly to bounded pipes instead of retaining the full response batch. `SabrMedia3DataSource` exposes each selected track to Media3, and the coordinator routes selected audio/video itags to independent pipes. The app-level MediaSource/MediaPeriod scheduler, sequential request-policy execution, seek integration and device playback remain outstanding. No SABR sample playback is claimed complete.
