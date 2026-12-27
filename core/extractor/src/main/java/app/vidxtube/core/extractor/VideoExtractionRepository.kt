@@ -178,6 +178,9 @@ class NewPipeProvider : ExtractionProvider {
                 .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
 
             val dash = info.dashMpdUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            // SABR is discovered from the actual MPD supplemental property; a missing
+            // property never blocks the existing DASH/HLS/progressive playback path.
+            val sabrMetadata = SabrManifestMetadataExtractor().extract(dash)
             val hls = info.hlsUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             // Preserve the manifest URLs as adaptive sources. Media3 selects
             // the DASH/HLS representations at runtime; fixed renditions remain
@@ -285,7 +288,7 @@ class NewPipeProvider : ExtractionProvider {
                     .distinctBy { it.startTimeSeconds }
                     .sortedBy { it.startTimeSeconds }
                     .toList()
-                ResolveOutcome.Resolved(video, streams, id, related, captions, chapters, storyboard)
+                ResolveOutcome.Resolved(video, streams, id, related, captions, chapters, storyboard, sabrMetadata)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
