@@ -7,6 +7,7 @@ import app.vidxtube.core.network.HttpRequestHeaderPolicy
 import app.vidxtube.core.sabr.manifest.SabrManifestParser
 import java.io.ByteArrayOutputStream
 import java.net.URI
+import java.util.Locale
 import okhttp3.Request
 
 /**
@@ -16,7 +17,7 @@ import okhttp3.Request
  */
 internal class SabrManifestMetadataExtractor {
     fun extract(mpdUrl: String?): SabrPlaybackMetadata? {
-        val url = mpdUrl?.takeIf(::isSafeHttpsUrl) ?: return null
+        val url = mpdUrl?.takeIf(::isTrustedManifestUrl) ?: return null
         return runCatching {
             val request = Request.Builder().url(url).get().apply {
                 HttpRequestHeaderPolicy.withYouTubeDefaults(emptyMap()).forEach { (name, value) ->
@@ -24,7 +25,11 @@ internal class SabrManifestMetadataExtractor {
                 }
                 header("Accept", "application/dash+xml, application/xml;q=0.9, */*;q=0.1")
             }.build()
-            HttpClientProvider.client.newCall(request).execute().use { response ->
+            HttpClientProvider.client.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+                .newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 val body = response.body ?: return null
                 val declared = body.contentLength()
@@ -68,9 +73,12 @@ internal class SabrManifestMetadataExtractor {
         }.getOrNull()
     }
 
-    private fun isSafeHttpsUrl(value: String): Boolean = runCatching {
+    internal fun isTrustedManifestUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
-        uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching false
+        val trustedHost = host == "googlevideo.com" || host.endsWith(".googlevideo.com")
+        uri.scheme.equals("https", true) && trustedHost &&
+            (uri.port == -1 || uri.port == 443) &&
             uri.rawUserInfo == null && uri.rawFragment == null
     }.getOrDefault(false)
 
