@@ -9,7 +9,7 @@
 
 ## Batch 1 integration (in progress)
 
-- NewPipe's real DASH MPD URL is inspected by a bounded, best-effort metadata extractor. It accepts HTTPS manifest URLs only, caps the manifest at 2 MiB, parses the SABR supplemental property through the hardened parser, and never blocks ordinary DASH/HLS/progressive playback when SABR metadata is absent.
+- NewPipe's real DASH MPD URL is inspected by a bounded, best-effort metadata extractor. It accepts HTTPS `googlevideo.com` hosts only, rejects non-standard ports and URL credentials/fragments, disables HTTP and HTTPS redirects for the manifest request, caps the manifest at 2 MiB, parses the SABR supplemental property through the hardened parser, and never blocks ordinary DASH/HLS/progressive playback when SABR metadata is absent.
 - The resolved-video model carries an ephemeral SABR descriptor. Its endpoint and streamer configuration are redacted from string rendering and are not persisted.
 - The initial UMP coordinator validates video ID and selected audio/video itags, builds the verified protobuf request, includes only context snapshots, and delegates to the redirect-disabled cancellable transport.
 - When metadata indicates proof-token material is needed, the coordinator requires an injected supported provider. Missing provider/token fails closed; no dummy token is generated.
