@@ -367,7 +367,7 @@ class NewPipeProvider : ExtractionProvider {
                     .distinctBy { it.startTimeSeconds }
                     .sortedBy { it.startTimeSeconds }
                     .toList()
-                ResolveOutcome.Resolved(video, streams, id, related, captions, chapters, storyboard, sabrMetadata)
+                ResolveOutcome.Resolved(video, streams, id, related, captions, chapters, storyboard)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
