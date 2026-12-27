@@ -89,8 +89,14 @@ class SabrUmpResponseProcessor(
         contextStore.clear()
         policyStore.clear()
         lifecycleStore.clear()
+        requestGate.clear()
     }
 
-    @Synchronized fun beginTransportRequest(): SabrRequestGenerationGate.Ticket = requestGate.beginRequest()\n    @Synchronized fun isCurrentTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.isCurrent(ticket)\n    @Synchronized fun completeTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.complete(ticket)\n    @Synchronized fun cancelTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.cancel(ticket)\n\n    @Synchronized fun bufferedFrameByteCount(): Int = frameReader.bufferedByteCount()
+    @Synchronized fun beginTransportRequest(): SabrRequestGenerationGate.Ticket = requestGate.beginRequest()
+    @Synchronized fun isCurrentTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.isCurrent(ticket)
+    @Synchronized fun completeTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.complete(ticket)
+    @Synchronized fun cancelTransportRequest(ticket: SabrRequestGenerationGate.Ticket): Boolean = requestGate.cancel(ticket)
+
+    @Synchronized fun bufferedFrameByteCount(): Int = frameReader.bufferedByteCount()
     @Synchronized fun bufferedMediaByteCount(): Int = segmentCollector.bufferedByteCount()
 }
