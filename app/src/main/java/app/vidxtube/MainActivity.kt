@@ -2205,6 +2205,35 @@ private fun VidXtubeApp(
                                     onOpenChannel = { creatorChannelId?.let { id -> openChannel(YouTubeChannelSummary(id, video.channelName ?: "Unknown channel", null, "https://www.youtube.com/channel/$id")) } },
                                     onToggleSubscription = { if (creatorChannelId != null) toggleSubscription(video) }
                                 )
+                                returnDislikeStats?.let { stats ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("Community rating", style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(
+                                                    "${formatCount(stats.likes)} likes  ·  ${formatCount(stats.dislikes)} dislikes",
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                            }
+                                            stats.likeRatioPercent?.let { ratio ->
+                                                Text(
+                                                    "${String.format(java.util.Locale.US, "%.1f", ratio)}% positive",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 subscriptionMessage?.let {
                                     Text(it, Modifier.padding(top = 4.dp),
                                         style = MaterialTheme.typography.bodySmall,
