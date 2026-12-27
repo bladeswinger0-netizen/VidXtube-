@@ -95,7 +95,7 @@ jobs:
               defaultConfig { minSdk = 26 }
           }
           dependencies {
-              implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
+              implementation("com.github.MetrolistGroup.innertubex:innertubex:9470423464f7ed4de400810feb8bb3a42f2b7303")
           }
           tasks.register("verifyInnerTubeXAndroidVariant") {
               doLast {
@@ -139,12 +139,22 @@ jobs:
           kotlin { jvmToolchain(21) }
           dependencies {
               implementation(files("/tmp/innertubex-api/classes/innertubex.jar"))
-              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+              implementation("io.ktor:ktor-client-core:3.6.2")
+              implementation("io.ktor:ktor-client-okhttp:3.6.2")
+              implementation(files("${ANDROID_HOME}/platforms/android-37/android.jar"))
           }
           EOF
           cat > /tmp/innertubex-kotlin-proof/src/main/kotlin/proof/InnerTubeXApiSmoke.kt <<'EOF'
           package proof
 
+          import android.content.Context
+          import com.metrolist.innertubex.InnerTube
+          import com.metrolist.innertubex.extraction.PlayableStream
+          import com.metrolist.innertubex.extraction.YouTubeStreams
+          import com.metrolist.innertubex.extraction.potoken.WebViewTokenProvider
+          import io.ktor.client.HttpClient
+          import io.ktor.client.engine.okhttp.OkHttp
           import com.metrolist.innertubex.extraction.PoTokenResult
           import com.metrolist.innertubex.extraction.StreamExtractor
           import com.metrolist.innertubex.extraction.TokenProvider
@@ -159,6 +169,13 @@ jobs:
           import kotlinx.coroutines.flow.Flow
 
           internal val extractorPrewarm: suspend (StreamExtractor) -> Unit = StreamExtractor::prewarm
+          internal fun createAndroidStreams(context: Context): YouTubeStreams {
+              val httpClient = HttpClient(OkHttp)
+              val innerTube = InnerTube(httpClient)
+              return YouTubeStreams(innerTube, tokenProvider = WebViewTokenProvider(context.applicationContext))
+          }
+          internal fun selectPlayable(streams: YouTubeStreams): suspend (String) -> PlayableStream =
+              { videoId -> streams.resolve(videoId) }
           internal val tokenProviderPrewarm: suspend (TokenProvider) -> Unit = TokenProvider::prewarm
           internal val tokenProviderMint: suspend (TokenProvider, String, String, String?) -> PoTokenResult? =
               { provider, videoId, visitorData, cookie ->
