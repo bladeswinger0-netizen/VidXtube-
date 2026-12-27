@@ -104,6 +104,7 @@ import app.vidxtube.core.community.SponsorCategories
 import app.vidxtube.core.community.SponsorSegment
 import app.vidxtube.core.community.ReturnDislikeStats
 import app.vidxtube.core.community.DeArrowBranding
+import app.vidxtube.core.extractor.InnerTubeXProvider
 import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
