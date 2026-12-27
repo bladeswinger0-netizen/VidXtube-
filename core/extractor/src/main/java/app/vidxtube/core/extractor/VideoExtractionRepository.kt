@@ -23,10 +23,10 @@ interface ExtractionProvider {
     suspend fun resolve(url: String): ResolveOutcome
 }
 
-internal class ExtractionCircuitBreaker(
+class ExtractionCircuitBreaker(
     private val failureThreshold: Int = 3,
     private val cooldownMs: Long = 15 * 60_000L,
-    private val clockMs: () -> Long = System::currentTimeMillis
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
     private val lock = Any()
     private var consecutiveRetryableFailures = 0
@@ -54,7 +54,7 @@ internal class ExtractionCircuitBreaker(
         if (consecutiveRetryableFailures < failureThreshold) consecutiveRetryableFailures++
         if (consecutiveRetryableFailures >= failureThreshold) {
             val now = clockMs()
-            openUntilMs = if (Long.MAX_VALUE - now < cooldownMs) Long.MAX_VALUE else now + cooldownMs
+            openUntilMs = if (now > Long.MAX_VALUE - cooldownMs) Long.MAX_VALUE else now + cooldownMs
         }
     }
 }
@@ -124,8 +124,30 @@ class VideoExtractionRepository(
                 it.isAudioOnly && it.url.isNotBlank()
             } == true
 
+        val secondary = fallback
+        val primaryAllowed = secondary == null || circuitBreaker.shouldAttemptPrimary()
+        if (!primaryAllowed && secondary != null) {
+            val fallbackResult = attempt(secondary)
+            return@withContext if (hasAudioOnly(fallbackResult)) fallbackResult else {
+                val message = when (fallbackResult) {
+                    is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
+                    is ResolveOutcome.Failed -> fallbackResult.message
+                }
+                ResolveOutcome.Failed(
+                    "Primary extractor circuit is open. Fallback (${secondary.id}): $message",
+                    (fallbackResult as? ResolveOutcome.Failed)?.retryable ?: false
+                )
+            }
+        }
+
         val primaryResult = attempt(primary)
-        if (hasAudioOnly(primaryResult)) return@withContext primaryResult
+        if (hasAudioOnly(primaryResult)) {
+            circuitBreaker.recordPrimarySuccess()
+            return@withContext primaryResult
+        }
+        if ((primaryResult as? ResolveOutcome.Failed)?.retryable == true) {
+            circuitBreaker.recordRetryablePrimaryFailure()
+        }
 
         val secondary = fallback ?: return@withContext when (primaryResult) {
             is ResolveOutcome.Resolved -> ResolveOutcome.Failed(
