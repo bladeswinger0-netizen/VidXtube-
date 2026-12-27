@@ -1,6 +1,8 @@
 package app.vidxtube.core.sabr.media
 
+import androidx.annotation.OptIn
 import androidx.media3.common.Format
+import androidx.media3.common.util.UnstableApi
 import app.vidxtube.core.sabr.manifest.SabrManifestFormat
 
 /** Android-independent, validated projection of manifest fields used to construct Media3 Format. */
@@ -17,6 +19,7 @@ data class SabrMedia3FormatSpec(
 )
 
 /** Converts verified manifest format metadata into Media3's immutable Format model. */
+@OptIn(markerClass = [UnstableApi::class])
 object SabrMedia3FormatMapper {
     fun toSpec(source: SabrManifestFormat): SabrMedia3FormatSpec? {
         val mimeType = source.mimeType?.substringBefore(';')?.trim()?.takeIf { it.contains('/') } ?: return null
