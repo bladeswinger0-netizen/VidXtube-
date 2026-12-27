@@ -157,6 +157,9 @@ object UmpProtocolDecoder {
             UmpPartType.MEDIA_END ->
                 DecodedMediaEnd(MediaEndDecoder.decode(part.payload))
 
+            UmpPartType.RELOAD_PLAYER_RESPONSE ->
+                DecodedReloadPlayerResponse(ReloadPlaybackContextDecoder.decode(part.payload))
+
             UmpPartType.SABR_CONTEXT_UPDATE ->
                 DecodedSabrContextUpdate(SabrContextUpdateDecoder.decode(part.payload))
 

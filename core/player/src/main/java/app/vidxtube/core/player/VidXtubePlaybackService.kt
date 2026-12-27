@@ -369,7 +369,10 @@ class VidXtubePlaybackService : MediaSessionService() {
         recoveryJob?.cancel()
         val generation = ++recoveryGeneration
         recoveryJob = recoveryScope.launch {
-            val outcome = withContext(Dispatchers.IO) { extractionRepository.resolve(sourceUrl) }
+            val outcome = withContext(Dispatchers.IO) {
+                if (audioOnly) extractionRepository.resolveAudioOnly(sourceUrl)
+                else extractionRepository.resolve(sourceUrl)
+            }
             if (generation != recoveryGeneration || player !== active || active.currentMediaItem?.mediaId != mediaId) return@launch
             val resolved = outcome as? ResolveOutcome.Resolved ?: return@launch
             val streams = resolved.streams

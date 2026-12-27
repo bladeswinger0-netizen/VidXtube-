@@ -46,10 +46,39 @@ class SabrUmpResponseProcessor(
     private val formatInitializationStore: SabrFormatInitializationStore = SabrFormatInitializationStore(),
     private val segmentIndex: SabrSegmentIndex = SabrSegmentIndex(),
     private val initialStreamingUrl: String? = null,
-    private val allowedRedirectHosts: Set<String> = emptySet()
+    private val allowedRedirectHosts: Set<String> = emptySet(),
+    /** Binds response metadata to the active playback item when known. */
+    expectedVideoId: String? = null
 ) {
+    @Volatile private var boundVideoId: String? = expectedVideoId
+
+    init {
+        require(expectedVideoId == null || expectedVideoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+            "Expected SABR video ID is malformed"
+        }
+    }
+
+    /** Bind once to the playback item; repeated binding to that same item is safe. */
+    @Synchronized fun bindToVideo(videoId: String) {
+        require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) { "Expected SABR video ID is malformed" }
+        val current = boundVideoId
+        if (current != null && current != videoId) {
+            throw IllegalArgumentException("SABR response processor is already bound to another playback video")
+        }
+        boundVideoId = videoId
+    }
+
+    @Synchronized fun boundVideoId(): String? = boundVideoId
+
+    private fun validatePartVideoId(partVideoId: String?, partName: String) {
+        val activeVideoId = boundVideoId
+        if (activeVideoId != null && partVideoId != null && partVideoId != activeVideoId) {
+            throw IllegalArgumentException("$partName belongs to a different playback video")
+        }
+    }
     private val frameReader = UmpFrameReader(maxPartBytes, maxBufferedFrameBytes)
     private val segmentCollector = SabrSegmentCollector(maxSegmentBytes, maxBufferedMediaBytes, maxActiveSegments)
+    private val completedSegmentIndex = SabrCompletedSegmentIndex()
 
     @Synchronized fun feed(networkChunk: ByteArray): SabrResponseBatch {
         val completed = ArrayList<CompletedSabrSegment>()
@@ -61,14 +90,20 @@ class SabrUmpResponseProcessor(
             }
             when (val decoded = UmpProtocolDecoder.decode(frame)) {
                 is DecodedMediaHeader -> {
+                    validatePartVideoId(decoded.metadata.videoId, "MEDIA_HEADER")
                     segmentIndex.record(decoded.metadata)
                     segmentCollector.begin(decoded.metadata)
                 }
                 is DecodedMediaEnd -> {
                     val id = decoded.metadata.headerId
-                    completed += segmentCollector.complete(id, formatInitializationStore.find(segmentCollector.formatIdFor(id)))
+                    val segment = segmentCollector.complete(id, formatInitializationStore.find(segmentCollector.formatIdFor(id)))
+                    completed += segment
+                    completedSegmentIndex.record(segment)
                 }
-                is DecodedFormatInitialization -> formatInitializationStore.accept(decoded.metadata)
+                is DecodedFormatInitialization -> {
+                    validatePartVideoId(decoded.metadata.videoId, "FORMAT_INITIALIZATION_METADATA")
+                    formatInitializationStore.accept(decoded.metadata)
+                }
                 is DecodedSabrContextUpdate -> contextStore.accept(decoded.metadata)
                 is DecodedSabrContextSendingPolicy -> contextStore.apply(decoded.metadata)
                 is DecodedNextRequestPolicy -> policyStore.acceptNextRequestPolicy(decoded.metadata)
@@ -88,9 +123,22 @@ class SabrUmpResponseProcessor(
     @Synchronized fun resolveSeek(positionMs: Long, formatId: app.vidxtube.core.sabr.protocol.SabrFormatId? = null): SabrSeekPoint? =
         segmentIndex.resolveSeek(positionMs, formatId)
 
+    /** Actual completed-media coverage, suitable for request-policy observations. */
+    @Synchronized fun completedReadaheadMs(itag: Int, positionMs: Long): Long? =
+        completedSegmentIndex.readaheadMs(itag, positionMs)
+
     @Synchronized fun finish() {
         frameReader.finish()
         segmentCollector.finish()
+    }
+
+    /** Reset response-local buffers while retaining server session contexts and policies. */
+    @Synchronized fun prepareForNextRequest() {
+        check(requestGate.snapshot().activeRequestNumber == null) {
+            "Cannot reset response buffers while a transport request is active"
+        }
+        frameReader.reset()
+        segmentCollector.reset()
     }
 
     @Synchronized fun reset() {
@@ -101,6 +149,7 @@ class SabrUmpResponseProcessor(
         lifecycleStore.clear()
         formatInitializationStore.clear()
         segmentIndex.clear()
+        completedSegmentIndex.clear()
         requestGate.clear()
     }
 
@@ -118,6 +167,7 @@ class SabrUmpResponseProcessor(
         lifecycleStore.clear()
         formatInitializationStore.clear()
         segmentIndex.clear()
+        completedSegmentIndex.clear()
         return true
     }
 

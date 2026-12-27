@@ -1,6 +1,7 @@
 package app.vidxtube.core.sabr.session
 
 import app.vidxtube.core.sabr.media.SabrUmpResponseProcessor
+import app.vidxtube.core.sabr.media.CompletedSabrSegment
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -34,7 +35,8 @@ class SabrHttpTransport(
 
     suspend fun execute(
         request: SabrTransportRequest,
-        processor: SabrUmpResponseProcessor
+        processor: SabrUmpResponseProcessor,
+        onSegment: ((CompletedSabrSegment) -> Unit)? = null
     ): SabrHttpResponse = suspendCancellableCoroutine { continuation ->
         val ticket = processor.beginTransportRequest()
         val cancelled = AtomicBoolean(false)
@@ -75,7 +77,8 @@ class SabrHttpTransport(
                                 maxResponseBytes = maxResponseBytes,
                                 isCancelled = {
                                     cancelled.get() || !continuation.isActive || call.isCanceled()
-                                }
+                                },
+                                onSegment = onSegment
                             )
                         }
                         check(!cancelled.get() && continuation.isActive) {

@@ -10,11 +10,13 @@ on:
       - dhwyani-dual-experience-20261224
       - bhavishya-local-intelligence-20261226
       - vidxtube-nextgen-blueprint-sprint1-20261226
+      - sprint4-batch1-extractor-ump-20261227
   pull_request:
     branches:
       - main
       - dhwyani-dual-experience-20261224
       - bhavishya-local-intelligence-20261226
+      - vidxtube-nextgen-blueprint-sprint1-20261226
   workflow_dispatch:
 
 permissions:
@@ -25,6 +27,153 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  innertubex-artifact-proof:
+    name: Isolated InnerTubeX artifact compatibility proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Compile pinned InnerTubeX Android variant in isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+          mkdir -p /tmp/innertubex-android-proof
+          cat > /tmp/innertubex-android-proof/settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven("https://jitpack.io") {
+                      content {
+                          includeGroup("com.github.MetrolistGroup.innertubex")
+                          includeGroup("com.github.MetrolistGroup.quackjs")
+                      }
+                  }
+              }
+          }
+          rootProject.name = "innertubex-android-proof"
+          include(":proof")
+          EOF
+          cat > /tmp/innertubex-android-proof/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.library") version "9.3.1" apply false
+          }
+          EOF
+          mkdir -p /tmp/innertubex-android-proof/proof/src/main
+          cat > /tmp/innertubex-android-proof/proof/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.library")
+          }
+          android {
+              namespace = "proof.innertubex"
+              compileSdk = 37
+              defaultConfig { minSdk = 26 }
+          }
+          dependencies {
+              implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
+          }
+          tasks.register("verifyInnerTubeXAndroidVariant") {
+              doLast {
+                  val configuration = configurations.getByName("debugCompileClasspath")
+                  val files = configuration.resolve().sortedBy { it.name }
+                  check(files.any { it.name.contains("innertubex") }) {
+                      "No InnerTubeX artifact selected for Android compile classpath"
+                  }
+                  files.filter { it.name.contains("innertubex") || it.name.contains("quackjs") }
+                      .forEach { println("ANDROID_VARIANT_ARTIFACT: ${it.name} (${it.length()} bytes)") }
+                  val innertubexAar = files.single {
+                      it.name.contains("innertubex") && it.extension == "aar"
+                  }
+                  val export = file("/tmp/innertubex-api/innertubex-android.aar")
+                  export.parentFile.mkdirs()
+                  innertubexAar.copyTo(export, overwrite = true)
+                  println("EXPORTED_ANDROID_AAR: ${export.absolutePath}")
+              }
+          }
+          EOF
+          gradle -p /tmp/innertubex-android-proof :proof:verifyInnerTubeXAndroidVariant --no-daemon --stacktrace --console=plain
+
+          # Keep Android-variant selection separate from Kotlin metadata compilation:
+          # AGP 9 owns its built-in Kotlin compiler, while this pinned AAR publishes Kotlin 2.5 metadata.
+          AAR="/tmp/innertubex-api/innertubex-android.aar"
+          test -s "$AAR"
+          mkdir -p /tmp/innertubex-api/classes
+          unzip -p "$AAR" classes.jar > /tmp/innertubex-api/classes/innertubex.jar
+          test -s /tmp/innertubex-api/classes/innertubex.jar
+
+          mkdir -p /tmp/innertubex-kotlin-proof/src/main/kotlin/proof
+          cat > /tmp/innertubex-kotlin-proof/settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }
+          dependencyResolutionManagement { repositories { mavenCentral() } }
+          rootProject.name = "innertubex-kotlin-api-proof"
+          EOF
+          cat > /tmp/innertubex-kotlin-proof/build.gradle.kts <<'EOF'
+          plugins {
+              id("org.jetbrains.kotlin.jvm") version "2.5.0"
+          }
+          kotlin { jvmToolchain(21) }
+          dependencies {
+              implementation(files("/tmp/innertubex-api/classes/innertubex.jar"))
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+          }
+          EOF
+          cat > /tmp/innertubex-kotlin-proof/src/main/kotlin/proof/InnerTubeXApiSmoke.kt <<'EOF'
+          package proof
+
+          import com.metrolist.innertubex.extraction.PoTokenResult
+          import com.metrolist.innertubex.extraction.StreamExtractor
+          import com.metrolist.innertubex.extraction.TokenProvider
+          import com.metrolist.innertubex.models.YouTubeClient
+          import com.metrolist.innertubex.models.response.PlayerResponse
+          import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+          import com.metrolist.innertubex.sabr.SabrAudioStream
+          import com.metrolist.innertubex.sabr.SabrBootstrap
+          import com.metrolist.innertubex.sabr.SabrChunk
+          import com.metrolist.innertubex.sabr.SabrVideoStream
+          import com.metrolist.innertubex.sabr.toSabrBootstrap
+          import kotlinx.coroutines.flow.Flow
+
+          internal val extractorPrewarm: suspend (StreamExtractor) -> Unit = StreamExtractor::prewarm
+          internal val tokenProviderPrewarm: suspend (TokenProvider) -> Unit = TokenProvider::prewarm
+          internal val tokenProviderMint: suspend (TokenProvider, String, String, String?) -> PoTokenResult? =
+              { provider, videoId, visitorData, cookie ->
+                  provider.getPoToken(videoId, visitorData, cookie)
+              }
+
+          @OptIn(ExperimentalSabrApi::class)
+          internal fun createBootstrap(
+              response: PlayerResponse,
+              client: YouTubeClient,
+              audioFormat: PlayerResponse.StreamingData.Format,
+          ): SabrBootstrap = response.toSabrBootstrap(client, audioFormat)
+
+          @OptIn(ExperimentalSabrApi::class)
+          internal fun verifySabrApi(
+              audio: SabrAudioStream,
+              video: SabrVideoStream,
+          ): Pair<Flow<SabrChunk>, Flow<SabrChunk>> = audio.chunks() to video.chunks()
+          EOF
+          gradle -p /tmp/innertubex-kotlin-proof compileKotlin --no-daemon --stacktrace --console=plain
+
   build:
     name: Build, test and lint Android app
     runs-on: ubuntu-latest

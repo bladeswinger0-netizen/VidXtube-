@@ -21,7 +21,8 @@ object SabrResponseStreamPump {
         processor: SabrUmpResponseProcessor,
         maxResponseBytes: Long = DEFAULT_MAX_RESPONSE_BYTES,
         readBufferBytes: Int = DEFAULT_READ_BUFFER_BYTES,
-        isCancelled: () -> Boolean = { false }
+        isCancelled: () -> Boolean = { false },
+        onSegment: ((CompletedSabrSegment) -> Unit)? = null
     ): SabrStreamPumpResult {
         require(maxResponseBytes > 0L) { "maxResponseBytes must be positive" }
         require(readBufferBytes in 1..256 * 1024) { "readBufferBytes must be between 1 and 256 KiB" }
@@ -39,7 +40,8 @@ object SabrResponseStreamPump {
             }
             total += count
             val batch = processor.feed(buffer.copyOf(count))
-            segments.addAll(batch.completedSegments)
+            if (onSegment == null) segments.addAll(batch.completedSegments)
+            else batch.completedSegments.forEach(onSegment)
             controls.addAll(batch.controlParts)
         }
         if (isCancelled()) throw java.io.InterruptedIOException("SABR response read was cancelled")

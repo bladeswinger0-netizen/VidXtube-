@@ -98,7 +98,8 @@ sealed interface ResolveOutcome {
         val relatedVideos: List<Video> = emptyList(),
         val captions: List<CaptionTrack> = emptyList(),
         val chapters: List<StreamChapter> = emptyList(),
-        val storyboard: StoryboardPreview? = null
+        val storyboard: StoryboardPreview? = null,
+        val sabr: SabrPlaybackMetadata? = null
     ) : ResolveOutcome
     data class Failed(val message: String, val retryable: Boolean) : ResolveOutcome
 }

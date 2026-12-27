@@ -148,4 +148,54 @@ class SabrUmpResponseProcessorTest {
         assertEquals(1, processor.snapshotForNextRequest().formatInitializations.entries.size)
     }
 
+
+    @Test fun bindsMediaHeadersAndFormatInitializationToExpectedVideo() {
+        val activeVideo = "abcdefghijk"
+        val otherVideo = "mnopqrstuvw"
+        fun mediaHeader(videoId: String) = byteArrayOf(
+            0x08, 0x07, 0x12, 0x0b
+        ) + videoId.toByteArray(Charsets.UTF_8)
+        fun formatInitialization(videoId: String) = byteArrayOf(
+            0x0a, 0x0b
+        ) + videoId.toByteArray(Charsets.UTF_8)
+
+        val matching = SabrUmpResponseProcessor(expectedVideoId = activeVideo)
+        matching.feed(UmpPartWriter.encodeAll(listOf(
+            UmpPart(42, formatInitialization(activeVideo)),
+            UmpPart(20, mediaHeader(activeVideo)),
+            UmpPart(21, byteArrayOf(7, 1, 2)),
+            UmpPart(22, byteArrayOf(7))
+        )))
+        matching.finish()
+
+        val wrongHeader = SabrUmpResponseProcessor(expectedVideoId = activeVideo)
+        assertThrows(IllegalArgumentException::class.java) {
+            wrongHeader.feed(UmpPartWriter.encode(UmpPart(20, mediaHeader(otherVideo))))
+        }
+
+        val wrongInitialization = SabrUmpResponseProcessor(expectedVideoId = activeVideo)
+        assertThrows(IllegalArgumentException::class.java) {
+            wrongInitialization.feed(UmpPartWriter.encode(UmpPart(42, formatInitialization(otherVideo))))
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            SabrUmpResponseProcessor(expectedVideoId = "not-a-video-id")
+        }
+    }
+
+
+    @Test fun bindsProcessorOnceAndRejectsCrossVideoReuse() {
+        val processor = SabrUmpResponseProcessor()
+        processor.bindToVideo("abcdefghijk")
+        processor.bindToVideo("abcdefghijk")
+        assertEquals("abcdefghijk", processor.boundVideoId())
+        assertThrows(IllegalArgumentException::class.java) {
+            processor.bindToVideo("mnopqrstuvw")
+        }
+        assertEquals("abcdefghijk", processor.boundVideoId())
+        assertThrows(IllegalArgumentException::class.java) {
+            processor.bindToVideo("short")
+        }
+    }
+
 }

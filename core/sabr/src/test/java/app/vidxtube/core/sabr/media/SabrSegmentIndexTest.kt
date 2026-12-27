@@ -20,9 +20,15 @@ class SabrSegmentIndexTest {
         assertTrue(index.record(MediaHeaderMetadata(segmentNum=0, startMs=0, durationMs=1000, isInitializationSegment=true)))
         assertNull(index.resolveSeek(100)); index.clear(); assertEquals(0, index.size())
     }
-    @Test fun enforcesBoundedIndex() {
+    @Test fun evictsOldestObservedSegmentWhenBoundedIndexIsFull() {
         val index = SabrSegmentIndex(maxEntries=1)
-        index.record(MediaHeaderMetadata(segmentNum=1, startMs=0, durationMs=1000))
-        assertThrows(IllegalArgumentException::class.java) { index.record(MediaHeaderMetadata(segmentNum=2, startMs=1000, durationMs=1000)) }
+        assertTrue(index.record(MediaHeaderMetadata(segmentNum=1, startMs=0, durationMs=1000)))
+        assertTrue(index.record(MediaHeaderMetadata(segmentNum=2, startMs=1000, durationMs=1000)))
+        assertNull(index.resolveSeek(500))
+        val seekPoint = index.resolveSeek(1500)
+        assertNotNull(seekPoint)
+        assertEquals(1000L, seekPoint!!.segment.startMs)
+        assertEquals(500L, seekPoint.offsetWithinSegmentMs)
+        assertEquals(1, index.size())
     }
 }
