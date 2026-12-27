@@ -100,6 +100,13 @@ jobs:
                   }
                   files.filter { it.name.contains("innertubex") || it.name.contains("quackjs") }
                       .forEach { println("ANDROID_VARIANT_ARTIFACT: ${it.name} (${it.length()} bytes)") }
+                  val innertubexAar = files.single {
+                      it.name.contains("innertubex") && it.extension == "aar"
+                  }
+                  val export = file("/tmp/innertubex-api/innertubex-android.aar")
+                  export.parentFile.mkdirs()
+                  innertubexAar.copyTo(export, overwrite = true)
+                  println("EXPORTED_ANDROID_AAR: ${export.absolutePath}")
               }
           }
           EOF
@@ -107,8 +114,8 @@ jobs:
 
           # Keep Android-variant selection separate from Kotlin metadata compilation:
           # AGP 9 owns its built-in Kotlin compiler, while this pinned AAR publishes Kotlin 2.5 metadata.
-          AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.github.MetrolistGroup.innertubex/innertubex/v0.14.0" -type f -name '*.aar' | head -n 1)"
-          test -n "$AAR"
+          AAR="/tmp/innertubex-api/innertubex-android.aar"
+          test -s "$AAR"
           mkdir -p /tmp/innertubex-api/classes
           unzip -p "$AAR" classes.jar > /tmp/innertubex-api/classes/innertubex.jar
           test -s /tmp/innertubex-api/classes/innertubex.jar
