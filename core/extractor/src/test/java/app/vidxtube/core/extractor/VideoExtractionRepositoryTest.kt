@@ -63,7 +63,7 @@ class VideoExtractionRepositoryTest {
     @Test
     fun primarySuccessClosesCircuitAndResetsFailureCount() = runBlocking {
         var now = 10_000L
-        var next = ResolveOutcome.Failed("temporary outage", true)
+        var next: ResolveOutcome = ResolveOutcome.Failed("temporary outage", true)
         val primary = object : ExtractionProvider {
             override val id = "primary"
             var calls = 0
