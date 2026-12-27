@@ -1,7 +1,6 @@
 package app.vidxtube.core.sabr.session
 
 import app.vidxtube.core.model.SabrPlaybackMetadata
-import app.vidxtube.core.sabr.media.SabrResponseBatch
 import app.vidxtube.core.sabr.media.SabrUmpResponseProcessor
 import app.vidxtube.core.sabr.protocol.SabrAbrState
 import app.vidxtube.core.sabr.protocol.SabrClientInfo
@@ -26,7 +25,7 @@ class SabrPlaybackSessionCoordinator(
     data class InitialResponse(
         val responseCode: Int,
         val responseContentType: String,
-        val batch: SabrResponseBatch
+        val batch: SabrStreamPumpResult
     )
 
     suspend fun start(
