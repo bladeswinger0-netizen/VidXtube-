@@ -60,6 +60,19 @@ class SabrSegmentPipe(
         return null
     }
 
+    /** Waits for media while this pipe has an attached Media3 consumer. */
+    @Synchronized
+    @Throws(IOException::class, InterruptedException::class)
+    fun takeForConsumer(): CompletedSabrSegment? {
+        while (queue.isEmpty() && !terminal && !cancelled && consumerAttached) {
+            (this as java.lang.Object).wait()
+        }
+        if (!consumerAttached && !cancelled) {
+            throw IOException("SABR media pipe consumer was detached")
+        }
+        return take()
+    }
+
     @Synchronized fun release(segment: CompletedSabrSegment) {
         inFlightBytes = (inFlightBytes - segment.data.size.toLong()).coerceAtLeast(0L)
         (this as java.lang.Object).notifyAll()
@@ -86,8 +99,16 @@ class SabrSegmentPipe(
     }
 
     @Synchronized fun attachConsumer() {
-        check(!consumerAttached) { "SABR media pipe supports exactly one consumer" }
+        check(!cancelled) { "SABR media pipe was cancelled" }
+        check(!consumerAttached) { "SABR media pipe supports exactly one active consumer" }
         consumerAttached = true
+        (this as java.lang.Object).notifyAll()
+    }
+
+    /** Detaches a Media3 DataSource without destroying queued session data. */
+    @Synchronized fun detachConsumer() {
+        consumerAttached = false
+        (this as java.lang.Object).notifyAll()
     }
 
     @Synchronized fun bufferedByteCount(): Long = queuedBytes + inFlightBytes

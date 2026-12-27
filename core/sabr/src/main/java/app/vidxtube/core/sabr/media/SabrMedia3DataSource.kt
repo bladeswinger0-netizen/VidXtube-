@@ -40,7 +40,7 @@ class SabrMedia3DataSource(
             current = null
             offset = 0
             val next = try {
-                pipe.take()
+                pipe.takeForConsumer()
             } catch (error: InterruptedException) {
                 Thread.currentThread().interrupt()
                 throw IOException("Interrupted while waiting for SABR media", error)
@@ -68,7 +68,7 @@ class SabrMedia3DataSource(
         offset = 0
         opened = false
         uri = null
-        pipe.cancel()
+        pipe.detachConsumer()
         transferEnded()
     }
 

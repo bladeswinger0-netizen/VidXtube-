@@ -76,6 +76,47 @@ class SabrSegmentPipeTest {
         } catch (_: IOException) { }
     }
 
+    @Test fun detachedMedia3ConsumerCanReattachWithoutLosingQueuedSegments() {
+        val pipe = SabrSegmentPipe()
+        assertTrue(pipe.offer(segment(byteArrayOf(1, 2))))
+        pipe.attachConsumer()
+        val first = pipe.takeForConsumer()!!
+        assertArrayEquals(byteArrayOf(1, 2), first.data)
+        pipe.release(first)
+        pipe.detachConsumer()
+
+        assertTrue(pipe.offer(segment(byteArrayOf(3, 4))))
+        try {
+            pipe.takeForConsumer()
+            throw AssertionError("Detached consumer must not read")
+        } catch (_: IOException) { }
+
+        pipe.attachConsumer()
+        assertArrayEquals(byteArrayOf(3, 4), pipe.takeForConsumer()!!.data)
+        pipe.detachConsumer()
+        pipe.finish()
+    }
+
+    @Test fun detachingConsumerUnblocksItsWaitingRead() {
+        val pipe = SabrSegmentPipe()
+        pipe.attachConsumer()
+        val started = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val consumer = thread {
+            started.countDown()
+            try {
+                pipe.takeForConsumer()
+                throw AssertionError("Detached read should fail")
+            } catch (_: IOException) {
+                finished.countDown()
+            }
+        }
+        assertTrue(started.await(1, TimeUnit.SECONDS))
+        pipe.detachConsumer()
+        assertTrue(finished.await(1, TimeUnit.SECONDS))
+        consumer.join(1000)
+    }
+
     @Test fun producerFailureIsPropagatedAfterQueuedSegmentsDrain() {
         val pipe = SabrSegmentPipe()
         assertTrue(pipe.offer(segment(byteArrayOf(9))))
