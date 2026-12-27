@@ -143,7 +143,7 @@ jobs:
               implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
               implementation("io.ktor:ktor-client-core:3.6.2")
               implementation("io.ktor:ktor-client-okhttp:3.6.2")
-              implementation(files("$androidSdk/platforms/android-37/android.jar"))
+              implementation(files("$androidSdk/platforms/android-37.1/android.jar"))
           }
           EOF
           cat > /tmp/innertubex-kotlin-proof/src/main/kotlin/proof/InnerTubeXApiSmoke.kt <<'EOF'
