@@ -5,6 +5,7 @@ import app.vidxtube.core.model.SabrPlaybackMetadata
 import app.vidxtube.core.sabr.media.SabrUmpResponseProcessor
 import app.vidxtube.core.sabr.protocol.SabrClientInfo
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

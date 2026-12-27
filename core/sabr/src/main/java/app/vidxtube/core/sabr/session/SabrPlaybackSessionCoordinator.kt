@@ -277,7 +277,9 @@ class SabrPlaybackSessionCoordinator(
         var latest: InitialResponse? = null
         var lastRequestStartedNanos = System.nanoTime()
         var lastDataNanos = lastRequestStartedNanos
+        var roundProducedSegment = false
         val onSegment: (CompletedSabrSegment) -> Unit = { segment ->
+            roundProducedSegment = true
             val itag = segment.header.formatId?.itag
                 ?: throw IllegalStateException("SABR media segment is missing its format identifier")
             val destination = trackPipes[itag]
@@ -335,16 +337,31 @@ class SabrPlaybackSessionCoordinator(
                 val position = if (rounds == 0) initialPositionMs else playbackPositionMs()
                 require(position >= 0L) { "Playback position must not be negative" }
                 lastRequestStartedNanos = System.nanoTime()
-                latest = start(
-                    videoId = videoId,
-                    metadata = metadata,
-                    clientInfo = clientInfo,
-                    audioItag = audioItag,
-                    videoItag = videoItag,
-                    positionMs = position,
-                    processor = processor,
-                    onSegment = onSegment
-                )
+                roundProducedSegment = false
+                var retryAttempt = 0
+                while (true) {
+                    try {
+                        latest = start(
+                            videoId = videoId,
+                            metadata = metadata,
+                            clientInfo = clientInfo,
+                            audioItag = audioItag,
+                            videoItag = videoItag,
+                            positionMs = position,
+                            processor = processor,
+                            onSegment = onSegment
+                        )
+                        break
+                    } catch (error: java.io.IOException) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        // Retry only connection failures before any media bytes have
+                        // entered the track pipes. Replaying a partially delivered
+                        // round could duplicate or reorder media segments.
+                        if (roundProducedSegment || retryAttempt >= MAX_TRANSIENT_RETRIES) throw error
+                        delay(transientRetryDelayMs(retryAttempt))
+                        retryAttempt++
+                    }
+                }
                 validateStreamingRound(latest!!, processor)
                 rounds++
                 if (rounds >= maxRounds && isPlaybackActive()) {
@@ -470,6 +487,13 @@ class SabrPlaybackSessionCoordinator(
         const val DEFAULT_POLICY_POLL_INTERVAL_MS = 250L
         const val DEFAULT_MAX_STREAMING_ROUNDS = 128
         const val MAX_STREAMING_ROUNDS = 512
+        const val MAX_TRANSIENT_RETRIES = 2
+
+        /** Bounded SmartTube-inspired backoff for pre-media transport failures. */
+        fun transientRetryDelayMs(attempt: Int): Long {
+            require(attempt in 0 until MAX_TRANSIENT_RETRIES) { "Invalid transient retry attempt" }
+            return 250L shl attempt
+        }
     }
 }
 
