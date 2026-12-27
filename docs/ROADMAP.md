@@ -16,7 +16,7 @@
 - [x] Room-backed queue persistence, queue reorder/remove/play-next, history/resume, saved items and playlists
 - [x] Explicit Room migrations 1 → 2 → 3
 - [x] SponsorBlock segment retrieval and service-side automatic skipping
-- [x] DeArrow title lookup and Return YouTube Dislike count display
+- [x] DeArrow title lookup, candidate voting, title submission and timestamp-thumbnail voting/submission; Return YouTube Dislike count display
 - [x] Source tests, static source checks and Termux build verification script
 - [x] Morphe static APK audit and VidXtube reconstruction/gap report
 
@@ -32,8 +32,9 @@
 - [ ] Verify SponsorBlock segment timing, category preferences, seek-back behavior and no false skips
 - [ ] Implement custom caption styling, bilingual captions, transcript export and caption preference persistence
 - [x] Implement explicit SponsorBlock up/down voting for loaded community segments with a locally generated anonymous voter ID
-- [ ] Implement SponsorBlock segment submission/category voting and DeArrow thumbnail selection/retry/backoff/voting
-- [ ] Implement RYD voting and like-ratio display
+- [x] Implement DeArrow candidate up/down voting, title submission and playback-timestamp thumbnail submission using the locally generated anonymous voter ID
+- [ ] Implement SponsorBlock segment submission/category voting and DeArrow thumbnail retry/backoff, thumbnail preview rendering and full feed-wide branding application
+- [ ] Implement RYD voting (read-only counts and like-ratio display are present)
 - [ ] Implement full channel pages, channel search, broader discovery/trending and feed paging
 - [ ] Consider casting, Shorts-specific controls, gesture overlays and thumbnail storyboard scrubbing
 - [ ] Run network/device matrix on supported Android versions and ARM ABIs
