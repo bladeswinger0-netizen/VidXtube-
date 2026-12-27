@@ -46,8 +46,21 @@ class SabrUmpResponseProcessor(
     private val formatInitializationStore: SabrFormatInitializationStore = SabrFormatInitializationStore(),
     private val segmentIndex: SabrSegmentIndex = SabrSegmentIndex(),
     private val initialStreamingUrl: String? = null,
-    private val allowedRedirectHosts: Set<String> = emptySet()
+    private val allowedRedirectHosts: Set<String> = emptySet(),
+    /** Binds response metadata to the active playback item when known. */
+    private val expectedVideoId: String? = null
 ) {
+    init {
+        require(expectedVideoId == null || expectedVideoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+            "Expected SABR video ID is malformed"
+        }
+    }
+
+    private fun validatePartVideoId(partVideoId: String?, partName: String) {
+        if (expectedVideoId != null && partVideoId != null && partVideoId != expectedVideoId) {
+            throw IllegalArgumentException("$partName belongs to a different playback video")
+        }
+    }
     private val frameReader = UmpFrameReader(maxPartBytes, maxBufferedFrameBytes)
     private val segmentCollector = SabrSegmentCollector(maxSegmentBytes, maxBufferedMediaBytes, maxActiveSegments)
     private val completedSegmentIndex = SabrCompletedSegmentIndex()
@@ -62,6 +75,7 @@ class SabrUmpResponseProcessor(
             }
             when (val decoded = UmpProtocolDecoder.decode(frame)) {
                 is DecodedMediaHeader -> {
+                    validatePartVideoId(decoded.metadata.videoId, "MEDIA_HEADER")
                     segmentIndex.record(decoded.metadata)
                     segmentCollector.begin(decoded.metadata)
                 }
@@ -71,7 +85,10 @@ class SabrUmpResponseProcessor(
                     completed += segment
                     completedSegmentIndex.record(segment)
                 }
-                is DecodedFormatInitialization -> formatInitializationStore.accept(decoded.metadata)
+                is DecodedFormatInitialization -> {
+                    validatePartVideoId(decoded.metadata.videoId, "FORMAT_INITIALIZATION_METADATA")
+                    formatInitializationStore.accept(decoded.metadata)
+                }
                 is DecodedSabrContextUpdate -> contextStore.accept(decoded.metadata)
                 is DecodedSabrContextSendingPolicy -> contextStore.apply(decoded.metadata)
                 is DecodedNextRequestPolicy -> policyStore.acceptNextRequestPolicy(decoded.metadata)

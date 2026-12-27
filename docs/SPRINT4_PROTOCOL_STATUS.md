@@ -35,3 +35,12 @@
 5. Real public-video sample playback on Android, including seek, quality changes, audio/video synchronization and expired-token recovery.
 
 A bounded segment pipe, callback-based response pump, transport handoff, per-track DataSources and policy evaluator are lower-level building blocks. They do not constitute the complete scheduler or playable MediaSource. No SABR sample playback is claimed complete.
+
+
+## Response-part video identity binding
+
+- The incremental UMP processor can now be constructed with the active 11-character video ID.
+- When supplied, any video ID carried by MEDIA_HEADER or FORMAT_INITIALIZATION_METADATA must match that active item before segment or initialization state is accepted.
+- Parts that omit the optional video ID remain compatible; mismatched IDs fail closed. The default remains unbound for protocol-only tests and callers that have not yet established playback identity.
+- Regression tests cover matching identity, cross-video MEDIA_HEADER and initialization metadata, and malformed active IDs.
+- This is a session-integrity guard, not a token provider, player-response reloader, Media3 scheduler, or proof of playable SABR streams.
