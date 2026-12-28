@@ -77,6 +77,34 @@ interface VidxlyVaultDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun importBhavishyaPreferences(items: List<BhavishyaPreferenceEntity>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSubscription(item: SubscriptionEntity)
+    @Query("DELETE FROM subscriptions WHERE channelId = :channelId")
+    suspend fun removeSubscription(channelId: String)
+    @Query("DELETE FROM feed_items WHERE channelId = :channelId")
+    suspend fun removeChannelFeed(channelId: String)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun cacheFeed(items: List<FeedItemEntity>)
+    @Query("SELECT * FROM watch_history WHERE videoId = :videoId LIMIT 1")
+    suspend fun getHistoryItem(videoId: String): WatchHistoryEntity?
+    @Query("DELETE FROM watch_history WHERE videoId = :videoId")
+    suspend fun deleteHistoryItem(videoId: String)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun createPlaylist(item: PlaylistEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addToPlaylist(item: PlaylistVideoEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addToPlaylistIfAbsent(item: PlaylistVideoEntity): Long
+    @Query("SELECT COUNT(*) FROM playlist_videos WHERE playlistId = :playlistId")
+    suspend fun playlistVideoCount(playlistId: String): Int
+    @Query("DELETE FROM playlist_videos WHERE playlistId = :playlistId AND videoId = :videoId")
+    suspend fun removePlaylistVideo(playlistId: String, videoId: String)
+    @Query("DELETE FROM playlist_videos WHERE playlistId = :playlistId")
+    suspend fun clearPlaylistVideos(playlistId: String)
+    @Query("DELETE FROM playlists WHERE playlistId = :playlistId")
+    suspend fun removePlaylist(playlistId: String)
+    @Query("DELETE FROM saved_videos WHERE videoId = :videoId")
+    suspend fun removeSavedVideo(videoId: String)
     @Query("SELECT * FROM subscriptions") suspend fun snapshotSubscriptions(): List<SubscriptionEntity>
     @Query("SELECT * FROM feed_items") suspend fun snapshotFeedItems(): List<FeedItemEntity>
     @Query("SELECT * FROM watch_history") suspend fun snapshotHistory(): List<WatchHistoryEntity>

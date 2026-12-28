@@ -735,12 +735,13 @@ private fun VidXtubeApp(
         ).build()
     }
 
+    val vidxlyDao = remember(organVaults) { organVaults.vidxly.dao() }
     val searchRepository = remember { YouTubeSearchRepository() }
     val channelFeedRepository = remember { YouTubeRssRepository() }
     val communityApi = remember { CommunityApi() }
     val transcriptRepository = remember { CaptionTranscriptRepository() }
-    val playlists by database.dao().observePlaylists().collectAsState(initial = emptyList())
-    val savedVideos by database.dao().observeSavedVideos().collectAsState(initial = emptyList())
+    val playlists by vidxlyDao.observePlaylists().collectAsState(initial = emptyList())
+    val savedVideos by vidxlyDao.observeSavedVideos().collectAsState(initial = emptyList())
     val savedVideoIds = remember(savedVideos) { savedVideos.map { it.videoId }.toSet() }
     LaunchedEffect(database, organVaults) {
         runCatching {
@@ -766,7 +767,7 @@ private fun VidXtubeApp(
             )
         }
     }
-    val subscriptions by database.dao().observeSubscriptions().collectAsState(initial = emptyList())
+    val subscriptions by vidxlyDao.observeSubscriptions().collectAsState(initial = emptyList())
     val subscribedChannelIds = remember(subscriptions) { subscriptions.map { it.channelId }.toSet() }
     // Only register providers that are genuinely implemented. A placeholder
     // fallback must never overwrite the useful primary-provider failure.
@@ -886,7 +887,7 @@ private fun VidXtubeApp(
     LaunchedEffect(database, queueLoadAttempt) {
         queueLoadError = null
         try {
-            val stored = database.dao().getPlaybackQueue()
+            val stored = vidxlyDao.getPlaybackQueue()
             playQueue = stored.map { item ->
                 Video(item.videoId, item.title, item.channelId, item.channelName, item.thumbnailUrl,
                     item.durationSeconds, url = item.videoUrl)
@@ -906,9 +907,9 @@ private fun VidXtubeApp(
         if (queueLoaded) {
             try {
                 database.withTransaction {
-                    database.dao().clearPlaybackQueue()
+                    vidxlyDao.clearPlaybackQueue()
                     if (playQueue.isNotEmpty()) {
-                        database.dao().savePlaybackQueue(playQueue.mapIndexed { index, item ->
+                        vidxlyDao.savePlaybackQueue(playQueue.mapIndexed { index, item ->
                             QueueItemEntity(item.id, item.title, item.channelId, item.channelName,
                                 item.thumbnailUrl, item.durationSeconds, item.url, index)
                         })
@@ -1129,7 +1130,7 @@ private fun VidXtubeApp(
                 result.onSuccess { videos ->
                     channelVideos = videos.filterNot { it.id == video.id }.take(12)
                     runCatching {
-                        database.dao().cacheFeed(videos.map { item ->
+                        vidxlyDao.cacheFeed(videos.map { item ->
                             FeedItemEntity(item.id, channelId, item.title, item.thumbnailUrl,
                                 item.publishedAtEpochMs, item.url)
                         })
@@ -1151,7 +1152,7 @@ private fun VidXtubeApp(
         resolving = true
         scope.launch {
             try {
-                val previous = runCatching { database.dao().getHistoryItem(video.id) }.getOrNull()
+                val previous = runCatching { vidxlyDao.getHistoryItem(video.id) }.getOrNull()
                 if (requestId == playbackRequest) {
                     resumePositionMs = requestedResumePositionMs?.coerceAtLeast(0L)
                         ?: ResumePositionPolicy.fromHistory(
@@ -1159,7 +1160,7 @@ private fun VidXtubeApp(
                             previous?.durationMs ?: video.durationSeconds?.takeIf { it > 0L }?.times(1000L)
                         )
                     runCatching {
-                        database.dao().recordHistory(WatchHistoryEntity(
+                        vidxlyDao.recordHistory(WatchHistoryEntity(
                             videoId = video.id, title = video.title, channelName = video.channelName,
                             thumbnailUrl = video.thumbnailUrl, resumePositionMs = resumePositionMs,
                             durationMs = video.durationSeconds?.takeIf { it >= 0L }?.times(1000L),
@@ -1540,10 +1541,10 @@ private fun VidXtubeApp(
         scope.launch {
             runCatching {
                 if (isSubscribed) {
-                    database.dao().removeSubscription(channelId)
-                    database.dao().removeChannelFeed(channelId)
+                    vidxlyDao.removeSubscription(channelId)
+                    vidxlyDao.removeChannelFeed(channelId)
                 } else {
-                    database.dao().saveSubscription(
+                    vidxlyDao.saveSubscription(
                         app.vidxtube.core.database.SubscriptionEntity(
                             channelId,
                             video.channelName ?: channelId,
@@ -1567,10 +1568,10 @@ private fun VidXtubeApp(
         scope.launch {
             runCatching {
                 if (isSubscribed) {
-                    database.dao().removeSubscription(channel.id)
-                    database.dao().removeChannelFeed(channel.id)
+                    vidxlyDao.removeSubscription(channel.id)
+                    vidxlyDao.removeChannelFeed(channel.id)
                 } else {
-                    database.dao().saveSubscription(
+                    vidxlyDao.saveSubscription(
                         app.vidxtube.core.database.SubscriptionEntity(
                             channel.id,
                             channel.name,
@@ -2243,7 +2244,7 @@ private fun VidXtubeApp(
                                     onProgress = { position, duration ->
                                         currentPlaybackPositionMs = position.coerceAtLeast(0L)
                                         scope.launch {
-                                            runCatching { database.dao().recordHistory(WatchHistoryEntity(
+                                            runCatching { vidxlyDao.recordHistory(WatchHistoryEntity(
                                                 videoId = video.id, title = video.title, channelName = video.channelName,
                                                 thumbnailUrl = video.thumbnailUrl, resumePositionMs = position.coerceAtLeast(0L),
                                                 durationMs = duration.takeIf { it > 0L }, watchedAt = System.currentTimeMillis()
@@ -2364,8 +2365,8 @@ private fun VidXtubeApp(
                                         onClick = {
                                             scope.launch {
                                                 runCatching {
-                                                    if (isSaved) database.dao().removeSavedVideo(video.id)
-                                                    else database.dao().saveVideo(
+                                                    if (isSaved) vidxlyDao.removeSavedVideo(video.id)
+                                                    else vidxlyDao.saveVideo(
                                                         SavedVideoEntity(video.id, video.title, video.url, System.currentTimeMillis())
                                                     )
                                                 }.onSuccess {
@@ -2389,8 +2390,8 @@ private fun VidXtubeApp(
                                                         val id = java.util.UUID.randomUUID().toString()
                                                         runCatching {
                                                             database.withTransaction {
-                                                                database.dao().createPlaylist(PlaylistEntity(id, "Watch Later", System.currentTimeMillis()))
-                                                                database.dao().addToPlaylistIfAbsent(PlaylistVideoEntity(id, video.id, 0,
+                                                                vidxlyDao.createPlaylist(PlaylistEntity(id, "Watch Later", System.currentTimeMillis()))
+                                                                vidxlyDao.addToPlaylistIfAbsent(PlaylistVideoEntity(id, video.id, 0,
                                                                     video.title, video.url, video.thumbnailUrl, video.channelName, video.durationSeconds))
                                                             }
                                                         }.onSuccess {
@@ -2405,8 +2406,8 @@ private fun VidXtubeApp(
                                                     playlistMenuExpanded = false
                                                     scope.launch {
                                                         runCatching {
-                                                            val order = database.dao().playlistVideoCount(playlist.playlistId)
-                                                            database.dao().addToPlaylistIfAbsent(PlaylistVideoEntity(playlist.playlistId,
+                                                            val order = vidxlyDao.playlistVideoCount(playlist.playlistId)
+                                                            vidxlyDao.addToPlaylistIfAbsent(PlaylistVideoEntity(playlist.playlistId,
                                                                 video.id, order, video.title, video.url, video.thumbnailUrl,
                                                                 video.channelName, video.durationSeconds))
                                                         }.onSuccess { rowId ->
