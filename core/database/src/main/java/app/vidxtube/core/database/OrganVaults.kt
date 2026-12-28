@@ -116,6 +116,12 @@ interface SwarlyxVaultDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun importPlaylistTracks(items: List<AudioPlaylistTrackEntity>)
+
+    @Query("DELETE FROM lyrics_line_fts")
+    suspend fun clearLyricsIndex()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importLyricsIndex(items: List<LyricsLineFtsEntity>)
 }
 
 /** Handles retained by the application for the process lifetime. */
