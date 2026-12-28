@@ -820,6 +820,9 @@ assert "migrationMutex = Mutex()" in importer
 assert "legacy.withTransaction" in importer
 assert "destination.withTransaction" in importer
 assert "target.markMigrationComplete(" in importer
+assert "imported = target.markMigrationComplete(" in importer
+assert "!= -1L" in importer
+assert "        imported" in importer
 assert "target.isMigrationComplete(KEY)" in importer
 assert "SwarlyxLegacyImporter.migrateIfNeeded(database, organVaults.swarlyx)" in main
 assert "fallbackToDestructiveMigration" not in vaults
