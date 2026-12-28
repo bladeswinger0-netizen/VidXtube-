@@ -805,3 +805,23 @@ assert "bhavishyaEnabled" in prefs and "?: false" in prefs
 assert "VidXtubeDatabase.MIGRATION_7_8" in activity
 print("PASS: Bhavishya explicit-feedback foundation is domain-isolated, local-first and opt-in by default")
 PY
+
+# Swarlyx legacy import is restart-safe: the destination data and completion
+# marker must commit atomically, with an explicit non-destructive schema path.
+python3 - <<'PY'
+from pathlib import Path
+vaults = Path("core/database/src/main/java/app/vidxtube/core/database/OrganVaults.kt").read_text(encoding="utf-8")
+importer = Path("core/database/src/main/java/app/vidxtube/core/database/SwarlyxLegacyImporter.kt").read_text(encoding="utf-8")
+main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+assert "SwarlyxMigrationStateEntity::class" in vaults
+assert "version = 2" in vaults
+assert "MIGRATION_1_2" in vaults and "addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2)" in vaults
+assert "migrationMutex = Mutex()" in importer
+assert "legacy.withTransaction" in importer
+assert "destination.withTransaction" in importer
+assert "target.markMigrationComplete(" in importer
+assert "target.isMigrationComplete(KEY)" in importer
+assert "SwarlyxLegacyImporter.migrateIfNeeded(database, organVaults.swarlyx)" in main
+assert "fallbackToDestructiveMigration" not in vaults
+print("PASS: Swarlyx migration marker is atomic, serialized and non-destructive")
+PY
