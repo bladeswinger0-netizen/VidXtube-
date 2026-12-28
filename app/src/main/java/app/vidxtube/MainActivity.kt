@@ -3529,7 +3529,11 @@ private fun PlayerSurface(
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
                         setOnClickListener { controlsVisible = !controlsVisible }
-                        val hostActivity = viewContext as? android.app.Activity
+                        var activityContext: android.content.Context? = viewContext
+                        while (activityContext !is android.app.Activity && activityContext is android.content.ContextWrapper) {
+                            activityContext = activityContext.baseContext
+                        }
+                        val hostActivity = activityContext as? android.app.Activity
                         val audioManager = viewContext.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                         var gestureStartX = 0f
                         var gestureStartY = 0f
