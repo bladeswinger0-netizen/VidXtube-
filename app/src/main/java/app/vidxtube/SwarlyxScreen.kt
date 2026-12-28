@@ -842,7 +842,7 @@ internal fun SwarlyxScreen(
     }
 
     // Swarlyx owns a typed, saveable stack for every in-shell destination.
-    // Handle Back here before the Activity-level VidxSrot handler.
+    // Handle Back here before the Activity-level VidxLY handler.
     val hasSwarlyxBackStack = routeStack.size > 1
     BackHandler(enabled = hasSwarlyxBackStack) {
         when (activeRoute) {
@@ -1990,7 +1990,7 @@ private fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
                         connectTimeout = 5_000
                         readTimeout = 7_000
                         instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "VidxSrot-Peak/1.0 Android")
+                        setRequestProperty("User-Agent", "VidxLY-Peak/1.0 Android")
                         setRequestProperty("Referer", "https://www.youtube.com/")
                     }
                     if (connection.responseCode !in 200..299 ||

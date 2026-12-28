@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.dp
 
 
 @Composable
-fun VidxSrotBrandMark(modifier: Modifier = Modifier) {
-    val motion = rememberInfiniteTransition(label = "vidxsrot-brand-motion")
+fun SrotInfinityBrandMark(modifier: Modifier = Modifier) {
+    val motion = rememberInfiniteTransition(label = "srot-infinity-brand-motion")
     val phase by motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -120,7 +120,7 @@ fun VidxSrotBrandMark(modifier: Modifier = Modifier) {
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_vidxsrot_peak_foreground),
-                contentDescription = "VidxSrot : Peak app icon",
+                contentDescription = "SROT × INFINITY app icon",
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(3.dp)
@@ -208,7 +208,7 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "VIDXSROT  /  PEAK",
+                        "SROT × INFINITY",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -216,7 +216,7 @@ fun HomeScreen(
                     Text("Watch Without Limits. Discover Without Boundaries.", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary)
                 }
-                VidxSrotBrandMark(modifier = Modifier.size(58.dp))
+                SrotInfinityBrandMark(modifier = Modifier.size(58.dp))
             }
         }
         item {

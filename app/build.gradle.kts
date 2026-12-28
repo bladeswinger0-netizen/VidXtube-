@@ -15,8 +15,8 @@ android {
         applicationId = "app.vidxtube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.0.6-peak"
+        versionCode = 10
+        versionName = "3.0.0-infinity-dev"
         val lyricsApiBaseUrl = providers.gradleProperty("swarlyxLyricsApiBaseUrl").orNull
             ?: System.getenv("SWARLYX_LYRICS_API_BASE_URL").orEmpty()
         buildConfigField("String", "SWARLYX_LYRICS_API_BASE_URL", "\"$lyricsApiBaseUrl\"")
