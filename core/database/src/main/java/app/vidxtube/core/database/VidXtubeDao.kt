@@ -215,6 +215,31 @@ interface VidXtubeDao {
     @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId")
     suspend fun clearAudioPlaylistTracks(playlistId: String)
 
+    // Read-only snapshots used by the staged, non-destructive organ imports.
+    @Query("SELECT * FROM subscriptions ORDER BY channelName COLLATE NOCASE")
+    suspend fun snapshotSubscriptions(): List<SubscriptionEntity>
+
+    @Query("SELECT * FROM feed_items ORDER BY publishedAt DESC")
+    suspend fun snapshotFeedItems(): List<FeedItemEntity>
+
+    @Query("SELECT * FROM watch_history ORDER BY watchedAt DESC")
+    suspend fun snapshotWatchHistory(): List<WatchHistoryEntity>
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt ASC")
+    suspend fun snapshotPlaylists(): List<PlaylistEntity>
+
+    @Query("SELECT * FROM playlist_videos ORDER BY playlistId ASC, sortOrder ASC")
+    suspend fun snapshotPlaylistVideos(): List<PlaylistVideoEntity>
+
+    @Query("SELECT * FROM saved_videos ORDER BY savedAt DESC")
+    suspend fun snapshotSavedVideos(): List<SavedVideoEntity>
+
+    @Query("SELECT * FROM playback_queue ORDER BY queueOrder ASC")
+    suspend fun snapshotPlaybackQueue(): List<QueueItemEntity>
+
+    @Query("SELECT * FROM bhavishya_preferences ORDER BY updatedAt DESC")
+    suspend fun snapshotBhavishyaPreferences(): List<BhavishyaPreferenceEntity>
+
     // Read-only snapshots used by the staged, non-destructive Swarlyx import.
     @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")
     suspend fun snapshotAudioLibrary(): List<AudioLibraryEntity>

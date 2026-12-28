@@ -14,6 +14,12 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
+@Entity(tableName = "vidxly_migration_state")
+data class VidxlyMigrationStateEntity(
+    @androidx.room.PrimaryKey val migrationId: String,
+    val completedAt: Long
+)
+
 @Entity(tableName = "swarlyx_migration_state")
 data class SwarlyxMigrationStateEntity(
     @androidx.room.PrimaryKey val migrationId: String,
@@ -30,9 +36,10 @@ data class SwarlyxMigrationStateEntity(
     entities = [
         SubscriptionEntity::class, FeedItemEntity::class, WatchHistoryEntity::class,
         PlaylistEntity::class, PlaylistVideoEntity::class, SavedVideoEntity::class,
-        QueueItemEntity::class, BhavishyaPreferenceEntity::class
+        QueueItemEntity::class, BhavishyaPreferenceEntity::class,
+        VidxlyMigrationStateEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class VidxlyVault : RoomDatabase() {
@@ -41,6 +48,36 @@ abstract class VidxlyVault : RoomDatabase() {
 
 @Dao
 interface VidxlyVaultDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM vidxly_migration_state WHERE migrationId = :migrationId)")
+    suspend fun isMigrationComplete(migrationId: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun markMigrationComplete(state: VidxlyMigrationStateEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importSubscriptions(items: List<SubscriptionEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importFeedItems(items: List<FeedItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importHistory(items: List<WatchHistoryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importPlaylists(items: List<PlaylistEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importPlaylistVideos(items: List<PlaylistVideoEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importSavedVideos(items: List<SavedVideoEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importQueue(items: List<QueueItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importBhavishyaPreferences(items: List<BhavishyaPreferenceEntity>)
+
     @Query("SELECT * FROM watch_history ORDER BY watchedAt DESC LIMIT :limit")
     fun observeHistory(limit: Int = 100): Flow<List<WatchHistoryEntity>>
 
@@ -247,6 +284,18 @@ interface SwarlyxVaultDao {
     suspend fun clearAudioPlaylistTracks(playlistId: String)
 }
 
+object VidxlyVaultMigrations {
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `vidxly_migration_state` " +
+                    "(`migrationId` TEXT NOT NULL, `completedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`migrationId`))"
+            )
+        }
+    }
+}
+
 object SwarlyxVaultMigrations {
     val MIGRATION_1_2 = object : Migration(1, 2) {
         override fun migrate(database: SupportSQLiteDatabase) {
@@ -271,7 +320,7 @@ object OrganVaultFactory {
         return OrganVaultHandles(
             vidxly = Room.databaseBuilder(
                 appContext, VidxlyVault::class.java, "vidxly-vault.db"
-            ).build(),
+            ).addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).build(),
             swarlyx = Room.databaseBuilder(
                 appContext, SwarlyxVault::class.java, "swarlyx-vault.db"
             ).addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).build()
