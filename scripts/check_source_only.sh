@@ -94,7 +94,7 @@ source = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encod
 start = source.index("fun playTracks(")
 end = source.index("\n    fun search()", start)
 block = source[start:end]
-assert block.index("database.dao().replaceAudioQueue") < block.index("onPlay(queue, index)"), (
+assert block.index("vault.dao().replaceAudioQueue") < block.index("onPlay(queue, index)"), (
     "Swarlyx must persist its replacement queue before starting the selected track"
 )
 assert "catch (cancelled: CancellationException)" in block, (
@@ -121,13 +121,13 @@ enqueue_block = source[enqueue_start:play_start]
 assert "audioQueueMutex.withLock" in enqueue_block, (
     "Swarlyx enqueue must serialize its read-modify-write operation"
 )
-assert "database.dao().getAudioQueue()" in enqueue_block, (
+assert "vault.dao().getAudioQueue()" in enqueue_block, (
     "Swarlyx enqueue must read the latest persisted queue while holding the lock"
 )
 assert source.count("audioQueueMutex.withLock") >= 3, (
     "Swarlyx enqueue, play-selection, and removal must share the queue mutex"
 )
-assert "val remaining = database.dao().getAudioQueue()" in source, (
+assert "val remaining = vault.dao().getAudioQueue()" in source, (
     "Swarlyx queue removal must read the latest persisted queue, not a stale Compose snapshot"
 )
 assert "onQueueChanged(queue)" in block, (
