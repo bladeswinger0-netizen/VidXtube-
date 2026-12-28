@@ -3756,10 +3756,10 @@ private fun PlayerSurface(
                                     inactiveTrackColor = Color.White.copy(alpha = 0.24f)
                                 )
                             )
-                            if (total > 0L && sponsorBlockEnabled && sponsorSegments.isNotEmpty()) {
+                            if (total > 0L && ((sponsorBlockEnabled && sponsorSegments.isNotEmpty()) || chapters.isNotEmpty())) {
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                                     val trackHeight = 4.dp.toPx()
-                                    sponsorSegments.forEach { segment ->
+                                    if (sponsorBlockEnabled) sponsorSegments.forEach { segment ->
                                         val (start, end) = CinemaGesturePolicy.timelineRange(segment.startSeconds, segment.endSeconds, total) ?: return@forEach
                                         val color = when (segment.category.lowercase()) {
                                             "sponsor" -> Color(0xFFFFB74D)
@@ -3775,6 +3775,14 @@ private fun PlayerSurface(
                                             color = color,
                                             topLeft = androidx.compose.ui.geometry.Offset(start * size.width, (size.height - trackHeight) / 2f),
                                             size = androidx.compose.ui.geometry.Size(((end - start) * size.width).coerceAtLeast(2.dp.toPx()), trackHeight)
+                                        )
+                                    }
+                                    chapters.forEach { chapter ->
+                                        val position = CinemaGesturePolicy.chapterPosition(chapter.startTimeSeconds, total) ?: return@forEach
+                                        drawRect(
+                                            color = Color(0xFFE4CCFF),
+                                            topLeft = androidx.compose.ui.geometry.Offset(position * size.width - 1.dp.toPx(), (size.height - 8.dp.toPx()) / 2f),
+                                            size = androidx.compose.ui.geometry.Size(2.dp.toPx(), 8.dp.toPx())
                                         )
                                     }
                                 }
