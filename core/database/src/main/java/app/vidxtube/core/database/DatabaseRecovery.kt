@@ -1,0 +1,78 @@
+package app.vidxtube.core.database
+
+import android.content.Context
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Properties
+import java.util.UUID
+
+data class DatabaseRecoveryReceipt(
+    val recoveryDirectory: File,
+    val preservedFiles: List<File>,
+    val manifest: File
+)
+
+/**
+ * Non-destructive quarantine for a database that the caller has already
+ * closed and classified as corrupt/unopenable. It never opens, repairs,
+ * truncates, or deletes a database. All present SQLite sidecars are moved
+ * with the main file so a recoverable WAL is not discarded.
+ */
+object DatabaseRecovery {
+    private val suffixes = listOf("", "-wal", "-shm", "-journal")
+
+    @Synchronized
+    fun quarantine(
+        context: Context,
+        databaseName: String,
+        reason: String
+    ): DatabaseRecoveryReceipt {
+        require(databaseName.isNotBlank() && File(databaseName).name == databaseName &&
+            !databaseName.contains("..")) { "Database name must be a plain filename" }
+
+        val app = context.applicationContext
+        val database = app.getDatabasePath(databaseName)
+        val present = suffixes.map { suffix -> File(database.path + suffix) }
+            .filter(File::exists)
+        require(present.isNotEmpty()) { "No database or SQLite sidecar exists to preserve" }
+
+        val root = File(app.noBackupFilesDir, "database-recovery")
+        if (!root.exists() && !root.mkdirs()) {
+            throw IllegalStateException("Cannot create protected recovery directory")
+        }
+        val recovery = File(root, "${databaseName.substringBeforeLast('.', databaseName)}-${System.currentTimeMillis()}-${UUID.randomUUID()}")
+        if (!recovery.mkdirs()) throw IllegalStateException("Cannot create recovery quarantine")
+
+        val moved = mutableListOf<Pair<File, File>>()
+        try {
+            present.forEach { source ->
+                val destination = File(recovery, source.name)
+                if (destination.exists() || !source.renameTo(destination)) {
+                    throw IllegalStateException("Unable to preserve database file: ${source.name}")
+                }
+                moved += source to destination
+            }
+
+            val manifest = File(recovery, "RECOVERY.properties")
+            val properties = Properties().apply {
+                setProperty("format", "1")
+                setProperty("database", databaseName)
+                setProperty("reason", reason.replace(Regex("[\\r\\n\\u0000-\\u001f]"), " ").take(256))
+                setProperty("createdAtEpochMs", System.currentTimeMillis().toString())
+                setProperty("preservedFiles", moved.joinToString(",") { it.second.name })
+            }
+            FileOutputStream(manifest).use { output ->
+                properties.store(output, "VidXtube non-destructive database recovery")
+                output.fd.sync()
+            }
+            return DatabaseRecoveryReceipt(recovery, moved.map { it.second }, manifest)
+        } catch (failure: Throwable) {
+            // Roll back any partial move. Never delete either the source or
+            // the quarantined copy if rollback itself cannot be completed.
+            moved.asReversed().forEach { (source, destination) ->
+                if (destination.exists() && !source.exists()) destination.renameTo(source)
+            }
+            throw failure
+        }
+    }
+}
