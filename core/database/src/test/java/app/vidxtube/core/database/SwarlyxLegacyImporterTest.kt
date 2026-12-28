@@ -53,9 +53,9 @@ class SwarlyxLegacyImporterTest {
             AudioHistoryEntity("vid-history", "History track", "Artist", null, 200_000L, "https://example.test/watch?v=vid-history", 99L)
         )
         source.saveLyricsCache(
-            LyricsCacheEntity("vid-lyrics", "Rain song", "Artist", "Rain falls
+            LyricsCacheEntity("vid-lyrics", "Rain song", "Artist", """Rain falls
 Over the city
-Rain falls", "local-test", true)
+Rain falls""", "local-test", true)
         )
         source.createAudioPlaylist(AudioPlaylistEntity("playlist-one", "Road songs", 5L))
         source.addAudioPlaylistTrack(
