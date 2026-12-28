@@ -75,6 +75,20 @@ object SwarlyxLegacyImporter {
                 ) != -1L
             }
         }
+        val actualLibrary = target.snapshotLibrary()
+        val actualQueue = target.snapshotAudioQueue()
+        val actualHistory = target.snapshotAudioHistory()
+        val actualLyrics = target.snapshotLyrics()
+        val actualPlaylists = target.snapshotAudioPlaylists()
+        val actualTracks = target.snapshotAudioPlaylistTracks()
+        check(snapshot.library.all { it in actualLibrary } &&
+            snapshot.queue.all { it in actualQueue } &&
+            snapshot.history.all { it in actualHistory } &&
+            snapshot.lyrics.all { it in actualLyrics } &&
+            snapshot.playlists.all { it in actualPlaylists } &&
+            snapshot.playlistTracks.all { it in actualTracks }) {
+            "Swarlyx legacy import verification failed; source database must be retained."
+        }
         imported
     }
 }

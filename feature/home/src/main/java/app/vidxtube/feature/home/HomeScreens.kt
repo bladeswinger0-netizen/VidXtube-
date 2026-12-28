@@ -42,7 +42,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import app.vidxtube.core.database.VidXtubeDatabase
+import app.vidxtube.core.database.VidxlyVaultDao
 import app.vidxtube.core.database.SubscriptionEntity
 import app.vidxtube.core.database.FeedItemEntity
 import app.vidxtube.core.model.Video
@@ -140,12 +140,12 @@ private val discoveryTopics = listOf(
 
 @Composable
 fun HomeScreen(
-    database: VidXtubeDatabase,
+    dao: VidxlyVaultDao,
     onVideo: (Video, List<Video>) -> Unit,
     onSearch: (String) -> Unit,
     onOpenSubscriptions: () -> Unit
 ) {
-    val dao = remember(database) { database.dao() }
+
     val subscriptions by dao.observeSubscriptions().collectAsState(initial = emptyList())
     val feed by dao.observeFeed(150).collectAsState(initial = emptyList())
     val history by dao.observeHistory(300).collectAsState(initial = emptyList())
@@ -655,9 +655,9 @@ fun ExploreScreen(
 }
 
 @Composable
-fun SubscriptionsScreen(database: VidXtubeDatabase, onVideo: (Video, List<Video>) -> Unit) {
+fun SubscriptionsScreen(dao: VidxlyVaultDao, onVideo: (Video, List<Video>) -> Unit) {
     val scope = rememberCoroutineScope()
-    val dao = remember(database) { database.dao() }
+
     val subscriptions by dao.observeSubscriptions().collectAsState(initial = emptyList())
     val feed by dao.observeFeed(150).collectAsState(initial = emptyList())
     var channelId by remember { mutableStateOf("") }
@@ -782,8 +782,8 @@ fun SubscriptionsScreen(database: VidXtubeDatabase, onVideo: (Video, List<Video>
 }
 
 @Composable
-fun LibraryScreen(database: VidXtubeDatabase, onVideo: (Video, List<Video>) -> Unit) {
-    val dao = remember(database) { database.dao() }
+fun LibraryScreen(dao: VidxlyVaultDao, onVideo: (Video, List<Video>) -> Unit) {
+
     val scope = rememberCoroutineScope()
     val history by dao.observeHistory().collectAsState(initial = emptyList())
     val saved by dao.observeSavedVideos().collectAsState(initial = emptyList())

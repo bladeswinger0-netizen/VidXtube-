@@ -60,6 +60,19 @@ object VidxlyLegacyImporter {
                     ) != -1L
                 }
             }
+            val actual = Snapshot(
+                target.snapshotSubscriptions(), target.snapshotFeedItems(), target.snapshotHistory(),
+                target.snapshotPlaylists(), target.snapshotPlaylistVideos(), target.snapshotSavedVideos(),
+                target.snapshotQueue(), target.snapshotBhavishyaPreferences()
+            )
+            check(snapshot.isSubsetOf(actual)) { "Vidxly legacy import verification failed; source database must be retained." }
             imported
         }
+
+    private fun Snapshot.isSubsetOf(other: Snapshot): Boolean =
+        subscriptions.all { it in other.subscriptions } &&
+        feed.all { it in other.feed } && history.all { it in other.history } &&
+        playlists.all { it in other.playlists } && playlistVideos.all { it in other.playlistVideos } &&
+        savedVideos.all { it in other.savedVideos } && queue.all { it in other.queue } &&
+        preferences.all { it in other.preferences }
 }

@@ -73,6 +73,7 @@ import app.vidxtube.core.database.OrganVaultFactory
 import app.vidxtube.core.database.SwarlyxLegacyImporter
 import app.vidxtube.core.database.LegacyOrganVaultImporter
 import app.vidxtube.core.database.VidxlyLegacyImporter
+import app.vidxtube.core.database.DatabaseRecovery
 import app.vidxtube.core.database.WatchHistoryEntity
 import app.vidxtube.core.database.SavedVideoEntity
 import app.vidxtube.core.database.FeedItemEntity
@@ -749,15 +750,26 @@ private fun VidXtubeApp(
         }.onFailure { failure ->
             android.util.Log.e("SrotInfinity", "Legacy organ migration deferred; original files are preserved", failure)
         }
-        runCatching {
+        val sharedImportSucceeded = runCatching {
             SwarlyxLegacyImporter.migrateIfNeeded(database, organVaults.swarlyx)
-        }.onFailure { error ->
-            android.util.Log.e("SrotInfinity", "Swarlyx shared-store import deferred; legacy data remains available", error)
-        }
-        runCatching {
             VidxlyLegacyImporter.migrateIfNeeded(database, organVaults.vidxly)
-        }.onFailure { failure ->
-            android.util.Log.e("SrotInfinity", "Vidxly shared-store import deferred; legacy data remains available", failure)
+            true
+        }.getOrElse { failure ->
+            android.util.Log.e("SrotInfinity", "Shared legacy import deferred; original database remains available", failure)
+            false
+        }
+        if (sharedImportSucceeded) {
+            database.close()
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    DatabaseRecovery.quarantine(
+                        context, "vidxtube-local.db",
+                        "Video and audio rows imported into their separate encrypted organ vaults"
+                    )
+                }.onFailure { failure ->
+                    android.util.Log.e("SrotInfinity", "Legacy database preserved but quarantine deferred", failure)
+                }
+            }
         }
         audioQueueItems = organVaults.swarlyx.dao().getAudioQueue().map { track ->
             Video(
@@ -906,7 +918,7 @@ private fun VidXtubeApp(
     LaunchedEffect(playQueue, queueLoaded, queuePersistAttempt) {
         if (queueLoaded) {
             try {
-                database.withTransaction {
+                organVaults.vidxly.withTransaction {
                     vidxlyDao.clearPlaybackQueue()
                     if (playQueue.isNotEmpty()) {
                         vidxlyDao.savePlaybackQueue(playQueue.mapIndexed { index, item ->
@@ -2652,7 +2664,7 @@ private fun VidXtubeApp(
                         Column(Modifier.fillMaxSize().padding(bottom = if (selectedVideo != null) 76.dp else 0.dp)) {
                             when (destination) {
                                 Destination.HOME -> HomeScreen(
-                                    database = database,
+                                    dao = vidxlyDao,
                                     onVideo = { video, items -> playFromList(video, items) },
                                     onSearch = { topic -> query = topic; searchOpen = true },
                                     onOpenSubscriptions = { destination = Destination.SUBSCRIPTIONS }
@@ -2661,8 +2673,8 @@ private fun VidXtubeApp(
                                     onSearch = { topic -> query = topic; searchOpen = true },
                                     onVideo = { video, items -> playFromList(video, items) }
                                 )
-                                Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
-                                Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
+                                Destination.SUBSCRIPTIONS -> SubscriptionsScreen(vidxlyDao) { video, items -> playFromList(video, items) }
+                                Destination.LIBRARY -> LibraryScreen(vidxlyDao) { video, items -> playFromList(video, items) }
 
                             }
                         }
