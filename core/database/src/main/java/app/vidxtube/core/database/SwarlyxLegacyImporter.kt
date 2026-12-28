@@ -1,61 +1,79 @@
 package app.vidxtube.core.database
 
-import android.content.Context
 import androidx.room.withTransaction
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * One-way, restart-safe import from the legacy shared Room database.
  *
- * The source database is read only and is never deleted, renamed, or altered.
- * Inserts are repeatable; the completion marker is written only after the
- * destination transaction commits successfully.
+ * The source database is read-only. Destination data and the completion marker
+ * commit in the same Room transaction, eliminating the crash window between a
+ * successful import and a separate SharedPreferences write.
  */
 object SwarlyxLegacyImporter {
-    private const val PREFS = "srot_infinity_migrations"
     private const val KEY = "swarlyx_audio_v1_complete"
+    private val migrationMutex = Mutex()
+
+    private data class LegacySnapshot(
+        val library: List<AudioLibraryEntity>,
+        val queue: List<AudioQueueEntity>,
+        val history: List<AudioHistoryEntity>,
+        val lyrics: List<LyricsCacheEntity>,
+        val playlists: List<AudioPlaylistEntity>,
+        val playlistTracks: List<AudioPlaylistTrackEntity>
+    )
 
     suspend fun migrateIfNeeded(
-        context: Context,
         legacy: VidXtubeDatabase,
         destination: SwarlyxVault
-    ): Boolean {
-        val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (preferences.getBoolean(KEY, false)) return false
+    ): Boolean = migrationMutex.withLock {
+        val target = destination.dao()
+        if (target.isMigrationComplete(KEY)) return@withLock false
 
-        val source = legacy.dao()
-        val library = source.snapshotAudioLibrary()
-        val queue = source.snapshotAudioQueue()
-        val history = source.snapshotAudioHistory()
-        val lyrics = source.snapshotLyricsCache()
-        val playlists = source.snapshotAudioPlaylists()
-        val playlistTracks = source.snapshotAudioPlaylistTracks()
+        // Read all legacy tables under one source transaction so the imported
+        // snapshot cannot mix rows from different points in concurrent writes.
+        val snapshot = legacy.withTransaction {
+            val source = legacy.dao()
+            LegacySnapshot(
+                library = source.snapshotAudioLibrary(),
+                queue = source.snapshotAudioQueue(),
+                history = source.snapshotAudioHistory(),
+                lyrics = source.snapshotLyricsCache(),
+                playlists = source.snapshotAudioPlaylists(),
+                playlistTracks = source.snapshotAudioPlaylistTracks()
+            )
+        }
 
         destination.withTransaction {
-            val target = destination.dao()
-            if (library.isNotEmpty()) target.importLibrary(library)
-            target.replaceQueue(queue)
-            if (history.isNotEmpty()) target.importHistory(history)
-            if (lyrics.isNotEmpty()) target.importLyrics(lyrics)
-            if (playlists.isNotEmpty()) target.importPlaylists(playlists)
-            if (playlistTracks.isNotEmpty()) target.importPlaylistTracks(playlistTracks)
+            // Re-check inside the write transaction before mutating destination.
+            if (!target.isMigrationComplete(KEY)) {
+                if (snapshot.library.isNotEmpty()) target.importLibrary(snapshot.library)
+                target.replaceQueue(snapshot.queue)
+                if (snapshot.history.isNotEmpty()) target.importHistory(snapshot.history)
+                if (snapshot.lyrics.isNotEmpty()) target.importLyrics(snapshot.lyrics)
+                if (snapshot.playlists.isNotEmpty()) target.importPlaylists(snapshot.playlists)
+                if (snapshot.playlistTracks.isNotEmpty()) {
+                    target.importPlaylistTracks(snapshot.playlistTracks)
+                }
 
-            // Rebuild the searchable local line index from the already-cached
-            // lyric text. This never fetches lyrics or persists stream URLs.
-            val indexedLines = lyrics.flatMap { item ->
-                item.rawLyrics.lineSequence()
-                    .map(String::trim)
-                    .filter(String::isNotBlank)
-                    .distinct()
-                    .map { line -> LyricsLineFtsEntity(item.videoId, line) }
-                    .toList()
+                // Rebuild searchable local lyric lines from cached text only.
+                val indexedLines = snapshot.lyrics.flatMap { item ->
+                    item.rawLyrics.lineSequence()
+                        .map(String::trim)
+                        .filter(String::isNotBlank)
+                        .distinct()
+                        .map { line -> LyricsLineFtsEntity(item.videoId, line) }
+                        .toList()
+                }
+                target.clearLyricsIndex()
+                if (indexedLines.isNotEmpty()) target.importLyricsIndex(indexedLines)
+
+                target.markMigrationComplete(
+                    SwarlyxMigrationStateEntity(KEY, System.currentTimeMillis())
+                )
             }
-            target.clearLyricsIndex()
-            if (indexedLines.isNotEmpty()) target.importLyricsIndex(indexedLines)
         }
-
-        check(preferences.edit().putBoolean(KEY, true).commit()) {
-            "Swarlyx migration committed, but completion marker could not be persisted"
-        }
-        return true
+        true
     }
 }
