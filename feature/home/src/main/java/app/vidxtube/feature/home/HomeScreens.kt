@@ -497,8 +497,12 @@ fun ExploreScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    var requestGeneration by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(activeTopic, reloadKey) {
+        requestGeneration += 1
+        val generation = requestGeneration
+        loadingMore = false
         loading = true
         videos = emptyList()
         continuation = null
@@ -513,7 +517,7 @@ fun ExploreScreen(
             error = failure.localizedMessage?.takeIf(String::isNotBlank)
                 ?: "Public results for this topic are temporarily unavailable."
         } finally {
-            loading = false
+            if (requestGeneration == generation) loading = false
         }
     }
 
@@ -614,6 +618,7 @@ fun ExploreScreen(
                     onClick = {
                         val next = continuation ?: return@Button
                         val topic = activeTopic
+                        val generation = requestGeneration
                         scope.launch {
                             loadingMore = true
                             error = null
@@ -626,10 +631,12 @@ fun ExploreScreen(
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
-                                error = failure.localizedMessage?.takeIf(String::isNotBlank)
-                                    ?: "Could not load more public results."
+                                if (requestGeneration == generation) {
+                                    error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                        ?: "Could not load more public results."
+                                }
                             } finally {
-                                loadingMore = false
+                                if (requestGeneration == generation) loadingMore = false
                             }
                         }
                     },
