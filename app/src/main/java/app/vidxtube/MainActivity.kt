@@ -3740,21 +3740,47 @@ private fun PlayerSurface(
                     ) {
                         Text(formatPlayerTime(displayedPosition), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
-                        Slider(
-                            value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
-                            onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
-                            onValueChangeFinished = {
-                                if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
-                                scrubbing = false
-                            },
-                            enabled = activeController != null && total > 0L,
-                            modifier = Modifier.weight(1f).height(22.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color(0xFFC5A7FF),
-                                activeTrackColor = Color(0xFFC5A7FF),
-                                inactiveTrackColor = Color.White.copy(alpha = 0.24f)
+                        Box(Modifier.weight(1f).height(22.dp)) {
+                            if (total > 0L && sponsorBlockEnabled && sponsorSegments.isNotEmpty()) {
+                                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                                    val trackHeight = 4.dp.toPx()
+                                    sponsorSegments.forEach { segment ->
+                                        val start = (segment.startSeconds * 1000.0 / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                        val end = (segment.endSeconds * 1000.0 / total.toDouble()).toFloat().coerceIn(start, 1f)
+                                        val color = when (segment.category.lowercase()) {
+                                            "sponsor" -> Color(0xFFFFB74D)
+                                            "selfpromo" -> Color(0xFF64B5F6)
+                                            "interaction" -> Color(0xFFBA68C8)
+                                            "intro" -> Color(0xFF4DB6AC)
+                                            "outro" -> Color(0xFFE57373)
+                                            "preview" -> Color(0xFF90A4AE)
+                                            "music_offtopic" -> Color(0xFFAED581)
+                                            else -> Color(0xFFB0BEC5)
+                                        }
+                                        drawRect(
+                                            color = color,
+                                            topLeft = androidx.compose.ui.geometry.Offset(start * size.width, (size.height - trackHeight) / 2f),
+                                            size = androidx.compose.ui.geometry.Size(((end - start) * size.width).coerceAtLeast(2.dp.toPx()), trackHeight)
+                                        )
+                                    }
+                                }
+                            }
+                            Slider(
+                                value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
+                                onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
+                                onValueChangeFinished = {
+                                    if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
+                                    scrubbing = false
+                                },
+                                enabled = activeController != null && total > 0L,
+                                modifier = Modifier.fillMaxWidth().height(22.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color(0xFFC5A7FF),
+                                    activeTrackColor = Color(0xFFC5A7FF),
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.24f)
+                                )
                             )
-                        )
+                        }
                         Text(formatPlayerTime(total), color = Color.White.copy(alpha = 0.72f),
                             style = MaterialTheme.typography.labelSmall)
                     }
