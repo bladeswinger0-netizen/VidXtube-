@@ -274,6 +274,9 @@ class VidXtubePlaybackService : MediaSessionService() {
         }
         val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
         if (!videoUri.isNullOrBlank()) {
+            val sabrMetadata = SabrPlaybackRegistry.take(
+                commandIntent.getStringExtra(PlaybackCommands.EXTRA_SABR_REGISTRY_ID)
+            )
             val audioUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
             val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
             val artist = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
@@ -334,7 +337,10 @@ class VidXtubePlaybackService : MediaSessionService() {
             // MergingMediaSource is reserved for video + separate DASH/HLS audio.
             // Treating two audio renditions as synchronized video/audio sources can
             // trigger an ExoPlayer source failure during rapid Next-song replacement.
-            if (audioOnly || audioUri == null) {
+            if (sabrMetadata != null) {
+                val source = SabrPlaybackSourceFactory.create(this, sabrMetadata, videoItem)
+                activePlayer.setMediaSource(source, resumePosition)
+            } else if (audioOnly || audioUri == null) {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
                 activePlayer.setMediaSource(source, resumePosition)
             } else {

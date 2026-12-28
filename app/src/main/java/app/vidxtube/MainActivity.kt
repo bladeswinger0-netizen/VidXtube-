@@ -121,6 +121,7 @@ import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.StreamChapter
 import app.vidxtube.core.model.StoryboardPreview
+import app.vidxtube.core.model.SabrPlaybackMetadata
 import app.vidxtube.core.model.StreamVariant
 import app.vidxtube.core.model.StreamVariantSelector
 import app.vidxtube.core.model.ResumePositionPolicy
@@ -628,6 +629,7 @@ private fun VidXtubeApp(
     var resolving by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var streamUrl by remember { mutableStateOf<String?>(null) }
+    var sabrPlaybackMetadata by remember { mutableStateOf<SabrPlaybackMetadata?>(null) }
     var streamAudioUrl by remember { mutableStateOf<String?>(null) }
     var streamMimeType by remember { mutableStateOf<String?>(null) }
     var streamHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -876,7 +878,7 @@ private fun VidXtubeApp(
     // Swarlyx intentionally does not compose the video PlayerSurface, so starting media
     // from that surface silently prevented every music selection from reaching Media3.
     LaunchedEffect(
-        streamUrl, streamAudioUrl, streamMimeType, selectedVideo?.id, resumePositionMs,
+        streamUrl, streamAudioUrl, streamMimeType, sabrPlaybackMetadata, selectedVideo?.id, resumePositionMs,
         streamHeaders, streamAudioHeaders, captionTracks, audioOnlyMode, attachToExistingSession
     ) {
         val media = selectedVideo
@@ -900,7 +902,8 @@ private fun VidXtubeApp(
                 sourceUrl = media.url,
                 preferredHeight = streamVariants.getOrNull(selectedStreamIndex)?.height,
                 audioMimeType = streamVariants.getOrNull(selectedStreamIndex)?.audioMimeType,
-                preferredBitrate = streamVariants.getOrNull(selectedStreamIndex)?.bitrate
+                preferredBitrate = streamVariants.getOrNull(selectedStreamIndex)?.bitrate,
+                sabrMetadata = sabrPlaybackMetadata
             )
         }
     }
@@ -914,6 +917,7 @@ private fun VidXtubeApp(
         playerExpanded = true
         queueMessage = null
         streamUrl = null
+        sabrPlaybackMetadata = null
         streamAudioUrl = null
         streamMimeType = null
         streamHeaders = emptyMap()
@@ -1146,6 +1150,7 @@ private fun VidXtubeApp(
                             captionTracks = outcome.captions
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
+                            sabrPlaybackMetadata = outcome.sabr
                             streamVariants = if (audioOnlyMode) {
                                 AudioStreamHealthPolicy.filterPlayableAudio(outcome.streams)
                             } else {

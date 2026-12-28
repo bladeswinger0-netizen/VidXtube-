@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.media3.common.util.UnstableApi
 import app.vidxtube.core.model.CaptionTrack
 import app.vidxtube.core.model.AudioEnginePreset
+import app.vidxtube.core.model.SabrPlaybackMetadata
 
 @UnstableApi
 object PlaybackCommands {
@@ -41,6 +42,7 @@ object PlaybackCommands {
     const val EXTRA_SOURCE_URL = "canonical_source_url"
     const val EXTRA_PREFERRED_HEIGHT = "preferred_stream_height"
     const val EXTRA_PREFERRED_BITRATE = "preferred_stream_bitrate"
+    const val EXTRA_SABR_REGISTRY_ID = "sabr_registry_id"
 
     fun play(
         context: Context, uri: String, title: String, mediaId: String,
@@ -52,8 +54,10 @@ object PlaybackCommands {
         sourceUrl: String? = null,
         preferredHeight: Int? = null,
         audioMimeType: String? = null,
-        preferredBitrate: Long? = null
+        preferredBitrate: Long? = null,
+        sabrMetadata: SabrPlaybackMetadata? = null
     ) {
+        val registryId = sabrMetadata?.let(SabrPlaybackRegistry::register)
         val intent = Intent(context, VidXtubePlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
             putExtra(EXTRA_VIDEO_MIME_TYPE, videoMimeType)
@@ -71,6 +75,7 @@ object PlaybackCommands {
             putExtra(EXTRA_PLAY_WHEN_READY, playWhenReady)
             putExtra(EXTRA_SOURCE_URL, sourceUrl)
             putExtra(EXTRA_PREFERRED_HEIGHT, preferredHeight ?: -1)
+            putExtra(EXTRA_SABR_REGISTRY_ID, registryId)
             putExtra(EXTRA_CAPTIONS, org.json.JSONArray().apply {
                 captions.forEach { track -> put(org.json.JSONObject().apply {
                     put("url", track.url); put("mime", track.mimeType); put("language", track.languageTag)
@@ -78,7 +83,12 @@ object PlaybackCommands {
                 }) }
             }.toString())
         }
-        context.startForegroundService(intent)
+        try {
+            context.startForegroundService(intent)
+        } catch (error: RuntimeException) {
+            SabrPlaybackRegistry.discard(registryId)
+            throw error
+        }
     }
 
     /**
