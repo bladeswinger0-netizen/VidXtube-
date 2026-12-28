@@ -3379,6 +3379,8 @@ private fun PlayerSurface(
     var playbackSpeed by remember(streamUrl, audioUrl, savedPlaybackSpeed) { mutableFloatStateOf(savedPlaybackSpeed) }
     var seekIndicator by remember(mediaId) { mutableStateOf<String?>(null) }
     var controlsVisible by remember(mediaId) { mutableStateOf(true) }
+    var holdSpeedActive by remember(streamUrl, audioUrl) { mutableStateOf(false) }
+    var speedBeforeHold by remember(streamUrl, audioUrl) { mutableFloatStateOf(savedPlaybackSpeed) }
 
     LaunchedEffect(isPlaying, fullScreen, controlsVisible, settingsSheetExpanded) {
         if (isPlaying && controlsVisible && !settingsSheetExpanded) {
@@ -3538,12 +3540,26 @@ private fun PlayerSurface(
                                     seekIndicator = if (rewind) "−10 seconds" else "+10 seconds"
                                     return true
                                 }
+
+                                override fun onLongPress(event: android.view.MotionEvent) {
+                                    if (!activeController.isPlaying || holdSpeedActive) return
+                                    speedBeforeHold = activeController.playbackParameters.speed
+                                    activeController.setPlaybackSpeed(2f)
+                                    holdSpeedActive = true
+                                    seekIndicator = "2× warp"
+                                }
                             }
                         )
                         setOnTouchListener { _, event ->
                             // Observe double taps without stealing ordinary touch events
                             // from PlayerView or its accessibility/tap handling.
                             seekDetector.onTouchEvent(event)
+                            if ((event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                                    event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) && holdSpeedActive) {
+                                activeController.setPlaybackSpeed(speedBeforeHold.coerceIn(0.25f, 4f))
+                                holdSpeedActive = false
+                                seekIndicator = null
+                            }
                             false
                         }
                     }
