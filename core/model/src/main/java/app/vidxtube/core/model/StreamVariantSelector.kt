@@ -29,7 +29,7 @@ object StreamVariantSelector {
      */
     fun qualityOptionIndices(streams: List<StreamVariant>): List<Int> {
         val adaptive = streams.indices.firstOrNull { index ->
-            !streams[index].isAudioOnly && streams[index].height == null
+            isAdaptiveAuto(streams[index])
         }
         val fixed = streams.indices.filter { index ->
             !streams[index].isAudioOnly && (streams[index].height ?: 0) >= 144
@@ -44,9 +44,32 @@ object StreamVariantSelector {
         )
         return listOfNotNull(adaptive) + fixedOptions
     }
+    /**
+     * Auto prefers a real adaptive DASH/HLS manifest. If the provider only
+     * supplies fixed renditions, choose the highest usable video rendition
+     * instead of trusting extractor list order.
+     */
+    fun autoIndex(streams: List<StreamVariant>): Int {
+        if (streams.isEmpty()) return -1
+        val adaptive = streams.indices.filter { isAdaptiveAuto(streams[it]) }
+        adaptive.firstOrNull { streams[it].deliveryType == DeliveryType.DASH }?.let { return it }
+        adaptive.firstOrNull()?.let { return it }
+        return streams.indices
+            .filter { !streams[it].isAudioOnly && (streams[it].height ?: 0) >= 144 }
+            .maxWithOrNull(
+                compareBy<Int> { streams[it].height ?: 0 }
+                    .thenBy { streams[it].frameRate ?: 0 }
+                    .thenBy { streams[it].bitrate ?: 0L }
+            ) ?: -1
+    }
+
+    private fun isAdaptiveAuto(stream: StreamVariant): Boolean =
+        !stream.isAudioOnly && stream.height == null &&
+            stream.deliveryType in setOf(DeliveryType.DASH, DeliveryType.HLS)
+
     fun selectIndex(streams: List<StreamVariant>, preferredHeight: Int?): Int {
         if (streams.isEmpty()) return -1
-        if (preferredHeight == null || preferredHeight <= 0) return 0
+        if (preferredHeight == null || preferredHeight <= 0) return autoIndex(streams)
         return streams.indices.minWithOrNull(
             compareBy<Int> { index ->
                 val height = streams[index].height ?: 0
