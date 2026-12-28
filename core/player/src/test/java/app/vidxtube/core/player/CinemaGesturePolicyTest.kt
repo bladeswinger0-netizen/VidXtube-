@@ -50,4 +50,11 @@ class CinemaGesturePolicyTest {
         assertEquals(null, CinemaGesturePolicy.timelineRange(1.0, 5.0, 0L))
     }
 
+    @Test fun chapterPositionNormalizesAndRejectsInvalidStarts() {
+        assertEquals(0.25f, CinemaGesturePolicy.chapterPosition(25, 100_000L)!!, 0.0001f)
+        assertEquals(null, CinemaGesturePolicy.chapterPosition(-1, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.chapterPosition(100, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.chapterPosition(1, 0L))
+    }
+
 }
