@@ -183,6 +183,14 @@ class VidXtubePlaybackService : MediaSessionService() {
         // expiring stream URL: the Activity restores the canonical media ID and
         // asks the extractor for a fresh in-memory stream recipe.
         val commandIntent = intent ?: return START_NOT_STICKY
+        if (commandIntent.action == PlaybackCommands.ACTION_ORGAN_HANDOFF_PAUSE) {
+            player?.pause()
+            return START_NOT_STICKY
+        }
+        if (commandIntent.action == PlaybackCommands.ACTION_ORGAN_HANDOFF_RESUME) {
+            player?.let { active -> if (active.currentMediaItem != null) active.play() }
+            return START_NOT_STICKY
+        }
         if (commandIntent.action == PlaybackCommands.ACTION_CLEAR_AUDIO_SUCCESSOR ||
             commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_SUCCESSOR) {
             val activePlayer = player ?: return START_NOT_STICKY
