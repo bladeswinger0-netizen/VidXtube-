@@ -95,4 +95,4 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - Home now offers **Latest**, **Unwatched** and **Mix channels** ordering over the device's cached public subscription RSS feed.
 - Unwatched filtering reads only the existing local watch-history table. The app does not upload viewing history or claim to reproduce YouTube's private recommendation ranking.
 - Feed ordering is a pure, deterministic core-model policy with unit coverage for duplicate IDs, date ordering, watched filtering, creator interleaving and missing timestamps.
-- Topic chips still open real NewPipe search results; topic-specific inline previews and continuation paging remain follow-up work in this sprint.
+- Explore topic chips now fetch real public NewPipe video results inline, with explicit continuation paging, refresh, loading, empty and recoverable error states; no personalized/trending ranking is claimed.

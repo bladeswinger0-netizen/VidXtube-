@@ -59,5 +59,5 @@
 - [x] Use local watch history only to filter watched videos; do not upload history or claim hidden YouTube personalization.
 - [x] Deduplicate cached feed items and keep channel-mixed ordering stable and testable.
 - [ ] Add feed refresh scheduling and per-channel freshness state after background lifecycle and network constraints are designed.
-- [ ] Add topic-based Explore result previews with explicit continuation paging and empty/error states.
+- [x] Add topic-based Explore results with explicit continuation paging, refresh, loading, empty and recoverable error states.
 - [ ] Validate feed ordering, refresh concurrency and process recreation on Android devices.

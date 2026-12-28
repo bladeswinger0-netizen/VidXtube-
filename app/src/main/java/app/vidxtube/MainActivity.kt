@@ -2638,7 +2638,10 @@ private fun VidXtubeApp(
                                     onSearch = { topic -> query = topic; searchOpen = true },
                                     onOpenSubscriptions = { destination = Destination.SUBSCRIPTIONS }
                                 )
-                                Destination.EXPLORE -> ExploreScreen { topic -> query = topic; searchOpen = true }
+                                Destination.EXPLORE -> ExploreScreen(
+                                    onSearch = { topic -> query = topic; searchOpen = true },
+                                    onVideo = { video, items -> playFromList(video, items) }
+                                )
                                 Destination.SUBSCRIPTIONS -> SubscriptionsScreen(database) { video, items -> playFromList(video, items) }
                                 Destination.LIBRARY -> LibraryScreen(database) { video, items -> playFromList(video, items) }
 

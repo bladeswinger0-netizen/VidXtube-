@@ -46,6 +46,8 @@ import app.vidxtube.core.database.FeedItemEntity
 import app.vidxtube.core.model.Video
 import app.vidxtube.core.model.DiscoveryFeedMode
 import app.vidxtube.core.model.DiscoveryFeedPolicy
+import app.vidxtube.core.model.SearchContinuation
+import app.vidxtube.core.extractor.YouTubeSearchRepository
 import app.vidxtube.core.network.YouTubeRssRepository
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -482,24 +484,58 @@ private fun HomeFeedThumbnail(url: String?) {
 }
 
 @Composable
-fun ExploreScreen(onSearch: (String) -> Unit) {
+fun ExploreScreen(
+    onSearch: (String) -> Unit,
+    onVideo: (Video, List<Video>) -> Unit
+) {
+    val repository = remember { YouTubeSearchRepository() }
+    val scope = rememberCoroutineScope()
+    var activeTopic by rememberSaveable { mutableStateOf(discoveryTopics.first()) }
+    var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var continuation by remember { mutableStateOf<SearchContinuation?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(activeTopic, reloadKey) {
+        loading = true
+        videos = emptyList()
+        continuation = null
+        error = null
+        try {
+            val page = repository.searchVideos(activeTopic)
+            videos = page.videos.distinctBy(Video::id)
+            continuation = page.continuation
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                ?: "Public results for this topic are temporarily unavailable."
+        } finally {
+            loading = false
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Text("Explore", style = MaterialTheme.typography.headlineLarge)
-            Text("A world of things worth watching.",
+            Text(
+                "Browse real public YouTube results by topic. These are search results, not a claimed personalized trending feed.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth().clickable { onSearch("") },
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Search, contentDescription = null,
@@ -510,24 +546,100 @@ fun ExploreScreen(onSearch: (String) -> Unit) {
                 }
             }
         }
-        item { Text("Browse by mood", style = MaterialTheme.typography.titleLarge) }
-        items(discoveryTopics.chunked(2)) { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { topic ->
-                    Surface(
-                        modifier = Modifier.weight(1f).heightIn(min = 84.dp)
-                            .clickable { onSearch(topic) },
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.Center) {
-                            Text(topic, style = MaterialTheme.typography.titleMedium)
-                            Text("Explore videos", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+        item {
+            Text("Browse by topic", style = MaterialTheme.typography.titleLarge)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(discoveryTopics) { topic ->
+                    FilterChip(
+                        selected = activeTopic == topic,
+                        onClick = { if (activeTopic != topic) activeTopic = topic },
+                        label = { Text(topic) }
+                    )
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(activeTopic, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Public video search · newest page first",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(enabled = !loading, onClick = { reloadKey += 1 }) {
+                    Text("Refresh")
+                }
+            }
+        }
+        if (loading) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
+        error?.let { message ->
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(enabled = !loading, onClick = { reloadKey += 1 }) {
+                        Text("Try again")
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (!loading && error == null && videos.isEmpty()) {
+            item {
+                Text(
+                    "No public videos were returned for this topic.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        items(videos, key = { "explore:${it.id}" }) { video ->
+            HomeFeedRow(
+                title = video.title,
+                channel = video.channelName ?: "YouTube creator",
+                thumbnailUrl = video.thumbnailUrl,
+                publishedAt = video.publishedAtEpochMs,
+                onClick = { onVideo(video, videos) }
+            )
+        }
+        if (continuation != null && !loading && error == null) {
+            item {
+                Button(
+                    enabled = !loadingMore,
+                    onClick = {
+                        val next = continuation ?: return@Button
+                        val topic = activeTopic
+                        scope.launch {
+                            loadingMore = true
+                            error = null
+                            try {
+                                val page = repository.searchVideos(topic, next)
+                                if (activeTopic == topic) {
+                                    videos = (videos + page.videos).distinctBy(Video::id)
+                                    continuation = page.continuation
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                    ?: "Could not load more public results."
+                            } finally {
+                                loadingMore = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (loadingMore) CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    ) else Text("Load more")
+                }
             }
         }
     }
