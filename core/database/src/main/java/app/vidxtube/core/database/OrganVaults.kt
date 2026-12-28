@@ -386,14 +386,22 @@ data class OrganVaultHandles(
 
 object OrganVaultFactory {
     fun open(context: Context): OrganVaultHandles {
-        val appContext = context.applicationContext
+        val app = context.applicationContext
+        listOf(VaultId.VIDXLY, VaultId.SWARLYX).forEach { vault ->
+            val file = app.getDatabasePath(vault.databaseName)
+            check(!file.exists() || FileHeader.isSqlCipher(file)) {
+                "The ${vault.name} database is plaintext or unrecognized. It has not been modified; recovery is required."
+            }
+        }
         return OrganVaultHandles(
             vidxly = Room.databaseBuilder(
-                appContext, VidxlyVault::class.java, "vidxly-vault.db"
-            ).addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).build(),
+                app, VidxlyVault::class.java, VaultId.VIDXLY.databaseName
+            ).openHelperFactory(SqlCipherRoomSupport.openHelperFactory(app, VaultId.VIDXLY))
+                .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).build(),
             swarlyx = Room.databaseBuilder(
-                appContext, SwarlyxVault::class.java, "swarlyx-vault.db"
-            ).addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).build()
+                app, SwarlyxVault::class.java, VaultId.SWARLYX.databaseName
+            ).openHelperFactory(SqlCipherRoomSupport.openHelperFactory(app, VaultId.SWARLYX))
+                .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).build()
         )
     }
 }
