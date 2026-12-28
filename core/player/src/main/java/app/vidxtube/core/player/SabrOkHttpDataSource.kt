@@ -73,12 +73,12 @@ internal class SabrOkHttpDataSource(
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
         val source = bodySource ?: throw IOException("SABR transport is not open")
-        val count = source.read(buffer, offset.toLong(), length.toLong())
-        if (count == -1L) return C.RESULT_END_OF_INPUT
-        if (count > 0L) openedSpec?.let { spec ->
-            listeners.forEach { it.onBytesTransferred(this, spec, true, count.toInt()) }
+        val count = source.read(buffer, offset, length)
+        if (count == -1) return C.RESULT_END_OF_INPUT
+        if (count > 0) openedSpec?.let { spec ->
+            listeners.forEach { it.onBytesTransferred(this, spec, true, count) }
         }
-        return count.toInt()
+        return count
     }
 
     override fun getUri(): Uri? = response?.request?.url?.toString()?.let(Uri::parse)
