@@ -70,6 +70,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.database.OrganVaultFactory
+import app.vidxtube.core.database.SwarlyxLegacyImporter
 import app.vidxtube.core.database.WatchHistoryEntity
 import app.vidxtube.core.database.SavedVideoEntity
 import app.vidxtube.core.database.FeedItemEntity
@@ -739,8 +740,13 @@ private fun VidXtubeApp(
     val playlists by database.dao().observePlaylists().collectAsState(initial = emptyList())
     val savedVideos by database.dao().observeSavedVideos().collectAsState(initial = emptyList())
     val savedVideoIds = remember(savedVideos) { savedVideos.map { it.videoId }.toSet() }
-    LaunchedEffect(database) {
-        audioQueueItems = database.dao().getAudioQueue().map { track ->
+    LaunchedEffect(database, organVaults) {
+        // Import existing Swarlyx data before the audio UI reads its new vault.
+        // The legacy database remains intact for rollback and future VidxLY migration.
+        SwarlyxLegacyImporter.migrateIfNeeded(context, database, organVaults.swarlyx)
+        audioQueueItems = organVaults.swarlyx.dao().observeQueue().let { flow ->
+            kotlinx.coroutines.flow.first(flow)
+        }.map { track ->
             Video(
                 id = track.videoId, title = track.title, channelId = track.artistId,
                 channelName = track.artistName, thumbnailUrl = track.artworkUrl,
