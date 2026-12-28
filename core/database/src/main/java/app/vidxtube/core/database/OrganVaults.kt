@@ -380,8 +380,8 @@ object SwarlyxVaultMigrations {
 
 /** Handles retained by the application for the process lifetime. */
 data class OrganVaultHandles(
-    val vidxly: VidxlyVault,
-    val swarlyx: SwarlyxVault
+    @VidxScope val vidxly: VidxlyVault,
+    @SwarlyxScope val swarlyx: SwarlyxVault
 )
 
 object OrganVaultFactory {
