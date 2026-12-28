@@ -88,3 +88,11 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - New `PlaybackContinuityPolicyTest` coverage verifies playhead clamping, paused/playing intent preservation, stale-generation/media/player rejection, refreshed-caption preference and empty-refresh caption retention.
 - Quality changes continue to capture the live controller position and play intent; stream replacement retains the existing separate audio URL/MIME/header pairing. The service recovery budget remains bounded to one fresh extraction and two alternate-rendition attempts.
 - CI can validate policy and compilation, but signed-URL expiry, real decoder/A/V synchronisation, subtitle rendering and controller reconnection still require physical-device playback checks.
+
+
+### Sprint 9 — local discovery feed
+
+- Home now offers **Latest**, **Unwatched** and **Mix channels** ordering over the device's cached public subscription RSS feed.
+- Unwatched filtering reads only the existing local watch-history table. The app does not upload viewing history or claim to reproduce YouTube's private recommendation ranking.
+- Feed ordering is a pure, deterministic core-model policy with unit coverage for duplicate IDs, date ordering, watched filtering, creator interleaving and missing timestamps.
+- Topic chips still open real NewPipe search results; topic-specific inline previews and continuation paging remain follow-up work in this sprint.

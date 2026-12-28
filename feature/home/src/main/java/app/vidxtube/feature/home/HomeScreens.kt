@@ -39,10 +39,13 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.database.SubscriptionEntity
 import app.vidxtube.core.database.FeedItemEntity
 import app.vidxtube.core.model.Video
+import app.vidxtube.core.model.DiscoveryFeedMode
+import app.vidxtube.core.model.DiscoveryFeedPolicy
 import app.vidxtube.core.network.YouTubeRssRepository
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -141,11 +144,14 @@ fun HomeScreen(
     val dao = remember(database) { database.dao() }
     val subscriptions by dao.observeSubscriptions().collectAsState(initial = emptyList())
     val feed by dao.observeFeed(150).collectAsState(initial = emptyList())
+    val history by dao.observeHistory(300).collectAsState(initial = emptyList())
+    val watchedVideoIds = remember(history) { history.map { it.videoId }.toSet() }
+    var feedMode by rememberSaveable { mutableStateOf(DiscoveryFeedMode.LATEST) }
     val channelNames = remember(subscriptions) {
         subscriptions.associate { it.channelId to it.channelName }
     }
-    val orderedVideos = remember(feed, channelNames) {
-        feed.map { item ->
+    val orderedVideos = remember(feed, channelNames, watchedVideoIds, feedMode) {
+        val videos = feed.map { item ->
             Video(
                 id = item.videoId,
                 title = item.title,
@@ -157,9 +163,8 @@ fun HomeScreen(
                 url = item.videoUrl.ifBlank { "https://www.youtube.com/watch?v=${item.videoId}" }
             )
         }
+        DiscoveryFeedPolicy.order(videos, watchedVideoIds, feedMode)
     }
-
-    val videosById = remember(orderedVideos) { orderedVideos.associateBy(Video::id) }
     // Apply trusted DeArrow branding to the subscribed-channel feed, not only the watch page.
     // Keep lookups bounded and cached so a large feed never fans out unbounded requests.
     val communityApi = remember { CommunityApi() }
@@ -249,6 +254,30 @@ fun HomeScreen(
                 }
             }
         }
+        if (feed.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = feedMode == DiscoveryFeedMode.LATEST,
+                        onClick = { feedMode = DiscoveryFeedMode.LATEST },
+                        label = { Text("Latest") }
+                    )
+                    FilterChip(
+                        selected = feedMode == DiscoveryFeedMode.UNWATCHED,
+                        onClick = { feedMode = DiscoveryFeedMode.UNWATCHED },
+                        label = { Text("Unwatched") }
+                    )
+                    FilterChip(
+                        selected = feedMode == DiscoveryFeedMode.CHANNEL_MIX,
+                        onClick = { feedMode = DiscoveryFeedMode.CHANNEL_MIX },
+                        label = { Text("Mix channels") }
+                    )
+                }
+            }
+        }
         if (subscriptions.isEmpty()) {
             item {
                 Surface(
@@ -294,17 +323,17 @@ fun HomeScreen(
                 }
             }
         } else {
-            items(feed, key = { "home-feed:${it.videoId}" }) { item ->
-                val video = displayVideosById[item.videoId] ?: videosById[item.videoId]
-                if (video != null) {
-                    HomeFeedRow(
-                        title = video.title,
-                        channel = channelNames[item.channelId] ?: item.channelId,
-                        thumbnailUrl = video.thumbnailUrl,
-                        publishedAt = item.publishedAt,
-                        onClick = { onVideo(video, displayVideos) }
-                    )
-                }
+            items(orderedVideos, key = { "home-feed:${it.id}" }) { sourceVideo ->
+                val video = displayVideosById[sourceVideo.id] ?: sourceVideo
+                HomeFeedRow(
+                    title = video.title,
+                    channel = video.channelName
+                        ?: video.channelId?.let(channelNames::get)
+                        ?: "YouTube channel",
+                    thumbnailUrl = video.thumbnailUrl,
+                    publishedAt = video.publishedAtEpochMs,
+                    onClick = { onVideo(video, displayVideos) }
+                )
             }
         }
         item {

@@ -51,3 +51,13 @@
 - Modifying/repackaging proprietary YouTube or Morphe APKs
 - Google identity spoofing, signature bypass, root modules or GmsCore replacement
 - Automatic downloading/offline storage until product, policy and licensing requirements are reviewed
+
+
+## Sprint 9 — local discovery feed experience
+
+- [x] Add deterministic Latest, Unwatched and Mix channels views to the subscriptions-backed Home feed.
+- [x] Use local watch history only to filter watched videos; do not upload history or claim hidden YouTube personalization.
+- [x] Deduplicate cached feed items and keep channel-mixed ordering stable and testable.
+- [ ] Add feed refresh scheduling and per-channel freshness state after background lifecycle and network constraints are designed.
+- [ ] Add topic-based Explore result previews with explicit continuation paging and empty/error states.
+- [ ] Validate feed ordering, refresh concurrency and process recreation on Android devices.
