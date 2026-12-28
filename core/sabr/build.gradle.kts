@@ -29,7 +29,7 @@ dependencies {
 
 
 // Pinned, reproducible SABR protobuf generation (protocol schemas are retained with provenance).
-val sabrProtoc by configurations.creating
+val sabrProtoc = configurations.create("sabrProtoc")
 dependencies {
     add(sabrProtoc.name, "com.google.protobuf:protoc:3.22.3:linux-x86_64@exe")
     implementation("com.google.protobuf:protobuf-javalite:3.22.3")
@@ -67,6 +67,6 @@ val generateSabrProto = tasks.register<GenerateSabrProto>("generateSabrProto") {
 // Register the generated tree with AGP itself so compile, lint and IDE variants all see it.
 androidComponents {
     onVariants(selector().all()) { variant ->
-        variant.sources.java.addGeneratedSourceDirectory(generateSabrProto) { it.outputDirectory }
+        variant.sources.java?.addGeneratedSourceDirectory(generateSabrProto) { it.outputDirectory }
     }
 }
