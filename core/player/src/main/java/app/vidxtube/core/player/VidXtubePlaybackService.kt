@@ -85,12 +85,17 @@ class VidXtubePlaybackService : MediaSessionService() {
             if (active != null && active.isPlaying && sponsorSegments.isNotEmpty()) {
                 val position = active.currentPosition
                 sponsorSegments.forEachIndexed { index, segment ->
-                    val (start, end) = segment
-                    if (position < start - 2_000L) skippedSegments.remove(index)
-                    if (index !in skippedSegments && position >= start && position < end) {
-                        skippedSegments.add(index)
-                        active.seekTo(end)
-                    }
+                    if (position < segment.first - 2_000L) skippedSegments.remove(index)
+                }
+                // Ranges are normalized and merged before reaching the ticker.
+                // Seek at most once per tick so overlapping submissions cannot
+                // chain multiple stale-position seeks in one pass.
+                val activeIndex = sponsorSegments.indexOfFirst { (start, end) ->
+                    position >= start && position < end
+                }
+                if (activeIndex >= 0 && activeIndex !in skippedSegments) {
+                    skippedSegments.add(activeIndex)
+                    active.seekTo(sponsorSegments[activeIndex].second)
                 }
             }
             if (player?.isPlaying == true) mainHandler.postDelayed(this, 400L)
@@ -155,6 +160,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             ) {
                 if (mediaItem != null) {
                     PlaybackDiagnostics.record(PlaybackDiagnosticEvent.MEDIA_TRANSITION)
+                    skippedSegments.clear()
                     persistCheckpointPosition()
                 }
             }
@@ -629,14 +635,14 @@ class VidXtubePlaybackService : MediaSessionService() {
         }
     }.getOrDefault(emptyMap())
 
-    private fun parseSegments(encoded: String): List<Pair<Long, Long>> = encoded.split(';').mapNotNull { item ->
-        val values = item.split(',')
-        if (values.size != 2) return@mapNotNull null
-        val start = values[0].toDoubleOrNull() ?: return@mapNotNull null
-        val end = values[1].toDoubleOrNull() ?: return@mapNotNull null
-        if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) return@mapNotNull null
-        (start * 1000.0).toLong() to (end * 1000.0).toLong()
-    }.sortedBy { it.first }
+    private fun parseSegments(encoded: String): List<Pair<Long, Long>> =
+        SponsorSkipPolicy.normalize(encoded.split(';').mapNotNull { item ->
+            val values = item.split(',')
+            if (values.size != 2) return@mapNotNull null
+            val start = values[0].toDoubleOrNull() ?: return@mapNotNull null
+            val end = values[1].toDoubleOrNull() ?: return@mapNotNull null
+            start to end
+        })
 
     private fun stopAndRelease(clearCheckpoint: Boolean = true) {
         recoveryGeneration += 1L

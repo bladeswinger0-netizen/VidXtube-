@@ -699,6 +699,7 @@ private fun VidXtubeApp(
     var deArrowTitleDraft by remember { mutableStateOf("") }
     var deArrowActionStatus by remember { mutableStateOf<String?>(null) }
     var sponsorSegments by remember { mutableStateOf<List<SponsorSegment>>(emptyList()) }
+    var sponsorRefreshGeneration by remember { mutableLongStateOf(0L) }
     var sponsorVoteStatus by remember { mutableStateOf<String?>(null) }
     var returnDislikeStats by remember { mutableStateOf<ReturnDislikeStats?>(null) }
     var deArrowThumbnailUrl by remember { mutableStateOf<String?>(null) }
@@ -943,6 +944,7 @@ private fun VidXtubeApp(
     fun closePlayer() {
         // Invalidate any in-flight extraction so a late result cannot reopen playback.
         playbackRequest += 1
+        sponsorRefreshGeneration += 1L
         PlaybackCommands.stopAndDismiss(context)
         onPlayerDismissed()
         selectedVideo = null
@@ -1050,6 +1052,8 @@ private fun VidXtubeApp(
         }
         playbackRequest += 1
         val requestId = playbackRequest
+        sponsorRefreshGeneration += 1L
+        val sponsorRequestId = sponsorRefreshGeneration
         val prefetchedAudio = preResolvedAudio?.takeIf { audioOnlyRequested && it.first == video.id }
         preResolvedAudio = null
         selectedVideo = video
@@ -1074,7 +1078,7 @@ private fun VidXtubeApp(
             val sponsorResult = if (sponsorBlockEnabled) communityApi.sponsorSegments(video.id, sponsorCategories)
                 else Result.success(emptyList())
             sponsorResult.onSuccess { segments ->
-                if (requestId == playbackRequest) {
+                if (requestId == playbackRequest && sponsorRequestId == sponsorRefreshGeneration) {
                     sponsorSegments = segments
                     PlaybackCommands.updateSponsorSegments(
                         context.applicationContext,
@@ -2155,22 +2159,28 @@ private fun VidXtubeApp(
                                     sponsorBlockEnabled = sponsorBlockEnabled,
                                     sponsorCategories = sponsorCategories,
                                     onSponsorBlockEnabledChange = { enabled ->
+                                        val refreshId = ++sponsorRefreshGeneration
                                         scope.launch {
                                             PlaybackPreferences.setSponsorBlockEnabled(context, enabled)
                                             val segments = if (enabled) communityApi.sponsorSegments(video.id, sponsorCategories).getOrDefault(emptyList()) else emptyList()
-                                            if (selectedVideo?.id == video.id) sponsorSegments = segments
-                                            PlaybackCommands.updateSponsorSegments(context.applicationContext,
-                                                segments.map { it.startSeconds to it.endSeconds })
+                                            if (refreshId == sponsorRefreshGeneration && selectedVideo?.id == video.id) {
+                                                sponsorSegments = segments
+                                                PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                    segments.map { it.startSeconds to it.endSeconds })
+                                            }
                                         }
                                     },
                                     onSponsorCategoriesChange = { updated ->
+                                        val refreshId = ++sponsorRefreshGeneration
                                         scope.launch {
                                             PlaybackPreferences.setSponsorCategories(context, updated)
                                             if (sponsorBlockEnabled) {
                                                 val segments = communityApi.sponsorSegments(video.id, updated).getOrDefault(emptyList())
-                                                if (selectedVideo?.id == video.id) sponsorSegments = segments
-                                                PlaybackCommands.updateSponsorSegments(context.applicationContext,
-                                                    segments.map { it.startSeconds to it.endSeconds })
+                                                if (refreshId == sponsorRefreshGeneration && selectedVideo?.id == video.id) {
+                                                    sponsorSegments = segments
+                                                    PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                        segments.map { it.startSeconds to it.endSeconds })
+                                                }
                                             }
                                         }
                                     },
@@ -2183,9 +2193,12 @@ private fun VidXtubeApp(
                                         deArrowTitle = refreshed?.title
                                     },
                                     onSponsorSegmentsRefresh = { refreshed ->
-                                        sponsorSegments = refreshed
-                                        PlaybackCommands.updateSponsorSegments(context.applicationContext,
-                                            refreshed.map { it.startSeconds to it.endSeconds })
+                                        if (selectedVideo?.id == video.id) {
+                                            sponsorRefreshGeneration += 1L
+                                            sponsorSegments = refreshed
+                                            PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                                refreshed.map { it.startSeconds to it.endSeconds })
+                                        }
                                     },
                                     onVoteSponsorSegment = { segment, upvote ->
                                         scope.launch {
