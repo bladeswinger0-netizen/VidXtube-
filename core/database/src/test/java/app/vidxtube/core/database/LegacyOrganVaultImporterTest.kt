@@ -66,10 +66,13 @@ class LegacyOrganVaultImporterTest {
         old.close()
         val destination = Room.inMemoryDatabaseBuilder(context, VidxlyVault::class.java)
             .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+        val swarlyxDatabase = Room.inMemoryDatabaseBuilder(context, SwarlyxVault::class.java)
+            .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
         val handles = OrganVaultHandles(
-            destination,
-            Room.inMemoryDatabaseBuilder(context, SwarlyxVault::class.java)
-                .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+            vidxly = destination.dao(),
+            swarlyx = swarlyxDatabase.dao(),
+            vidxlyDatabase = destination,
+            swarlyxDatabase = swarlyxDatabase
         )
         try {
             LegacyOrganVaultImporter.migrateExisting(context, handles)
@@ -77,8 +80,8 @@ class LegacyOrganVaultImporterTest {
             assertFalse(context.getDatabasePath("vidxly-vault.db").exists())
             assertTrue(File(context.noBackupFilesDir, "database-recovery").listFiles()?.isNotEmpty() == true)
         } finally {
-            handles.vidxly.close()
-            handles.swarlyx.close()
+            handles.vidxlyDatabase.close()
+            handles.swarlyxDatabase.close()
         }
     }
 }
