@@ -624,7 +624,7 @@ fun ExploreScreen(
                             error = null
                             try {
                                 val page = repository.searchVideos(topic, next)
-                                if (activeTopic == topic) {
+                                if (requestGeneration == generation && activeTopic == topic) {
                                     videos = (videos + page.videos).distinctBy(Video::id)
                                     continuation = page.continuation
                                 }
