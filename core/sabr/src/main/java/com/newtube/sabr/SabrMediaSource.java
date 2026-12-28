@@ -61,11 +61,16 @@ public final class SabrMediaSource extends BaseMediaSource {
     private final MediaItem mediaItem;
 
     public SabrMediaSource(SabrStreamInfo info, DataSource.Factory transport, BandwidthMeter bandwidth) {
+        this(info, transport, bandwidth, new MediaItem.Builder().setMediaId(info.videoId).build());
+    }
+
+    public SabrMediaSource(SabrStreamInfo info, DataSource.Factory transport, BandwidthMeter bandwidth,
+            MediaItem originalItem) {
         this.info = info;
         this.transport = transport;
         this.bandwidth = bandwidth;
-        // Never expose signed endpoint/configuration in the MediaItem, timeline or debug UI.
-        mediaItem = new MediaItem.Builder().setMediaId(info.videoId)
+        // Preserve safe UI metadata and subtitles; never expose the signed endpoint/configuration.
+        mediaItem = originalItem.buildUpon().setMediaId(info.videoId)
                 .setUri("sabr://vod/" + info.videoId).build();
     }
 

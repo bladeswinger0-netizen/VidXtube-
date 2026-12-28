@@ -11,12 +11,20 @@ class SabrPlaybackMetadata(
     val formats: List<SabrPlaybackFormat>,
     val requiresProofOfOriginToken: Boolean,
     val durationMs: Long? = null,
-    val isDynamic: Boolean = false
+    val isDynamic: Boolean = false,
+    val videoId: String? = null,
+    val clientNameId: Int? = null,
+    val clientVersion: String? = null,
+    val requestUserAgent: String? = null,
+    val requestOrigin: String? = null,
+    poToken: ByteArray? = null
 ) {
+    private val proofToken: ByteArray? = poToken?.copyOf()
     fun streamerConfigBase64(): String? = encodedStreamerConfig
+    fun poTokenCopy(): ByteArray? = proofToken?.copyOf()
 
     override fun toString(): String =
-        "SabrPlaybackMetadata(formats=${formats.size}, durationMs=$durationMs, isDynamic=$isDynamic, requiresProofOfOriginToken=$requiresProofOfOriginToken, endpoint=[REDACTED], config=[REDACTED])"
+        "SabrPlaybackMetadata(videoId=$videoId, formats=${formats.size}, durationMs=$durationMs, isDynamic=$isDynamic, requiresProofOfOriginToken=$requiresProofOfOriginToken, poTokenPresent=${proofToken != null}, endpoint=[REDACTED], config=[REDACTED])"
 }
 
 /** Inclusive byte range from DASH or UMP initialization/index metadata. */
