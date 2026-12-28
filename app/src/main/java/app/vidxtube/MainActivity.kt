@@ -748,7 +748,7 @@ private fun VidXtubeApp(
         }.onFailure { error ->
             android.util.Log.e("SrotInfinity", "Swarlyx legacy import deferred; legacy data remains available", error)
         }
-        audioQueueItems = database.dao().getAudioQueue().map { track ->
+        audioQueueItems = organVaults.swarlyx.dao().getAudioQueue().map { track ->
             Video(
                 id = track.videoId, title = track.title, channelId = track.artistId,
                 channelName = track.artistName, thumbnailUrl = track.artworkUrl,
@@ -1936,7 +1936,7 @@ private fun VidXtubeApp(
                     shellStateHolder.SaveableStateProvider("swarlyx") {
                         SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
                                                             SwarlyxScreen(
-                                                            database = database,
+                                                            vault = organVaults.swarlyx,
                                                             onTransform = ::switchExperience,
                                                             repeatMode = audioRepeatMode,
                                                             shuffleEnabled = audioShuffleEnabled,
