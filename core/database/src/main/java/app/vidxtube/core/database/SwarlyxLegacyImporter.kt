@@ -81,7 +81,14 @@ object SwarlyxLegacyImporter {
         val actualLyrics = target.snapshotLyrics()
         val actualPlaylists = target.snapshotAudioPlaylists()
         val actualTracks = target.snapshotAudioPlaylistTracks()
-        check(snapshot.library.all { it in actualLibrary } &&
+        val actualLyricsIndex = target.snapshotLyricsIndex()
+        val expectedLyricsIndex = snapshot.lyrics.flatMap { item ->
+            item.rawLyrics.lineSequence().map(String::trim)
+                .filter(String::isNotBlank).distinct()
+                .map { line -> LyricsLineFtsEntity(item.videoId, line) }.toList()
+        }
+        check(expectedLyricsIndex.all { it in actualLyricsIndex } &&
+            snapshot.library.all { it in actualLibrary } &&
             snapshot.queue.all { it in actualQueue } &&
             snapshot.history.all { it in actualHistory } &&
             snapshot.lyrics.all { it in actualLyrics } &&
