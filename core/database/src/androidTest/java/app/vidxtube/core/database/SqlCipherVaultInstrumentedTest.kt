@@ -8,7 +8,7 @@ import java.io.File
 import java.util.UUID
 
 class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
-    fun testBothOrgansPersistUnderIndependentEncryptionKeys() = runBlocking {
+    fun testBothOrgansPersistIndependentlyAndCorruptCiphertextIsQuarantined() = runBlocking {
         val app = getContext().applicationContext
         val root = File(app.cacheDir, "batch1-sqlcipher-${UUID.randomUUID()}")
         val isolated = object : ContextWrapper(app) {
@@ -18,36 +18,53 @@ class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
             override fun getNoBackupFilesDir(): File =
                 File(root, "no_backup").also { it.mkdirs() }
         }
-        val handles = OrganVaultFactory.open(isolated)
-        val channelId = "batch1-test-${UUID.randomUUID()}"
         try {
-            handles.vidxly.saveSubscription(
-                SubscriptionEntity(channelId, "Encryption test", "https://example.test/rss", null, 1L)
-            )
-            assertTrue(handles.vidxly.snapshotSubscriptions().any { it.channelId == channelId })
-            assertNull(handles.swarlyx.getAudioTrack(channelId))
-
-            assertTrue(FileHeader.isSqlCipher(isolated.getDatabasePath(VaultId.VIDXLY.databaseName)))
-            assertTrue(FileHeader.isSqlCipher(isolated.getDatabasePath(VaultId.SWARLYX.databaseName)))
-
-            val videoKey = VaultKeyManager.getOrCreatePassphrase(isolated, VaultId.VIDXLY)
-            val audioKey = VaultKeyManager.getOrCreatePassphrase(isolated, VaultId.SWARLYX)
+            val handles = OrganVaultFactory.open(isolated)
+            val channelId = "batch1-test-${UUID.randomUUID()}"
             try {
-                assertFalse(videoKey.contentEquals(audioKey))
+                handles.vidxly.saveSubscription(
+                    SubscriptionEntity(channelId, "Encryption test", "https://example.test/rss", null, 1L)
+                )
+                assertTrue(handles.vidxly.snapshotSubscriptions().any { it.channelId == channelId })
+                assertNull(handles.swarlyx.getAudioTrack(channelId))
+                assertTrue(FileHeader.isSqlCipher(isolated.getDatabasePath(VaultId.VIDXLY.databaseName)))
+                assertTrue(FileHeader.isSqlCipher(isolated.getDatabasePath(VaultId.SWARLYX.databaseName)))
+
+                val videoKey = VaultKeyManager.getOrCreatePassphrase(isolated, VaultId.VIDXLY)
+                val audioKey = VaultKeyManager.getOrCreatePassphrase(isolated, VaultId.SWARLYX)
+                try {
+                    assertFalse(videoKey.contentEquals(audioKey))
+                } finally {
+                    videoKey.fill(0)
+                    audioKey.fill(0)
+                }
             } finally {
-                videoKey.fill(0)
-                audioKey.fill(0)
+                handles.close()
+            }
+
+            val reopened = OrganVaultFactory.open(isolated)
+            try {
+                assertTrue(reopened.vidxly.snapshotSubscriptions().any { it.channelId == channelId })
+                assertNull(reopened.swarlyx.getAudioTrack(channelId))
+            } finally {
+                reopened.close()
+            }
+
+            val damaged = isolated.getDatabasePath(VaultId.VIDXLY.databaseName)
+            val bytes = damaged.readBytes()
+            bytes[0] = (bytes[0].toInt() xor 0x55).toByte()
+            damaged.writeBytes(bytes)
+            val recovered = OrganVaultFactory.open(isolated)
+            try {
+                assertTrue(FileHeader.isSqlCipher(damaged))
+                val recoveryRoot = File(isolated.noBackupFilesDir, "database-recovery")
+                assertTrue(recoveryRoot.listFiles()?.isNotEmpty() == true)
+                assertTrue(recovered.vidxly.snapshotSubscriptions().isEmpty())
+                assertTrue(recovered.swarlyx.snapshotLibrary().isEmpty())
+            } finally {
+                recovered.close()
             }
         } finally {
-            handles.close()
-        }
-
-        val reopened = OrganVaultFactory.open(isolated)
-        try {
-            assertTrue(reopened.vidxly.snapshotSubscriptions().any { it.channelId == channelId })
-            assertNull(reopened.swarlyx.getAudioTrack(channelId))
-        } finally {
-            reopened.close()
             root.deleteRecursively()
         }
     }

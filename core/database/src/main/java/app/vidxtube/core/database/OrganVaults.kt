@@ -13,6 +13,8 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 @Entity(tableName = "vidxly_migration_state")
 data class VidxlyMigrationStateEntity(
@@ -392,6 +394,8 @@ class OrganVaultHandles internal constructor(
 }
 
 object OrganVaultFactory {
+    private const val STARTUP_PROBE = "__srot_vault_startup_probe__"
+
     fun open(context: Context): OrganVaultHandles {
         val app = context.applicationContext
         listOf(VaultId.VIDXLY, VaultId.SWARLYX).forEach { vault ->
@@ -408,11 +412,48 @@ object OrganVaultFactory {
             app, SwarlyxVault::class.java, VaultId.SWARLYX.databaseName
         ).openHelperFactory(SqlCipherRoomSupport.openHelperFactory(app, VaultId.SWARLYX))
             .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).build()
-        return OrganVaultHandles(
+        val handles = OrganVaultHandles(
             vidxly = vidxlyDatabase.dao(),
             swarlyx = swarlyxDatabase.dao(),
             vidxlyDatabase = vidxlyDatabase,
             swarlyxDatabase = swarlyxDatabase
         )
+        try {
+            // Force a minimal authenticated read before Compose starts observing
+            // the vaults. A corrupt ciphertext file is quarantined, never reset.
+            runBlocking(Dispatchers.IO) {
+                handles.vidxly.isMigrationComplete(STARTUP_PROBE)
+            }
+        } catch (failure: Throwable) {
+            handles.close()
+            if (!DatabaseRecovery.isCorruptionFailure(failure)) throw failure
+            val receipt = DatabaseRecovery.quarantine(
+                app, VaultId.VIDXLY.databaseName, "Encrypted Vidxly vault failed startup integrity probe"
+            )
+            android.util.Log.e(
+                "VidXtubeDatabase",
+                "Corrupt Vidxly vault preserved at ${receipt.recoveryDirectory.absolutePath}",
+                failure
+            )
+            return open(app)
+        }
+        try {
+            runBlocking(Dispatchers.IO) {
+                handles.swarlyx.isMigrationComplete(STARTUP_PROBE)
+            }
+        } catch (failure: Throwable) {
+            handles.close()
+            if (!DatabaseRecovery.isCorruptionFailure(failure)) throw failure
+            val receipt = DatabaseRecovery.quarantine(
+                app, VaultId.SWARLYX.databaseName, "Encrypted Swarlyx vault failed startup integrity probe"
+            )
+            android.util.Log.e(
+                "VidXtubeDatabase",
+                "Corrupt Swarlyx vault preserved at ${receipt.recoveryDirectory.absolutePath}",
+                failure
+            )
+            return open(app)
+        }
+        return handles
     }
 }
