@@ -680,6 +680,7 @@ private fun VidXtubeApp(
     var recommendationsOwnUpNext by remember { mutableStateOf(uiState.getBoolean("recommendations_own_up_next", false)) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var queueLoaded by remember { mutableStateOf(false) }
+    var storageReady by remember { mutableStateOf(false) }
     var queueExpanded by rememberSaveable { mutableStateOf(false) }
     var queueLoadAttempt by remember { mutableIntStateOf(0) }
     var queueLoadError by remember { mutableStateOf<String?>(null) }
@@ -724,22 +725,27 @@ private fun VidXtubeApp(
     val savedVideos by vidxlyDao.observeSavedVideos().collectAsState(initial = emptyList())
     val savedVideoIds = remember(savedVideos) { savedVideos.map { it.videoId }.toSet() }
     LaunchedEffect(organVaults) {
-        runCatching {
+        val organImport = runCatching {
             LegacyOrganVaultImporter.migrateExisting(context, organVaults)
         }.onFailure { failure ->
             android.util.Log.e("SrotInfinity", "Legacy organ migration deferred; original files are preserved", failure)
         }
-        runCatching {
+        val sharedImport = runCatching {
             LegacySharedDatabaseMigrator.migrate(context, organVaults)
         }.onFailure { failure ->
             android.util.Log.e("SrotInfinity", "Shared legacy migration deferred; source data has been preserved for recovery", failure)
         }
-        audioQueueItems = organVaults.swarlyx.getAudioQueue().map { track ->
-            Video(
-                id = track.videoId, title = track.title, channelId = track.artistId,
-                channelName = track.artistName, thumbnailUrl = track.artworkUrl,
-                durationSeconds = track.durationMs?.div(1_000L), url = track.watchUrl
-            )
+        storageReady = organImport.isSuccess && sharedImport.isSuccess
+        if (storageReady) {
+            audioQueueItems = organVaults.swarlyx.getAudioQueue().map { track ->
+                Video(
+                    id = track.videoId, title = track.title, channelId = track.artistId,
+                    channelName = track.artistName, thumbnailUrl = track.artworkUrl,
+                    durationSeconds = track.durationMs?.div(1_000L), url = track.watchUrl
+                )
+            }
+        } else {
+            queueLoadError = "Library migration needs recovery; saved queues are protected from overwrite."
         }
     }
     val subscriptions by vidxlyDao.observeSubscriptions().collectAsState(initial = emptyList())
@@ -859,7 +865,8 @@ private fun VidXtubeApp(
         onDispose { MediaController.releaseFuture(future) }
     }
 
-    LaunchedEffect(organVaults, queueLoadAttempt) {
+    LaunchedEffect(organVaults, queueLoadAttempt, storageReady) {
+        if (!storageReady) return@LaunchedEffect
         queueLoadError = null
         try {
             val stored = vidxlyDao.getPlaybackQueue()
@@ -878,8 +885,8 @@ private fun VidXtubeApp(
                 ?: "The saved queue could not be restored."
         }
     }
-    LaunchedEffect(playQueue, queueLoaded, queuePersistAttempt) {
-        if (queueLoaded) {
+    LaunchedEffect(playQueue, queueLoaded, queuePersistAttempt, storageReady) {
+        if (storageReady && queueLoaded) {
             try {
                 vidxlyDao.replacePlaybackQueue(playQueue.mapIndexed { index, item ->
                     QueueItemEntity(item.id, item.title, item.channelId, item.channelName,
