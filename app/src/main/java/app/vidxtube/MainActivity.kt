@@ -3962,7 +3962,7 @@ private fun PlayerSurface(
                 onSelectStream(
                     index,
                     controller?.currentPosition?.coerceAtLeast(0L) ?: positionMs,
-                    controller?.playWhenReady ?: playWhenReady
+                    controller?.playWhenReady ?: isPlaying
                 )
                 settingsSheetExpanded = false
             },
