@@ -2607,20 +2607,20 @@ private fun VidXtubeApp(
                     if (selectedVideo != null && !playerExpanded && !inPipMode) {
                         val miniVideo = selectedVideo!!
                         key(surfaceRebindVersion) {
-                            FloatingMiniPlayer(
+                            VidxlyHorizonCapsule(
                                 mediaId = miniVideo.id,
-                                initialLeft = miniPlayerOnLeft,
-                                onCornerChanged = { miniPlayerOnLeft = it },
+                                title = miniVideo.title,
+                                subtitle = miniVideo.channelName,
                                 onExpand = { livePositionMs, wasPlaying ->
                                     // Reopen the existing service session at its live playhead.
-                                    // The mini-player may have advanced far beyond the last UI checkpoint.
                                     resumePositionMs = livePositionMs.coerceAtLeast(0L)
                                     currentPlaybackPositionMs = resumePositionMs
                                     attachToExistingSession = true
                                     onPlaybackPlayingChanged(wasPlaying)
                                     playerExpanded = true
                                 },
-                                onEnded = ::handleVideoEnded,
+                                onSearch = { searchOpen = true },
+                                onMorph = ::switchExperience,
                                 onClose = ::closePlayer
                             )
                         }
@@ -3149,24 +3149,18 @@ private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: (Boolean) 
     }
 
 
-@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
-private fun FloatingMiniPlayer(
+private fun VidxlyHorizonCapsule(
     mediaId: String,
-    initialLeft: Boolean,
-    onCornerChanged: (Boolean) -> Unit,
+    title: String,
+    subtitle: String?,
     onExpand: (positionMs: Long, wasPlaying: Boolean) -> Unit,
-    onEnded: () -> Unit,
+    onSearch: () -> Unit,
+    onMorph: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
     var controller by remember(mediaId) { mutableStateOf<MediaController?>(null) }
-    var isPlaying by remember(mediaId) { mutableStateOf(false) }
-    var dragX by remember(mediaId) { mutableFloatStateOf(0f) }
-    var dragY by remember(mediaId) { mutableFloatStateOf(0f) }
-    var dragging by remember(mediaId) { mutableStateOf(false) }
-    val density = LocalDensity.current
-
     DisposableEffect(mediaId) {
         val token = SessionToken(context.applicationContext,
             ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
@@ -3177,137 +3171,19 @@ private fun FloatingMiniPlayer(
         onDispose { MediaController.releaseFuture(future) }
     }
     val active = controller
-    DisposableEffect(active) {
-        val listener = active?.let { player ->
-            object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-            }.also {
-                isPlaying = player.isPlaying
-                player.addListener(it)
-            }
-        }
-        onDispose { if (listener != null) active?.removeListener(listener) }
-    }
-
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val minX = with(density) { 12.dp.toPx() }
-        val minY = with(density) { 12.dp.toPx() }
-        val maxX = with(density) { (maxWidth - 228.dp).coerceAtLeast(12.dp).toPx() }
-        val maxY = with(density) { (maxHeight - 144.dp).coerceAtLeast(12.dp).toPx() }
-        LaunchedEffect(maxX, maxY) {
-            if (!dragging) {
-                dragX = if (initialLeft) minX else maxX
-                dragY = maxY
-            }
-        }
-        Surface(
-            modifier = Modifier.offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
-                .width(216.dp).aspectRatio(16f / 9f)
-                .pointerInput(mediaId, maxX, maxY) {
-                    detectDragGestures(
-                        onDragStart = { dragging = true },
-                        onDragEnd = {
-                            onCornerChanged(dragX < (minX + maxX) / 2f)
-                            dragging = false
-                        },
-                        onDragCancel = { dragging = false },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            dragX = (dragX + amount.x).coerceIn(minX, maxX)
-                            dragY = (dragY + amount.y).coerceIn(minY, maxY)
-                        }
-                    )
-                },
-            color = Color.Black, contentColor = Color.White,
-            shape = MaterialTheme.shapes.large, shadowElevation = 18.dp
-        ) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                if (active != null) {
-                    AndroidView(
-                        factory = { viewContext ->
-                            (LayoutInflater.from(viewContext).inflate(R.layout.player_view_texture, null, false) as PlayerView).apply {
-                                player = active
-                                useController = false
-                                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                                setKeepContentOnPlayerReset(true)
-                                setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
-                                setShutterBackgroundColor(android.graphics.Color.BLACK)
-                                setOnClickListener {
-                                     val live = player
-                                     onExpand(live?.currentPosition?.coerceAtLeast(0L) ?: 0L, live?.playWhenReady == true)
-                                 }
-                            }
-                        },
-                        update = { view ->
-                            if (view.player !== active) view.player = active
-                            view.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
-                        },
-                        modifier = Modifier.fillMaxSize().clickable {
-                            val live = active
-                            onExpand(live?.currentPosition?.coerceAtLeast(0L) ?: 0L, live?.playWhenReady == true)
-                        }
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize().clickable {
-                        val live = active
-                        onExpand(live?.currentPosition?.coerceAtLeast(0L) ?: 0L, live?.playWhenReady == true)
-                    },
-                        contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFFE7B66B))
-                        Text("Connecting video…", color = Color.White,
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
-                            style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                // Keep a dedicated native-independent drag handle above the video.
-                // AndroidView/SurfaceView can consume pointer streams on some devices,
-                // so relying only on the parent drag detector makes the mini-player appear stuck.
-                Box(
-                    Modifier.align(Alignment.TopStart)
-                        .fillMaxWidth()
-                        .height(40.dp)
-                        .pointerInput(mediaId, maxX, maxY) {
-                            detectDragGestures(
-                                onDragStart = { dragging = true },
-                                onDragEnd = {
-                                    onCornerChanged(dragX < (minX + maxX) / 2f)
-                                    dragging = false
-                                },
-                                onDragCancel = { dragging = false },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    dragX = (dragX + amount.x).coerceIn(minX, maxX)
-                                    dragY = (dragY + amount.y).coerceIn(minY, maxY)
-                                }
-                            )
-                        }
-                ) {
-                    Row(
-                        Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.72f)),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onClose, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Close mini player", tint = Color.White)
-                        }
-                    }
-                }
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = Color.Black.copy(alpha = 0.72f)
-                ) {
-                    IconButton(
-                        enabled = active != null,
-                        onClick = { if (active?.isPlaying == true) active.pause() else active?.play() },
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause video" else "Play video",
-                            tint = Color.White)
-                    }
-                }
-            }
-        }
+    if (active != null) {
+        HorizonCapsule(
+            player = active,
+            title = title,
+            subtitle = subtitle.orEmpty(),
+            organLabel = "VIDXLY · CINEMA",
+            accent = Color(0xFF53D8F2),
+            onExpand = { onExpand(active.currentPosition.coerceAtLeast(0L), active.playWhenReady) },
+            onSearch = onSearch,
+            onMorph = onMorph,
+            onClose = onClose,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
     }
 }
 
