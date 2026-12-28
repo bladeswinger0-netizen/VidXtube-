@@ -61,6 +61,29 @@ class StreamVariantSelectorTest {
         assertEquals(1, StreamVariantSelector.selectIndex(streams, 1080))
     }
 
+    @Test fun autoPrefersAdaptiveDashEvenWhenExtractorListsFixedStreamsFirst() {
+        val streams = listOf(
+            stream(720),
+            StreamVariant("https://example.invalid/master.m3u8", "application/x-mpegURL", null, null, false, deliveryType = DeliveryType.HLS),
+            StreamVariant("https://example.invalid/manifest.mpd", "application/dash+xml", null, null, false, deliveryType = DeliveryType.DASH),
+            stream(2160)
+        )
+        assertEquals(2, StreamVariantSelector.autoIndex(streams))
+        assertEquals(2, StreamVariantSelector.selectIndex(streams, null))
+    }
+
+    @Test fun autoChoosesHighestUsableFixedRenditionWhenNoAdaptiveManifestExists() {
+        val malformedUnknown = StreamVariant("https://example.invalid/unknown", "video/mp4", null, 1L, false)
+        val streams = listOf(stream(720), malformedUnknown, stream(2160), stream(1080))
+        assertEquals(2, StreamVariantSelector.autoIndex(streams))
+        assertEquals(listOf(2, 3, 0), StreamVariantSelector.qualityOptionIndices(streams))
+    }
+
+    @Test fun qualityOptionsDoNotMislabelUnknownProgressiveStreamsAsAdaptive() {
+        val unknown = StreamVariant("https://example.invalid/unknown", "video/mp4", null, 1L, false)
+        assertEquals(listOf(1), StreamVariantSelector.qualityOptionIndices(listOf(unknown, stream(1080))))
+    }
+
     @Test fun defaultsToFirstAdaptiveOptionWhenAvailable() {
         val adaptive = StreamVariant(
             "https://example.invalid/master.m3u8",
