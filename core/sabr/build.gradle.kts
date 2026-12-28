@@ -49,5 +49,7 @@ val generateSabrProto by tasks.registering(Exec::class) {
         )
     }
 }
-android.sourceSets.getByName("main").java.srcDir(generatedSabrProto)
-tasks.withType<JavaCompile>().configureEach { dependsOn(generateSabrProto) }
+tasks.withType<JavaCompile>().configureEach {
+    dependsOn(generateSabrProto)
+    source(generatedSabrProto)
+}
