@@ -1878,15 +1878,16 @@ private fun VidXtubeApp(
                 playWhenReady = handoff.playWhenReady
             )
         }
-        // Serialize the morph through the shared Media3 service. The source
-        // session yields before the destination shell is made active; the
-        // service remains the single player owner for both organs.
+        // Both shells intentionally share the one service-owned Media3 session.
+        // Morphing is a presentation/navigation transition, not a player handoff:
+        // pausing and asynchronously resuming here creates a race and can restart
+        // media that the user paused. Keep the existing session untouched.
         val destinationOrgan = if (enteringSwarlyx) MediaOrgan.SWARLYX else MediaOrgan.VIDXLY
         organTransitionScope.launch {
             organCoordinator.morph(
                 destination = destinationOrgan,
-                yieldSource = { _, _ -> PlaybackCommands.pauseForOrganHandoff(context) },
-                activateDestination = { _, _ -> PlaybackCommands.resumeAfterOrganHandoff(context) }
+                yieldSource = { _, _ -> },
+                activateDestination = { _, _ -> }
             )
             // Keep each personality's independent navigation/saveable state.
             experienceMode = if (enteringSwarlyx) ExperienceMode.MUSIC else ExperienceMode.VIDEO
