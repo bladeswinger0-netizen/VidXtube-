@@ -313,7 +313,7 @@ assert_contains 'app/src/main/res/layout/player_view_pip.xml' 'app:surface_type=
 assert_contains "$APP" 'Do not clear this controller when PiP starts.'
 assert_contains "$APP" 'onSelectStream'
 assert_contains "$APP" 'sponsorCategoriesExpanded'
-assert_contains "$APP" 'startsWith("en-", ignoreCase = true)'
+assert_contains "core/model/src/main/java/app/vidxtube/core/model/CaptionTrackSelector.kt" 'startsWith("en-", ignoreCase = true)'
 assert_contains "$APP" 'var settingsTab by remember(mediaId)'
 assert_contains "$APP" 'rememberSaveable'
 assert_contains "$APP" 'putBoolean("search_open", searchOpen)'
