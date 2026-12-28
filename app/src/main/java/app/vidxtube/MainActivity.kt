@@ -2130,6 +2130,17 @@ private fun VidXtubeApp(
                                     },
                                     sponsorSegments = sponsorSegments,
                                     sponsorVoteStatus = sponsorVoteStatus,
+                                    branding = deArrowCandidates,
+                                    communityApi = communityApi,
+                                    onBrandingRefresh = { refreshed ->
+                                        deArrowCandidates = refreshed
+                                        deArrowTitle = refreshed?.title
+                                    },
+                                    onSponsorSegmentsRefresh = { refreshed ->
+                                        sponsorSegments = refreshed
+                                        PlaybackCommands.updateSponsorSegments(context.applicationContext,
+                                            refreshed.map { it.startSeconds to it.endSeconds })
+                                    },
                                     onVoteSponsorSegment = { segment, upvote ->
                                         scope.launch {
                                             val result = communityApi.voteOnSponsorSegment(
@@ -2267,24 +2278,6 @@ private fun VidXtubeApp(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                CommunityContributionPanel(
-                                    videoId = video.id,
-                                    userId = sponsorBlockLocalUserId(context),
-                                    currentPositionMs = currentPlaybackPositionMs,
-                                    durationSeconds = video.durationSeconds?.toDouble(),
-                                    branding = deArrowCandidates,
-                                    sponsorSegments = sponsorSegments,
-                                    api = communityApi,
-                                    onBrandingRefresh = { refreshed ->
-                                        deArrowCandidates = refreshed
-                                        deArrowTitle = refreshed?.title
-                                    },
-                                    onSponsorSegmentsRefresh = { refreshed ->
-                                        sponsorSegments = refreshed
-                                        PlaybackCommands.updateSponsorSegments(context.applicationContext,
-                                            refreshed.map { it.startSeconds to it.endSeconds })
-                                    }
-                                )
                                 Spacer(Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     val isSaved = video.id in savedVideoIds
@@ -3426,6 +3419,10 @@ private fun PlayerSurface(
     onSponsorCategoriesChange: (Set<String>) -> Unit,
     sponsorSegments: List<SponsorSegment>,
     sponsorVoteStatus: String?,
+    branding: DeArrowBranding?,
+    communityApi: CommunityApi,
+    onBrandingRefresh: (DeArrowBranding?) -> Unit,
+    onSponsorSegmentsRefresh: (List<SponsorSegment>) -> Unit,
     onVoteSponsorSegment: (SponsorSegment, Boolean) -> Unit,
     chapters: List<StreamChapter>,
     storyboard: StoryboardPreview?,
@@ -4038,6 +4035,17 @@ private fun PlayerSurface(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CommunityContributionPanel(
+                                    videoId = mediaId,
+                                    userId = sponsorBlockLocalUserId(context),
+                                    currentPositionMs = positionMs,
+                                    durationSeconds = (durationMs / 1000L).takeIf { it > 0L }?.toDouble(),
+                                    branding = branding,
+                                    sponsorSegments = sponsorSegments,
+                                    api = communityApi,
+                                    onBrandingRefresh = onBrandingRefresh,
+                                    onSponsorSegmentsRefresh = onSponsorSegmentsRefresh
+                                )
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("SponsorBlock", style = MaterialTheme.typography.titleSmall, color = Color.White)
