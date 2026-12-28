@@ -27,6 +27,11 @@ required=(
   core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
   core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
   core/sabr/build.gradle.kts
+  core/model/src/main/java/app/vidxtube/core/model/SabrPlaybackMetadata.kt
+  core/extractor/src/main/java/app/vidxtube/core/extractor/InnerTubeXProvider.kt
+  core/player/src/main/java/app/vidxtube/core/player/SabrPlaybackSourceFactory.kt
+  core/player/src/main/java/app/vidxtube/core/player/SabrOkHttpDataSource.kt
+  core/player/src/main/java/app/vidxtube/core/player/SabrPlaybackRegistry.kt
   core/sabr/src/main/java/app/vidxtube/core/sabr/protocol/UmpPartReader.kt
   core/sabr/src/test/java/app/vidxtube/core/sabr/protocol/UmpPartReaderTest.kt
   core/extractor/src/test/java/app/vidxtube/core/extractor/VideoExtractionRepositoryTest.kt
@@ -243,11 +248,16 @@ assert "PlaybackCheckpointPolicy.canonicalMediaId(" in recipe
 assert "PlaybackCheckpointPolicy.positionMs(positionMs)" in recipe
 print("PASS: durable checkpoint stores canonical identity and intent, never expiring stream secrets")
 PY
-recipe_line="$(grep -n 'saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)' "$PLAYER" | cut -d: -f1)"
-source_line="$(grep -n 'activePlayer.setMediaSource(source, resumePosition)' "$PLAYER" | cut -d: -f1)"
-test -n "$recipe_line" && test -n "$source_line" && test "$recipe_line" -lt "$source_line" || {
-  echo 'FAIL: replacement checkpoint recipe must be committed before preparing the new media source'; exit 1
+recipe_line="$(grep -n 'saveCheckpointRecipe(commandIntent, requestedPlayWhenReady, resumePosition)' "$PLAYER" | head -n 1 | cut -d: -f1)"
+source_lines="$(grep -n 'activePlayer.setMediaSource(source, resumePosition)' "$PLAYER" | cut -d: -f1)"
+test -n "$recipe_line" && test -n "$source_lines" || {
+  echo 'FAIL: replacement checkpoint recipe or media-source preparation call is missing'; exit 1
 }
+while IFS= read -r source_line; do
+  test "$recipe_line" -lt "$source_line" || {
+    echo 'FAIL: replacement checkpoint recipe must be committed before every media-source preparation path'; exit 1
+  }
+done <<< "$source_lines"
 if grep -Fq 'activePlayer.currentPosition' "$PLAYER"; then
   echo 'FAIL: stream replacement must honor the explicit captured resume position'; exit 1
 fi
@@ -261,6 +271,12 @@ assert_contains "$PLAYER" 'persistCheckpointPosition(commitToDisk = true)'
 assert_contains "$PLAYER" 'override fun onTaskRemoved(rootIntent: Intent?)'
 assert_contains "$PLAYER" 'override fun onDestroy()'
 assert_contains "$PLAYER" 'MergingMediaSource'
+assert_contains "$PLAYER" 'SabrPlaybackSourceFactory.create(this, sabrMetadata, videoItem)'
+assert_contains 'core/extractor/src/main/java/app/vidxtube/core/extractor/InnerTubeXProvider.kt' 'sabrFirst = true'
+assert_contains 'core/extractor/src/main/java/app/vidxtube/core/extractor/InnerTubeXProvider.kt' 'allowSabr = true'
+assert_contains 'core/extractor/src/main/java/app/vidxtube/core/extractor/InnerTubeXProvider.kt' 'SabrPlaybackMetadata('
+assert_contains 'core/player/src/main/java/app/vidxtube/core/player/SabrOkHttpDataSource.kt' 'requestBuilder.post(requestBody)'
+assert_contains 'core/player/src/main/java/app/vidxtube/core/player/SabrPlaybackRegistry.kt' 'fun take('
 assert_contains "$PLAYER" 'sponsorTicker'
 assert_contains "$PLAYER" 'ACTION_UPDATE_SPONSOR_SEGMENTS'
 assert_contains "$APP" 'private fun FloatingMiniPlayer('
