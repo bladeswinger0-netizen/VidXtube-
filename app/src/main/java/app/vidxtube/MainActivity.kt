@@ -3150,7 +3150,7 @@ private fun Modifier.collapseOnDownSwipe(mediaId: String, onCollapse: (Boolean) 
     }
 
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 @Composable
 private fun VidxlyHorizonCapsule(
     mediaId: String,
