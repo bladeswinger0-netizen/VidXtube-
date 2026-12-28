@@ -2,6 +2,7 @@ package app.vidxtube
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -129,7 +130,7 @@ internal fun HorizonCapsule(
                 Text(organLabel, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text(title.ifBlank { "Nothing playing" }, color = Color.White, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp,
-                    modifier = Modifier.pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures(onTap = { onExpand() }) })
+                    modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onExpand() }) })
                 Text(subtitle.ifBlank { "Horizon Capsule · swipe to scrub" }, color = Color(0xFFB8B1C5),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
                 androidx.compose.material3.LinearProgressIndicator(
