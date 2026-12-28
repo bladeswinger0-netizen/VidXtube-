@@ -50,6 +50,25 @@ class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
                 reopened.close()
             }
 
+            val lostKeyRoot = File(app.cacheDir, "batch1-lost-key-${UUID.randomUUID()}")
+            val lostKeyContext = object : ContextWrapper(app) {
+                override fun getApplicationContext(): Context = this
+                override fun getDatabasePath(name: String): File =
+                    File(File(lostKeyRoot, "databases").also { it.mkdirs() }, name)
+                override fun getNoBackupFilesDir(): File =
+                    File(lostKeyRoot, "no_backup").also { it.mkdirs() }
+            }
+            val lostKeyHandles = OrganVaultFactory.open(lostKeyContext)
+            lostKeyHandles.vidxly.saveSubscription(
+                SubscriptionEntity("lost-key-test", "Must remain locked", "https://example.test/rss", null, 1L)
+            )
+            lostKeyHandles.close()
+            File(lostKeyContext.noBackupFilesDir, "vault-keys/vidxly.key").delete()
+            val lostKeyFailure = runCatching { OrganVaultFactory.open(lostKeyContext) }.exceptionOrNull()
+            assertTrue(lostKeyFailure is VaultKeyUnavailableException)
+            assertTrue(lostKeyContext.getDatabasePath(VaultId.VIDXLY.databaseName).exists())
+            lostKeyRoot.deleteRecursively()
+
             val damaged = isolated.getDatabasePath(VaultId.VIDXLY.databaseName)
             val bytes = damaged.readBytes()
             bytes[0] = (bytes[0].toInt() xor 0x55).toByte()
