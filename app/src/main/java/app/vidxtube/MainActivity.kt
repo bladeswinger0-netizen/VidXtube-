@@ -3741,6 +3741,21 @@ private fun PlayerSurface(
                         Text(formatPlayerTime(displayedPosition), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
                         Box(Modifier.weight(1f).height(22.dp)) {
+                            Slider(
+                                value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
+                                onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
+                                onValueChangeFinished = {
+                                    if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
+                                    scrubbing = false
+                                },
+                                enabled = activeController != null && total > 0L,
+                                modifier = Modifier.fillMaxWidth().height(22.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color(0xFFC5A7FF),
+                                    activeTrackColor = Color(0xFFC5A7FF),
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.24f)
+                                )
+                            )
                             if (total > 0L && sponsorBlockEnabled && sponsorSegments.isNotEmpty()) {
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                                     val trackHeight = 4.dp.toPx()
@@ -3765,21 +3780,6 @@ private fun PlayerSurface(
                                     }
                                 }
                             }
-                            Slider(
-                                value = if (total > 0L) (displayedPosition.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { value -> scrubbing = true; scrubPosition = value * total.toFloat() },
-                                onValueChangeFinished = {
-                                    if (total > 0L) activeController?.seekTo(scrubPosition.toLong().coerceIn(0L, total))
-                                    scrubbing = false
-                                },
-                                enabled = activeController != null && total > 0L,
-                                modifier = Modifier.fillMaxWidth().height(22.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color(0xFFC5A7FF),
-                                    activeTrackColor = Color(0xFFC5A7FF),
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.24f)
-                                )
-                            )
                         }
                         Text(formatPlayerTime(total), color = Color.White.copy(alpha = 0.72f),
                             style = MaterialTheme.typography.labelSmall)
