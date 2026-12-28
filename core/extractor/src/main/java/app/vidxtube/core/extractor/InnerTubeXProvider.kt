@@ -83,8 +83,9 @@ class InnerTubeXProvider(context: Context) : ExtractionProvider {
                     val bootstrap = playable.bootstrap
                     val audio = SabrPlaybackFormat(
                         itag = bootstrap.audioFormat.itag, mimeType = bootstrap.mimeType,
-                        codecs = source.codecs, bitrate = source.bitrate, audioTrackId = bootstrap.audioTrackId,
-                        isDrc = bootstrap.isDrc, durationMs = bootstrap.durationMs,
+                        codecs = source.codecs, width = null, height = null, bitrate = source.bitrate,
+                        audioTrackId = bootstrap.audioTrackId, language = null, isDrc = bootstrap.isDrc,
+                        durationMs = bootstrap.durationMs,
                         sampleRate = source.sampleRate, lastModified = bootstrap.audioFormat.lastModified,
                         xtags = bootstrap.audioFormat.xtags
                     )
@@ -92,7 +93,8 @@ class InnerTubeXProvider(context: Context) : ExtractionProvider {
                         SabrPlaybackFormat(
                             itag = rendition.format.itag, mimeType = rendition.mimeType,
                             codecs = source.videoCodecs, width = rendition.width, height = rendition.height,
-                            bitrate = rendition.bitrate, durationMs = bootstrap.durationMs,
+                            bitrate = rendition.bitrate, audioTrackId = null, language = null, isDrc = false,
+                            durationMs = bootstrap.durationMs,
                             lastModified = rendition.format.lastModified, xtags = rendition.format.xtags
                         )
                     }.ifEmpty {
@@ -105,6 +107,7 @@ class InnerTubeXProvider(context: Context) : ExtractionProvider {
                                 width = bootstrap.selectedVideoWidth ?: source.videoWidth,
                                 height = bootstrap.selectedVideoHeight ?: source.videoHeight,
                                 bitrate = bootstrap.selectedVideoBitrate ?: source.videoBitrate,
+                                audioTrackId = null, language = null, isDrc = false,
                                 durationMs = bootstrap.durationMs,
                                 lastModified = selected.lastModified,
                                 xtags = selected.xtags
