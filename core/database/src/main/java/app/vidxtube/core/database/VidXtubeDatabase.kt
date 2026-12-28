@@ -34,7 +34,7 @@ abstract class VidXtubeDatabase : RoomDatabase() {
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS lyrics_line_fts USING FTS4(videoId TEXT NOT NULL, lineText TEXT NOT NULL)")
-                db.execSQL("INSERT INTO lyrics_line_fts(videoId, lineText) SELECT videoId, rawLyrics FROM lyrics_cache")
+                db.execSQL("WITH RECURSIVE lyric_lines(videoId, remaining, lineText) AS (SELECT videoId, replace(rawLyrics, char(13), '') || char(10), '' FROM lyrics_cache UNION ALL SELECT videoId, substr(remaining, instr(remaining, char(10)) + 1), substr(remaining, 1, instr(remaining, char(10)) - 1) FROM lyric_lines WHERE remaining <> '') INSERT INTO lyrics_line_fts(videoId, lineText) SELECT videoId, trim(lineText) FROM lyric_lines WHERE trim(lineText) <> ''")
             }
         }
         val MIGRATION_5_6 = object : Migration(5, 6) {
