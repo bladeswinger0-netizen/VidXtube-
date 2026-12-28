@@ -6,7 +6,7 @@ android { namespace = "app.vidxtube.core.database"; compileSdk = 37; compileSdkM
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
-    api(libs.room.runtime)
+    implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     implementation(libs.sqlcipher.android)
     ksp(libs.room.compiler)

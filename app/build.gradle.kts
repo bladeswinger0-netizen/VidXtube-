@@ -45,8 +45,6 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.lifecycle.runtime)
     implementation(libs.lifecycle.compose)
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
     implementation(libs.datastore)
     implementation(libs.work.runtime)
     implementation(libs.media3.exoplayer)

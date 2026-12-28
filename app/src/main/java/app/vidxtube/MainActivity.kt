@@ -66,14 +66,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.room.Room
-import androidx.room.withTransaction
-import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.database.OrganVaultFactory
-import app.vidxtube.core.database.SwarlyxLegacyImporter
 import app.vidxtube.core.database.LegacyOrganVaultImporter
-import app.vidxtube.core.database.VidxlyLegacyImporter
-import app.vidxtube.core.database.DatabaseRecovery
+import app.vidxtube.core.database.LegacySharedDatabaseMigrator
 import app.vidxtube.core.database.WatchHistoryEntity
 import app.vidxtube.core.database.SavedVideoEntity
 import app.vidxtube.core.database.FeedItemEntity
@@ -720,22 +715,6 @@ private fun VidXtubeApp(
     // Open isolated organ stores while the legacy database remains available for staged migration.
     val organVaults = remember(context) { OrganVaultFactory.open(context) }
 
-    val database = remember(context) {
-        Room.databaseBuilder(
-            context.applicationContext,
-            VidXtubeDatabase::class.java,
-            "vidxtube-local.db"
-        ).addMigrations(
-            VidXtubeDatabase.MIGRATION_1_2,
-            VidXtubeDatabase.MIGRATION_2_3,
-            VidXtubeDatabase.MIGRATION_3_4,
-            VidXtubeDatabase.MIGRATION_4_5,
-            VidXtubeDatabase.MIGRATION_5_6,
-            VidXtubeDatabase.MIGRATION_6_7,
-            VidXtubeDatabase.MIGRATION_7_8
-        ).build()
-    }
-
     val vidxlyDao = remember(organVaults) { organVaults.vidxly.dao() }
     val searchRepository = remember { YouTubeSearchRepository() }
     val channelFeedRepository = remember { YouTubeRssRepository() }
@@ -744,32 +723,16 @@ private fun VidXtubeApp(
     val playlists by vidxlyDao.observePlaylists().collectAsState(initial = emptyList())
     val savedVideos by vidxlyDao.observeSavedVideos().collectAsState(initial = emptyList())
     val savedVideoIds = remember(savedVideos) { savedVideos.map { it.videoId }.toSet() }
-    LaunchedEffect(database, organVaults) {
+    LaunchedEffect(organVaults) {
         runCatching {
             LegacyOrganVaultImporter.migrateExisting(context, organVaults)
         }.onFailure { failure ->
             android.util.Log.e("SrotInfinity", "Legacy organ migration deferred; original files are preserved", failure)
         }
-        val sharedImportSucceeded = runCatching {
-            SwarlyxLegacyImporter.migrateIfNeeded(database, organVaults.swarlyx)
-            VidxlyLegacyImporter.migrateIfNeeded(database, organVaults.vidxly)
-            true
-        }.getOrElse { failure ->
-            android.util.Log.e("SrotInfinity", "Shared legacy import deferred; original database remains available", failure)
-            false
-        }
-        if (sharedImportSucceeded) {
-            database.close()
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    DatabaseRecovery.quarantine(
-                        context, "vidxtube-local.db",
-                        "Video and audio rows imported into their separate encrypted organ vaults"
-                    )
-                }.onFailure { failure ->
-                    android.util.Log.e("SrotInfinity", "Legacy database preserved but quarantine deferred", failure)
-                }
-            }
+        runCatching {
+            LegacySharedDatabaseMigrator.migrate(context, organVaults)
+        }.onFailure { failure ->
+            android.util.Log.e("SrotInfinity", "Shared legacy migration deferred; original database remains available", failure)
         }
         audioQueueItems = organVaults.swarlyx.dao().getAudioQueue().map { track ->
             Video(
@@ -896,7 +859,7 @@ private fun VidXtubeApp(
         onDispose { MediaController.releaseFuture(future) }
     }
 
-    LaunchedEffect(database, queueLoadAttempt) {
+    LaunchedEffect(organVaults, queueLoadAttempt) {
         queueLoadError = null
         try {
             val stored = vidxlyDao.getPlaybackQueue()

@@ -1,0 +1,53 @@
+package app.vidxtube.core.database
+
+import android.content.Context
+import androidx.room.Room
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Owns the final access to the old mixed-organ database. The app module never
+ * receives its DAO: it can only request a one-way migration into the two
+ * isolated encrypted stores. The source is quarantined after both imports
+ * commit and verify successfully.
+ */
+object LegacySharedDatabaseMigrator {
+    private const val DATABASE_NAME = "vidxtube-local.db"
+
+    suspend fun migrate(context: Context, destinations: OrganVaultHandles): Boolean =
+        withContext(Dispatchers.IO) {
+            val app = context.applicationContext
+            val file = app.getDatabasePath(DATABASE_NAME)
+            if (!file.exists()) return@withContext false
+
+            val legacy = Room.databaseBuilder(app, VidXtubeDatabase::class.java, DATABASE_NAME)
+                .addMigrations(
+                    VidXtubeDatabase.MIGRATION_1_2,
+                    VidXtubeDatabase.MIGRATION_2_3,
+                    VidXtubeDatabase.MIGRATION_3_4,
+                    VidXtubeDatabase.MIGRATION_4_5,
+                    VidXtubeDatabase.MIGRATION_5_6,
+                    VidXtubeDatabase.MIGRATION_6_7,
+                    VidXtubeDatabase.MIGRATION_7_8
+                )
+                .build()
+
+            try {
+                // Both importers use source snapshots and atomic destination
+                // transactions. Neither mutates the shared source database.
+                SwarlyxLegacyImporter.migrateIfNeeded(legacy, destinations.swarlyx)
+                VidxlyLegacyImporter.migrateIfNeeded(legacy, destinations.vidxly)
+            } catch (failure: Throwable) {
+                legacy.close()
+                throw failure
+            }
+            legacy.close()
+
+            DatabaseRecovery.quarantine(
+                app,
+                DATABASE_NAME,
+                "Both organ imports committed and verified in their isolated encrypted vaults"
+            )
+            true
+        }
+}
