@@ -78,3 +78,13 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - Manual quality replacements continue through the shared playback coordinator with the canonical watch URL, selected video height, separate audio MIME type, and bitrate metadata, keeping the service's bounded fresh-extraction recovery recipe available.
 - Service-side recovery re-reads the current position and play intent immediately before replacing the failed source, so a seek or pause made while extraction is in flight is not overwritten by the older error-time snapshot. If the player has reset to IDLE, recovery falls back to the position captured when the error occurred.
 - Caption language remains preference-backed and is reapplied to each newly attached controller; playback speed is likewise restored from the saved preference. Actual signed-URL expiry, device decoder behaviour, and caption availability remain device/runtime validation items.
+
+
+### Consolidated playback continuity and caption recovery
+
+- Service recovery now uses one pure continuity snapshot taken immediately before source replacement. It clamps the live playhead to a valid non-negative position and preserves the current `playWhenReady` user intent, including a pause made while extraction is running.
+- Recovery application is guarded by request generation, current media identity and the active player instance both after extraction and after media-source construction. A stale extraction cannot replace a newer media item or a superseding recovery.
+- Refreshed caption tracks replace the previous transient caption recipe when the extractor returns tracks. If a refresh temporarily returns no caption tracks, the previous subtitle configurations are retained instead of silently dropping captions. The saved language/off preference remains owned by DataStore and is reapplied by the player surface on controller/stream reconnection.
+- New `PlaybackContinuityPolicyTest` coverage verifies playhead clamping, paused/playing intent preservation, stale-generation/media/player rejection, refreshed-caption preference and empty-refresh caption retention.
+- Quality changes continue to capture the live controller position and play intent; stream replacement retains the existing separate audio URL/MIME/header pairing. The service recovery budget remains bounded to one fresh extraction and two alternate-rendition attempts.
+- CI can validate policy and compilation, but signed-URL expiry, real decoder/A/V synchronisation, subtitle rendering and controller reconnection still require physical-device playback checks.
