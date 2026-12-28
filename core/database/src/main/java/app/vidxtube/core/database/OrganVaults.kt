@@ -78,6 +78,21 @@ interface VidxlyVaultDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun importBhavishyaPreferences(items: List<BhavishyaPreferenceEntity>)
 
+    @Query("SELECT * FROM bhavishya_preferences WHERE domain = :domain ORDER BY updatedAt DESC")
+    fun observeBhavishyaPreferences(domain: String): Flow<List<BhavishyaPreferenceEntity>>
+
+    @Query("SELECT * FROM subscriptions ORDER BY channelName COLLATE NOCASE")
+    fun observeSubscriptions(): Flow<List<SubscriptionEntity>>
+
+    @Query("SELECT * FROM feed_items ORDER BY publishedAt DESC LIMIT :limit")
+    fun observeFeed(limit: Int = 100): Flow<List<FeedItemEntity>>
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist_videos WHERE playlistId = :playlistId ORDER BY sortOrder ASC")
+    fun observePlaylistVideos(playlistId: String): Flow<List<PlaylistVideoEntity>>
+
     @Query("SELECT * FROM watch_history ORDER BY watchedAt DESC LIMIT :limit")
     fun observeHistory(limit: Int = 100): Flow<List<WatchHistoryEntity>>
 
