@@ -70,3 +70,11 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - Chapter metadata is filtered against the known media duration before display or seeking. The chapter panel highlights the chapter containing the current playback position, and chapter seeks use a bounded validated target.
 - Quality selection and recovery now reject blank-URL, audio-only, unknown-height, and sub-144p renditions as video choices. Auto still prefers adaptive DASH, then HLS, then the highest valid fixed rendition; fallback candidates are restricted to valid video renditions.
 - New unit coverage exercises gesture classification, chapter boundaries/active chapter selection, and invalid stream rejection. Runtime playback, signed-URL refresh and A/V sync still require device-level verification.
+
+
+### Playback continuity and recovery integration
+
+- Manual quality changes now capture the live MediaController position and `playWhenReady` intent at the moment the user selects a rendition. The replacement stream starts from that position and preserves pause/play state instead of unconditionally resuming.
+- The replacement MediaItem now carries the canonical watch URL, selected video height, and separate audio MIME type, keeping the service's bounded fresh-extraction recovery recipe available after manual quality changes.
+- Service-side recovery re-reads the current position and play intent immediately before replacing the failed source, so a seek or pause made while extraction is in flight is not overwritten by the older error-time snapshot. If the player has reset to IDLE, recovery falls back to the position captured when the error occurred.
+- Caption language remains preference-backed and is reapplied to each newly attached controller; playback speed is likewise restored from the saved preference. Actual signed-URL expiry, device decoder behaviour, and caption availability remain device/runtime validation items.

@@ -375,8 +375,10 @@ class VidXtubePlaybackService : MediaSessionService() {
         val sourceUrl = extras.getString(PlaybackCommands.EXTRA_SOURCE_URL)
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return
         val mediaId = item.mediaId
-        val positionMs = active.currentPosition.coerceAtLeast(0L)
-        val wasPlaying = active.playWhenReady
+        // Keep the initial failure position as a fallback, but read live position
+        // and user play intent again when the refreshed recipe is ready. A pause or
+        // seek made while extraction is running must not be undone by recovery.
+        val failurePositionMs = active.currentPosition.coerceAtLeast(0L)
         val audioOnly = extras.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
         val previousAttempt = extras.getInt("recovery_attempt_count", 0).coerceIn(0, StreamRecoveryPolicy.MAX_ATTEMPTS_PER_ITEM)
         if (previousAttempt >= StreamRecoveryPolicy.MAX_ATTEMPTS_PER_ITEM) return
@@ -439,7 +441,15 @@ class VidXtubePlaybackService : MediaSessionService() {
                 MergingMediaSource(videoSource, audioSource)
             }
             if (generation != recoveryGeneration || player !== active || active.currentMediaItem?.mediaId != mediaId) return@launch
-            active.setMediaSource(source, positionMs); active.prepare(); active.playWhenReady = wasPlaying
+            val replacementPositionMs = if (active.playbackState == androidx.media3.common.Player.STATE_IDLE) {
+                failurePositionMs
+            } else {
+                active.currentPosition.coerceAtLeast(0L)
+            }
+            val shouldResume = active.playWhenReady
+            active.setMediaSource(source, replacementPositionMs)
+            active.prepare()
+            active.playWhenReady = shouldResume
             PlaybackDiagnostics.record(PlaybackDiagnosticEvent.RECOVERY_REQUESTED)
         }
     }
