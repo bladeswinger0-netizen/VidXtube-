@@ -84,18 +84,12 @@ class VidXtubePlaybackService : MediaSessionService() {
             val active = player
             if (active != null && active.isPlaying && sponsorSegments.isNotEmpty()) {
                 val position = active.currentPosition
-                sponsorSegments.forEachIndexed { index, segment ->
-                    if (position < segment.first - 2_000L) skippedSegments.remove(index)
-                }
-                // Ranges are normalized and merged before reaching the ticker.
-                // Seek at most once per tick so overlapping submissions cannot
-                // chain multiple stale-position seeks in one pass.
-                val activeIndex = sponsorSegments.indexOfFirst { (start, end) ->
-                    position >= start && position < end
-                }
-                if (activeIndex >= 0 && activeIndex !in skippedSegments) {
-                    skippedSegments.add(activeIndex)
-                    active.seekTo(sponsorSegments[activeIndex].second)
+                SponsorSkipPolicy.rearmIndices(position, sponsorSegments).forEach(skippedSegments::remove)
+                // The same policy covers normal playback and a user seek into a range.
+                // Select at most one target per tick to avoid stale-position seek chains.
+                SponsorSkipPolicy.nextSkipTarget(position, sponsorSegments, skippedSegments)?.let { (index, endMs) ->
+                    skippedSegments.add(index)
+                    active.seekTo(endMs)
                 }
             }
             if (player?.isPlaying == true) mainHandler.postDelayed(this, 400L)

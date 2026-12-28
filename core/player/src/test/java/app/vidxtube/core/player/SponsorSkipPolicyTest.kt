@@ -1,6 +1,7 @@
 package app.vidxtube.core.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SponsorSkipPolicyTest {
@@ -29,5 +30,23 @@ class SponsorSkipPolicyTest {
         assertEquals(emptyList<Pair<Long, Long>>(), SponsorSkipPolicy.normalize(listOf(
             -5.0 to -1.0, 10.0 to 10.0, Double.NEGATIVE_INFINITY to 20.0
         )))
+    }
+
+    @Test fun manualSeekIntoRangeSelectsOnlyTheContainingUnskippedInterval() {
+        val intervals = listOf(10_000L to 30_000L, 40_000L to 50_000L)
+        assertEquals(0 to 30_000L, SponsorSkipPolicy.nextSkipTarget(22_000L, intervals, emptySet()))
+        assertNull(SponsorSkipPolicy.nextSkipTarget(22_000L, intervals, setOf(0)))
+        assertEquals(1 to 50_000L, SponsorSkipPolicy.nextSkipTarget(45_000L, intervals, setOf(0)))
+        assertNull(SponsorSkipPolicy.nextSkipTarget(35_000L, intervals, emptySet()))
+        assertNull(SponsorSkipPolicy.nextSkipTarget(-1L, intervals, emptySet()))
+    }
+
+    @Test fun rangeIsRearmedOnlyAfterRewindingPastTolerance() {
+        val intervals = listOf(10_000L to 20_000L, 30_000L to 40_000L)
+        assertEquals(listOf(0), SponsorSkipPolicy.rearmIndices(7_999L, intervals))
+        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(8_000L, intervals))
+        assertEquals(listOf(0, 1), SponsorSkipPolicy.rearmIndices(0L, intervals))
+        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(-1L, intervals))
+        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(0L, intervals, -1L))
     }
 }

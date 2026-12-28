@@ -24,4 +24,33 @@ object SponsorSkipPolicy {
         }
         return merged
     }
+
+    /**
+     * Finds one unskipped interval containing the current position.
+     * This intentionally also handles a manual seek into a marked interval.
+     */
+    fun nextSkipTarget(
+        positionMs: Long,
+        intervals: List<Pair<Long, Long>>,
+        skippedIndices: Set<Int>
+    ): Pair<Int, Long>? {
+        if (positionMs < 0L) return null
+        val index = intervals.indexOfFirst { (start, end) ->
+            positionMs >= start && positionMs < end
+        }
+        if (index < 0 || index in skippedIndices) return null
+        return index to intervals[index].second
+    }
+
+    /** Re-arm a range only after playback has moved at least [rewindToleranceMs] before it. */
+    fun rearmIndices(
+        positionMs: Long,
+        intervals: List<Pair<Long, Long>>,
+        rewindToleranceMs: Long = 2_000L
+    ): List<Int> {
+        if (positionMs < 0L || rewindToleranceMs < 0L) return emptyList()
+        return intervals.indices.filter { index ->
+            positionMs < intervals[index].first - rewindToleranceMs
+        }
+    }
 }
