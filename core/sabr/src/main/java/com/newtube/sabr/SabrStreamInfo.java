@@ -5,6 +5,7 @@ import android.net.Uri;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
+import androidx.media3.common.util.UnstableApi;
 
 import com.google.protobuf.ByteString;
 import com.newtube.sabr.proto.misc.FormatId;
@@ -19,6 +20,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Immutable metadata for one already-permitted ordinary VOD response. Contains no account API. */
+@UnstableApi
 public final class SabrStreamInfo {
     public final String videoId;
     public final long durationUs;
