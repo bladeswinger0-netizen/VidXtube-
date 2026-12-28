@@ -98,6 +98,7 @@ import app.vidxtube.core.player.organ.MediaOrgan
 import app.vidxtube.core.player.organ.OrganPlaybackCoordinator
 import app.vidxtube.core.player.PlaybackCheckpointPolicy
 import app.vidxtube.core.player.PlaybackDiagnostics
+import app.vidxtube.core.player.CinemaGesturePolicy
 import app.vidxtube.core.player.PlaybackDiagnosticEvent
 import app.vidxtube.core.player.StreamRecoveryPolicy
 import app.vidxtube.core.player.StreamErrorClassifier
@@ -3544,7 +3545,7 @@ private fun PlayerSurface(
                                 override fun onLongPress(event: android.view.MotionEvent) {
                                     if (!activeController.isPlaying || holdSpeedActive) return
                                     speedBeforeHold = activeController.playbackParameters.speed
-                                    activeController.setPlaybackSpeed(2f)
+                                    activeController.setPlaybackSpeed(CinemaGesturePolicy.HOLD_WARP_SPEED)
                                     holdSpeedActive = true
                                     seekIndicator = "2× warp"
                                 }
@@ -3556,7 +3557,7 @@ private fun PlayerSurface(
                             seekDetector.onTouchEvent(event)
                             if ((event.actionMasked == android.view.MotionEvent.ACTION_UP ||
                                     event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) && holdSpeedActive) {
-                                activeController.setPlaybackSpeed(speedBeforeHold.coerceIn(0.25f, 4f))
+                                activeController.setPlaybackSpeed(CinemaGesturePolicy.restoreSpeed(speedBeforeHold))
                                 holdSpeedActive = false
                                 seekIndicator = null
                             }
