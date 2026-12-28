@@ -2,6 +2,7 @@ package app.vidxtube.core.database
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.Entity
 import androidx.room.Database
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
