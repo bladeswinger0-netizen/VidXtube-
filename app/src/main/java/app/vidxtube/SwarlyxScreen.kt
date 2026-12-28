@@ -198,6 +198,7 @@ private val SwarlyxCollectionSaver: Saver<AudioPlaylist?, List<String>> =
 @Composable
 internal fun SwarlyxScreen(
     database: VidXtubeDatabase,
+    onTransform: () -> Unit,
     repeatMode: AudioRepeatMode,
     shuffleEnabled: Boolean,
     shuffleOrder: List<Int>,
