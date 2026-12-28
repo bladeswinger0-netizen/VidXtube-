@@ -94,6 +94,8 @@ import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.CaptionStyleCompat
 import com.google.common.util.concurrent.ListenableFuture
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.organ.MediaOrgan
+import app.vidxtube.core.player.organ.OrganPlaybackCoordinator
 import app.vidxtube.core.player.PlaybackCheckpointPolicy
 import app.vidxtube.core.player.PlaybackDiagnostics
 import app.vidxtube.core.player.PlaybackDiagnosticEvent
@@ -570,6 +572,8 @@ private fun VidXtubeApp(
         )
     }
     val shellStateHolder = rememberSaveableStateHolder()
+    val organCoordinator = remember { OrganPlaybackCoordinator() }
+    val organTransitionScope = rememberCoroutineScope()
     var destination by rememberSaveable {
         mutableStateOf(Destination.values().firstOrNull { it.name == uiState.getString("destination", null) } ?: Destination.HOME)
     }
@@ -1874,8 +1878,19 @@ private fun VidXtubeApp(
                 playWhenReady = handoff.playWhenReady
             )
         }
-        // Keep each personality's own navigation context intact while its shell is hidden.
-        experienceMode = if (enteringSwarlyx) ExperienceMode.MUSIC else ExperienceMode.VIDEO
+        // Serialize the morph through the shared Media3 service. The source
+        // session yields before the destination shell is made active; the
+        // service remains the single player owner for both organs.
+        val destinationOrgan = if (enteringSwarlyx) MediaOrgan.SWARLYX else MediaOrgan.VIDXLY
+        organTransitionScope.launch {
+            organCoordinator.morph(
+                destination = destinationOrgan,
+                yieldSource = { _, _ -> PlaybackCommands.pauseForOrganHandoff(context) },
+                activateDestination = { _, _ -> PlaybackCommands.resumeAfterOrganHandoff(context) }
+            )
+            // Keep each personality's independent navigation/saveable state.
+            experienceMode = if (enteringSwarlyx) ExperienceMode.MUSIC else ExperienceMode.VIDEO
+        }
     }
 
     MaterialTheme(colorScheme = scheme) {
