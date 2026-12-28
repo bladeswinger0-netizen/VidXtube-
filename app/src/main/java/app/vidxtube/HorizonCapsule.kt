@@ -1,7 +1,7 @@
 package app.vidxtube
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +57,8 @@ internal fun HorizonCapsule(
 ) {
     var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var durationMs by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
-    var dragDistance by remember(player) { mutableLongStateOf(0L) }
+    var dragDistance by remember(player) { mutableFloatStateOf(0f) }
+    var verticalDistance by remember(player) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(player) {
         while (true) {
@@ -77,21 +79,31 @@ internal fun HorizonCapsule(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .pointerInput(player, durationMs) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { _ -> dragDistance = 0L },
-                        onHorizontalDrag = { change, amount ->
+                .pointerInput(player, durationMs, positionMs) {
+                    detectDragGestures(
+                        onDragStart = {
+                            dragDistance = 0f
+                            verticalDistance = 0f
+                        },
+                        onDrag = { change, amount ->
                             change.consume()
-                            dragDistance += amount.toLong()
+                            dragDistance += amount.x
+                            verticalDistance += amount.y
                         },
                         onDragEnd = {
-                            if (durationMs > 0L && abs(dragDistance) > 8L) {
-                                val delta = (dragDistance.toFloat() / size.width.toFloat() * durationMs * 0.32f).toLong()
+                            if (verticalDistance < -24f) {
+                                onExpand()
+                            } else if (durationMs > 0L && abs(dragDistance) > 8f) {
+                                val delta = (dragDistance / size.width.toFloat() * durationMs * 0.32f).toLong()
                                 player.seekTo((positionMs + delta).coerceIn(0L, durationMs))
                             }
-                            dragDistance = 0L
+                            dragDistance = 0f
+                            verticalDistance = 0f
                         },
-                        onDragCancel = { dragDistance = 0L }
+                        onDragCancel = {
+                            dragDistance = 0f
+                            verticalDistance = 0f
+                        }
                     )
                 }
                 .padding(start = 8.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
@@ -107,7 +119,7 @@ internal fun HorizonCapsule(
                 shape = RoundedCornerShape(50)
             ) {
                 IconButton(onClick = onMorph) {
-                    Icon(Icons.Default.MusicNote, contentDescription = "Switch between VidxLY and Swarlyx", tint = accent)
+                    Text("M", color = accent, fontWeight = FontWeight.Black, fontSize = 19.sp)
                 }
             }
             Column(
