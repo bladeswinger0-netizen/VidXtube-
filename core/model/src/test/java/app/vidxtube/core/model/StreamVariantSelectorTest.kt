@@ -19,7 +19,7 @@ class StreamVariantSelectorTest {
         assertEquals(null, StreamVariantSelector.standardQualityLabel(null))
     }
 
-    @Test fun qualityOptionsShowAutoAndOneBestRenditionPerTier() {
+    @Test fun qualityOptionsKeepEveryAvailableRenditionIncludingSameTierVariants() {
         val adaptive = StreamVariant(
             "https://example.invalid/manifest.mpd", "application/dash+xml",
             null, null, false, deliveryType = DeliveryType.DASH
@@ -35,8 +35,8 @@ class StreamVariantSelectorTest {
             stream(120, 30)
         )
         val options = StreamVariantSelector.qualityOptionIndices(streams)
-        assertEquals(listOf(0, 1, 3, 4, 6), options)
-        assertEquals(listOf(2160, 1440, 1080, 720),
+        assertEquals(listOf(0, 1, 3, 4, 5, 6), options)
+        assertEquals(listOf(2160, 1440, 1080, 1080, 720),
             options.drop(1).map { StreamVariantSelector.standardQualityHeight(streams[it].height) })
         assertEquals(false, options.any { streams[it].height == 120 })
     }

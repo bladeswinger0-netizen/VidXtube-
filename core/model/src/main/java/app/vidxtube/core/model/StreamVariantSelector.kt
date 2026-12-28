@@ -34,18 +34,15 @@ object StreamVariantSelector {
         val fixed = streams.indices.filter { index ->
             !streams[index].isAudioOnly && (streams[index].height ?: 0) >= 144
         }
-        val bestPerTier = fixed
-            .groupBy { index -> standardQualityHeight(streams[index].height) }
-            .values
-            .mapNotNull { indices ->
-                indices.maxWithOrNull(
-                    compareBy<Int> { streams[it].frameRate ?: 0 }
-                        .thenBy { streams[it].height ?: 0 }
-                        .thenBy { streams[it].bitrate ?: 0L }
-                )
-            }
-            .sortedByDescending { index -> standardQualityHeight(streams[index].height) ?: 0 }
-        return listOfNotNull(adaptive) + bestPerTier
+        // Preserve every extractor-provided rendition, including same-resolution
+        // alternatives with different frame rates, codecs, or bitrates.
+        val fixedOptions = fixed.sortedWith(
+            compareByDescending<Int> { standardQualityHeight(streams[it].height) ?: 0 }
+                .thenByDescending { streams[it].frameRate ?: 0 }
+                .thenByDescending { streams[it].bitrate ?: 0L }
+                .thenByDescending { streams[it].height ?: 0 }
+        )
+        return listOfNotNull(adaptive) + fixedOptions
     }
     fun selectIndex(streams: List<StreamVariant>, preferredHeight: Int?): Int {
         if (streams.isEmpty()) return -1

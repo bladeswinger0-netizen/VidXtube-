@@ -1940,6 +1940,7 @@ internal fun SwarlyxScreen(
                                         // The service already owns this validated successor. Advance its
                                         // Media3 playlist instead of tearing down and re-extracting the song.
                                         activeController.seekToNextMediaItem()
+                                        activeController.play()
                                     } else {
                                         // The look-ahead request may still be resolving or may have failed.
                                         // Keep the established extraction path as a bounded fallback.

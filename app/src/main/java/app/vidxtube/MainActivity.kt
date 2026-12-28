@@ -1926,10 +1926,12 @@ private fun VidXtubeApp(
                                                                     audioShuffleOrder = if (audioShuffleEnabled) {
                                                                         listOf(selectedIndex) + videos.indices.filter { it != selectedIndex }.shuffled()
                                                                     } else emptyList()
+                                                                    currentPlaybackPlayWhenReady = true
                                                                     openVideo(
                                                                         selected,
                                                                         audioOnlyRequested = true,
-                                                                        updateAutoplayContext = false
+                                                                        updateAutoplayContext = false,
+                                                                        playWhenReady = true
                                                                     )
                                                                 }
                                                             },
@@ -2078,6 +2080,20 @@ private fun VidXtubeApp(
                                     captions = captionTracks,
                                     streamVariants = streamVariants,
                                     selectedStreamIndex = selectedStreamIndex,
+                                    canPrevious = autoplayIndex > 0 && autoplayItems.getOrNull(autoplayIndex - 1) != null,
+                                    canNext = autoplayIndex >= 0 && autoplayIndex < autoplayItems.lastIndex,
+                                    onPrevious = {
+                                        autoplayItems.getOrNull(autoplayIndex - 1)?.let { previous ->
+                                            openVideo(previous, autoplayItemsForVideo = autoplayItems,
+                                                isAutoplayTransition = true, playWhenReady = true)
+                                        }
+                                    },
+                                    onNext = {
+                                        autoplayItems.getOrNull(autoplayIndex + 1)?.let { next ->
+                                            openVideo(next, autoplayItemsForVideo = autoplayItems,
+                                                isAutoplayTransition = true, playWhenReady = true)
+                                        } ?: playNext(isAutoplayTransition = true)
+                                    },
                                     onSelectStream = { index ->
                                         streamVariants.getOrNull(index)?.let { variant ->
                                             resumePositionMs = currentPlaybackPositionMs.coerceAtLeast(0L)
@@ -3399,6 +3415,10 @@ private fun PlayerSurface(
     captions: List<CaptionTrack>,
     streamVariants: List<StreamVariant>,
     selectedStreamIndex: Int,
+    canPrevious: Boolean,
+    canNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onSelectStream: (Int) -> Unit,
     sponsorBlockEnabled: Boolean,
     sponsorCategories: Set<String>,
@@ -3770,6 +3790,14 @@ private fun PlayerSurface(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         TextButton(
+                            enabled = activeController != null && canPrevious,
+                            onClick = {
+                                if ((activeController?.currentPosition ?: 0L) > 3_000L) activeController?.seekTo(0L)
+                                else onPrevious()
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) { Text("Previous", color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                        TextButton(
                             enabled = activeController != null,
                             onClick = { activeController?.seekTo((activeController.currentPosition - 10_000L).coerceAtLeast(0L)) },
                             contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
@@ -3794,6 +3822,11 @@ private fun PlayerSurface(
                             onClick = { activeController?.seekTo((activeController.currentPosition + 10_000L).coerceAtMost(activeController.duration.takeIf { it > 0L } ?: Long.MAX_VALUE)) },
                             contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
                         ) { Text("+10", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+                        TextButton(
+                            enabled = activeController != null && canNext,
+                            onClick = onNext,
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) { Text("Next", color = Color.White, style = MaterialTheme.typography.labelSmall) }
                         TextButton(
                             onClick = onPopOut,
                             contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
