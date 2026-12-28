@@ -743,10 +743,12 @@ private fun VidXtubeApp(
     LaunchedEffect(database, organVaults) {
         // Import existing Swarlyx data before the audio UI reads its new vault.
         // The legacy database remains intact for rollback and future VidxLY migration.
-        SwarlyxLegacyImporter.migrateIfNeeded(context, database, organVaults.swarlyx)
-        audioQueueItems = organVaults.swarlyx.dao().observeQueue().let { flow ->
-            kotlinx.coroutines.flow.first(flow)
-        }.map { track ->
+        runCatching {
+            SwarlyxLegacyImporter.migrateIfNeeded(context, database, organVaults.swarlyx)
+        }.onFailure { error ->
+            android.util.Log.e("SrotInfinity", "Swarlyx legacy import deferred; legacy data remains available", error)
+        }
+        audioQueueItems = database.dao().getAudioQueue().map { track ->
             Video(
                 id = track.videoId, title = track.title, channelId = track.artistId,
                 channelName = track.artistName, thumbnailUrl = track.artworkUrl,
