@@ -1,0 +1,141 @@
+package app.vidxtube
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.media3.common.Player
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+/**
+ * Shared VidxLY/Swarlyx playback capsule. It observes and controls the existing
+ * Media3 session; it never creates a player or a second playback owner.
+ */
+@Composable
+internal fun HorizonCapsule(
+    player: Player,
+    title: String,
+    subtitle: String,
+    organLabel: String,
+    accent: Color,
+    onExpand: () -> Unit,
+    onSearch: () -> Unit,
+    onMorph: () -> Unit,
+    onClose: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
+    var durationMs by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
+    var dragDistance by remember(player) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(player) {
+        while (true) {
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+            durationMs = player.duration.coerceAtLeast(0L)
+            delay(250L)
+        }
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = Color(0xE91B1725),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(28.dp),
+        shadowElevation = 16.dp,
+        tonalElevation = 8.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(player, durationMs) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragDistance = 0L },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            dragDistance += amount.toLong()
+                        },
+                        onDragEnd = {
+                            if (durationMs > 0L && abs(dragDistance) > 8L) {
+                                val delta = (dragDistance.toFloat() / size.width.toFloat() * durationMs * 0.32f).toLong()
+                                player.seekTo((positionMs + delta).coerceIn(0L, durationMs))
+                            }
+                            dragDistance = 0L
+                        },
+                        onDragCancel = { dragDistance = 0L }
+                    )
+                }
+                .padding(start = 8.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            IconButton(onClick = onSearch, modifier = Modifier.size(42.dp)) {
+                Icon(Icons.Default.Search, contentDescription = if (organLabel == "VIDXLY") "Search videos" else "Search songs and lyrics", tint = accent)
+            }
+            Surface(
+                modifier = Modifier.size(42.dp),
+                color = accent.copy(alpha = 0.15f),
+                shape = RoundedCornerShape(50)
+            ) {
+                IconButton(onClick = onMorph) {
+                    Icon(Icons.Default.MusicNote, contentDescription = "Switch between VidxLY and Swarlyx", tint = accent)
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(organLabel, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(title.ifBlank { "Nothing playing" }, color = Color.White, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp,
+                    modifier = Modifier.pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures(onTap = { onExpand() }) })
+                Text(subtitle.ifBlank { "Horizon Capsule · swipe to scrub" }, color = Color(0xFFB8B1C5),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                    color = accent,
+                    trackColor = Color.White.copy(alpha = 0.12f)
+                )
+            }
+            IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(42.dp)) {
+                Icon(if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (player.isPlaying) "Pause playback" else "Resume playback", tint = accent)
+            }
+            if (onClose != null) {
+                IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
+                    Text("×", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                }
+            }
+        }
+    }
+}
