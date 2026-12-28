@@ -45,6 +45,10 @@ object LegacyOrganVaultImporter {
             throw failure
         }
         source.close()
+        if (destination.dao().isMigrationComplete(VIDXLY_MARKER)) {
+            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Vidxly vault")
+            return
+        }
 
         destination.withTransaction {
             val dao = destination.dao()
@@ -95,6 +99,10 @@ object LegacyOrganVaultImporter {
             throw failure
         }
         source.close()
+        if (destination.dao().isMigrationComplete(SWARLYX_MARKER)) {
+            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Swarlyx vault")
+            return
+        }
 
         destination.withTransaction {
             val dao = destination.dao()

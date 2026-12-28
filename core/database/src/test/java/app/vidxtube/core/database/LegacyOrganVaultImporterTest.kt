@@ -16,6 +16,40 @@ import java.io.File
 @Config(sdk = [35])
 class LegacyOrganVaultImporterTest {
     @Test
+    fun importsAndQuarantinesPlaintextSwarlyxOnlyAfterVerification() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase("vidxly-vault.db")
+        context.deleteDatabase("swarlyx-vault.db")
+        val old = Room.databaseBuilder(context, SwarlyxVault::class.java, "swarlyx-vault.db")
+            .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+        old.dao().importLibrary(listOf(
+            AudioLibraryEntity("track-1", "Track", "Artist", null, null, 120_000L,
+                "https://music.youtube.com/watch?v=track-1", 10L)
+        ))
+        old.dao().importLyrics(listOf(
+            LyricsCacheEntity("track-1", "Track", "Artist", "first line\\nsecond line",
+                "local", true, 0L, 11L)
+        ))
+        old.dao().importLyricsIndex(listOf(LyricsLineFtsEntity("track-1", "first line")))
+        old.close()
+        val handles = OrganVaultHandles(
+            Room.inMemoryDatabaseBuilder(context, VidxlyVault::class.java)
+                .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build(),
+            Room.inMemoryDatabaseBuilder(context, SwarlyxVault::class.java)
+                .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+        )
+        try {
+            LegacyOrganVaultImporter.migrateExisting(context, handles)
+            assertEquals("Track", handles.swarlyx.dao().snapshotLibrary().single().title)
+            assertEquals("first line", handles.swarlyx.dao().snapshotLyricsIndex().single().lineText)
+            assertFalse(context.getDatabasePath("swarlyx-vault.db").exists())
+        } finally {
+            handles.vidxly.close()
+            handles.swarlyx.close()
+        }
+    }
+
+    @Test
     fun importsAndQuarantinesPlaintextVidxlyOnlyAfterVerification() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase("vidxly-vault.db")
