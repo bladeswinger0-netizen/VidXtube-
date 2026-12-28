@@ -1458,35 +1458,17 @@ internal fun SwarlyxScreen(
             }
         }
         if (activeController?.currentMediaItem != null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = ::openNowPlaying),
-                color = Color(0xFF21172E),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Default.MusicNote, contentDescription = null,
-                        tint = Color(0xFFE9C77A), modifier = Modifier.size(34.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(playingTitle ?: "Now playing", color = Color.White,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold)
-                        Text(playingArtist ?: "YouTube audio", color = Color(0xFFAAA2B9),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    IconButton(onClick = {
-                        if (activeController.isPlaying) activeController.pause() else activeController.play()
-                    }) {
-                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color(0xFFE9C77A))
-                    }
-                }
-            }
+            HorizonCapsule(
+                player = activeController,
+                title = playingTitle ?: "Now playing",
+                subtitle = playingArtist ?: "YouTube audio",
+                organLabel = "SWARLYX · SOUND",
+                accent = Color(0xFFE9C77A),
+                onExpand = ::openNowPlaying,
+                onSearch = { navigateTo(SwarlyxRoute.DISCOVER) },
+                onMorph = onTransform,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            )
         }
         if (clearHistoryConfirm) {
             AlertDialog(
