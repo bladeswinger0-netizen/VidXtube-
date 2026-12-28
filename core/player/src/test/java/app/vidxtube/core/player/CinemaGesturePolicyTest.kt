@@ -18,4 +18,16 @@ class CinemaGesturePolicyTest {
         assertEquals(4f, CinemaGesturePolicy.restoreSpeed(8f), 0f)
         assertEquals(1f, CinemaGesturePolicy.restoreSpeed(Float.NaN), 0f)
     }
+
+    @Test fun verticalGestureRaisesAndLowersNormalizedLevel() {
+        assertEquals(0.75f, CinemaGesturePolicy.adjustLevel(0.5f, -250f, 1000f), 0f)
+        assertEquals(0.25f, CinemaGesturePolicy.adjustLevel(0.5f, 250f, 1000f), 0f)
+    }
+
+    @Test fun verticalGestureClampsAndRejectsInvalidGeometry() {
+        assertEquals(1f, CinemaGesturePolicy.adjustLevel(0.9f, -500f, 1000f), 0f)
+        assertEquals(0f, CinemaGesturePolicy.adjustLevel(0.1f, 500f, 1000f), 0f)
+        assertEquals(0f, CinemaGesturePolicy.adjustLevel(Float.NaN, 10f, 100f), 0f)
+        assertEquals(0f, CinemaGesturePolicy.adjustLevel(0.5f, 10f, 0f), 0f)
+    }
 }
