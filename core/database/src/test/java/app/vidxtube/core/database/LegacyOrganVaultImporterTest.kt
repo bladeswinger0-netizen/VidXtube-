@@ -19,6 +19,7 @@ class LegacyOrganVaultImporterTest {
     fun importsAndQuarantinesPlaintextVidxlyOnlyAfterVerification() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase("vidxly-vault.db")
+        context.deleteDatabase("swarlyx-vault.db")
         val old = Room.databaseBuilder(context, VidxlyVault::class.java, "vidxly-vault.db")
             .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
         old.dao().importSubscriptions(listOf(

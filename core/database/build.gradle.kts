@@ -9,7 +9,6 @@ dependencies {
     api(libs.room.runtime)
     implementation(libs.room.ktx)
     implementation(libs.sqlcipher.android)
-    implementation(libs.androidx.sqlite)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

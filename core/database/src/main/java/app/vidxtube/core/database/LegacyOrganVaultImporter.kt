@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
  */
 object LegacyOrganVaultImporter {
     private const val VIDXLY_MARKER = "plaintext_vidxly_vault_import_v1"
-    private const val SWARLYX_MARKER = "plaintext_swarLyx_vault_import_v1"
+    private const val SWARLYX_MARKER = "plaintext_swarlyx_vault_import_v1"
 
     suspend fun migrateExisting(context: Context, destinations: OrganVaultHandles) =
         withContext(Dispatchers.IO) {

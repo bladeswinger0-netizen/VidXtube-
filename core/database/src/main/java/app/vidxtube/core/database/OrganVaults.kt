@@ -131,6 +131,8 @@ interface VidxlyVaultDao {
 
     @Query("SELECT * FROM watch_history ORDER BY watchedAt DESC LIMIT :limit")
     fun observeHistory(limit: Int = 100): Flow<List<WatchHistoryEntity>>
+    @Query("DELETE FROM watch_history")
+    suspend fun clearHistory()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun recordHistory(item: WatchHistoryEntity)
