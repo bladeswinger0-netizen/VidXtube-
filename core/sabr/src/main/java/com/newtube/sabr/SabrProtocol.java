@@ -2,6 +2,7 @@ package com.newtube.sabr;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.util.UnstableApi;
 
 import com.google.protobuf.ByteString;
 import com.newtube.sabr.proto.misc.FormatId;
@@ -32,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Stateful VOD framing only. No networking, client selection, token acquisition or retries. */
+@UnstableApi
 final class SabrProtocol {
     static final int MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
     static final int MAX_CONTROL_BYTES = 64 * 1024;
