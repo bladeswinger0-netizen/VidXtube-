@@ -19,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import app.vidxtube.feature.home.VidxLYBrandMark
+import app.vidxtube.feature.home.SrotInfinityBrandMark
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +56,7 @@ internal fun AboutScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    VidxLYBrandMark(modifier = Modifier.size(52.dp))
+                    SrotInfinityBrandMark(modifier = Modifier.size(52.dp))
                     Text("SROT × INFINITY", color = Color.White,
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
