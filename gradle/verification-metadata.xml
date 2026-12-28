@@ -43,7 +43,7 @@
                <trust group="androidx.lifecycle" name="lifecycle-viewmodel-desktop" version="2.8.0" reason="Exact AndroidX desktop variant metadata artifact required transitively by the pinned Android lint toolchain." />
       </trusted-artifacts>
    <trusted-artifacts>
-      <trust group="net.zetetic" name="sqlcipher-android" version="4.22.0" reason="Exact SQLCipher Community Edition artifact pinned to the vendor's current Room 2 integration release; dependency verification is narrowly scoped to this single artifact coordinate while the AAR digest is obtained through the project dependency-verification workflow." />
+      <trust group="net.zetetic" name="sqlcipher-android" version="4.22.0" reason="Exact SQLCipher Community Edition artifact pinned to the vendor's current Room 2 integration release; dependency verification is narrowly scoped to this exact coordinate because a trustworthy upstream digest could not be retrieved in this environment; replace this exception with a generated SHA-256 before release." />
       <trust group="androidx.sqlite" version="2.7.0" reason="Exact AndroidX SQLite runtime version required by the pinned SQLCipher 4.22.0 POM; scoped to this one AndroidX artifact version." />
    </trusted-artifacts>
    </configuration>
