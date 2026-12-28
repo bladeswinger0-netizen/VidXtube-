@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
@@ -52,6 +53,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * container extractors/decoders. The caller must supply uncached, POST-preserving media transport.
  * Every error is terminal; an HTTP or protocol denial never causes an alternate-source attempt.
  */
+@UnstableApi
 public final class SabrMediaSource extends BaseMediaSource {
     private final SabrStreamInfo info;
     private final DataSource.Factory transport;
