@@ -293,6 +293,7 @@ class MainActivity : ComponentActivity() {
     // Use the exact MediaController that owns the in-app PlayerView. A second
     // controller can clear the shared session's video output during the PiP handoff.
     private var pipSurfaceController: MediaController? = null
+    private var originalCinemaWindowBrightness: Float? = null
 
     private val activityPlaybackListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
@@ -380,6 +381,21 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (enabled) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    private fun applyCinemaGestureBrightness(level: Float) {
+        if (originalCinemaWindowBrightness == null) {
+            originalCinemaWindowBrightness = window.attributes.screenBrightness
+        }
+        window.attributes = window.attributes.apply {
+            screenBrightness = level.coerceIn(0.01f, 1f)
+        }
+    }
+
+    private fun restoreCinemaGestureBrightness() {
+        val original = originalCinemaWindowBrightness ?: return
+        originalCinemaWindowBrightness = null
+        window.attributes = window.attributes.apply { screenBrightness = original }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -520,6 +536,7 @@ class MainActivity : ComponentActivity() {
         pipEntryRetry?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
         pipEntryRetry = null
         detachPictureInPictureSurface()
+        restoreCinemaGestureBrightness()
         pipController?.removeListener(activityPlaybackListener)
         pipController = null
         pipSurfaceController = null
@@ -531,7 +548,10 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         // Backgrounding or a PiP transition must never kill the active media session.
         // Only an actual finishing activity dismisses playback; the PiP Stop action is explicit.
-        if (isFinishing && playbackActive) closePlayerCallback?.invoke()
+        if (isFinishing) {
+            restoreCinemaGestureBrightness()
+            if (playbackActive) closePlayerCallback?.invoke()
+        }
         super.onStop()
     }
 
@@ -3595,11 +3615,7 @@ private fun PlayerSurface(
                                             dy, playerView.height.toFloat()
                                         )
                                         if (verticalGestureMode == 1) {
-                                            hostActivity?.window?.let { window ->
-                                                val attributes = window.attributes
-                                                attributes.screenBrightness = level.coerceAtLeast(0.01f)
-                                                window.attributes = attributes
-                                            }
+                                            (hostActivity as? MainActivity)?.applyCinemaGestureBrightness(level)
                                             seekIndicator = "Brightness " + (level * 100).toInt() + "%"
                                         } else {
                                             audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,
