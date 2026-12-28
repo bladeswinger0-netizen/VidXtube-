@@ -53,6 +53,9 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - Chapter markers are derived from extractor-provided chapter start times and rendered as compact lavender ticks; the existing chapter list remains available in player settings for named, direct seeking.
 
 
+
+- Brightness gesture state is restored when the cinema player is explicitly dismissed, as well as when the Activity finishes or is destroyed; ordinary backgrounding and PiP transitions retain the active session without forcing a brightness reset.
+
 ### Cinema caption selection validation
 
 - Saved caption language restoration is case-insensitive and falls back to English, then the first available language.

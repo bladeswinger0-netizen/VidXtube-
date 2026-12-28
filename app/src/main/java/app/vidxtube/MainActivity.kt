@@ -421,6 +421,7 @@ class MainActivity : ComponentActivity() {
                 onPopOut = ::enterPlayerPictureInPicture,
             onPipSurfaceControllerChanged = { pipSurfaceController = it },
                 onClosePlayerChanged = { closePlayerCallback = it },
+                onPlayerDismissed = ::restoreCinemaGestureBrightness,
                 onPlaybackEndedChanged = { callback ->
                 playbackEndedCallback = callback
                 if (pendingEndedMediaId != null &&
@@ -574,6 +575,7 @@ private fun VidXtubeApp(
     onPlaybackPlayingChanged: (Boolean) -> Unit,
     onPopOut: () -> Unit,
     onClosePlayerChanged: (() -> Unit) -> Unit,
+    onPlayerDismissed: () -> Unit,
     onPlaybackEndedChanged: (() -> Unit) -> Unit,
     onFullscreenChanged: (Boolean) -> Unit,
     onPipSurfaceControllerChanged: (MediaController?) -> Unit
@@ -942,6 +944,7 @@ private fun VidXtubeApp(
         // Invalidate any in-flight extraction so a late result cannot reopen playback.
         playbackRequest += 1
         PlaybackCommands.stopAndDismiss(context)
+        onPlayerDismissed()
         selectedVideo = null
         attachToExistingSession = false
         playerExpanded = true
