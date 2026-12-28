@@ -3527,6 +3527,14 @@ private fun PlayerSurface(
 
     val total = durationMs.coerceAtLeast(0L)
     val displayedPosition = if (scrubbing) scrubPosition.toLong() else positionMs
+    val validChapters = remember(chapters, total) {
+        chapters.filter { CinemaGesturePolicy.chapterSeekTargetMs(it.startTimeSeconds, total) != null }
+    }
+    val activeChapterStartSeconds = remember(validChapters, displayedPosition, total) {
+        CinemaGesturePolicy.activeChapterStart(
+            validChapters.map { it.startTimeSeconds }, displayedPosition, total
+        )
+    }
     Box(
         (if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             .background(Color.Black)
@@ -3602,9 +3610,12 @@ private fun PlayerSurface(
                                 android.view.MotionEvent.ACTION_MOVE -> {
                                     val dx = event.x - gestureStartX
                                     val dy = event.y - gestureStartY
-                                    if (verticalGestureMode == 0 && kotlin.math.abs(dy) > touchSlop * 1.5f &&
-                                        kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.2f) {
-                                        verticalGestureMode = if (gestureStartX < playerView.width / 2f) 1 else 2
+                                    if (verticalGestureMode == 0) {
+                                        verticalGestureMode = CinemaGesturePolicy.verticalGestureMode(
+                                            gestureStartX, dx, dy, playerView.width.toFloat(), touchSlop.toFloat()
+                                        )
+                                    }
+                                    if (verticalGestureMode != 0 && !verticalGestureConsumed) {
                                         verticalGestureConsumed = true
                                         if (holdSpeedActive) {
                                             activeController.setPlaybackSpeed(CinemaGesturePolicy.restoreSpeed(speedBeforeHold))
@@ -3770,7 +3781,7 @@ private fun PlayerSurface(
                                     inactiveTrackColor = Color.White.copy(alpha = 0.24f)
                                 )
                             )
-                            if (total > 0L && ((sponsorBlockEnabled && sponsorSegments.isNotEmpty()) || chapters.isNotEmpty())) {
+                            if (total > 0L && ((sponsorBlockEnabled && sponsorSegments.isNotEmpty()) || validChapters.isNotEmpty())) {
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                                     val trackHeight = 4.dp.toPx()
                                     if (sponsorBlockEnabled) sponsorSegments.forEach { segment ->
@@ -3791,7 +3802,7 @@ private fun PlayerSurface(
                                             size = androidx.compose.ui.geometry.Size(((end - start) * size.width).coerceAtLeast(2.dp.toPx()), trackHeight)
                                         )
                                     }
-                                    chapters.forEach { chapter ->
+                                    validChapters.forEach { chapter ->
                                         val position = CinemaGesturePolicy.chapterPosition(chapter.startTimeSeconds, total) ?: return@forEach
                                         drawRect(
                                             color = Color(0xFFE4CCFF),
@@ -3968,23 +3979,31 @@ private fun PlayerSurface(
                                             label = { Text(if (speed == 1f) "1×" else "${speed}×") })
                                     }
                                 }
-                                 if (chapters.isNotEmpty()) {
+                                 if (validChapters.isNotEmpty()) {
                                      HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                                      Text("Chapters", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                                     chapters.forEach { chapter ->
+                                     validChapters.forEach { chapter ->
+                                         val isActiveChapter = chapter.startTimeSeconds == activeChapterStartSeconds
                                          TextButton(
                                              onClick = {
-                                                 activeController?.seekTo(chapter.startTimeSeconds * 1000L)
+                                                 CinemaGesturePolicy.chapterSeekTargetMs(chapter.startTimeSeconds, total)
+                                                     ?.let { target -> activeController?.seekTo(target) }
                                                  settingsSheetExpanded = false
                                              },
                                              contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                                          ) {
                                              Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                  Text(formatPlayerTime(chapter.startTimeSeconds * 1000L),
-                                                     color = Color(0xFFC5A7FF), style = MaterialTheme.typography.labelSmall)
+                                                     color = if (isActiveChapter) Color(0xFFE4CCFF) else Color(0xFFC5A7FF),
+                                                     style = MaterialTheme.typography.labelSmall)
                                                  Spacer(Modifier.width(10.dp))
-                                                 Text(chapter.title, color = Color.White, maxLines = 1,
-                                                     overflow = TextOverflow.Ellipsis)
+                                                 Text(chapter.title, color = if (isActiveChapter) Color(0xFFE4CCFF) else Color.White,
+                                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                                     modifier = Modifier.weight(1f))
+                                                 if (isActiveChapter) {
+                                                     Text("NOW", color = Color(0xFFE4CCFF),
+                                                         style = MaterialTheme.typography.labelSmall)
+                                                 }
                                              }
                                          }
                                      }

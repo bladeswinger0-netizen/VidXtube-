@@ -31,9 +31,7 @@ object StreamVariantSelector {
         val adaptive = streams.indices.firstOrNull { index ->
             isAdaptiveAuto(streams[index])
         }
-        val fixed = streams.indices.filter { index ->
-            !streams[index].isAudioOnly && (streams[index].height ?: 0) >= 144
-        }
+        val fixed = streams.indices.filter { index -> isUsableFixedVideo(streams[index]) }
         // Preserve every extractor-provided rendition, including same-resolution
         // alternatives with different frame rates, codecs, or bitrates.
         val fixedOptions = fixed.sortedWith(
@@ -55,7 +53,7 @@ object StreamVariantSelector {
         adaptive.firstOrNull { streams[it].deliveryType == DeliveryType.DASH }?.let { return it }
         adaptive.firstOrNull()?.let { return it }
         return streams.indices
-            .filter { !streams[it].isAudioOnly && (streams[it].height ?: 0) >= 144 }
+            .filter { isUsableFixedVideo(streams[it]) }
             .maxWithOrNull(
                 compareBy<Int> { streams[it].height ?: 0 }
                     .thenBy { streams[it].frameRate ?: 0 }
@@ -64,13 +62,18 @@ object StreamVariantSelector {
     }
 
     private fun isAdaptiveAuto(stream: StreamVariant): Boolean =
-        !stream.isAudioOnly && stream.height == null &&
+        stream.url.isNotBlank() && !stream.isAudioOnly && stream.height == null &&
             stream.deliveryType in setOf(DeliveryType.DASH, DeliveryType.HLS)
+
+    private fun isUsableFixedVideo(stream: StreamVariant): Boolean =
+        stream.url.isNotBlank() && !stream.isAudioOnly && (stream.height ?: 0) >= 144
 
     fun selectIndex(streams: List<StreamVariant>, preferredHeight: Int?): Int {
         if (streams.isEmpty()) return -1
         if (preferredHeight == null || preferredHeight <= 0) return autoIndex(streams)
-        return streams.indices.minWithOrNull(
+        val usable = streams.indices.filter { isAdaptiveAuto(streams[it]) || isUsableFixedVideo(streams[it]) }
+        if (usable.isEmpty()) return -1
+        return usable.minWithOrNull(
             compareBy<Int> { index ->
                 val height = streams[index].height ?: 0
                 when {
@@ -94,11 +97,10 @@ object StreamVariantSelector {
         if (currentIndex !in streams.indices) return null
         val current = streams[currentIndex]
         val otherAdaptive = streams.indices.filter { index ->
-            index != currentIndex && streams[index].height == null &&
-                streams[index].deliveryType in setOf(DeliveryType.DASH, DeliveryType.HLS)
+            index != currentIndex && isAdaptiveAuto(streams[index])
         }
         val fixed = streams.indices.filter { index ->
-            index != currentIndex && (streams[index].height ?: 0) > 0
+            index != currentIndex && isUsableFixedVideo(streams[index])
         }
 
         if (current.height == null) {

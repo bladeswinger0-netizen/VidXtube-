@@ -148,6 +148,34 @@ class StreamVariantSelectorTest {
         assertEquals(null, StreamVariantSelector.fallbackIndex(listOf(stream(720)), 2))
     }
 
+    @Test fun selectionAndRecoveryIgnoreInvalidUrlsAudioAndUnknownVideoStreams() {
+        val invalidAdaptive = StreamVariant(
+            "", "application/dash+xml", null, null, false, deliveryType = DeliveryType.DASH
+        )
+        val audio = StreamVariant(
+            "https://example.invalid/audio", "audio/mp4", null, 128_000L, true
+        )
+        val unknown = StreamVariant("https://example.invalid/unknown", "video/mp4", null, 1L, false)
+        val invalidHeight = stream(120)
+        val valid = stream(720)
+        val streams = listOf(invalidAdaptive, audio, unknown, invalidHeight, valid)
+        assertEquals(listOf(4), StreamVariantSelector.qualityOptionIndices(streams))
+        assertEquals(4, StreamVariantSelector.autoIndex(streams))
+        assertEquals(4, StreamVariantSelector.selectIndex(streams, 1080))
+        assertEquals(null, StreamVariantSelector.fallbackIndex(listOf(valid, audio, unknown, invalidHeight), 0))
+    }
+
+    @Test fun selectionReturnsNoIndexWhenOnlyUnusableStreamsExist() {
+        val streams = listOf(
+            StreamVariant("", "video/mp4", 1080, 1_000_000L, false),
+            StreamVariant("https://example.invalid/audio", "audio/mp4", null, 128_000L, true),
+            StreamVariant("https://example.invalid/unknown", "video/mp4", null, 1L, false)
+        )
+        assertEquals(-1, StreamVariantSelector.autoIndex(streams))
+        assertEquals(-1, StreamVariantSelector.selectIndex(streams, 720))
+        assertEquals(emptyList<Int>(), StreamVariantSelector.qualityOptionIndices(streams))
+    }
+
     @Test fun emptyStreamsHaveNoSelection() {
         assertEquals(-1, StreamVariantSelector.selectIndex(emptyList(), 1080))
     }

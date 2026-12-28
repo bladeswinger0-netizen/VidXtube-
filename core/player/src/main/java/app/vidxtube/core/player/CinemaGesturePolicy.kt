@@ -28,6 +28,46 @@ object CinemaGesturePolicy {
         return (startSeconds / durationSeconds).toFloat().coerceIn(0f, 1f) to
             (clippedEnd / durationSeconds).toFloat().coerceIn(0f, 1f)
     }
+
+    /** 1 = left-side brightness, 2 = right-side volume, 0 = not a vertical gesture. */
+    fun verticalGestureMode(
+        startX: Float,
+        deltaX: Float,
+        deltaY: Float,
+        surfaceWidth: Float,
+        touchSlop: Float
+    ): Int {
+        if (!startX.isFinite() || !deltaX.isFinite() || !deltaY.isFinite() ||
+            !surfaceWidth.isFinite() || !touchSlop.isFinite() ||
+            surfaceWidth <= 0f || touchSlop < 0f || startX !in 0f..surfaceWidth
+        ) return 0
+        if (kotlin.math.abs(deltaY) <= touchSlop * 1.5f ||
+            kotlin.math.abs(deltaY) <= kotlin.math.abs(deltaX) * 1.2f
+        ) return 0
+        return if (startX < surfaceWidth / 2f) 1 else 2
+    }
+
+    /** Safe chapter seek target; invalid and out-of-duration chapter metadata is ignored. */
+    fun chapterSeekTargetMs(startSeconds: Int, durationMs: Long): Long? {
+        if (durationMs <= 0L || startSeconds < 0) return null
+        val target = startSeconds.toLong() * 1_000L
+        return target.takeIf { it < durationMs }
+    }
+
+    /** Start time of the chapter containing the current playback position. */
+    fun activeChapterStart(
+        chapterStartsSeconds: List<Int>,
+        positionMs: Long,
+        durationMs: Long
+    ): Int? {
+        if (durationMs <= 0L || positionMs < 0L) return null
+        val position = positionMs.coerceAtMost(durationMs - 1L)
+        return chapterStartsSeconds.asSequence()
+            .filter { chapterSeekTargetMs(it, durationMs) != null && it.toLong() * 1_000L <= position }
+            .distinct()
+            .maxOrNull()
+    }
+
     /** Normalized chapter start for a seek-timeline marker. */
     fun chapterPosition(startSeconds: Int, durationMs: Long): Float? {
         if (durationMs <= 0L || startSeconds < 0) return null

@@ -14,7 +14,7 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 | PiP actions | Android PiP entry/restore source wiring | Partial; custom action buttons and device verification pending |
 | Background player / notification | Service-owned Media3 player and MediaSession | Implemented in source; notification/task-removal tests pending |
 | Playback speed | Media3 native controller settings | Basic platform UI only; custom speed presets/gestures not implemented |
-| Hold/swipe gesture controller | No equivalent custom overlay yet | Not implemented |
+| Hold/swipe gesture controller | Double-tap seeking, transient 2× hold warp, left/right vertical brightness/volume gestures, cancellation restoration and gesture-policy tests | Implemented in source; physical-device ergonomics and conflict validation pending |
 | Captions | NewPipe VTT/SRT/TTML subtitle tracks, persistent language/size/high-contrast controls, bounded transcript fetch and clipboard export | Single active subtitle track; bilingual simultaneous captions and advanced per-language styling remain unimplemented |
 | SponsorBlock auto skip | Exact-video hash-prefix filtering, skip-action/range validation, persisted enable switch and per-category preferences, service-owned skip ticker, category-coloured seek-timeline ranges, explicit up/down voting for loaded segments using a locally stored anonymous voter ID | Auto-skip, category preferences, timeline markers and explicit up/down voting implemented in source; timeline range normalization rejects invalid/out-of-duration segments and is unit-tested; explicit segment submission and category correction voting are implemented in source |
 | DeArrow title and thumbnail | Community title selection plus timestamp-based DeArrow thumbnail retrieval in the watch page | Watch-page title replacement, candidate title/thumbnail voting, title submission and timestamp-thumbnail submission implemented; feed-wide application remains unimplemented; watch-page thumbnail preview rendering and bounded retry are implemented |
@@ -62,3 +62,11 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - Explicit caption-off preference is preserved.
 - Duplicate language tags are collapsed with manual tracks preferred over auto-generated duplicates; auto-generated options are labelled in the player.
 - `CaptionTrackSelectorTest` covers defaults, saved preferences, empty inputs, duplicate handling, and generated-track labels.
+
+
+### Cinema Player hardening batch
+
+- Vertical gesture classification is centralized and tested: left-side brightness and right-side volume gestures require clear vertical intent and reject tap/horizontal movement or invalid geometry. Existing hold-warp cancellation and controller-disposal restoration remain in place.
+- Chapter metadata is filtered against the known media duration before display or seeking. The chapter panel highlights the chapter containing the current playback position, and chapter seeks use a bounded validated target.
+- Quality selection and recovery now reject blank-URL, audio-only, unknown-height, and sub-144p renditions as video choices. Auto still prefers adaptive DASH, then HLS, then the highest valid fixed rendition; fallback candidates are restricted to valid video renditions.
+- New unit coverage exercises gesture classification, chapter boundaries/active chapter selection, and invalid stream rejection. Runtime playback, signed-URL refresh and A/V sync still require device-level verification.

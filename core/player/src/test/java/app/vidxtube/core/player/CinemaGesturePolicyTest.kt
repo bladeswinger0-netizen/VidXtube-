@@ -50,6 +50,33 @@ class CinemaGesturePolicyTest {
         assertEquals(null, CinemaGesturePolicy.timelineRange(1.0, 5.0, 0L))
     }
 
+    @Test fun verticalGestureClassificationRejectsTapAndHorizontalMovement() {
+        assertEquals(0, CinemaGesturePolicy.verticalGestureMode(100f, 40f, 20f, 400f, 10f))
+        assertEquals(0, CinemaGesturePolicy.verticalGestureMode(100f, 0f, 10f, 400f, 10f))
+        assertEquals(0, CinemaGesturePolicy.verticalGestureMode(500f, 0f, 80f, 400f, 10f))
+    }
+
+    @Test fun verticalGestureClassificationSeparatesBrightnessAndVolumeHalves() {
+        assertEquals(1, CinemaGesturePolicy.verticalGestureMode(100f, 2f, -80f, 400f, 10f))
+        assertEquals(2, CinemaGesturePolicy.verticalGestureMode(300f, 2f, 80f, 400f, 10f))
+    }
+
+    @Test fun chapterSeekTargetRejectsInvalidAndOutOfDurationMetadata() {
+        assertEquals(25_000L, CinemaGesturePolicy.chapterSeekTargetMs(25, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.chapterSeekTargetMs(-1, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.chapterSeekTargetMs(100, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.chapterSeekTargetMs(1, 0L))
+    }
+
+    @Test fun activeChapterUsesLatestValidStartAtOrBeforePosition() {
+        assertEquals(30, CinemaGesturePolicy.activeChapterStart(
+            listOf(60, 0, 30, 30, -1, 120), 45_000L, 100_000L
+        ))
+        assertEquals(0, CinemaGesturePolicy.activeChapterStart(listOf(0, 30), 0L, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.activeChapterStart(listOf(30), 10_000L, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.activeChapterStart(listOf(0), 0L, 0L))
+    }
+
     @Test fun chapterPositionNormalizesAndRejectsInvalidStarts() {
         assertEquals(0.25f, CinemaGesturePolicy.chapterPosition(25, 100_000L)!!, 0.0001f)
         assertEquals(null, CinemaGesturePolicy.chapterPosition(-1, 100_000L))
