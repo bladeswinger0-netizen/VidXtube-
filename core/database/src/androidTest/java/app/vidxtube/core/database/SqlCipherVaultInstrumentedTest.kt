@@ -27,8 +27,8 @@ class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
                 )
                 assertTrue(handles.vidxly.snapshotSubscriptions().any { it.channelId == channelId })
                 assertNull(handles.swarlyx.getAudioTrack(channelId))
-                assertTrue(FileHeader.isSqlCipher(isolated.getDatabasePath(VaultId.VIDXLY.databaseName)))
-                assertTrue(FileHeader.isSqlCipher(isolated.getDatabasePath(VaultId.SWARLYX.databaseName)))
+                assertTrue(isSqlCipher(isolated.getDatabasePath(VaultId.VIDXLY.databaseName)))
+                assertTrue(isSqlCipher(isolated.getDatabasePath(VaultId.SWARLYX.databaseName)))
 
                 val videoKey = VaultKeyManager.getOrCreatePassphrase(isolated, VaultId.VIDXLY)
                 val audioKey = VaultKeyManager.getOrCreatePassphrase(isolated, VaultId.SWARLYX)
@@ -51,13 +51,7 @@ class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
             }
 
             val lostKeyRoot = File(app.cacheDir, "batch1-lost-key-${UUID.randomUUID()}")
-            val lostKeyContext = object : ContextWrapper(app) {
-                override fun getApplicationContext(): Context = this
-                override fun getDatabasePath(name: String): File =
-                    File(File(lostKeyRoot, "databases").also { it.mkdirs() }, name)
-                override fun getNoBackupFilesDir(): File =
-                    File(lostKeyRoot, "no_backup").also { it.mkdirs() }
-            }
+            val lostKeyContext = isolatedContext(app, lostKeyRoot)
             val lostKeyHandles = OrganVaultFactory.open(lostKeyContext)
             lostKeyHandles.vidxly.saveSubscription(
                 SubscriptionEntity("lost-key-test", "Must remain locked", "https://example.test/rss", null, 1L)
@@ -75,7 +69,7 @@ class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
             damaged.writeBytes(bytes)
             val recovered = OrganVaultFactory.open(isolated)
             try {
-                assertTrue(FileHeader.isSqlCipher(damaged))
+                assertTrue(isSqlCipher(damaged))
                 val recoveryRoot = File(isolated.noBackupFilesDir, "database-recovery")
                 assertTrue(recoveryRoot.listFiles()?.isNotEmpty() == true)
                 assertTrue(recovered.vidxly.snapshotSubscriptions().isEmpty())
@@ -86,5 +80,19 @@ class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    private fun isolatedContext(app: Context, root: File): Context = object : ContextWrapper(app) {
+        override fun getApplicationContext(): Context = this
+        override fun getDatabasePath(name: String): File =
+            File(File(root, "databases").also { it.mkdirs() }, name)
+        override fun getNoBackupFilesDir(): File =
+            File(root, "no_backup").also { it.mkdirs() }
+    }
+
+    private fun isSqlCipher(file: File): Boolean {
+        val header = ByteArray(16)
+        file.inputStream().use { it.read(header) }
+        return !header.copyOfRange(0, 15).contentEquals("SQLite format 3".toByteArray())
     }
 }
