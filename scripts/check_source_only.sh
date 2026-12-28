@@ -346,7 +346,7 @@ assert_contains "core/model/src/test/java/app/vidxtube/core/model/AudioStreamSel
 assert_contains "$APP" 'streamPrimaryLabel(variant)'
 assert_contains "$APP" 'StreamVariantSelector.standardQualityLabel(height)'
 assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'nonStandardSourceHeightsMapToStandardQualityTiers'
-assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'qualityOptionsShowAutoAndOneBestRenditionPerTier'
+assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'qualityOptionsKeepEveryAvailableRenditionIncludingSameTierVariants'
 assert_contains "$APP" 'StreamVariantSelector.standardQualityLabel(height)'
 assert_contains "core/model/src/test/java/app/vidxtube/core/model/StreamVariantSelectorTest.kt" 'standardQualityLabel(1608)'
 assert_contains "$APP" 'streamDetailLabel(variant)'
