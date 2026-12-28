@@ -10,6 +10,8 @@ import app.vidxtube.core.model.SabrPlaybackMetadata
 @UnstableApi
 object PlaybackCommands {
     const val ACTION_STOP_AND_DISMISS = "app.vidxtube.action.STOP_AND_DISMISS"
+    const val ACTION_ORGAN_HANDOFF_PAUSE = "app.vidxtube.action.ORGAN_HANDOFF_PAUSE"
+    const val ACTION_ORGAN_HANDOFF_RESUME = "app.vidxtube.action.ORGAN_HANDOFF_RESUME"
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
     const val ACTION_SET_AUDIO_SUCCESSOR = "app.vidxtube.action.SET_AUDIO_SUCCESSOR"
     const val ACTION_CLEAR_AUDIO_SUCCESSOR = "app.vidxtube.action.CLEAR_AUDIO_SUCCESSOR"
@@ -149,6 +151,14 @@ object PlaybackCommands {
         context.startService(Intent(context, VidXtubePlaybackService::class.java)
             .setAction(ACTION_UPDATE_SPONSOR_SEGMENTS)
             .putExtra(EXTRA_SPONSOR_SEGMENTS, encoded))
+    }
+
+    fun pauseForOrganHandoff(context: Context) {
+        context.startService(Intent(context, VidXtubePlaybackService::class.java).setAction(ACTION_ORGAN_HANDOFF_PAUSE))
+    }
+
+    fun resumeAfterOrganHandoff(context: Context) {
+        context.startService(Intent(context, VidXtubePlaybackService::class.java).setAction(ACTION_ORGAN_HANDOFF_RESUME))
     }
 
     fun stopAndDismiss(context: Context) {
