@@ -4,6 +4,9 @@
       <trusted-artifacts>
          <trust group="org.jetbrains.kotlin.plugin.compose" name="org.jetbrains.kotlin.plugin.compose.gradle.plugin" version="2.5.0" reason="Exact Kotlin Compose Gradle plugin marker pinned in the root plugin block; the marker POM is published by the Kotlin Team through the Gradle Plugin Portal and Maven Central. This narrowly trusts only the marker POM; transitive plugin implementation artifacts remain subject to normal verification."/>
       </trusted-artifacts>
+      <trusted-artifacts>
+         <trust group="org.jetbrains.kotlin" version="2.5.0" reason="Exact Kotlin Gradle plugin implementation and its transitive build-time modules pinned to Kotlin 2.5.0 in the root build; scoped to this single group and version while all other dependency versions remain subject to normal verification."/>
+      </trusted-artifacts>
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
