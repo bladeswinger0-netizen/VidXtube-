@@ -194,7 +194,7 @@ PY
 
 assert_contains "$APP" 'MediaController.Builder'
 assert_contains "$APP" 'AboutScreen(modifier = Modifier.fillMaxSize().padding(padding))'
-assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'VidxSrotBrandMark(modifier = Modifier.size(58.dp))'
+assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'SrotInfinityBrandMark(modifier = Modifier.size(58.dp))'
 assert_contains 'feature/home/src/main/java/app/vidxtube/feature/home/HomeScreens.kt' 'ic_vidxsrot_peak_foreground'
 assert_contains 'app/src/main/java/app/vidxtube/AboutScreen.kt' 'VidxSrotBrandMark(modifier = Modifier.size(52.dp))'
 assert_contains "app/src/main/java/app/vidxtube/AboutScreen.kt" 'A² PRESENTS'
