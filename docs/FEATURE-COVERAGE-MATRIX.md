@@ -16,7 +16,7 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 | Playback speed | Media3 native controller settings | Basic platform UI only; custom speed presets/gestures not implemented |
 | Hold/swipe gesture controller | No equivalent custom overlay yet | Not implemented |
 | Captions | NewPipe VTT/SRT/TTML subtitle tracks, persistent language/size/high-contrast controls, bounded transcript fetch and clipboard export | Single active subtitle track; bilingual simultaneous captions and advanced per-language styling remain unimplemented |
-| SponsorBlock auto skip | Exact-video hash-prefix filtering, skip-action/range validation, persisted enable switch and per-category preferences, service-owned skip ticker, explicit up/down voting for loaded segments using a locally stored anonymous voter ID | Core controls and explicit up/down voting implemented in source; timeline markers remain unimplemented; explicit segment submission and category correction voting are implemented in source |
+| SponsorBlock auto skip | Exact-video hash-prefix filtering, skip-action/range validation, persisted enable switch and per-category preferences, service-owned skip ticker, category-coloured seek-timeline ranges, explicit up/down voting for loaded segments using a locally stored anonymous voter ID | Auto-skip, category preferences, timeline markers and explicit up/down voting implemented in source; timeline range normalization rejects invalid/out-of-duration segments and is unit-tested; explicit segment submission and category correction voting are implemented in source |
 | DeArrow title and thumbnail | Community title selection plus timestamp-based DeArrow thumbnail retrieval in the watch page | Watch-page title replacement, candidate title/thumbnail voting, title submission and timestamp-thumbnail submission implemented; feed-wide application remains unimplemented; watch-page thumbnail preview rendering and bounded retry are implemented |
 | Return YouTube Dislike | Likes, dislikes and computed like-ratio display | Read-only stats and like-ratio display implemented; voting remains unimplemented |
 | Related videos | NewPipe related items mapped to watch-page recommendations | Implemented in source; upstream availability varies |
@@ -32,7 +32,7 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 
 1. Compile and validate the stream pipeline on the target device before adding more player features.
 2. Finish SponsorBlock preferences and feedback actions; then DeArrow thumbnail pipeline and RYD voting.
-3. Add custom caption settings and playback gesture controls.
+3. Continue the Cinema Player pass with accessible chapter/caption discovery and device-level playback validation; core caption styling and cinema gestures are already implemented.
 4. Add channel pages, channel search and broader discovery/feed paging.
 5. Evaluate casting and advanced feed/Shorts features as independent modules.
 
@@ -42,3 +42,10 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - Channel results now open a richer YouTube channel profile with channel metadata, description, avatar/banner and extractor-provided tabs. Videos, Shorts, Live and Playlists tabs load page-by-page; playlist entries open in the existing playlist browser. RSS remains a fallback when channel-tab extraction is unavailable.
 - Caption tracks can be fetched with a strict 3 MiB response limit and exported as readable text to the device clipboard. VTT, SRT and TTML parsing have unit coverage; the export action uses the first available caption track.
 - Search, playlist and channel continuations remain opaque and are only requested when the user asks for another page. The app does not claim access to personalized or private YouTube feeds.
+
+
+## Cinema Player validation update
+
+- The seek timeline now overlays category-coloured SponsorBlock ranges without replacing the interactive Media3 seek slider. Segment ranges are normalized against the actual media duration; malformed, non-finite, empty and wholly out-of-range segments are omitted, while segments extending beyond the end are clipped.
+- Unit coverage verifies valid normalization, end clipping and invalid/out-of-bounds rejection. Existing auto-skip remains service-owned and independent of the timeline visualization.
+- Current cinema gestures include double-tap ±10-second seeking, transient press-and-hold 2× playback with prior-speed restoration, and left/right vertical brightness/volume adjustment. Device-specific gesture ergonomics and lifecycle behaviour still require physical-device validation.
