@@ -30,4 +30,24 @@ class CinemaGesturePolicyTest {
         assertEquals(0f, CinemaGesturePolicy.adjustLevel(Float.NaN, 10f, 100f), 0f)
         assertEquals(0f, CinemaGesturePolicy.adjustLevel(0.5f, 10f, 0f), 0f)
     }
+    @Test fun sponsorTimelineRangeNormalizesValidSegment() {
+        val range = CinemaGesturePolicy.timelineRange(20.0, 40.0, 100_000L)!!
+        assertEquals(0.2f, range.first, 0.0001f)
+        assertEquals(0.4f, range.second, 0.0001f)
+    }
+
+    @Test fun sponsorTimelineRangeClipsSegmentAtDuration() {
+        val range = CinemaGesturePolicy.timelineRange(80.0, 140.0, 100_000L)!!
+        assertEquals(0.8f, range.first, 0.0001f)
+        assertEquals(1f, range.second, 0.0001f)
+    }
+
+    @Test fun sponsorTimelineRangeRejectsInvalidAndOutOfBoundsSegments() {
+        assertEquals(null, CinemaGesturePolicy.timelineRange(100.0, 120.0, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.timelineRange(20.0, 20.0, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.timelineRange(-1.0, 5.0, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.timelineRange(Double.NaN, 5.0, 100_000L))
+        assertEquals(null, CinemaGesturePolicy.timelineRange(1.0, 5.0, 0L))
+    }
+
 }

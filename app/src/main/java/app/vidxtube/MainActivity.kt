@@ -3760,8 +3760,7 @@ private fun PlayerSurface(
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                                     val trackHeight = 4.dp.toPx()
                                     sponsorSegments.forEach { segment ->
-                                        val start = (segment.startSeconds * 1000.0 / total.toDouble()).toFloat().coerceIn(0f, 1f)
-                                        val end = (segment.endSeconds * 1000.0 / total.toDouble()).toFloat().coerceIn(start, 1f)
+                                        val (start, end) = CinemaGesturePolicy.timelineRange(segment.startSeconds, segment.endSeconds, total) ?: return@forEach
                                         val color = when (segment.category.lowercase()) {
                                             "sponsor" -> Color(0xFFFFB74D)
                                             "selfpromo" -> Color(0xFF64B5F6)

@@ -16,4 +16,16 @@ object CinemaGesturePolicy {
         if (!startLevel.isFinite() || !deltaY.isFinite() || !surfaceHeight.isFinite() || surfaceHeight <= 0f) return 0f
         return (startLevel - deltaY / surfaceHeight).coerceIn(0f, 1f)
     }
+
+    /** Returns a clipped normalized SponsorBlock range, or null for invalid/irrelevant data. */
+    fun timelineRange(startSeconds: Double, endSeconds: Double, durationMs: Long): Pair<Float, Float>? {
+        if (durationMs <= 0L || !startSeconds.isFinite() || !endSeconds.isFinite()) return null
+        if (startSeconds < 0.0 || endSeconds <= startSeconds) return null
+        val durationSeconds = durationMs / 1000.0
+        if (startSeconds >= durationSeconds) return null
+        val clippedEnd = endSeconds.coerceAtMost(durationSeconds)
+        if (clippedEnd <= startSeconds) return null
+        return (startSeconds / durationSeconds).toFloat().coerceIn(0f, 1f) to
+            (clippedEnd / durationSeconds).toFloat().coerceIn(0f, 1f)
+    }
 }
