@@ -28,4 +28,11 @@ object CinemaGesturePolicy {
         return (startSeconds / durationSeconds).toFloat().coerceIn(0f, 1f) to
             (clippedEnd / durationSeconds).toFloat().coerceIn(0f, 1f)
     }
+    /** Normalized chapter start for a seek-timeline marker. */
+    fun chapterPosition(startSeconds: Int, durationMs: Long): Float? {
+        if (durationMs <= 0L || startSeconds < 0) return null
+        val durationSeconds = durationMs / 1000.0
+        if (startSeconds.toDouble() >= durationSeconds) return null
+        return (startSeconds / durationSeconds).toFloat().coerceIn(0f, 1f)
+    }
 }
