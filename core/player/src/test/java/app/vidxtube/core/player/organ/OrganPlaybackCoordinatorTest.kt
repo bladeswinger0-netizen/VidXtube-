@@ -1,0 +1,56 @@
+package app.vidxtube.core.player.organ
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OrganPlaybackCoordinatorTest {
+    @Test
+    fun morphYieldsSourceBeforeActivatingDestination() = runBlocking {
+        val coordinator = OrganPlaybackCoordinator()
+        val events = mutableListOf<String>()
+
+        val changed = coordinator.morph(
+            destination = MediaOrgan.SWARLYX,
+            yieldSource = { from, to -> events += "yield:$from:$to" },
+            activateDestination = { from, to -> events += "activate:$from:$to" }
+        )
+
+        assertTrue(changed)
+        assertEquals(
+            listOf("yield:VIDXLY:SWARLYX", "activate:VIDXLY:SWARLYX"),
+            events
+        )
+        assertEquals(MediaOrgan.SWARLYX, coordinator.state.value.activeOrgan)
+        assertFalse(coordinator.state.value.transitionInProgress)
+    }
+
+    @Test
+    fun failedHandoffKeepsSourceOrganActive() = runBlocking {
+        val coordinator = OrganPlaybackCoordinator()
+
+        runCatching {
+            coordinator.morph(
+                destination = MediaOrgan.SWARLYX,
+                yieldSource = { _, _ -> error("pause failed") },
+                activateDestination = { _, _ -> error("must not activate") }
+            )
+        }
+
+        assertEquals(MediaOrgan.VIDXLY, coordinator.state.value.activeOrgan)
+        assertFalse(coordinator.state.value.transitionInProgress)
+    }
+
+    @Test
+    fun morphingToActiveOrganIsNoOp() = runBlocking {
+        val coordinator = OrganPlaybackCoordinator()
+        val changed = coordinator.morph(
+            destination = MediaOrgan.VIDXLY,
+            yieldSource = { _, _ -> error("must not yield") },
+            activateDestination = { _, _ -> error("must not activate") }
+        )
+        assertFalse(changed)
+    }
+}
