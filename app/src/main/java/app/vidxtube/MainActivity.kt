@@ -3480,6 +3480,12 @@ private fun PlayerSurface(
         }
         onDispose {
             if (listener != null) activeController?.removeListener(listener)
+            // A surface/controller handoff can cancel the pointer stream without ACTION_UP.
+            // Never leave the shared session stuck at the temporary hold speed.
+            if (holdSpeedActive) {
+                activeController?.setPlaybackSpeed(CinemaGesturePolicy.restoreSpeed(speedBeforeHold))
+                holdSpeedActive = false
+            }
             // Save the last position when the player surface leaves composition.
             activeController?.let { active ->
                 latestOnProgress(active.currentPosition.coerceAtLeast(0L),
