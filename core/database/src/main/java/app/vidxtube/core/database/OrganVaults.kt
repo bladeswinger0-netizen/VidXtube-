@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
@@ -119,10 +120,37 @@ object OrganVaultFactory {
         return OrganVaultHandles(
             vidxly = Room.databaseBuilder(
                 appContext, VidxlyVault::class.java, "vidxly-vault.db"
-            ).build(),
+            ).addCallback(legacyCopyCallback(appContext, audio = false)).build(),
             swarlyx = Room.databaseBuilder(
                 appContext, SwarlyxVault::class.java, "swarlyx-vault.db"
-            ).build()
+            ).addCallback(legacyCopyCallback(appContext, audio = true)).build()
         )
+    private fun legacyCopyCallback(context: Context, audio: Boolean) = object : RoomDatabase.Callback() {
+        override fun onCreate(db: SupportSQLiteDatabase) {
+            val legacy = context.getDatabasePath("vidxtube-local.db")
+            if (!legacy.exists()) return
+            db.execSQL("ATTACH DATABASE ? AS legacy", arrayOf(legacy.absolutePath))
+            try {
+                val tables = if (audio) listOf(
+                    "audio_library", "audio_queue", "audio_history", "audio_playlists",
+                    "audio_playlist_tracks", "lyrics_cache", "lyrics_line_fts"
+                ) else listOf(
+                    "subscriptions", "feed_items", "watch_history", "playlists",
+                    "playlist_videos", "saved_videos", "playback_queue", "bhavishya_preferences"
+                )
+                tables.forEach { table ->
+                    val exists = db.query(
+                        "SELECT 1 FROM legacy.sqlite_master WHERE type = 'table' AND name = ?",
+                        arrayOf(table)
+                    ).use { it.moveToFirst() }
+                    if (exists) db.execSQL(
+                        "INSERT OR IGNORE INTO main.$table SELECT * FROM legacy.$table"
+                    )
+                }
+            } finally {
+                db.execSQL("DETACH DATABASE legacy")
+            }
+        }
+    }
     }
 }
