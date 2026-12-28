@@ -384,7 +384,12 @@ class OrganVaultHandles internal constructor(
     @SwarlyxScope val swarlyx: SwarlyxVaultDao,
     internal val vidxlyDatabase: VidxlyVault,
     internal val swarlyxDatabase: SwarlyxVault
-)
+) {
+    fun close() {
+        vidxlyDatabase.close()
+        swarlyxDatabase.close()
+    }
+}
 
 object OrganVaultFactory {
     fun open(context: Context): OrganVaultHandles {
