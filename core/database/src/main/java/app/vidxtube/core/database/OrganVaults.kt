@@ -122,6 +122,86 @@ interface SwarlyxVaultDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun importLyricsIndex(items: List<LyricsLineFtsEntity>)
+
+    @Query("SELECT * FROM audio_library WHERE videoId = :videoId LIMIT 1")
+    suspend fun getAudioTrack(videoId: String): AudioLibraryEntity?
+
+    @Query("DELETE FROM audio_library WHERE videoId = :videoId")
+    suspend fun removeAudioTrack(videoId: String)
+
+    @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
+    suspend fun getAudioQueue(): List<AudioQueueEntity>
+
+    @Query("DELETE FROM audio_history")
+    suspend fun clearAudioHistory()
+
+    @Query("UPDATE lyrics_cache SET userOffsetMs = :offsetMs WHERE videoId = :videoId")
+    suspend fun updateLyricsOffset(videoId: String, offsetMs: Long)
+
+    @Query("DELETE FROM lyrics_line_fts WHERE videoId = :videoId")
+    suspend fun clearLyricsSearchLines(videoId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLyricsSearchLines(lines: List<LyricsLineFtsEntity>)
+
+    @Transaction
+    suspend fun replaceLyricsSearchLines(videoId: String, lines: List<String>) {
+        clearLyricsSearchLines(videoId)
+        val indexed = lines.map(String::trim).filter(String::isNotBlank)
+            .distinct().map { LyricsLineFtsEntity(videoId, it) }
+        if (indexed.isNotEmpty()) insertLyricsSearchLines(indexed)
+    }
+
+    @Query("""
+        SELECT DISTINCT lyrics_cache.videoId, lyrics_cache.trackName, lyrics_cache.artistName,
+            lyrics_line_fts.lineText AS matchedLine
+        FROM lyrics_cache
+        INNER JOIN lyrics_line_fts ON lyrics_cache.videoId = lyrics_line_fts.videoId
+        WHERE lyrics_line_fts MATCH :matchQuery
+        GROUP BY lyrics_cache.videoId
+        ORDER BY lyrics_cache.updatedAt DESC
+        LIMIT :limit
+    """)
+    suspend fun searchCachedLyrics(matchQuery: String, limit: Int = 50): List<LyricsSearchResult>
+
+    @Query("SELECT * FROM audio_playlists ORDER BY createdAt DESC")
+    fun observeAudioPlaylists(): Flow<List<AudioPlaylistEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun createAudioPlaylist(playlist: AudioPlaylistEntity)
+
+    @Transaction
+    suspend fun createAudioPlaylistWithTrack(
+        playlist: AudioPlaylistEntity,
+        track: AudioPlaylistTrackEntity
+    ): Long {
+        createAudioPlaylist(playlist)
+        return addAudioPlaylistTrack(track.copy(playlistId = playlist.playlistId, sortOrder = 0))
+    }
+
+    @Query("DELETE FROM audio_playlists WHERE playlistId = :playlistId")
+    suspend fun deleteAudioPlaylist(playlistId: String)
+
+    @Query("SELECT * FROM audio_playlist_tracks WHERE playlistId = :playlistId ORDER BY sortOrder ASC")
+    fun observeAudioPlaylistTracks(playlistId: String): Flow<List<AudioPlaylistTrackEntity>>
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM audio_playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun nextAudioPlaylistSortOrder(playlistId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addAudioPlaylistTrack(track: AudioPlaylistTrackEntity): Long
+
+    @Transaction
+    suspend fun addAudioPlaylistTrackToEnd(track: AudioPlaylistTrackEntity): Long {
+        val nextOrder = nextAudioPlaylistSortOrder(track.playlistId)
+        return addAudioPlaylistTrack(track.copy(sortOrder = nextOrder))
+    }
+
+    @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId AND videoId = :videoId")
+    suspend fun removeAudioPlaylistTrack(playlistId: String, videoId: String)
+
+    @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun clearAudioPlaylistTracks(playlistId: String)
 }
 
 /** Handles retained by the application for the process lifetime. */
