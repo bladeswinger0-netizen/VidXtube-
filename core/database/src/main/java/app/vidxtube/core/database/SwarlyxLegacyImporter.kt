@@ -45,6 +45,7 @@ object SwarlyxLegacyImporter {
             )
         }
 
+        var imported = false
         destination.withTransaction {
             // Re-check inside the write transaction before mutating destination.
             if (!target.isMigrationComplete(KEY)) {
@@ -69,11 +70,11 @@ object SwarlyxLegacyImporter {
                 target.clearLyricsIndex()
                 if (indexedLines.isNotEmpty()) target.importLyricsIndex(indexedLines)
 
-                target.markMigrationComplete(
+                imported = target.markMigrationComplete(
                     SwarlyxMigrationStateEntity(KEY, System.currentTimeMillis())
-                )
+                ) != -1L
             }
         }
-        true
+        imported
     }
 }
