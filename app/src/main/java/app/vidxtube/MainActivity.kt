@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.room.Room
 import androidx.room.withTransaction
 import app.vidxtube.core.database.VidXtubeDatabase
+import app.vidxtube.core.database.OrganVaultFactory
 import app.vidxtube.core.database.WatchHistoryEntity
 import app.vidxtube.core.database.SavedVideoEntity
 import app.vidxtube.core.database.FeedItemEntity
@@ -683,6 +684,9 @@ private fun VidXtubeApp(
     val sponsorBlockEnabled by PlaybackPreferences.sponsorBlockEnabled(context).collectAsState(initial = true)
     val sponsorCategories by PlaybackPreferences.sponsorCategories(context).collectAsState(initial = SponsorCategories.defaults)
     val preferredStreamHeight by PlaybackPreferences.preferredVideoHeight(context).collectAsState(initial = null)
+    // Open isolated organ stores while the legacy database remains available for staged migration.
+    val organVaults = remember(context) { OrganVaultFactory.open(context) }
+
     val database = remember(context) {
         Room.databaseBuilder(
             context.applicationContext,
