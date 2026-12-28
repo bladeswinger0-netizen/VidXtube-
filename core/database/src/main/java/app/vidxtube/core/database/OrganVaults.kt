@@ -123,6 +123,34 @@ interface SwarlyxVaultDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun importLyricsIndex(items: List<LyricsLineFtsEntity>)
 
+
+    @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")
+    fun observeAudioLibrary(): Flow<List<AudioLibraryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAudioTrack(item: AudioLibraryEntity)
+
+    @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
+    fun observeAudioQueue(): Flow<List<AudioQueueEntity>>
+
+    @Transaction
+    suspend fun replaceAudioQueue(items: List<AudioQueueEntity>) {
+        clearQueue()
+        if (items.isNotEmpty()) insertQueue(items)
+    }
+
+    @Query("SELECT * FROM audio_history ORDER BY playedAt DESC LIMIT :limit")
+    fun observeAudioHistory(limit: Int = 100): Flow<List<AudioHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun recordAudioHistory(item: AudioHistoryEntity)
+
+    @Query("SELECT * FROM lyrics_cache WHERE videoId = :videoId LIMIT 1")
+    suspend fun getLyricsCache(videoId: String): LyricsCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveLyricsCache(item: LyricsCacheEntity)
+
     @Query("SELECT * FROM audio_library WHERE videoId = :videoId LIMIT 1")
     suspend fun getAudioTrack(videoId: String): AudioLibraryEntity?
 
