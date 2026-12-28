@@ -2401,7 +2401,7 @@ private fun VidXtubeApp(
                                                     scope.launch {
                                                         val id = java.util.UUID.randomUUID().toString()
                                                         runCatching {
-                                                            database.withTransaction {
+                                                            organVaults.vidxly.withTransaction {
                                                                 vidxlyDao.createPlaylist(PlaylistEntity(id, "Watch Later", System.currentTimeMillis()))
                                                                 vidxlyDao.addToPlaylistIfAbsent(PlaylistVideoEntity(id, video.id, 0,
                                                                     video.title, video.url, video.thumbnailUrl, video.channelName, video.durationSeconds))
