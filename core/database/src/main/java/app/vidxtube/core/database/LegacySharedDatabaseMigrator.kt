@@ -2,6 +2,7 @@ package app.vidxtube.core.database
 
 import android.content.Context
 import androidx.room.Room
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,7 +19,21 @@ object LegacySharedDatabaseMigrator {
         withContext(Dispatchers.IO) {
             val app = context.applicationContext
             val file = app.getDatabasePath(DATABASE_NAME)
-            if (!file.exists()) return@withContext false
+            if (!file.exists()) {
+                val orphanedSidecars = listOf("-wal", "-shm", "-journal")
+                    .map { suffix -> File(file.path + suffix) }
+                    .any(File::exists)
+                if (orphanedSidecars) {
+                    val receipt = DatabaseRecovery.quarantine(
+                        app, DATABASE_NAME, "SQLite sidecars found without the shared database file"
+                    )
+                    android.util.Log.e(
+                        "VidXtubeDatabase",
+                        "Orphaned legacy sidecars preserved at ${receipt.recoveryDirectory.absolutePath}"
+                    )
+                }
+                return@withContext false
+            }
 
             var opened: VidXtubeDatabase? = null
             try {

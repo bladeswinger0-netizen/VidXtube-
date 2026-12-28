@@ -732,7 +732,7 @@ private fun VidXtubeApp(
         runCatching {
             LegacySharedDatabaseMigrator.migrate(context, organVaults)
         }.onFailure { failure ->
-            android.util.Log.e("SrotInfinity", "Shared legacy migration deferred; original database remains available", failure)
+            android.util.Log.e("SrotInfinity", "Shared legacy migration deferred; source data has been preserved for recovery", failure)
         }
         audioQueueItems = organVaults.swarlyx.dao().getAudioQueue().map { track ->
             Video(

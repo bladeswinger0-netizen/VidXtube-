@@ -1,6 +1,8 @@
 package app.vidxtube.core.database
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteException
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Properties
@@ -20,6 +22,15 @@ data class DatabaseRecoveryReceipt(
  */
 object DatabaseRecovery {
     private val suffixes = listOf("", "-wal", "-shm", "-journal")
+
+    fun isCorruptionFailure(failure: Throwable): Boolean =
+        generateSequence(failure) { it.cause }.any { cause ->
+            cause is SQLiteDatabaseCorruptException ||
+                (cause is SQLiteException && cause.message.orEmpty().lowercase().let { message ->
+                    message.contains("malformed") || message.contains("not a database") ||
+                        message.contains("disk image")
+                })
+        }
 
     @Synchronized
     fun quarantine(
