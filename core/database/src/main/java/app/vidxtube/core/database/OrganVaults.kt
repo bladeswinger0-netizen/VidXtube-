@@ -77,6 +77,14 @@ interface VidxlyVaultDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun importBhavishyaPreferences(items: List<BhavishyaPreferenceEntity>)
+    @Query("SELECT * FROM subscriptions") suspend fun snapshotSubscriptions(): List<SubscriptionEntity>
+    @Query("SELECT * FROM feed_items") suspend fun snapshotFeedItems(): List<FeedItemEntity>
+    @Query("SELECT * FROM watch_history") suspend fun snapshotHistory(): List<WatchHistoryEntity>
+    @Query("SELECT * FROM playlists") suspend fun snapshotPlaylists(): List<PlaylistEntity>
+    @Query("SELECT * FROM playlist_videos") suspend fun snapshotPlaylistVideos(): List<PlaylistVideoEntity>
+    @Query("SELECT * FROM saved_videos") suspend fun snapshotSavedVideos(): List<SavedVideoEntity>
+    @Query("SELECT * FROM playback_queue") suspend fun snapshotQueue(): List<QueueItemEntity>
+    @Query("SELECT * FROM bhavishya_preferences") suspend fun snapshotBhavishyaPreferences(): List<BhavishyaPreferenceEntity>
 
     @Query("SELECT * FROM bhavishya_preferences WHERE domain = :domain ORDER BY updatedAt DESC")
     fun observeBhavishyaPreferences(domain: String): Flow<List<BhavishyaPreferenceEntity>>
@@ -189,6 +197,13 @@ interface SwarlyxVaultDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun importLyricsIndex(items: List<LyricsLineFtsEntity>)
+    @Query("SELECT * FROM audio_library") suspend fun snapshotLibrary(): List<AudioLibraryEntity>
+    @Query("SELECT * FROM audio_queue") suspend fun snapshotAudioQueue(): List<AudioQueueEntity>
+    @Query("SELECT * FROM audio_history") suspend fun snapshotAudioHistory(): List<AudioHistoryEntity>
+    @Query("SELECT * FROM lyrics_cache") suspend fun snapshotLyrics(): List<LyricsCacheEntity>
+    @Query("SELECT * FROM audio_playlists") suspend fun snapshotAudioPlaylists(): List<AudioPlaylistEntity>
+    @Query("SELECT * FROM audio_playlist_tracks") suspend fun snapshotAudioPlaylistTracks(): List<AudioPlaylistTrackEntity>
+    @Query("SELECT * FROM lyrics_line_fts") suspend fun snapshotLyricsIndex(): List<LyricsLineFtsEntity>
 
 
     @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")

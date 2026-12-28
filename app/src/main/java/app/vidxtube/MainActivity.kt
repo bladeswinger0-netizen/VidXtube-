@@ -71,6 +71,8 @@ import androidx.room.withTransaction
 import app.vidxtube.core.database.VidXtubeDatabase
 import app.vidxtube.core.database.OrganVaultFactory
 import app.vidxtube.core.database.SwarlyxLegacyImporter
+import app.vidxtube.core.database.LegacyOrganVaultImporter
+import app.vidxtube.core.database.VidxlyLegacyImporter
 import app.vidxtube.core.database.WatchHistoryEntity
 import app.vidxtube.core.database.SavedVideoEntity
 import app.vidxtube.core.database.FeedItemEntity
@@ -741,12 +743,20 @@ private fun VidXtubeApp(
     val savedVideos by database.dao().observeSavedVideos().collectAsState(initial = emptyList())
     val savedVideoIds = remember(savedVideos) { savedVideos.map { it.videoId }.toSet() }
     LaunchedEffect(database, organVaults) {
-        // Import existing Swarlyx data before the audio UI reads its new vault.
-        // The legacy database remains intact for rollback and future VidxLY migration.
+        runCatching {
+            LegacyOrganVaultImporter.migrateExisting(context, organVaults)
+        }.onFailure { failure ->
+            android.util.Log.e("SrotInfinity", "Legacy organ migration deferred; original files are preserved", failure)
+        }
         runCatching {
             SwarlyxLegacyImporter.migrateIfNeeded(database, organVaults.swarlyx)
         }.onFailure { error ->
-            android.util.Log.e("SrotInfinity", "Swarlyx legacy import deferred; legacy data remains available", error)
+            android.util.Log.e("SrotInfinity", "Swarlyx shared-store import deferred; legacy data remains available", error)
+        }
+        runCatching {
+            VidxlyLegacyImporter.migrateIfNeeded(database, organVaults.vidxly)
+        }.onFailure { failure ->
+            android.util.Log.e("SrotInfinity", "Vidxly shared-store import deferred; legacy data remains available", failure)
         }
         audioQueueItems = organVaults.swarlyx.dao().getAudioQueue().map { track ->
             Video(
