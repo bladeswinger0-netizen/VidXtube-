@@ -81,7 +81,7 @@ internal fun HorizonCapsule(
                 .fillMaxWidth()
                 .pointerInput(player, durationMs, positionMs) {
                     detectDragGestures(
-                        onDragStart = {
+                        onDragStart = { _ ->
                             dragDistance = 0f
                             verticalDistance = 0f
                         },
