@@ -123,6 +123,7 @@ import app.vidxtube.core.model.AudioTrackMatchPolicy
 import app.vidxtube.core.extractor.CaptionTranscriptRepository
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.CaptionTrack
+import app.vidxtube.core.model.CaptionTrackSelector
 import app.vidxtube.core.model.StreamChapter
 import app.vidxtube.core.model.StoryboardPreview
 import app.vidxtube.core.model.SabrPlaybackMetadata
@@ -3367,15 +3368,9 @@ private fun PlayerSurface(
     val savedCaptionLanguage by PlaybackPreferences.captionLanguage(context).collectAsState(initial = "")
     val savedPlaybackSpeed by PlaybackPreferences.playbackSpeed(context).collectAsState(initial = 1f)
     val captionScope = rememberCoroutineScope()
+    val captionOptions = remember(captions) { CaptionTrackSelector.options(captions) }
     var selectedCaptionLanguage by remember(streamUrl, audioUrl, captions, savedCaptionLanguage) {
-        mutableStateOf(
-            when {
-                savedCaptionLanguage == "off" -> null
-                savedCaptionLanguage.isNotBlank() && captions.any { it.languageTag == savedCaptionLanguage } -> savedCaptionLanguage
-                else -> captions.firstOrNull { it.languageTag.equals("en", ignoreCase = true) || it.languageTag.startsWith("en-", ignoreCase = true) }?.languageTag
-                    ?: captions.firstOrNull()?.languageTag
-            }
-        )
+        mutableStateOf(CaptionTrackSelector.initialLanguage(captions, savedCaptionLanguage))
     }
     var playbackSpeed by remember(streamUrl, audioUrl, savedPlaybackSpeed) { mutableFloatStateOf(savedPlaybackSpeed) }
     var seekIndicator by remember(mediaId) { mutableStateOf<String?>(null) }
@@ -3997,13 +3992,13 @@ private fun PlayerSurface(
                                             selectedCaptionLanguage = null
                                             captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, null) }
                                         }, label = { Text("Off") })
-                                    captions.distinctBy { it.languageTag to it.label }.forEach { track ->
+                                    captionOptions.forEach { track ->
                                         FilterChip(selected = selectedCaptionLanguage == track.languageTag,
                                             onClick = {
                                                 selectedCaptionLanguage = track.languageTag
                                                 captionScope.launch { PlaybackPreferences.setCaptionLanguage(context, track.languageTag) }
                                             },
-                                            label = { Text(track.label.ifBlank { track.languageTag }, maxLines = 1) })
+                                            label = { Text(CaptionTrackSelector.displayLabel(track), maxLines = 1) })
                                     }
                                 }
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
