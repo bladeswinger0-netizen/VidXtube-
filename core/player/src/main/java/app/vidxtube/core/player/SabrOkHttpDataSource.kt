@@ -15,6 +15,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okio.BufferedSource
 
 /** Uncached SABR transport preserving protobuf POST bodies and response headers. */
+@androidx.media3.common.util.UnstableApi
 internal class SabrOkHttpDataSource(
     private val client: OkHttpClient,
     private val defaultHeaders: Map<String, String>
