@@ -46,6 +46,8 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 
 ## Cinema Player validation update
 
-- The seek timeline now overlays category-coloured SponsorBlock ranges without replacing the interactive Media3 seek slider. Segment ranges are normalized against the actual media duration; malformed, non-finite, empty and wholly out-of-range segments are omitted, while segments extending beyond the end are clipped.
-- Unit coverage verifies valid normalization, end clipping and invalid/out-of-bounds rejection. Existing auto-skip remains service-owned and independent of the timeline visualization.
+- The seek timeline overlays category-coloured SponsorBlock ranges and chapter-start markers without replacing the interactive Media3 seek slider. Segment ranges are normalized against the actual media duration; malformed, non-finite, empty and wholly out-of-range segments are omitted, while segments extending beyond the end are clipped.
+- Unit coverage verifies SponsorBlock normalization, end clipping, invalid/out-of-bounds rejection and chapter-marker normalization. Existing auto-skip remains service-owned and independent of the timeline visualization.
 - Current cinema gestures include double-tap ±10-second seeking, transient press-and-hold 2× playback with prior-speed restoration, and left/right vertical brightness/volume adjustment. Device-specific gesture ergonomics and lifecycle behaviour still require physical-device validation.
+
+- Chapter markers are derived from extractor-provided chapter start times and rendered as compact lavender ticks; the existing chapter list remains available in player settings for named, direct seeking.
