@@ -3529,27 +3529,32 @@ private fun PlayerSurface(
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         subtitleView = this.subtitleView
                         setOnClickListener { controlsVisible = !controlsVisible }
+                        val hostActivity = viewContext as? android.app.Activity
+                        val audioManager = viewContext.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                        var gestureStartX = 0f
+                        var gestureStartY = 0f
+                        var gestureStartBrightness = 0.5f
+                        var gestureStartVolume = 0
+                        var verticalGestureMode = 0 // 1 = brightness, 2 = volume
+                        var verticalGestureConsumed = false
+                        val touchSlop = android.view.ViewConfiguration.get(viewContext).scaledTouchSlop
                         val seekDetector = android.view.GestureDetector(
                             viewContext,
                             object : android.view.GestureDetector.SimpleOnGestureListener() {
                                 override fun onDown(event: android.view.MotionEvent): Boolean = true
-
                                 override fun onDoubleTap(event: android.view.MotionEvent): Boolean {
                                     val current = activeController.currentPosition.coerceAtLeast(0L)
                                     val duration = activeController.duration.takeIf { it > 0L }
                                     val rewind = event.x < width / 2f
                                     val target = if (rewind) current - 10_000L else current + 10_000L
-                                    activeController.seekTo(
-                                        target.coerceAtLeast(0L).let { value ->
-                                            if (duration != null) value.coerceAtMost(duration) else value
-                                        }
-                                    )
+                                    activeController.seekTo(target.coerceAtLeast(0L).let { value ->
+                                        if (duration != null) value.coerceAtMost(duration) else value
+                                    })
                                     seekIndicator = if (rewind) "−10 seconds" else "+10 seconds"
                                     return true
                                 }
-
                                 override fun onLongPress(event: android.view.MotionEvent) {
-                                    if (!activeController.isPlaying || holdSpeedActive) return
+                                    if (verticalGestureConsumed || !activeController.isPlaying || holdSpeedActive) return
                                     speedBeforeHold = activeController.playbackParameters.speed
                                     activeController.setPlaybackSpeed(CinemaGesturePolicy.HOLD_WARP_SPEED)
                                     holdSpeedActive = true
@@ -3557,16 +3562,63 @@ private fun PlayerSurface(
                                 }
                             }
                         )
-                        setOnTouchListener { _, event ->
-                            // Observe double taps without stealing ordinary touch events
-                            // from PlayerView or its accessibility/tap handling.
-                            seekDetector.onTouchEvent(event)
-                            if ((event.actionMasked == android.view.MotionEvent.ACTION_UP ||
-                                    event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) && holdSpeedActive) {
-                                activeController.setPlaybackSpeed(CinemaGesturePolicy.restoreSpeed(speedBeforeHold))
-                                holdSpeedActive = false
-                                seekIndicator = null
+                        setOnTouchListener { playerView, event ->
+                            when (event.actionMasked) {
+                                android.view.MotionEvent.ACTION_DOWN -> {
+                                    gestureStartX = event.x
+                                    gestureStartY = event.y
+                                    verticalGestureMode = 0
+                                    verticalGestureConsumed = false
+                                    gestureStartVolume = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                                    val windowBrightness = hostActivity?.window?.attributes?.screenBrightness ?: -1f
+                                    gestureStartBrightness = if (windowBrightness >= 0f) windowBrightness else
+                                        (android.provider.Settings.System.getInt(
+                                            viewContext.contentResolver,
+                                            android.provider.Settings.System.SCREEN_BRIGHTNESS, 128
+                                        ) / 255f).coerceIn(0f, 1f)
+                                }
+                                android.view.MotionEvent.ACTION_MOVE -> {
+                                    val dx = event.x - gestureStartX
+                                    val dy = event.y - gestureStartY
+                                    if (verticalGestureMode == 0 && kotlin.math.abs(dy) > touchSlop * 1.5f &&
+                                        kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.2f) {
+                                        verticalGestureMode = if (gestureStartX < playerView.width / 2f) 1 else 2
+                                        verticalGestureConsumed = true
+                                        if (holdSpeedActive) {
+                                            activeController.setPlaybackSpeed(CinemaGesturePolicy.restoreSpeed(speedBeforeHold))
+                                            holdSpeedActive = false
+                                        }
+                                    }
+                                    if (verticalGestureMode != 0) {
+                                        val maxVolume = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                        val level = CinemaGesturePolicy.adjustLevel(
+                                            if (verticalGestureMode == 1) gestureStartBrightness else gestureStartVolume.toFloat() / maxVolume,
+                                            dy, playerView.height.toFloat()
+                                        )
+                                        if (verticalGestureMode == 1) {
+                                            hostActivity?.window?.let { window ->
+                                                val attributes = window.attributes
+                                                attributes.screenBrightness = level.coerceAtLeast(0.01f)
+                                                window.attributes = attributes
+                                            }
+                                            seekIndicator = "Brightness " + (level * 100).toInt() + "%"
+                                        } else {
+                                            audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                                                (level * maxVolume).toInt().coerceIn(0, maxVolume), 0)
+                                            seekIndicator = "Volume " + (level * 100).toInt() + "%"
+                                        }
+                                    }
+                                }
+                                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                                    if (holdSpeedActive) {
+                                        activeController.setPlaybackSpeed(CinemaGesturePolicy.restoreSpeed(speedBeforeHold))
+                                        holdSpeedActive = false
+                                    }
+                                    verticalGestureMode = 0
+                                    verticalGestureConsumed = false
+                                }
                             }
+                            if (!verticalGestureConsumed) seekDetector.onTouchEvent(event)
                             false
                         }
                     }
