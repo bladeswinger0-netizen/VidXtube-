@@ -49,8 +49,8 @@ object LegacySharedDatabaseMigrator {
                     )
                     .build()
                 opened = legacy
-                SwarlyxLegacyImporter.migrateIfNeeded(legacy, destinations.swarlyx)
-                VidxlyLegacyImporter.migrateIfNeeded(legacy, destinations.vidxly)
+                SwarlyxLegacyImporter.migrateIfNeeded(legacy, destinations.swarlyxDatabase)
+                VidxlyLegacyImporter.migrateIfNeeded(legacy, destinations.vidxlyDatabase)
             } catch (failure: Throwable) {
                 runCatching { opened?.close() }
                 if (DatabaseRecovery.isCorruptionFailure(failure)) {

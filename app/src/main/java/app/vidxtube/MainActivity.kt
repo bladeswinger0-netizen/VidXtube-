@@ -715,7 +715,7 @@ private fun VidXtubeApp(
     // Open isolated organ stores while the legacy database remains available for staged migration.
     val organVaults = remember(context) { OrganVaultFactory.open(context) }
 
-    val vidxlyDao = remember(organVaults) { organVaults.vidxly.dao() }
+    val vidxlyDao = remember(organVaults) { organVaults.vidxly }
     val searchRepository = remember { YouTubeSearchRepository() }
     val channelFeedRepository = remember { YouTubeRssRepository() }
     val communityApi = remember { CommunityApi() }
@@ -734,7 +734,7 @@ private fun VidXtubeApp(
         }.onFailure { failure ->
             android.util.Log.e("SrotInfinity", "Shared legacy migration deferred; source data has been preserved for recovery", failure)
         }
-        audioQueueItems = organVaults.swarlyx.dao().getAudioQueue().map { track ->
+        audioQueueItems = organVaults.swarlyx.getAudioQueue().map { track ->
             Video(
                 id = track.videoId, title = track.title, channelId = track.artistId,
                 channelName = track.artistName, thumbnailUrl = track.artworkUrl,

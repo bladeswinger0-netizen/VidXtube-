@@ -37,21 +37,25 @@ class LegacySharedDatabaseMigratorTest {
         )
         legacy.close()
 
+        val vidxlyDatabase = Room.inMemoryDatabaseBuilder(context, VidxlyVault::class.java)
+            .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+        val swarlyxDatabase = Room.inMemoryDatabaseBuilder(context, SwarlyxVault::class.java)
+            .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
         val handles = OrganVaultHandles(
-            Room.inMemoryDatabaseBuilder(context, VidxlyVault::class.java)
-                .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build(),
-            Room.inMemoryDatabaseBuilder(context, SwarlyxVault::class.java)
-                .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+            vidxly = vidxlyDatabase.dao(),
+            swarlyx = swarlyxDatabase.dao(),
+            vidxlyDatabase = vidxlyDatabase,
+            swarlyxDatabase = swarlyxDatabase
         )
         try {
             assertTrue(LegacySharedDatabaseMigrator.migrate(context, handles))
-            assertEquals("Channel", handles.vidxly.dao().snapshotSubscriptions().single().channelName)
-            assertEquals("Track", handles.swarlyx.dao().snapshotLibrary().single().title)
+            assertEquals("Channel", handles.vidxly.snapshotSubscriptions().single().channelName)
+            assertEquals("Track", handles.swarlyx.snapshotLibrary().single().title)
             assertFalse(context.getDatabasePath("vidxtube-local.db").exists())
             assertTrue(File(context.noBackupFilesDir, "database-recovery").listFiles()?.isNotEmpty() == true)
         } finally {
-            handles.vidxly.close()
-            handles.swarlyx.close()
+            handles.vidxlyDatabase.close()
+            handles.swarlyxDatabase.close()
         }
     }
 }

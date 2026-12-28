@@ -32,20 +32,24 @@ class LegacyOrganVaultImporterTest {
         ))
         old.dao().importLyricsIndex(listOf(LyricsLineFtsEntity("track-1", "first line")))
         old.close()
+        val vidxlyDatabase = Room.inMemoryDatabaseBuilder(context, VidxlyVault::class.java)
+            .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+        val swarlyxDatabase = Room.inMemoryDatabaseBuilder(context, SwarlyxVault::class.java)
+            .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
         val handles = OrganVaultHandles(
-            Room.inMemoryDatabaseBuilder(context, VidxlyVault::class.java)
-                .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build(),
-            Room.inMemoryDatabaseBuilder(context, SwarlyxVault::class.java)
-                .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).allowMainThreadQueries().build()
+            vidxly = vidxlyDatabase.dao(),
+            swarlyx = swarlyxDatabase.dao(),
+            vidxlyDatabase = vidxlyDatabase,
+            swarlyxDatabase = swarlyxDatabase
         )
         try {
             LegacyOrganVaultImporter.migrateExisting(context, handles)
-            assertEquals("Track", handles.swarlyx.dao().snapshotLibrary().single().title)
-            assertEquals("first line", handles.swarlyx.dao().snapshotLyricsIndex().single().lineText)
+            assertEquals("Track", handles.swarlyx.snapshotLibrary().single().title)
+            assertEquals("first line", handles.swarlyx.snapshotLyricsIndex().single().lineText)
             assertFalse(context.getDatabasePath("swarlyx-vault.db").exists())
         } finally {
-            handles.vidxly.close()
-            handles.swarlyx.close()
+            handles.vidxlyDatabase.close()
+            handles.swarlyxDatabase.close()
         }
     }
 

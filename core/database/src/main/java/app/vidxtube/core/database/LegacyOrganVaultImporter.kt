@@ -19,8 +19,8 @@ object LegacyOrganVaultImporter {
     suspend fun migrateExisting(context: Context, destinations: OrganVaultHandles) =
         withContext(Dispatchers.IO) {
             val app = context.applicationContext
-            migrateVidxly(app, destinations.vidxly)
-            migrateSwarlyx(app, destinations.swarlyx)
+            migrateVidxly(app, destinations.vidxlyDatabase)
+            migrateSwarlyx(app, destinations.swarlyxDatabase)
         }
 
     private suspend fun migrateVidxly(context: Context, destination: VidxlyVault) {

@@ -379,9 +379,11 @@ object SwarlyxVaultMigrations {
 }
 
 /** Handles retained by the application for the process lifetime. */
-data class OrganVaultHandles(
-    @VidxScope val vidxly: VidxlyVault,
-    @SwarlyxScope val swarlyx: SwarlyxVault
+class OrganVaultHandles internal constructor(
+    @VidxScope val vidxly: VidxlyVaultDao,
+    @SwarlyxScope val swarlyx: SwarlyxVaultDao,
+    internal val vidxlyDatabase: VidxlyVault,
+    internal val swarlyxDatabase: SwarlyxVault
 )
 
 object OrganVaultFactory {
@@ -393,15 +395,19 @@ object OrganVaultFactory {
                 "The ${vault.name} database is plaintext or unrecognized. It has not been modified; recovery is required."
             }
         }
+        val vidxlyDatabase = Room.databaseBuilder(
+            app, VidxlyVault::class.java, VaultId.VIDXLY.databaseName
+        ).openHelperFactory(SqlCipherRoomSupport.openHelperFactory(app, VaultId.VIDXLY))
+            .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).build()
+        val swarlyxDatabase = Room.databaseBuilder(
+            app, SwarlyxVault::class.java, VaultId.SWARLYX.databaseName
+        ).openHelperFactory(SqlCipherRoomSupport.openHelperFactory(app, VaultId.SWARLYX))
+            .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).build()
         return OrganVaultHandles(
-            vidxly = Room.databaseBuilder(
-                app, VidxlyVault::class.java, VaultId.VIDXLY.databaseName
-            ).openHelperFactory(SqlCipherRoomSupport.openHelperFactory(app, VaultId.VIDXLY))
-                .addMigrations(VidxlyVaultMigrations.MIGRATION_1_2).build(),
-            swarlyx = Room.databaseBuilder(
-                app, SwarlyxVault::class.java, VaultId.SWARLYX.databaseName
-            ).openHelperFactory(SqlCipherRoomSupport.openHelperFactory(app, VaultId.SWARLYX))
-                .addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).build()
+            vidxly = vidxlyDatabase.dao(),
+            swarlyx = swarlyxDatabase.dao(),
+            vidxlyDatabase = vidxlyDatabase,
+            swarlyxDatabase = swarlyxDatabase
         )
     }
 }
