@@ -1900,6 +1900,7 @@ private fun VidXtubeApp(
                         SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
                                                             SwarlyxScreen(
                                                             database = database,
+                                                            onTransform = ::switchExperience,
                                                             repeatMode = audioRepeatMode,
                                                             shuffleEnabled = audioShuffleEnabled,
                                                             shuffleOrder = audioShuffleOrder,
