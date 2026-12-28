@@ -101,6 +101,21 @@ interface SwarlyxVaultDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveLyrics(item: LyricsCacheEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importLibrary(items: List<AudioLibraryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importHistory(items: List<AudioHistoryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importLyrics(items: List<LyricsCacheEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importPlaylists(items: List<AudioPlaylistEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importPlaylistTracks(items: List<AudioPlaylistTrackEntity>)
 }
 
 /** Handles retained by the application for the process lifetime. */
