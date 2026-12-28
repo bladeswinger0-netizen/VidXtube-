@@ -84,7 +84,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             val active = player
             if (active != null && active.isPlaying && sponsorSegments.isNotEmpty()) {
                 val position = active.currentPosition
-                SponsorSkipPolicy.rearmIndices(position, sponsorSegments).forEach(skippedSegments::remove)
+                SponsorSkipPolicy.rearmIndices(position, sponsorSegments, skippedSegments).forEach(skippedSegments::remove)
                 // The same policy covers normal playback and a user seek into a range.
                 // Select at most one target per tick to avoid stale-position seek chains.
                 SponsorSkipPolicy.nextSkipTarget(position, sponsorSegments, skippedSegments)?.let { (index, endMs) ->

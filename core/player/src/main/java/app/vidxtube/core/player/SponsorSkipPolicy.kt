@@ -46,11 +46,12 @@ object SponsorSkipPolicy {
     fun rearmIndices(
         positionMs: Long,
         intervals: List<Pair<Long, Long>>,
+        skippedIndices: Set<Int>,
         rewindToleranceMs: Long = 2_000L
     ): List<Int> {
         if (positionMs < 0L || rewindToleranceMs < 0L) return emptyList()
         return intervals.indices.filter { index ->
-            positionMs < intervals[index].first - rewindToleranceMs
+            index in skippedIndices && positionMs < intervals[index].first - rewindToleranceMs
         }
     }
 }

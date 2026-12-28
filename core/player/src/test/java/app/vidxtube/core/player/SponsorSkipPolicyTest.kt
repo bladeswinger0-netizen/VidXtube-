@@ -43,10 +43,10 @@ class SponsorSkipPolicyTest {
 
     @Test fun rangeIsRearmedOnlyAfterRewindingPastTolerance() {
         val intervals = listOf(10_000L to 20_000L, 30_000L to 40_000L)
-        assertEquals(listOf(0), SponsorSkipPolicy.rearmIndices(7_999L, intervals))
-        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(8_000L, intervals))
-        assertEquals(listOf(0, 1), SponsorSkipPolicy.rearmIndices(0L, intervals))
-        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(-1L, intervals))
-        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(0L, intervals, -1L))
+        assertEquals(listOf(0), SponsorSkipPolicy.rearmIndices(7_999L, intervals, setOf(0, 1)))
+        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(8_000L, intervals, setOf(0, 1)))
+        assertEquals(listOf(0, 1), SponsorSkipPolicy.rearmIndices(0L, intervals, setOf(0, 1)))
+        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(-1L, intervals, setOf(0, 1)))
+        assertEquals(emptyList<Int>(), SponsorSkipPolicy.rearmIndices(0L, intervals, setOf(0, 1), -1L))
     }
 }
