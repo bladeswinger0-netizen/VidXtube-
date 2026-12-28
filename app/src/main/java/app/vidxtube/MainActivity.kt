@@ -881,15 +881,10 @@ private fun VidXtubeApp(
     LaunchedEffect(playQueue, queueLoaded, queuePersistAttempt) {
         if (queueLoaded) {
             try {
-                organVaults.vidxly.withTransaction {
-                    vidxlyDao.clearPlaybackQueue()
-                    if (playQueue.isNotEmpty()) {
-                        vidxlyDao.savePlaybackQueue(playQueue.mapIndexed { index, item ->
-                            QueueItemEntity(item.id, item.title, item.channelId, item.channelName,
-                                item.thumbnailUrl, item.durationSeconds, item.url, index)
-                        })
-                    }
-                }
+                vidxlyDao.replacePlaybackQueue(playQueue.mapIndexed { index, item ->
+                    QueueItemEntity(item.id, item.title, item.channelId, item.channelName,
+                        item.thumbnailUrl, item.durationSeconds, item.url, index)
+                })
                 queueSaveError = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -2364,11 +2359,11 @@ private fun VidXtubeApp(
                                                     scope.launch {
                                                         val id = java.util.UUID.randomUUID().toString()
                                                         runCatching {
-                                                            organVaults.vidxly.withTransaction {
-                                                                vidxlyDao.createPlaylist(PlaylistEntity(id, "Watch Later", System.currentTimeMillis()))
-                                                                vidxlyDao.addToPlaylistIfAbsent(PlaylistVideoEntity(id, video.id, 0,
-                                                                    video.title, video.url, video.thumbnailUrl, video.channelName, video.durationSeconds))
-                                                            }
+                                                            vidxlyDao.createPlaylistWithVideo(
+                                                                PlaylistEntity(id, "Watch Later", System.currentTimeMillis()),
+                                                                PlaylistVideoEntity(id, video.id, 0, video.title, video.url,
+                                                                    video.thumbnailUrl, video.channelName, video.durationSeconds)
+                                                            )
                                                         }.onSuccess {
                                                             playlistActionMessage = "Added to Watch Later."
                                                         }.onFailure {

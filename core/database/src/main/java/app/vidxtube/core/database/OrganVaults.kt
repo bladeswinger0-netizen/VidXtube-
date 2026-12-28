@@ -151,6 +151,16 @@ interface VidxlyVaultDao {
 
     @Query("DELETE FROM playback_queue")
     suspend fun clearPlaybackQueue()
+    @Transaction
+    suspend fun replacePlaybackQueue(items: List<QueueItemEntity>) {
+        clearPlaybackQueue()
+        if (items.isNotEmpty()) savePlaybackQueue(items)
+    }
+    @Transaction
+    suspend fun createPlaylistWithVideo(playlist: PlaylistEntity, video: PlaylistVideoEntity): Long {
+        createPlaylist(playlist)
+        return addToPlaylistIfAbsent(video.copy(playlistId = playlist.playlistId))
+    }
 }
 
 @Database(
