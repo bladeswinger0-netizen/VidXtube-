@@ -41,7 +41,10 @@ object LegacyOrganVaultImporter {
                 )
             }
         } catch (failure: Throwable) {
-            source.close()
+            runCatching { source.close() }
+            if (DatabaseRecovery.isCorruptionFailure(failure)) {
+                DatabaseRecovery.quarantine(context, name, "Corrupt legacy Vidxly vault; preserved for recovery")
+            }
             throw failure
         }
         source.close()
@@ -95,7 +98,10 @@ object LegacyOrganVaultImporter {
                 )
             }
         } catch (failure: Throwable) {
-            source.close()
+            runCatching { source.close() }
+            if (DatabaseRecovery.isCorruptionFailure(failure)) {
+                DatabaseRecovery.quarantine(context, name, "Corrupt legacy Swarlyx vault; preserved for recovery")
+            }
             throw failure
         }
         source.close()

@@ -20,28 +20,37 @@ object LegacySharedDatabaseMigrator {
             val file = app.getDatabasePath(DATABASE_NAME)
             if (!file.exists()) return@withContext false
 
-            val legacy = Room.databaseBuilder(app, VidXtubeDatabase::class.java, DATABASE_NAME)
-                .addMigrations(
-                    VidXtubeDatabase.MIGRATION_1_2,
-                    VidXtubeDatabase.MIGRATION_2_3,
-                    VidXtubeDatabase.MIGRATION_3_4,
-                    VidXtubeDatabase.MIGRATION_4_5,
-                    VidXtubeDatabase.MIGRATION_5_6,
-                    VidXtubeDatabase.MIGRATION_6_7,
-                    VidXtubeDatabase.MIGRATION_7_8
-                )
-                .build()
-
+            var opened: VidXtubeDatabase? = null
             try {
-                // Both importers use source snapshots and atomic destination
-                // transactions. Neither mutates the shared source database.
+                val legacy = Room.databaseBuilder(app, VidXtubeDatabase::class.java, DATABASE_NAME)
+                    .addMigrations(
+                        VidXtubeDatabase.MIGRATION_1_2,
+                        VidXtubeDatabase.MIGRATION_2_3,
+                        VidXtubeDatabase.MIGRATION_3_4,
+                        VidXtubeDatabase.MIGRATION_4_5,
+                        VidXtubeDatabase.MIGRATION_5_6,
+                        VidXtubeDatabase.MIGRATION_6_7,
+                        VidXtubeDatabase.MIGRATION_7_8
+                    )
+                    .build()
+                opened = legacy
                 SwarlyxLegacyImporter.migrateIfNeeded(legacy, destinations.swarlyx)
                 VidxlyLegacyImporter.migrateIfNeeded(legacy, destinations.vidxly)
             } catch (failure: Throwable) {
-                legacy.close()
+                runCatching { opened?.close() }
+                if (DatabaseRecovery.isCorruptionFailure(failure)) {
+                    val receipt = DatabaseRecovery.quarantine(
+                        app, DATABASE_NAME, "Legacy shared database corruption; preserved for recovery"
+                    )
+                    android.util.Log.e(
+                        "VidXtubeDatabase",
+                        "Corrupt legacy database preserved at ${receipt.recoveryDirectory.absolutePath}",
+                        failure
+                    )
+                }
                 throw failure
             }
-            legacy.close()
+            opened?.close()
 
             DatabaseRecovery.quarantine(
                 app,
