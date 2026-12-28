@@ -51,3 +51,11 @@ Static findings are based on the supplied Morphe APK. Coverage below describes t
 - Current cinema gestures include double-tap ±10-second seeking, transient press-and-hold 2× playback with prior-speed restoration, and left/right vertical brightness/volume adjustment. Device-specific gesture ergonomics and lifecycle behaviour still require physical-device validation.
 
 - Chapter markers are derived from extractor-provided chapter start times and rendered as compact lavender ticks; the existing chapter list remains available in player settings for named, direct seeking.
+
+
+### Cinema caption selection validation
+
+- Saved caption language restoration is case-insensitive and falls back to English, then the first available language.
+- Explicit caption-off preference is preserved.
+- Duplicate language tags are collapsed with manual tracks preferred over auto-generated duplicates; auto-generated options are labelled in the player.
+- `CaptionTrackSelectorTest` covers defaults, saved preferences, empty inputs, duplicate handling, and generated-track labels.
