@@ -744,7 +744,7 @@ private fun VidXtubeApp(
         // Import existing Swarlyx data before the audio UI reads its new vault.
         // The legacy database remains intact for rollback and future VidxLY migration.
         runCatching {
-            SwarlyxLegacyImporter.migrateIfNeeded(context, database, organVaults.swarlyx)
+            SwarlyxLegacyImporter.migrateIfNeeded(database, organVaults.swarlyx)
         }.onFailure { error ->
             android.util.Log.e("SrotInfinity", "Swarlyx legacy import deferred; legacy data remains available", error)
         }
