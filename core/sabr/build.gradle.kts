@@ -22,3 +22,32 @@ dependencies {
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
 }
+
+
+// Pinned, reproducible SABR protobuf generation (protocol schemas are retained with provenance).
+val sabrProtoc by configurations.creating
+dependencies {
+    add(sabrProtoc.name, "com.google.protobuf:protoc:3.22.3:linux-x86_64@exe")
+    implementation("com.google.protobuf:protobuf-javalite:3.22.3")
+}
+val generatedSabrProto = layout.buildDirectory.dir("generated/sabrProto/java")
+val generateSabrProto by tasks.registering(Exec::class) {
+    val protoRoot = layout.projectDirectory.dir("src/main/proto")
+    inputs.files(fileTree(protoRoot) { include("**/*.proto") })
+    outputs.dir(generatedSabrProto)
+    doFirst {
+        val compiler = sabrProtoc.singleFile
+        if (!compiler.canExecute() && !compiler.setExecutable(true)) {
+            throw GradleException("Cannot execute pinned SABR protoc compiler")
+        }
+        val protoFiles = fileTree(protoRoot) { include("**/*.proto") }.files.sortedBy { it.path }
+        val output = generatedSabrProto.get().asFile
+        output.mkdirs()
+        commandLine(
+            listOf(compiler.absolutePath, "--proto_path=${protoRoot.asFile.absolutePath}",
+                "--java_out=lite:${output.absolutePath}") + protoFiles.map { it.absolutePath }
+        )
+    }
+}
+android.sourceSets.getByName("main").java.srcDir(generatedSabrProto)
+tasks.withType<JavaCompile>().configureEach { dependsOn(generateSabrProto) }
