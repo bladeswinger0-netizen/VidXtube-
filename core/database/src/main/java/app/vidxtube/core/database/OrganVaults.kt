@@ -9,7 +9,15 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "swarlyx_migration_state")
+data class SwarlyxMigrationStateEntity(
+    @androidx.room.PrimaryKey val migrationId: String,
+    val completedAt: Long
+)
 
 /**
  * Independent persistence boundaries for the two media organs.
@@ -58,9 +66,9 @@ interface VidxlyVaultDao {
     entities = [
         AudioLibraryEntity::class, AudioQueueEntity::class, AudioHistoryEntity::class,
         AudioPlaylistEntity::class, AudioPlaylistTrackEntity::class, LyricsCacheEntity::class,
-        LyricsLineFtsEntity::class
+        LyricsLineFtsEntity::class, SwarlyxMigrationStateEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class SwarlyxVault : RoomDatabase() {
@@ -69,6 +77,12 @@ abstract class SwarlyxVault : RoomDatabase() {
 
 @Dao
 interface SwarlyxVaultDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM swarlyx_migration_state WHERE migrationId = :migrationId)")
+    suspend fun isMigrationComplete(migrationId: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun markMigrationComplete(state: SwarlyxMigrationStateEntity): Long
+
     @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")
     fun observeLibrary(): Flow<List<AudioLibraryEntity>>
 
@@ -232,6 +246,18 @@ interface SwarlyxVaultDao {
     suspend fun clearAudioPlaylistTracks(playlistId: String)
 }
 
+object SwarlyxVaultMigrations {
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `swarlyx_migration_state` " +
+                    "(`migrationId` TEXT NOT NULL, `completedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`migrationId`))"
+            )
+        }
+    }
+}
+
 /** Handles retained by the application for the process lifetime. */
 data class OrganVaultHandles(
     val vidxly: VidxlyVault,
@@ -247,7 +273,7 @@ object OrganVaultFactory {
             ).build(),
             swarlyx = Room.databaseBuilder(
                 appContext, SwarlyxVault::class.java, "swarlyx-vault.db"
-            ).build()
+            ).addMigrations(SwarlyxVaultMigrations.MIGRATION_1_2).build()
         )
     }
 }
