@@ -8,16 +8,14 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Independent persistence boundaries for the two media organs.
  *
- * These vaults intentionally use different database files. The legacy
- * VidXtubeDatabase remains available during the staged migration so existing
- * installs are not silently reset and current screens keep working.
+ * The legacy VidXtubeDatabase remains available while migration is designed
+ * and verified separately. Opening these stores never mutates or deletes it.
  */
 @Database(
     entities = [
@@ -105,10 +103,7 @@ interface SwarlyxVaultDao {
     suspend fun saveLyrics(item: LyricsCacheEntity)
 }
 
-/**
- * Creates the two isolated stores. Call once from application startup and
- * retain the returned instances for the process lifetime.
- */
+/** Handles retained by the application for the process lifetime. */
 data class OrganVaultHandles(
     val vidxly: VidxlyVault,
     val swarlyx: SwarlyxVault
@@ -120,37 +115,10 @@ object OrganVaultFactory {
         return OrganVaultHandles(
             vidxly = Room.databaseBuilder(
                 appContext, VidxlyVault::class.java, "vidxly-vault.db"
-            ).addCallback(legacyCopyCallback(appContext, audio = false)).build(),
+            ).build(),
             swarlyx = Room.databaseBuilder(
                 appContext, SwarlyxVault::class.java, "swarlyx-vault.db"
-            ).addCallback(legacyCopyCallback(appContext, audio = true)).build()
+            ).build()
         )
-    private fun legacyCopyCallback(context: Context, audio: Boolean) = object : RoomDatabase.Callback() {
-        override fun onCreate(db: SupportSQLiteDatabase) {
-            val legacy = context.getDatabasePath("vidxtube-local.db")
-            if (!legacy.exists()) return
-            db.execSQL("ATTACH DATABASE ? AS legacy", arrayOf(legacy.absolutePath))
-            try {
-                val tables = if (audio) listOf(
-                    "audio_library", "audio_queue", "audio_history", "audio_playlists",
-                    "audio_playlist_tracks", "lyrics_cache", "lyrics_line_fts"
-                ) else listOf(
-                    "subscriptions", "feed_items", "watch_history", "playlists",
-                    "playlist_videos", "saved_videos", "playback_queue", "bhavishya_preferences"
-                )
-                tables.forEach { table ->
-                    val exists = db.query(
-                        "SELECT 1 FROM legacy.sqlite_master WHERE type = 'table' AND name = ?",
-                        arrayOf(table)
-                    ).use { it.moveToFirst() }
-                    if (exists) db.execSQL(
-                        "INSERT OR IGNORE INTO main.$table SELECT * FROM legacy.$table"
-                    )
-                }
-            } finally {
-                db.execSQL("DETACH DATABASE legacy")
-            }
-        }
-    }
     }
 }
