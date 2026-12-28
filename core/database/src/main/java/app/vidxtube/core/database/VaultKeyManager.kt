@@ -18,8 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 enum class VaultId(val databaseName: String, val keyAlias: String) {
     VIDXLY("vidxly_vault.db", "app.vidxtube.vault.vidxly.wrap.v1"),
-    SWARLYX("swarlyx_vault.db", "app.vidxtube.vault.swarlyx.wrap.v1"),
-    LEGACY("vidxtube-local.db", "app.vidxtube.vault.legacy.wrap.v1")
+    SWARLYX("swarlyx_vault.db", "app.vidxtube.vault.swarlyx.wrap.v1")
 }
 
 class VaultKeyUnavailableException(message: String, cause: Throwable? = null) :
