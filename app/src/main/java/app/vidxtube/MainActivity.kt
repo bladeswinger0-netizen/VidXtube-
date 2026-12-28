@@ -383,7 +383,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applyCinemaGestureBrightness(level: Float) {
+    fun applyCinemaGestureBrightness(level: Float) {
         if (originalCinemaWindowBrightness == null) {
             originalCinemaWindowBrightness = window.attributes.screenBrightness
         }
