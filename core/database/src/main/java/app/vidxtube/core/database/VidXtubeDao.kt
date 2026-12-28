@@ -214,4 +214,23 @@ interface VidXtubeDao {
 
     @Query("DELETE FROM audio_playlist_tracks WHERE playlistId = :playlistId")
     suspend fun clearAudioPlaylistTracks(playlistId: String)
+
+    // Read-only snapshots used by the staged, non-destructive Swarlyx import.
+    @Query("SELECT * FROM audio_library ORDER BY savedAt DESC")
+    suspend fun snapshotAudioLibrary(): List<AudioLibraryEntity>
+
+    @Query("SELECT * FROM audio_queue ORDER BY queueOrder ASC")
+    suspend fun snapshotAudioQueue(): List<AudioQueueEntity>
+
+    @Query("SELECT * FROM audio_history ORDER BY playedAt DESC")
+    suspend fun snapshotAudioHistory(): List<AudioHistoryEntity>
+
+    @Query("SELECT * FROM lyrics_cache")
+    suspend fun snapshotLyricsCache(): List<LyricsCacheEntity>
+
+    @Query("SELECT * FROM audio_playlists ORDER BY createdAt ASC")
+    suspend fun snapshotAudioPlaylists(): List<AudioPlaylistEntity>
+
+    @Query("SELECT * FROM audio_playlist_tracks ORDER BY playlistId ASC, sortOrder ASC")
+    suspend fun snapshotAudioPlaylistTracks(): List<AudioPlaylistTrackEntity>
 }
