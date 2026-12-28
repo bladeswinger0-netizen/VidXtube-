@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Imports pre-SQLCipher organ databases into the new encrypted vaults.
@@ -25,7 +26,14 @@ object LegacyOrganVaultImporter {
     private suspend fun migrateVidxly(context: Context, destination: VidxlyVault) {
         val name = "vidxly-vault.db"
         val file = context.getDatabasePath(name)
-        if (!file.exists()) return
+        if (!file.exists()) {
+            val hasSidecars = listOf("-wal", "-shm", "-journal")
+                .map { File(file.path + it) }.any(File::exists)
+            if (hasSidecars) {
+                DatabaseRecovery.quarantine(context, name, "Orphaned Vidxly SQLite sidecars")
+            }
+            return
+        }
         check(FileHeader.isPlainSqlite(file)) {
             "Legacy Vidxly database has an unknown file signature; preserving it for manual recovery."
         }
@@ -82,7 +90,14 @@ object LegacyOrganVaultImporter {
     private suspend fun migrateSwarlyx(context: Context, destination: SwarlyxVault) {
         val name = "swarlyx-vault.db"
         val file = context.getDatabasePath(name)
-        if (!file.exists()) return
+        if (!file.exists()) {
+            val hasSidecars = listOf("-wal", "-shm", "-journal")
+                .map { File(file.path + it) }.any(File::exists)
+            if (hasSidecars) {
+                DatabaseRecovery.quarantine(context, name, "Orphaned Swarlyx SQLite sidecars")
+            }
+            return
+        }
         check(FileHeader.isPlainSqlite(file)) {
             "Legacy Swarlyx database has an unknown file signature; preserving it for manual recovery."
         }

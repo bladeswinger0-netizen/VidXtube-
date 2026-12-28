@@ -29,6 +29,7 @@ class VidXtubeMigrationChainTest {
                                 PRIMARY KEY(playlistId, videoId)
                             )
                         """.trimIndent())
+                        db.execSQL("CREATE INDEX index_playlist_videos_videoId ON playlist_videos(videoId)")
                         db.execSQL("INSERT INTO playlist_videos VALUES ('p1', 'v1', 0)")
                     }
                     override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
