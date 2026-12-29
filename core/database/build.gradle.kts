@@ -5,6 +5,13 @@ android { namespace = "app.vidxtube.core.database"; compileSdk = 37; compileSdkM
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showStackTraces = true
+            }
+        }
+        unitTests.all {
             // Robolectric fetches android-all outside Gradle's repository transport.
             // Use Maven Central's canonical endpoint rather than repo1's redirecting endpoint.
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
