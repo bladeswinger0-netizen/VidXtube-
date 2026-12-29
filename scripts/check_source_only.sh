@@ -462,7 +462,7 @@ python3 - <<'PY'
 from pathlib import Path
 main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
 music = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
-assert "SwarlyxExperienceShell(onTransform = ::switchExperience)" in main
+assert "SwarlyxExperienceShell(onTransform = { switchExperience() })" in main
 assert "fun SwarlyxExperienceShell(" in music
 assert "Your Sound. Your World. Unbound." in music
 assert 'Text("VIDXLY"' in music
