@@ -1924,7 +1924,7 @@ private fun VidXtubeApp(
                     shellStateHolder.SaveableStateProvider("swarlyx") {
                         SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
                                                             SwarlyxScreen(
-                                                            vault = organVaults.swarlyx,
+                                                            dao = organVaults.swarlyx.dao(),
                                                             onTransform = ::switchExperience,
                                                             repeatMode = audioRepeatMode,
                                                             shuffleEnabled = audioShuffleEnabled,
