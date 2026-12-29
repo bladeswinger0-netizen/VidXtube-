@@ -1,9 +1,16 @@
 package app.vidxtube
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -114,13 +122,42 @@ internal fun HorizonCapsule(
             IconButton(onClick = onSearch, modifier = Modifier.size(42.dp)) {
                 Icon(Icons.Default.Search, contentDescription = if (organLabel == "VIDXLY") "Search videos" else "Search songs and lyrics", tint = accent)
             }
-            Surface(
-                modifier = Modifier.size(42.dp),
-                color = accent.copy(alpha = 0.15f),
-                shape = RoundedCornerShape(50)
-            ) {
-                IconButton(onClick = onMorph) {
-                    Text("M", color = accent, fontWeight = FontWeight.Black, fontSize = 19.sp)
+            val orbitTransition = rememberInfiniteTransition(label = "morph-orbit")
+            val orbitRotation by orbitTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(animation = tween(2_400, easing = LinearEasing)),
+                label = "morph-orbit-rotation"
+            )
+            Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(42.dp)) {
+                    drawCircle(
+                        color = accent.copy(alpha = 0.24f),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                    drawArc(
+                        color = accent.copy(alpha = 0.92f),
+                        startAngle = orbitRotation,
+                        sweepAngle = 92f,
+                        useCenter = false,
+                        style = Stroke(width = 1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = accent.copy(alpha = 0.42f),
+                        startAngle = -orbitRotation * 0.7f,
+                        sweepAngle = 54f,
+                        useCenter = false,
+                        style = Stroke(width = 1.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    )
+                }
+                Surface(
+                    modifier = Modifier.size(30.dp),
+                    color = accent.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    IconButton(onClick = onMorph) {
+                        Text("M", color = accent, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                    }
                 }
             }
             Column(
