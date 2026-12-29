@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: srot-infinity-ci-${{ github.ref }}
@@ -73,6 +73,20 @@ jobs:
           path: gradle/verification-metadata.xml
           if-no-files-found: error
           retention-days: 7
+
+      - name: Commit reviewed checksum candidate to the working branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle/verification-metadata.xml
+          if git diff --cached --quiet; then
+            echo "Dependency verification metadata is already current."
+            exit 0
+          fi
+          git commit -m "Record resolved dependency SHA-256 verification metadata"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
   android:
     name: Android tests, lint and APK builds
