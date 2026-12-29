@@ -97,6 +97,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import app.vidxtube.core.player.PlaybackCommands
 import app.vidxtube.core.player.organ.MediaOrgan
 import app.vidxtube.core.player.organ.OrganPlaybackCoordinator
+import app.vidxtube.core.player.organ.OrganHandoffPolicy
 import app.vidxtube.core.player.PlaybackCheckpointPolicy
 import app.vidxtube.core.player.PlaybackDiagnostics
 import app.vidxtube.core.player.CinemaGesturePolicy
@@ -1905,13 +1906,18 @@ private fun VidXtubeApp(
                 organCoordinator.morph(
                     destination = if (enteringSwarlyx) MediaOrgan.SWARLYX else MediaOrgan.VIDXLY,
                     yieldSource = { source, destination ->
-                        if (source == MediaOrgan.VIDXLY && destination == MediaOrgan.SWARLYX &&
-                            !audioOnlyMode && wasPlayingBeforeMorph) {
+                        if (OrganHandoffPolicy.shouldPauseSource(
+                                source = source,
+                                destination = destination,
+                                sourceIsAudioOnly = audioOnlyMode,
+                                sourceWasPlaying = wasPlayingBeforeMorph
+                            )) {
                             PlaybackCommands.pauseForOrganHandoff(context)
-                            handoffPausedPlayback = true
-                        } else if (source == MediaOrgan.SWARLYX && destination == MediaOrgan.VIDXLY &&
-                            audioOnlyMode && currentPlaybackPlayWhenReady) {
-                            PlaybackCommands.pauseForOrganHandoff(context)
+                            if (OrganHandoffPolicy.pausesVideoForMusicMorph(
+                                    source, destination, audioOnlyMode, wasPlayingBeforeMorph
+                                )) {
+                                handoffPausedPlayback = true
+                            }
                         }
                     },
                     activateDestination = { _, destination ->
