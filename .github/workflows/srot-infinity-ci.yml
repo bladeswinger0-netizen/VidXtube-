@@ -1,4 +1,5 @@
 name: SROT × INFINITY Android CI
+# Re-run strict CI against the committed checksum metadata.
 
 on:
   push:
