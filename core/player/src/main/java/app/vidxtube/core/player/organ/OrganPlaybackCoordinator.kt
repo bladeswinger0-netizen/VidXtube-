@@ -22,9 +22,9 @@ data class OrganPlaybackState(
     val generation: Long = 0L
 )
 
-class OrganPlaybackCoordinator {
+class OrganPlaybackCoordinator(initialOrgan: MediaOrgan = MediaOrgan.VIDXLY) {
     private val transitionMutex = Mutex()
-    private val mutableState = MutableStateFlow(OrganPlaybackState())
+    private val mutableState = MutableStateFlow(OrganPlaybackState(activeOrgan = initialOrgan))
     val state: StateFlow<OrganPlaybackState> = mutableState.asStateFlow()
 
     /**
