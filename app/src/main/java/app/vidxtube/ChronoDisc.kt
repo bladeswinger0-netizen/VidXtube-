@@ -5,9 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.Build
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -25,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -41,6 +41,7 @@ internal fun ChronoDisc(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
     var dragProgress by remember { mutableFloatStateOf(-1f) }
@@ -63,8 +64,7 @@ internal fun ChronoDisc(
     }
 
     val safeDuration = durationMs.coerceAtLeast(0L)
-    val progress = if (dragProgress >= 0f) dragProgress else
-        if (safeDuration > 0L) (positionMs.toFloat() / safeDuration).coerceIn(0f, 1f) else 0f
+    val progress = if (dragProgress >= 0f) dragProgress else ChronoDiscPolicy.progress(positionMs, safeDuration)
     Box(modifier = modifier.size(272.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(174.dp).clip(CircleShape),
@@ -81,14 +81,21 @@ internal fun ChronoDisc(
         }
         Canvas(
             Modifier.size(272.dp).pointerInput(safeDuration) {
+                var lastHapticBucket = Long.MIN_VALUE
                 fun seekAt(point: androidx.compose.ui.geometry.Offset) {
                     if (safeDuration <= 0L) return
                     val dx = point.x - size.width / 2f
                     val dy = point.y - size.height / 2f
-                    val angle = (atan2(dy, dx) * 180f / PI.toFloat() + 90f + 360f) % 360f
-                    val fraction = angle / 360f
+                    val angle = atan2(dy, dx) * 180f / PI.toFloat() + 90f
+                    val target = ChronoDiscPolicy.targetMs(angle, safeDuration) ?: return
+                    val fraction = ChronoDiscPolicy.progress(target, safeDuration)
                     dragProgress = fraction
-                    onSeek((safeDuration * fraction).toLong().coerceIn(0L, safeDuration))
+                    onSeek(target)
+                    val hapticBucket = target / 2_000L
+                    if (hapticBucket != lastHapticBucket) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        lastHapticBucket = hapticBucket
+                    }
                 }
                 detectDragGestures(
                     onDragStart = ::seekAt,
