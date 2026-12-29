@@ -102,10 +102,15 @@ object DatabaseRecovery {
         require(databaseName.isNotBlank() && File(databaseName).name == databaseName &&
             !databaseName.contains("..")) { "Database name must be a plain filename" }
         val root = File(context.applicationContext.noBackupFilesDir, "database-recovery")
-        val directories = root.listFiles()?.filter(File::isDirectory) ?: return false
+        val recoveryPrefix = databaseName.substringBeforeLast('.', databaseName) + "-"
+        val directories = root.listFiles()?.filter {
+            it.isDirectory && it.name.startsWith(recoveryPrefix)
+        } ?: return false
         return directories.any { directory ->
             val manifest = File(directory, "RECOVERY.properties")
-            if (!manifest.isFile) return@any false
+            // A crash or failed rollback can leave a quarantine directory
+            // before its manifest is durably written. Treat it as unresolved.
+            if (!manifest.isFile) return@any true
             runCatching {
                 val properties = Properties()
                 manifest.inputStream().use(properties::load)
