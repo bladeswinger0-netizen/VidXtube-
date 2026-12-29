@@ -841,8 +841,8 @@ PY
 # Batch 2 spatial organ requirements: exact morph origin, gesture mini-player and Chrono-Disc.
 assert_contains "app/src/main/java/app/vidxtube/QuantumMorphOverlay.kt" 'runtimeShader.setFloatUniform("uCenter", centerX, centerY)'
 assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'onMorph(morphCenter)'
-assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'if (verticalDistance < -24f)'
-assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'player.seekTo((positionMs + delta).coerceIn(0L, durationMs))'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'HorizonCapsuleGesturePolicy.shouldExpand(verticalDistance)'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'HorizonCapsuleGesturePolicy.seekTarget('
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'Sensor.TYPE_ROTATION_VECTOR'
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'ChronoDiscPolicy.targetMs(angle, safeDuration)'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'ChronoDisc('
