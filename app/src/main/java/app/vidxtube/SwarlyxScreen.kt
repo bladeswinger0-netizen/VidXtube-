@@ -2037,7 +2037,3 @@ internal fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
     }
 }
 
-private fun formatSwarlyxTime(milliseconds: Long): String {
-    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1_000L)
-    return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
-}
