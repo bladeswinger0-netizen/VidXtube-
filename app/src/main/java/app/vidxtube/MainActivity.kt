@@ -1907,7 +1907,8 @@ private fun VidXtubeApp(
         // A video source yields before Swarlyx can take over; a return from an
         // audio-only track resolves a video rendition before VidxLY is shown.
         organTransitionScope.launch {
-            delay(175L)
+            // The root NavHost swap is aligned to the exact 180 ms midpoint of the 350 ms shockwave.
+            delay(180L)
             try {
                 organCoordinator.morph(
                     destination = if (enteringSwarlyx) MediaOrgan.SWARLYX else MediaOrgan.VIDXLY,
@@ -1950,7 +1951,8 @@ private fun VidXtubeApp(
             } catch (failure: Exception) {
                 searchNotice = failure.message?.take(180) ?: "The organ transition could not complete."
             } finally {
-                delay(175L)
+                // Release the morph guard at the 350 ms visual boundary (180 + 170 ms).
+                delay(170L)
                 morphBusy = false
             }
         }
