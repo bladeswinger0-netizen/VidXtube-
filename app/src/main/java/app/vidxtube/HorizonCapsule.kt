@@ -36,6 +36,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +65,7 @@ internal fun HorizonCapsule(
     accent: Color,
     onExpand: () -> Unit,
     onSearch: () -> Unit,
-    onMorph: () -> Unit,
+    onMorph: (Offset) -> Unit,
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -133,7 +136,14 @@ internal fun HorizonCapsule(
                 animationSpec = infiniteRepeatable(animation = tween(2_400, easing = LinearEasing)),
                 label = "morph-orbit-rotation"
             )
-            Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+            var morphCenter by remember { mutableStateOf(Offset.Zero) }
+            Box(
+                modifier = Modifier.size(42.dp).onGloballyPositioned { coordinates ->
+                    val origin = coordinates.positionInRoot()
+                    morphCenter = Offset(origin.x + coordinates.size.width / 2f, origin.y + coordinates.size.height / 2f)
+                },
+                contentAlignment = Alignment.Center
+            ) {
                 Canvas(Modifier.size(42.dp)) {
                     drawCircle(
                         color = accent.copy(alpha = 0.24f),
@@ -159,7 +169,7 @@ internal fun HorizonCapsule(
                     color = accent.copy(alpha = 0.16f),
                     shape = RoundedCornerShape(50)
                 ) {
-                    IconButton(onClick = onMorph) {
+                    IconButton(onClick = { onMorph(morphCenter) }) {
                         Text("M", color = accent, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     }
                 }
