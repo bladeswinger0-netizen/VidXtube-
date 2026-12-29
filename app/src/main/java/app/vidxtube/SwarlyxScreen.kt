@@ -197,7 +197,7 @@ private val SwarlyxCollectionSaver: Saver<AudioPlaylist?, List<String>> =
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 internal fun SwarlyxScreen(
-    vault: SwarlyxVault,
+    dao: SwarlyxVaultDao,
     onTransform: () -> Unit,
     repeatMode: AudioRepeatMode,
     shuffleEnabled: Boolean,
@@ -315,7 +315,7 @@ internal fun SwarlyxScreen(
                     val artwork = metadata.artworkUri?.toString()
                     val duration = player.duration.takeIf { it > 0L }
                     scope.launch {
-                        vault.dao().recordAudioHistory(
+                        dao.recordAudioHistory(
                             AudioHistoryEntity(
                                 videoId = videoId,
                                 title = title,
@@ -446,7 +446,7 @@ internal fun SwarlyxScreen(
     var newPlaylistName by remember { mutableStateOf("") }
     var createPlaylistOpen by remember { mutableStateOf(false) }
     var clearHistoryConfirm by remember { mutableStateOf(false) }
-    val queuedEntities by vault.dao().observeAudioQueue().collectAsState(initial = emptyList())
+    val queuedEntities by dao.observeAudioQueue().collectAsState(initial = emptyList())
     val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
     LaunchedEffect(activeController, repeatMode) {
         activeController?.repeatMode = if (
@@ -465,10 +465,10 @@ internal fun SwarlyxScreen(
     LaunchedEffect(queuedTracks) {
         onQueueChanged(queuedTracks)
     }
-    val savedTracks by vault.dao().observeAudioLibrary().collectAsState(initial = emptyList())
-    val historyEntities by vault.dao().observeAudioHistory().collectAsState(initial = emptyList())
-    val audioPlaylists by vault.dao().observeAudioPlaylists().collectAsState(initial = emptyList())
-    val playlistTrackEntities by vault.dao().observeAudioPlaylistTracks(selectedPlaylistId.orEmpty()).collectAsState(initial = emptyList())
+    val savedTracks by dao.observeAudioLibrary().collectAsState(initial = emptyList())
+    val historyEntities by dao.observeAudioHistory().collectAsState(initial = emptyList())
+    val audioPlaylists by dao.observeAudioPlaylists().collectAsState(initial = emptyList())
+    val playlistTrackEntities by dao.observeAudioPlaylistTracks(selectedPlaylistId.orEmpty()).collectAsState(initial = emptyList())
     val selectedPlaylistTracks = remember(playlistTrackEntities) {
         playlistTrackEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) }
     }
@@ -487,7 +487,7 @@ internal fun SwarlyxScreen(
             lyricsSearchLoading = true
             lyricsSearchError = null
             try {
-                lyricsSearchResults = vault.dao().searchCachedLyrics(matchQuery)
+                lyricsSearchResults = dao.searchCachedLyrics(matchQuery)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -503,7 +503,7 @@ internal fun SwarlyxScreen(
     fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
         scope.launch {
             try {
-                vault.dao().addAudioPlaylistTrackToEnd(
+                dao.addAudioPlaylistTrackToEnd(
                     AudioPlaylistTrackEntity(
                         playlistId = playlistId, videoId = track.videoId, title = track.title,
                         artistName = track.artistName, artistId = track.artistId, artworkUrl = track.artworkUrl,
@@ -525,12 +525,12 @@ internal fun SwarlyxScreen(
         scope.launch {
             try {
                 audioQueueMutex.withLock {
-                    val current = vault.dao().getAudioQueue().map {
+                    val current = dao.getAudioQueue().map {
                         AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
                     }
                     if (current.any { it.videoId == track.videoId }) return@withLock
                     val updated = current + track
-                    vault.dao().replaceAudioQueue(updated.mapIndexed { order, item ->
+                    dao.replaceAudioQueue(updated.mapIndexed { order, item ->
                         AudioQueueEntity(
                             videoId = item.videoId, title = item.title, artistName = item.artistName,
                             artistId = item.artistId, artworkUrl = item.artworkUrl, durationMs = item.durationMs,
@@ -560,7 +560,7 @@ internal fun SwarlyxScreen(
                     // fast process death can restore the previous queue while the new
                     // track is already playing. Keep playback start inside the lock so
                     // another queue mutation cannot overtake this selected queue.
-                    vault.dao().replaceAudioQueue(queue.mapIndexed { order, track ->
+                    dao.replaceAudioQueue(queue.mapIndexed { order, track ->
                         AudioQueueEntity(
                             videoId = track.videoId, title = track.title, artistName = track.artistName,
                             artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
@@ -603,7 +603,7 @@ internal fun SwarlyxScreen(
                         radioMessage = "The playing track changed before radio finished. Your queue is unchanged."
                         return@withLock
                     }
-                    val current = vault.dao().getAudioQueue().map {
+                    val current = dao.getAudioQueue().map {
                         AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
                     }
                     val additions = AudioRadioPolicy.select(seed, current, candidates, limit = 30)
@@ -613,7 +613,7 @@ internal fun SwarlyxScreen(
                         // The persisted queue is also the source for UI, manual Next,
                         // service pre-resolution and automatic end-of-track advance.
                         val updated = AudioRadioPolicy.insertAfterSeed(seed, current, additions)
-                        vault.dao().replaceAudioQueue(updated.mapIndexed { order, track ->
+                        dao.replaceAudioQueue(updated.mapIndexed { order, track ->
                             AudioQueueEntity(
                                 videoId = track.videoId, title = track.title, artistName = track.artistName,
                                 artistId = track.artistId, artworkUrl = track.artworkUrl,
@@ -971,7 +971,7 @@ internal fun SwarlyxScreen(
                                         Text(playlist.name, color = Color.White, maxLines = 1)
                                         Text("Open playlist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
                                     }
-                                    TextButton(onClick = { scope.launch { vault.dao().deleteAudioPlaylist(playlist.playlistId) } }) {
+                                    TextButton(onClick = { scope.launch { dao.deleteAudioPlaylist(playlist.playlistId) } }) {
                                         Text("Delete", color = Color(0xFFB9AEC8))
                                     }
                                 }
@@ -1001,7 +1001,7 @@ internal fun SwarlyxScreen(
                                         Text(track.title, color = Color.White, maxLines = 1)
                                         Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
                                     }
-                                    TextButton(onClick = { scope.launch { vault.dao().removeAudioPlaylistTrack(selectedPlaylistId!!, track.videoId) } }) {
+                                    TextButton(onClick = { scope.launch { dao.removeAudioPlaylistTrack(selectedPlaylistId!!, track.videoId) } }) {
                                         Text("Remove", color = Color(0xFFB9AEC8))
                                     }
                                 }
@@ -1076,13 +1076,13 @@ internal fun SwarlyxScreen(
                                             audioQueueMutex.withLock {
                                                 // Read the latest persisted queue under the same lock;
                                                 // the displayed snapshot may already be stale.
-                                                val remaining = vault.dao().getAudioQueue()
+                                                val remaining = dao.getAudioQueue()
                                                     .filterNot { it.videoId == queued.videoId }
                                                     .map { item ->
                                                         AudioTrack(item.videoId, item.title, item.artistName,
                                                             item.artistId, item.artworkUrl, item.durationMs, item.watchUrl)
                                                     }
-                                                vault.dao().replaceAudioQueue(remaining.mapIndexed { order, track ->
+                                                dao.replaceAudioQueue(remaining.mapIndexed { order, track ->
                                                     AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
                                                         track.artworkUrl, track.durationMs, track.watchUrl, order)
                                                 })
@@ -1165,7 +1165,7 @@ internal fun SwarlyxScreen(
                                     Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
                                 }
-                                IconButton(onClick = { scope.launch { vault.dao().removeAudioTrack(saved.videoId) } }) {
+                                IconButton(onClick = { scope.launch { dao.removeAudioTrack(saved.videoId) } }) {
                                     Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
                                 }
                             }
@@ -1337,8 +1337,8 @@ internal fun SwarlyxScreen(
                         }
                         IconButton(onClick = {
                             scope.launch {
-                                if (track.videoId in savedIds) vault.dao().removeAudioTrack(track.videoId)
-                                else vault.dao().saveAudioTrack(AudioLibraryEntity(
+                                if (track.videoId in savedIds) dao.removeAudioTrack(track.videoId)
+                                else dao.saveAudioTrack(AudioLibraryEntity(
                                     videoId = track.videoId, title = track.title, artistName = track.artistName,
                                     artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
                                     watchUrl = track.watchUrl, savedAt = System.currentTimeMillis()
@@ -1387,7 +1387,7 @@ internal fun SwarlyxScreen(
                 lyricsError = null
                 lyricsDocument = null
                 try {
-                    val cached = vault.dao().getLyricsCache(requestedMediaId)
+                    val cached = dao.getLyricsCache(requestedMediaId)
                     if (cached != null) {
                         val cachedDocument = lyricsRepository.parseCachedLyrics(
                             cached.trackName, cached.artistName, cached.rawLyrics,
@@ -1405,9 +1405,9 @@ internal fun SwarlyxScreen(
                         if (result != null) {
                             lyricsDocument = result
                             lyricsError = null
-                            vault.dao().replaceLyricsSearchLines(requestedMediaId, result.lines.map { it.text })
+                            dao.replaceLyricsSearchLines(requestedMediaId, result.lines.map { it.text })
                             result.rawLyrics?.takeIf(String::isNotBlank)?.let { raw ->
-                                vault.dao().saveLyricsCache(
+                                dao.saveLyricsCache(
                                     LyricsCacheEntity(
                                         videoId = requestedMediaId,
                                         trackName = result.trackName,
@@ -1479,7 +1479,7 @@ internal fun SwarlyxScreen(
                 text = { Text("This removes Swarlyx's local listening history from this device.", color = Color(0xFFB9AEC8)) },
                 confirmButton = {
                     TextButton(onClick = {
-                        scope.launch { vault.dao().clearAudioHistory() }
+                        scope.launch { dao.clearAudioHistory() }
                         clearHistoryConfirm = false
                     }) { Text("Clear", color = Color(0xFFE9C77A)) }
                 },
@@ -1508,7 +1508,7 @@ internal fun SwarlyxScreen(
                     TextButton(enabled = newPlaylistName.isNotBlank(), onClick = {
                         val name = newPlaylistName.trim()
                         scope.launch {
-                            vault.dao().createAudioPlaylist(
+                            dao.createAudioPlaylist(
                                 AudioPlaylistEntity(java.util.UUID.randomUUID().toString(), name, System.currentTimeMillis())
                             )
                         }
@@ -1543,7 +1543,7 @@ internal fun SwarlyxScreen(
                                 scope.launch {
                                     try {
                                         val id = java.util.UUID.randomUUID().toString()
-                                        vault.dao().createAudioPlaylistWithTrack(
+                                        dao.createAudioPlaylistWithTrack(
                                             AudioPlaylistEntity(id, name, System.currentTimeMillis()),
                                             AudioPlaylistTrackEntity(
                                                 playlistId = id, videoId = track.videoId, title = track.title,
@@ -1958,7 +1958,7 @@ internal fun SwarlyxScreen(
                     onOffsetChange = { offset ->
                         lyricOffsetMs = offset.coerceIn(-500L, 500L)
                         scope.launch {
-                            vault.dao().updateLyricsOffset(
+                            dao.updateLyricsOffset(
                                 currentMediaId ?: return@launch,
                                 lyricOffsetMs
                             )
