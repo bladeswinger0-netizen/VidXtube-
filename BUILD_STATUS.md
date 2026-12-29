@@ -118,3 +118,4 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 - Removed the invalid explicit `drawRect` import from `FluidNebula.kt`; the `DrawScope` receiver supplies the drawing operation.
 - Added the missing `navigationBarsPadding` layout import to `SwarlyxScreen.kt`.
 - These corrections are committed on the Batch 2 engineering branch. A fresh CI run against the updated branch head is required before marking Batch 2 verified.
+- Added a file-level Media3 `UnstableApi` opt-in to `PcmSpectrumTap.kt` after strict Android lint flagged the `AudioProcessor` API usage. This is a targeted API opt-in, not a lint-baseline bypass.
