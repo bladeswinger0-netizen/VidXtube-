@@ -77,6 +77,9 @@ internal fun ChronoDisc(
             // not just its specular highlight, so the artwork and etched ring share depth.
             rotationX = tiltY * 8f
             rotationY = tiltX * 8f
+            // Keep the vinyl visibly spinning in sync with the actual player clock.
+            // Position is stable while paused and jumps consistently after a seek.
+            rotationZ = ((positionMs.coerceAtLeast(0L) % 5_000L) * 0.072f)
             cameraDistance = 24f * density
         },
         contentAlignment = Alignment.Center
