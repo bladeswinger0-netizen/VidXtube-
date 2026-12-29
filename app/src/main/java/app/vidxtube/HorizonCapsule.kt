@@ -42,6 +42,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +72,7 @@ internal fun HorizonCapsule(
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var durationMs by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
     var playbackActive by remember(player) { mutableStateOf(player.isPlaying) }
@@ -174,7 +177,10 @@ internal fun HorizonCapsule(
                     color = accent.copy(alpha = 0.16f),
                     shape = RoundedCornerShape(50)
                 ) {
-                    IconButton(onClick = { onMorph(morphCenter) }) {
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onMorph(morphCenter)
+                    }) {
                         Text("M", color = accent, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     }
                 }
