@@ -598,7 +598,9 @@ private fun VidXtubeApp(
         )
     }
     val shellStateHolder = rememberSaveableStateHolder()
-    val organCoordinator = remember { OrganPlaybackCoordinator() }
+    val organCoordinator = remember {
+        OrganPlaybackCoordinator(if (experienceMode == ExperienceMode.MUSIC) MediaOrgan.SWARLYX else MediaOrgan.VIDXLY)
+    }
     val organTransitionScope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
     var morphTrigger by remember { mutableIntStateOf(0) }
