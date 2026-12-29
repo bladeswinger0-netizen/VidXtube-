@@ -844,6 +844,8 @@ assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'onMorph(morp
 assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'HorizonCapsuleGesturePolicy.shouldExpand(verticalDistance)'
 assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'HorizonCapsuleGesturePolicy.seekTarget('
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'Sensor.TYPE_ROTATION_VECTOR'
+assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'rotationX = tiltY * 8f'
+assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'rotationY = tiltX * 8f'
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'ChronoDiscPolicy.targetMs(angle, safeDuration)'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'ChronoDisc('
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'onSeek = { target -> activeController.seekTo(target) }'
