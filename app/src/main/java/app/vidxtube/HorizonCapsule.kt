@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.sin
 
 /**
  * Shared VidxLY/Swarlyx playback capsule. It observes and controls the existing
@@ -66,6 +67,7 @@ internal fun HorizonCapsule(
 ) {
     var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var durationMs by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
+    var playbackActive by remember(player) { mutableStateOf(player.isPlaying) }
     var dragDistance by remember(player) { mutableFloatStateOf(0f) }
     var verticalDistance by remember(player) { mutableFloatStateOf(0f) }
 
@@ -73,6 +75,7 @@ internal fun HorizonCapsule(
         while (true) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.coerceAtLeast(0L)
+            playbackActive = player.isPlaying
             delay(250L)
         }
     }
@@ -170,12 +173,24 @@ internal fun HorizonCapsule(
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onExpand() }) })
                 Text(subtitle.ifBlank { "Horizon Capsule · swipe to scrub" }, color = Color(0xFFB8B1C5),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                    color = accent,
-                    trackColor = Color.White.copy(alpha = 0.12f)
-                )
+                Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                    val bars = 28
+                    val step = size.width / bars
+                    val phase = if (playbackActive) positionMs / 170f else 0f
+                    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+                    repeat(bars) { index ->
+                        val envelope = (0.22f + abs(sin(index * 0.72f + phase)) * 0.72f)
+                        val barHeight = size.height * envelope * if (playbackActive) 1f else 0.55f
+                        val x = step * index + step * 0.5f
+                        drawLine(
+                            color = accent.copy(alpha = if (index.toFloat() / bars <= progress) 0.95f else 0.28f),
+                            start = androidx.compose.ui.geometry.Offset(x, (size.height - barHeight) / 2f),
+                            end = androidx.compose.ui.geometry.Offset(x, (size.height + barHeight) / 2f),
+                            strokeWidth = 1.5.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    }
+                }
             }
             IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(42.dp)) {
                 Icon(if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
