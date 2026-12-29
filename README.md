@@ -1,16 +1,21 @@
-# VidxSrot : Peak — consolidated Android source project
+# Srot × Infinity 3.0 — VidXtube consolidated Android source project
 
 **Application ID:** `app.vidxtube`
-**Version:** `1.0.2-peak` (versionCode 5)
+**Version:** `3.0.0-infinity-dev` (versionCode 10)
 **Minimum Android:** 8.0 (API 26)
 **Target SDK:** 36
 **Language/UI:** Kotlin, Jetpack Compose, Media3
 
-VidxSrot : Peak is a clean-room Android video client. The application ID remains `app.vidxtube` so this branded upgrade can update existing installations without changing package identity. Morphe is used as a behavioral and UX research reference only. This project does not copy Morphe's proprietary source, modify or redistribute Google's YouTube APK, spoof Google identity, bypass signatures, or promise access to restricted content.
+Srot × Infinity 3.0 is the consolidated Android experience built around the VidXtube application identity, with VidxLY video and Swarlyx music surfaces sharing one playback service. The application ID remains `app.vidxtube` so this branded upgrade can update existing installations without changing package identity. Morphe is used as a behavioral and UX research reference only. This project does not copy Morphe's proprietary source, modify or redistribute Google's YouTube APK, spoof Google identity, bypass signatures, or promise access to restricted content.
 
 ## Included systems
 
 - Multi-module Android project with Compose Material 3 app shell.
+- Shared Horizon Capsule mini-player for VidxLY and Swarlyx, with MediaController-backed transport, bounded horizontal seek gestures, upward expansion and organ morph entry.
+- Cross-organ VidxLY ⇄ Swarlyx handoff through the existing service-owned Media3 session, with a 350 ms Quantum Morph transition, Android 13+ AGSL refraction render effect, older-device Canvas fallback and haptic detent.
+- Optional persisted Auto PiP on Morph preference for an actively playing video when entering Swarlyx; audio-only playback is not sent to PiP.
+- Media3 PCM pass-through spectrum tap (PCM 16-bit and float), publishing 48 logarithmic display bands and bass RMS without microphone access or audio recording.
+- Swarlyx Chrono-Disc with rotation-vector tilt, 360-degree position-linked waveform scrub ring, bounded inertial seek and a bass-reactive AGSL Fluid Nebula with a lightweight fallback.
 - NewPipe search and extraction adapter.
 - Progressive stream selection plus paired NewPipe DASH video-only/audio resources, merged in Media3; HLS fallback when no direct rendition is returned; audio-only renditions are selectable from the quality menu.
 - NewPipe VTT/SRT/TTML caption tracks are attached to Media3; persistent caption language, text-size and high-contrast controls are available, and supported tracks can be exported as plain-text transcripts to the clipboard.

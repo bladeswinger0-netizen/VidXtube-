@@ -1,3 +1,13 @@
+## Srot × Infinity 3.0 — Batch 2 source implementation
+
+- Added the shared MediaController-backed Horizon Capsule for VidxLY/Swarlyx, including transport, bounded seek gestures, expansion and morph entry.
+- Added the 350 ms Quantum Morph transition with Android 13+ AGSL runtime refraction, a legacy Canvas fallback and haptic detent.
+- Added the persisted opt-in Auto PiP on Morph setting for active video handoff into Swarlyx.
+- Added a pass-through Media3 PCM spectrum tap for PCM 16-bit/float, with FFT bands and bass RMS driving the Chrono-Disc waveform and Fluid Nebula.
+- Kept organ transitions on the existing service-owned Media3 session; no parallel playback owner was introduced.
+- Added Batch 2 implementation and verification boundaries in `docs/INFINITY-3-BATCH-2.md`.
+- Corrected the audio-sink injection to use `DefaultRenderersFactory.buildAudioSink()`; CI and device verification remain pending.
+
 ## Swarlyx premium sound refinement — 2026-12-25
 
 - Added Podcast, Classical, Electronic and Night sound profiles to the ten-band audio engine.
