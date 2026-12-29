@@ -8,6 +8,12 @@ import org.junit.Test
 
 class OrganPlaybackCoordinatorTest {
     @Test
+    fun coordinatorCanRestoreSwarlyxAsTheInitialOrgan() {
+        val coordinator = OrganPlaybackCoordinator(MediaOrgan.SWARLYX)
+        assertEquals(MediaOrgan.SWARLYX, coordinator.state.value.activeOrgan)
+    }
+
+    @Test
     fun morphYieldsSourceBeforeActivatingDestination() = runBlocking {
         val coordinator = OrganPlaybackCoordinator()
         val events = mutableListOf<String>()
