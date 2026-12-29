@@ -25,6 +25,7 @@ object LegacyOrganVaultImporter {
 
     private suspend fun migrateVidxly(context: Context, destination: VidxlyVault) {
         val name = "vidxly-vault.db"
+        DatabaseRecovery.requireNoUnresolvedRecovery(context, name)
         val file = context.getDatabasePath(name)
         if (!file.exists()) {
             val hasSidecars = listOf("-wal", "-shm", "-journal")
@@ -57,7 +58,7 @@ object LegacyOrganVaultImporter {
         }
         source.close()
         if (destination.dao().isMigrationComplete(VIDXLY_MARKER)) {
-            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Vidxly vault")
+            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Vidxly vault", requiresManualRecovery = false)
             return
         }
 
@@ -84,7 +85,7 @@ object LegacyOrganVaultImporter {
                 "Vidxly encrypted import verification failed; plaintext source retained."
             }
         }
-        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Vidxly vault")
+        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Vidxly vault", requiresManualRecovery = false)
     }
 
     private suspend fun migrateSwarlyx(context: Context, destination: SwarlyxVault) {
@@ -121,7 +122,7 @@ object LegacyOrganVaultImporter {
         }
         source.close()
         if (destination.dao().isMigrationComplete(SWARLYX_MARKER)) {
-            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Swarlyx vault")
+            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Swarlyx vault", requiresManualRecovery = false)
             return
         }
 
@@ -147,7 +148,7 @@ object LegacyOrganVaultImporter {
                 "Swarlyx encrypted import verification failed; plaintext source retained."
             }
         }
-        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Swarlyx vault")
+        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Swarlyx vault", requiresManualRecovery = false)
     }
 
     private data class VidxlySnapshot(

@@ -18,6 +18,7 @@ object LegacySharedDatabaseMigrator {
     suspend fun migrate(context: Context, destinations: OrganVaultHandles): Boolean =
         withContext(Dispatchers.IO) {
             val app = context.applicationContext
+            DatabaseRecovery.requireNoUnresolvedRecovery(app, DATABASE_NAME)
             val file = app.getDatabasePath(DATABASE_NAME)
             if (!file.exists()) {
                 val orphanedSidecars = listOf("-wal", "-shm", "-journal")
@@ -31,6 +32,7 @@ object LegacySharedDatabaseMigrator {
                         "VidXtubeDatabase",
                         "Orphaned legacy sidecars preserved at ${receipt.recoveryDirectory.absolutePath}"
                     )
+                    DatabaseRecovery.requireNoUnresolvedRecovery(app, DATABASE_NAME)
                 }
                 return@withContext false
             }
@@ -70,7 +72,8 @@ object LegacySharedDatabaseMigrator {
             DatabaseRecovery.quarantine(
                 app,
                 DATABASE_NAME,
-                "Both organ imports committed and verified in their isolated encrypted vaults"
+                "Both organ imports committed and verified in their isolated encrypted vaults",
+                requiresManualRecovery = false
             )
             true
         }
