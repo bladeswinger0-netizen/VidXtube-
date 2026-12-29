@@ -1,6 +1,9 @@
 package app.vidxtube
 
+import android.content.Context
 import android.graphics.RuntimeShader
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -17,6 +20,25 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
+
+/** A crisp tick-then-thud detent, with a waveform fallback on older Android releases. */
+internal fun performQuantumMorphHaptic(context: Context) {
+    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
+    if (!vibrator.hasVibrator()) return
+    runCatching {
+        if (Build.VERSION.SDK_INT >= 30) {
+            vibrator.vibrate(
+                VibrationEffect.startComposition()
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.85f, 38)
+                    .compose()
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0L, 16L, 28L, 34L), intArrayOf(0, 110, 0, 180), -1))
+        }
+    }
+}
 
 /**
  * 350 ms Quantum Morph shockwave. Android 13+ uses the AGSL refraction shader;
