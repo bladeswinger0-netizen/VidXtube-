@@ -146,7 +146,7 @@ internal fun SwarlyxExperienceShell(
                     }
                 },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF090711),
+                    containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
@@ -870,25 +870,25 @@ internal fun SwarlyxScreen(
     }
 
     Column(
-        modifier = modifier.fillMaxSize().background(Color(0xFF090711)).padding(horizontal = 18.dp),
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 18.dp)) {
             Text(
                 "SWARLYX",
-                color = Color(0xFFE9C77A),
+                color = MaterialTheme.colorScheme.secondary,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 "Your Sound. Your World. Unbound.",
-                color = Color(0xFFF8F2FF),
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 "A dedicated YouTube music experience",
-                color = Color(0xFFAAA2B9),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -938,10 +938,10 @@ internal fun SwarlyxScreen(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (playlistsOpen) "YOUR PLAYLISTS" else if (queueOpen) "UP NEXT" else if (historyOpen) "RECENTLY PLAYED" else if (libraryOpen) "SAVED SONGS" else "SONGS", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold,
+            Text(if (playlistsOpen) "YOUR PLAYLISTS" else if (queueOpen) "UP NEXT" else if (historyOpen) "RECENTLY PLAYED" else if (libraryOpen) "SAVED SONGS" else "SONGS", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.weight(1f))
-            Text("Powered by YouTube Music search", color = Color(0xFF827A91),
+            Text("Powered by YouTube Music search", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall)
         }
 
@@ -950,15 +950,15 @@ internal fun SwarlyxScreen(
                 if (selectedPlaylistId == null) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${audioPlaylists.size} playlists", color = Color(0xFFAAA2B9))
+                            Text("${audioPlaylists.size} playlists", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { newPlaylistName = ""; createPlaylistOpen = true }) {
-                                Text("New playlist", color = Color(0xFFE9C77A))
+                                Text("New playlist", color = MaterialTheme.colorScheme.secondary)
                             }
                         }
                         if (audioPlaylists.isEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                Text("Create a playlist to organise your music.", color = Color(0xFFAAA2B9))
+                                Text("Create a playlist to organise your music.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else LazyColumn(
                             modifier = Modifier.weight(1f),
@@ -972,13 +972,13 @@ internal fun SwarlyxScreen(
                                         .padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A))
+                                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                         Text(playlist.name, color = Color.White, maxLines = 1)
-                                        Text("Open playlist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                                        Text("Open playlist", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     }
                                     TextButton(onClick = { scope.launch { dao.deleteAudioPlaylist(playlist.playlistId) } }) {
-                                        Text("Delete", color = Color(0xFFB9AEC8))
+                                        Text("Delete", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -986,10 +986,10 @@ internal fun SwarlyxScreen(
                     }
                 } else {
                     Column(Modifier.weight(1f)) {
-                        TextButton(onClick = { selectedPlaylistId = null; closeTopRoute(SwarlyxRoute.PLAYLIST_DETAIL) }) { Text("← All playlists", color = Color(0xFFE9C77A)) }
+                        TextButton(onClick = { selectedPlaylistId = null; closeTopRoute(SwarlyxRoute.PLAYLIST_DETAIL) }) { Text("← All playlists", color = MaterialTheme.colorScheme.secondary) }
                         if (selectedPlaylistTracks.isEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                Text("This playlist is empty.", color = Color(0xFFAAA2B9))
+                                Text("This playlist is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else LazyColumn(
                             modifier = Modifier.weight(1f),
@@ -1005,10 +1005,10 @@ internal fun SwarlyxScreen(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(track.title, color = Color.White, maxLines = 1)
-                                        Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                        Text(track.artistName ?: "YouTube artist", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                     }
                                     TextButton(onClick = { scope.launch { dao.removeAudioPlaylistTrack(selectedPlaylistId!!, track.videoId) } }) {
-                                        Text("Remove", color = Color(0xFFB9AEC8))
+                                        Text("Remove", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -1018,16 +1018,16 @@ internal fun SwarlyxScreen(
             }
             historyOpen -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${historyTracks.size} recently played", color = Color(0xFFAAA2B9))
+                    Text("${historyTracks.size} recently played", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.weight(1f))
                     TextButton(
                         onClick = { clearHistoryConfirm = true },
                         enabled = historyTracks.isNotEmpty()
-                    ) { Text("Clear history", color = Color(0xFFB9AEC8)) }
+                    ) { Text("Clear history", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 if (historyTracks.isEmpty()) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("Your listening history is empty.", color = Color(0xFFAAA2B9))
+                        Text("Your listening history is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -1042,10 +1042,10 @@ internal fun SwarlyxScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(30.dp))
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                Text(track.artistName ?: "YouTube artist", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
                     }
@@ -1054,7 +1054,7 @@ internal fun SwarlyxScreen(
             queueOpen -> {
                 if (queuedTracks.isEmpty()) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("Your listening queue is empty.", color = Color(0xFFAAA2B9))
+                        Text("Your listening queue is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -1069,10 +1069,10 @@ internal fun SwarlyxScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(30.dp))
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(queued.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(queued.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                Text(queued.artistName ?: "YouTube artist", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                             TextButton(
                                 enabled = queued.videoId != activeController?.currentMediaItem?.mediaId,
@@ -1102,7 +1102,7 @@ internal fun SwarlyxScreen(
                                         }
                                     }
                                 }
-                            ) { Text("Remove", color = Color(0xFFB9AEC8)) }
+                            ) { Text("Remove", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
                 }
@@ -1118,7 +1118,7 @@ internal fun SwarlyxScreen(
                             label = { Text("Search cached lyric lines") }
                         )
                         TextButton(onClick = ::searchCachedLyrics, enabled = !lyricsSearchLoading) {
-                            Text(if (lyricsSearchLoading) "…" else "SEARCH", color = Color(0xFFE9C77A))
+                            Text(if (lyricsSearchLoading) "…" else "SEARCH", color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                     if (lyricsSearchError != null) {
@@ -1126,7 +1126,7 @@ internal fun SwarlyxScreen(
                     }
                     if (lyricsSearchQuery.isNotBlank()) {
                         if (lyricsSearchResults.isEmpty() && !lyricsSearchLoading && lyricsSearchError == null) {
-                            Text("Search your on-device cached lyrics. Results appear after you search.", color = Color(0xFFAAA2B9))
+                            Text("Search your on-device cached lyrics. Results appear after you search.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(lyricsSearchResults, key = LyricsSearchResult::videoId) { result ->
@@ -1142,17 +1142,17 @@ internal fun SwarlyxScreen(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(result.trackName, color = Color.White, maxLines = 1)
-                                        Text(result.artistName, color = Color(0xFFAAA2B9), maxLines = 1)
-                                        Text(result.matchedLine, color = Color(0xFFE9C77A), maxLines = 2,
+                                        Text(result.artistName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Text(result.matchedLine, color = MaterialTheme.colorScheme.secondary, maxLines = 2,
                                             style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Icon(Icons.Default.Search, contentDescription = "Play matching track", tint = Color(0xFFE9C77A))
+                                    Icon(Icons.Default.Search, contentDescription = "Play matching track", tint = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                         }
                     } else if (savedTracks.isEmpty()) {
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Text("Songs you save will live here. Cached lyric lines can also be searched above.", color = Color(0xFFAAA2B9))
+                            Text("Songs you save will live here. Cached lyric lines can also be searched above.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else LazyColumn(
                         modifier = Modifier.weight(1f),
@@ -1166,13 +1166,13 @@ internal fun SwarlyxScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A), modifier = Modifier.size(36.dp))
+                                Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(saved.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(saved.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9), maxLines = 1)
+                                    Text(saved.artistName ?: "YouTube artist", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                                 IconButton(onClick = { scope.launch { dao.removeAudioTrack(saved.videoId) } }) {
-                                    Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = Color(0xFFE9C77A))
+                                    Icon(Icons.Default.Favorite, contentDescription = "Remove from library", tint = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                         }
@@ -1183,27 +1183,27 @@ internal fun SwarlyxScreen(
                 Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = ::closeArtistDetail) {
-                            Text("← Artists", color = Color(0xFFE9C77A))
+                            Text("← Artists", color = MaterialTheme.colorScheme.secondary)
                         }
                         Spacer(Modifier.weight(1f))
                         TextButton(
                             onClick = { if (artistTracks.isNotEmpty()) playTracks(artistTracks, 0) },
                             enabled = artistTracks.isNotEmpty()
-                        ) { Text("Play all", color = Color(0xFFE9C77A)) }
+                        ) { Text("Play all", color = MaterialTheme.colorScheme.secondary) }
                     }
                     Text(activeArtist?.name.orEmpty(), color = Color.White,
                         style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Artist catalogue · YouTube", color = Color(0xFFAAA2B9),
+                    Text("Artist catalogue · YouTube", color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
                     when {
                         artistLoading && artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = Color(0xFFE9C77A))
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.secondary)
                         }
                         error != null && artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                             Text(error.orEmpty(), color = Color(0xFFC7BED4))
                         }
                         artistTracks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Text("No public tracks are available for this artist.", color = Color(0xFFAAA2B9))
+                            Text("No public tracks are available for this artist.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(artistTracks, key = AudioTrack::videoId) { track ->
@@ -1215,22 +1215,22 @@ internal fun SwarlyxScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Icon(Icons.Default.MusicNote, contentDescription = null,
-                                        tint = Color(0xFFE9C77A), modifier = Modifier.size(34.dp))
+                                        tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(34.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(track.artistName ?: activeArtist?.name.orEmpty(), color = Color(0xFFAAA2B9),
+                                        Text(track.artistName ?: activeArtist?.name.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall)
                                     }
                                     IconButton(onClick = { trackToAdd = track; newPlaylistName = "" }) {
-                                        Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = Color(0xFFB9AEC8))
+                                        Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
                             if (artistContinuation != null) item {
                                 TextButton(onClick = ::loadMoreArtistTracks, enabled = !loadingMore,
                                     modifier = Modifier.fillMaxWidth()) {
-                                    Text(if (loadingMore) "Loading…" else "Load more tracks", color = Color(0xFFE9C77A))
+                                    Text(if (loadingMore) "Loading…" else "Load more tracks", color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                         }
@@ -1238,7 +1238,7 @@ internal fun SwarlyxScreen(
                 }
             }
             loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFFE9C77A))
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.secondary)
             }
             error != null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(error.orEmpty(), color = Color(0xFFC7BED4), style = MaterialTheme.typography.bodyMedium)
@@ -1259,16 +1259,16 @@ internal fun SwarlyxScreen(
                         AudioArtwork(artist.artworkUrl, Modifier.size(48.dp))
                         Column(Modifier.weight(1f)) {
                             Text(artist.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("YouTube Music artist", color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                            Text("YouTube Music artist", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         TextButton(onClick = { openArtist(artist) }) {
-                            Text("Explore", color = Color(0xFFE9C77A))
+                            Text("Explore", color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
                 if (continuation != null) item {
                     TextButton(onClick = ::loadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (loadingMore) "Loading…" else "Load more artists", color = Color(0xFFE9C77A))
+                        Text(if (loadingMore) "Loading…" else "Load more artists", color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
@@ -1289,26 +1289,26 @@ internal fun SwarlyxScreen(
                         Column(Modifier.weight(1f)) {
                             Text(collection.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(collection.creatorName ?: if (searchCategory == "albums") "YouTube Music album" else "YouTube Music playlist",
-                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         TextButton(onClick = { openCollection(collection) }) {
-                            Text("Open", color = Color(0xFFE9C77A))
+                            Text("Open", color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
                 if (continuation != null) item {
                     TextButton(onClick = ::loadMore, enabled = !loadingMore, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (loadingMore) "Loading…" else "Load more", color = Color(0xFFE9C77A))
+                        Text(if (loadingMore) "Loading…" else "Load more", color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
             !searched -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFFE9C77A),
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(42.dp))
                     Text("Find the music you came for.", color = Color(0xFFD9D1E4),
                         style = MaterialTheme.typography.titleMedium)
-                    Text("Search YouTube Music to start listening.", color = Color(0xFF8F879E),
+                    Text("Search YouTube Music to start listening.", color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -1331,15 +1331,15 @@ internal fun SwarlyxScreen(
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(track.title, color = Color.White, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                            Text(track.artistName ?: "YouTube artist", color = Color(0xFFAAA2B9),
+                            Text(track.artistName ?: "YouTube artist", color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { trackToAdd = track; newPlaylistName = "" }) {
-                            Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = Color(0xFFB9AEC8))
+                            Icon(Icons.Default.MusicNote, contentDescription = "Add to playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { enqueueTrack(track) }) {
-                            Icon(Icons.Default.MusicNote, contentDescription = "Add to queue", tint = Color(0xFFB9AEC8))
+                            Icon(Icons.Default.MusicNote, contentDescription = "Add to queue", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = {
                             scope.launch {
@@ -1353,7 +1353,7 @@ internal fun SwarlyxScreen(
                         }) {
                             Icon(if (track.videoId in savedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = if (track.videoId in savedIds) "Remove from library" else "Save to library",
-                                tint = Color(0xFFE9C77A))
+                                tint = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
@@ -1366,9 +1366,9 @@ internal fun SwarlyxScreen(
                         ) {
                             if (loadingMore) CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = Color(0xFFE9C77A),
+                                color = MaterialTheme.colorScheme.secondary,
                                 strokeWidth = 2.dp
-                            ) else Text("Load more songs", color = Color(0xFFE9C77A))
+                            ) else Text("Load more songs", color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
@@ -1470,7 +1470,7 @@ internal fun SwarlyxScreen(
                 title = playingTitle ?: "Now playing",
                 subtitle = playingArtist ?: "YouTube audio",
                 organLabel = "SWARLYX · SOUND",
-                accent = Color(0xFFE9C77A),
+                accent = MaterialTheme.colorScheme.secondary,
                 onExpand = ::openNowPlaying,
                 onSearch = { navigateTo(SwarlyxRoute.DISCOVER) },
                 onMorph = { onTransform() },
@@ -1480,18 +1480,18 @@ internal fun SwarlyxScreen(
         if (clearHistoryConfirm) {
             AlertDialog(
                 onDismissRequest = { clearHistoryConfirm = false },
-                containerColor = Color(0xFF171120),
+                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text("Clear listening history?", color = Color.White) },
-                text = { Text("This removes Swarlyx's local listening history from this device.", color = Color(0xFFB9AEC8)) },
+                text = { Text("This removes Swarlyx's local listening history from this device.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                 confirmButton = {
                     TextButton(onClick = {
                         scope.launch { dao.clearAudioHistory() }
                         clearHistoryConfirm = false
-                    }) { Text("Clear", color = Color(0xFFE9C77A)) }
+                    }) { Text("Clear", color = MaterialTheme.colorScheme.secondary) }
                 },
                 dismissButton = {
                     TextButton(onClick = { clearHistoryConfirm = false }) {
-                        Text("Cancel", color = Color(0xFFB9AEC8))
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             )
@@ -1500,7 +1500,7 @@ internal fun SwarlyxScreen(
         if (createPlaylistOpen) {
             AlertDialog(
                 onDismissRequest = { createPlaylistOpen = false },
-                containerColor = Color(0xFF171120),
+                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text("Create playlist", color = Color.White) },
                 text = {
                     OutlinedTextField(
@@ -1519,10 +1519,10 @@ internal fun SwarlyxScreen(
                             )
                         }
                         createPlaylistOpen = false
-                    }) { Text("Create", color = Color(0xFFE9C77A)) }
+                    }) { Text("Create", color = MaterialTheme.colorScheme.secondary) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { createPlaylistOpen = false }) { Text("Cancel", color = Color(0xFFB9AEC8)) }
+                    TextButton(onClick = { createPlaylistOpen = false }) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             )
         }
@@ -1530,11 +1530,11 @@ internal fun SwarlyxScreen(
         if (trackToAdd != null) {
             AlertDialog(
                 onDismissRequest = { trackToAdd = null },
-                containerColor = Color(0xFF171120),
+                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text("Add to playlist", color = Color.White) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(trackToAdd?.title.orEmpty(), color = Color(0xFFB9AEC8), maxLines = 1)
+                        Text(trackToAdd?.title.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         OutlinedTextField(
                             value = newPlaylistName,
                             onValueChange = { newPlaylistName = it },
@@ -1568,7 +1568,7 @@ internal fun SwarlyxScreen(
                                     }
                                 }
                             }
-                        ) { Text("Create and add", color = Color(0xFFE9C77A)) }
+                        ) { Text("Create and add", color = MaterialTheme.colorScheme.secondary) }
                         audioPlaylists.forEach { playlist ->
                             TextButton(onClick = {
                                 trackToAdd?.let { addTrackToPlaylist(playlist.playlistId, it) }
@@ -1579,7 +1579,7 @@ internal fun SwarlyxScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { trackToAdd = null }) { Text("Close", color = Color(0xFFB9AEC8)) }
+                    TextButton(onClick = { trackToAdd = null }) { Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             )
         }
@@ -1587,7 +1587,7 @@ internal fun SwarlyxScreen(
         if (nowPlayingOpen && activeController?.currentMediaItem != null) {
             AlertDialog(
                 onDismissRequest = ::closeNowPlaying,
-                containerColor = Color(0xFF171120),
+                containerColor = MaterialTheme.colorScheme.surface,
                 title = {
                     Text(playingTitle ?: "Now playing", color = Color.White,
                         style = MaterialTheme.typography.titleLarge)
@@ -1607,16 +1607,16 @@ internal fun SwarlyxScreen(
                         Text(
                             formatSwarlyxTime(positionMs) + " / " + formatSwarlyxTime(durationMs),
                             modifier = Modifier.align(Alignment.CenterHorizontally),
-                            color = Color(0xFFE9C77A),
+                            color = MaterialTheme.colorScheme.secondary,
                             style = MaterialTheme.typography.labelMedium
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.fillMaxWidth()) {
-                            Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
-                            Text("NOW PLAYING · CHRONO-DISC", color = Color(0xFF8F879E),
+                            Text(playingArtist ?: "YouTube audio", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("NOW PLAYING · CHRONO-DISC", color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall)
                         }
-                        Text("SOUND PROFILE · DEVICE DSP", color = Color(0xFFE9C77A),
+                        Text("SOUND PROFILE · DEVICE DSP", color = MaterialTheme.colorScheme.secondary,
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1638,22 +1638,22 @@ internal fun SwarlyxScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { customEqExpanded = !customEqExpanded }) {
                                 Text(if (customEqExpanded) "Hide custom EQ" else "Open custom 10-band EQ",
-                                    color = Color(0xFFE9C77A))
+                                    color = MaterialTheme.colorScheme.secondary)
                             }
                             Spacer(Modifier.weight(1f))
                             Text(if (customEqActive) "Custom" else audioEnginePreset.title,
-                                color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         if (customEqExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf("31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz").forEachIndexed { index, label ->
                                     Column {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(label, color = Color(0xFFB9AEC8),
+                                            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 style = MaterialTheme.typography.labelSmall)
                                             Spacer(Modifier.weight(1f))
                                             Text("%+.1f dB".format(customEqGains[index] / 100.0),
-                                                color = Color(0xFFE9C77A),
+                                                color = MaterialTheme.colorScheme.secondary,
                                                 style = MaterialTheme.typography.labelSmall)
                                         }
                                         Slider(
@@ -1677,24 +1677,24 @@ internal fun SwarlyxScreen(
                                         customEqActive = true
                                         PlaybackCommands.setCustomEqualizer(context, customEqGains)
                                     }) {
-                                        Text("RESET BANDS", color = Color(0xFFE9C77A))
+                                        Text("RESET BANDS", color = MaterialTheme.colorScheme.secondary)
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    Text("±6 dB", color = Color(0xFF8F879E),
+                                    Text("±6 dB", color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text("Custom bands replace the selected profile's EQ and enhancement effects.",
-                                    color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        Text("PREAMP · HEADROOM", color = Color(0xFFE9C77A),
+                        Text("PREAMP · HEADROOM", color = MaterialTheme.colorScheme.secondary,
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Preamp attenuation", color = Color(0xFFB9AEC8),
+                            Text("Preamp attenuation", color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.weight(1f))
                             Text("%+.1f dB".format(preampMillibels / 100.0),
-                                color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall)
+                                color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
                         }
                         Slider(
                             value = preampMillibels / 100f,
@@ -1707,9 +1707,9 @@ internal fun SwarlyxScreen(
                             valueRange = -12f..0f
                         )
                         Text("Attenuation is applied after automatic EQ peak compensation. It only affects Swarlyx audio.",
-                            color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("LYRICS", color = Color(0xFFE9C77A),
+                            Text("LYRICS", color = MaterialTheme.colorScheme.secondary,
                                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
                             Text(
@@ -1720,27 +1720,27 @@ internal fun SwarlyxScreen(
                                     lyricsError != null -> "UNAVAILABLE"
                                     else -> "AUTO"
                                 },
-                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.labelSmall
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall
                             )
                             if (lyricsDocument != null || lyricsLoading) {
                                 TextButton(onClick = ::openImmersiveLyrics) {
-                                    Text("FULL SCREEN", color = Color(0xFFE9C77A))
+                                    Text("FULL SCREEN", color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                             if (lyricsError != null && !lyricsLoading) {
                                 TextButton(onClick = ::loadLyrics) {
-                                    Text("Retry", color = Color(0xFFE9C77A))
+                                    Text("Retry", color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                         }
                         if (lyricsDocument != null) {
                             Text(
                                 if (lyricsDocument!!.isSynced) "FOLLOWING THE SONG" else "LYRICS",
-                                color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall
                             )
                             if (lyricsDocument!!.provider.startsWith("Better Lyrics")) {
                                 TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
-                                    Text("SOURCE CREDIT · BETTER LYRICS", color = Color(0xFFE9C77A),
+                                    Text("SOURCE CREDIT · BETTER LYRICS", color = MaterialTheme.colorScheme.secondary,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                             }
@@ -1760,7 +1760,7 @@ internal fun SwarlyxScreen(
                                                         color = if (lineIsActive && wordIndex == activeWordIndex)
                                                             Color(0xFFFFD36E)
                                                         else if (lineIsActive) Color(0xFFFFE6AE)
-                                                        else Color(0xFFB9AEC8),
+                                                        else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         fontWeight = if (lineIsActive && wordIndex == activeWordIndex)
                                                             FontWeight.ExtraBold
                                                         else if (lineIsActive) FontWeight.Bold
@@ -1771,7 +1771,7 @@ internal fun SwarlyxScreen(
                                         } else {
                                             withStyle(
                                                 SpanStyle(
-                                                    color = if (lineIsActive) Color(0xFFFFE6AE) else Color(0xFFB9AEC8),
+                                                    color = if (lineIsActive) Color(0xFFFFE6AE) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontWeight = if (lineIsActive) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             ) { append(line.text) }
@@ -1782,9 +1782,9 @@ internal fun SwarlyxScreen(
                             }
                         } else if (lyricsLoading) {
                             Text("Looking for lyrics while your music plays.",
-                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         } else if (lyricsError != null) {
-                            Text(lyricsError!!, color = Color(0xFFAAA2B9),
+                            Text(lyricsError!!, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         if (durationMs > 0L) {
@@ -1796,15 +1796,15 @@ internal fun SwarlyxScreen(
                                 }
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(formatSwarlyxTime(positionMs), color = Color(0xFFAAA2B9),
+                                Text(formatSwarlyxTime(positionMs), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelSmall)
                                 Spacer(Modifier.weight(1f))
-                                Text(formatSwarlyxTime(durationMs), color = Color(0xFFAAA2B9),
+                                Text(formatSwarlyxTime(durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         Text("Playing through Swarlyx's shared media session.",
-                            color = Color(0xFF8F879E), style = MaterialTheme.typography.bodySmall)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         val radioSeed = queuedTracks.firstOrNull {
                             it.videoId == activeController.currentMediaItem?.mediaId
                         }
@@ -1817,19 +1817,19 @@ internal fun SwarlyxScreen(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(14.dp),
                                         strokeWidth = 2.dp,
-                                        color = Color(0xFFE9C77A)
+                                        color = MaterialTheme.colorScheme.secondary
                                     )
                                     Spacer(Modifier.size(8.dp))
                                 }
                                 Text(
                                     if (radioLoading) "BUILDING RADIO…" else "START SIMILAR-SONG RADIO",
-                                    color = Color(0xFFE9C77A),
+                                    color = MaterialTheme.colorScheme.secondary,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                         }
                         radioMessage?.let {
-                            Text(it, color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         val queueCurrentIndex = queuedTracks.indexOfFirst {
                             it.videoId == activeController.currentMediaItem?.mediaId
@@ -1840,7 +1840,7 @@ internal fun SwarlyxScreen(
                             repeatMode = repeatMode,
                             shuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
                         )
-                        Text("UP NEXT", color = Color(0xFFE9C77A),
+                        Text("UP NEXT", color = MaterialTheme.colorScheme.secondary,
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         if (upNextIndex != null && upNextIndex in queuedTracks.indices) {
                             val nextTrack = queuedTracks[upNextIndex]
@@ -1857,15 +1857,15 @@ internal fun SwarlyxScreen(
                                     Text(nextTrack.title, color = Color.White, maxLines = 1,
                                         overflow = TextOverflow.Ellipsis)
                                     Text(nextTrack.artistName ?: "YouTube Music",
-                                        color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Text("PLAY NEXT", color = Color(0xFFE9C77A),
+                                Text("PLAY NEXT", color = MaterialTheme.colorScheme.secondary,
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         } else {
                             Text("Your queue is clear. Add tracks to build what plays next.",
-                                color = Color(0xFFAAA2B9), style = MaterialTheme.typography.bodySmall)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 },
@@ -1874,7 +1874,7 @@ internal fun SwarlyxScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { onShuffleChange(!shuffleEnabled) }) {
                                 Text(if (shuffleEnabled) "Shuffle: On" else "Shuffle: Off",
-                                    color = if (shuffleEnabled) Color(0xFFE9C77A) else Color(0xFFB9AEC8))
+                                    color = if (shuffleEnabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = {
@@ -1892,7 +1892,7 @@ internal fun SwarlyxScreen(
                                         AudioRepeatMode.ALL -> "Repeat: All"
                                         AudioRepeatMode.ONE -> "Repeat: One"
                                     },
-                                    color = if (repeatMode == AudioRepeatMode.OFF) Color(0xFFB9AEC8) else Color(0xFFE9C77A)
+                                    color = if (repeatMode == AudioRepeatMode.OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary
                                 )
                             }
                         }
@@ -1919,11 +1919,11 @@ internal fun SwarlyxScreen(
                                     if (previousIndex == currentIndex) activeController.seekTo(0L)
                                     else previousIndex?.let { playTracks(queuedTracks, it) }
                                 }
-                            ) { Text("Previous", color = Color(0xFFB9AEC8)) }
+                            ) { Text("Previous", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             TextButton(onClick = {
                                 if (activeController.isPlaying) activeController.pause() else activeController.play()
                             }) {
-                                Text(if (isPlaying) "Pause" else "Play", color = Color(0xFFE9C77A))
+                                Text(if (isPlaying) "Pause" else "Play", color = MaterialTheme.colorScheme.secondary)
                             }
                             TextButton(
                                 enabled = nextIndex != null,
@@ -1945,13 +1945,13 @@ internal fun SwarlyxScreen(
                                         playTracks(queuedTracks, nextIndex)
                                     }
                                 }
-                            ) { Text("Next", color = Color(0xFFB9AEC8)) }
+                            ) { Text("Next", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = ::closeNowPlaying) {
-                        Text("Close", color = Color(0xFFB9AEC8))
+                        Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             )
