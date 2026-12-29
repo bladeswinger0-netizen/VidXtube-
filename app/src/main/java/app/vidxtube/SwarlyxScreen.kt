@@ -1933,22 +1933,18 @@ internal fun SwarlyxScreen(
                             TextButton(
                                 enabled = nextIndex != null,
                                 onClick = {
-                                    val target = nextIndex?.let(queuedTracks::getOrNull) ?: return@TextButton
-                                    val preparedNextId = if (activeController.hasNextMediaItem()) {
-                                        runCatching {
-                                            activeController.getMediaItemAt(activeController.currentMediaItemIndex + 1).mediaId
-                                        }.getOrNull()
-                                    } else null
-                                    if (AudioSuccessorPolicy.matchesPreparedSuccessor(target.videoId, preparedNextId)) {
-                                        // The service already owns this validated successor. Advance its
-                                        // Media3 playlist instead of tearing down and re-extracting the song.
-                                        activeController.seekToNextMediaItem()
-                                        activeController.play()
-                                    } else {
-                                        // The look-ahead request may still be resolving or may have failed.
-                                        // Keep the established extraction path as a bounded fallback.
-                                        playTracks(queuedTracks, nextIndex)
-                                    }
+                                    // Resolve the queue target through the same authoritative path
+                                    // used when a user taps a song. A staged Media3 successor can be
+                                    // stale after queue edits or service handoffs; advancing it directly
+                                    // may leave the UI on the new item while the old stream restarts.
+                                    val currentId = activeController.currentMediaItem?.mediaId
+                                    val targetIndex = AudioQueuePolicy.nextIndex(
+                                        queueSize = queuedTracks.size,
+                                        currentIndex = queuedTracks.indexOfFirst { it.videoId == currentId },
+                                        repeatMode = repeatMode,
+                                        shuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
+                                    ) ?: return@TextButton
+                                    playTracks(queuedTracks, targetIndex)
                                 }
                             ) { Text("Next", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
