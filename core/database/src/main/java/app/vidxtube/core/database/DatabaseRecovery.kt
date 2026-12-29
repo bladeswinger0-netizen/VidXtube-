@@ -26,12 +26,14 @@ object DatabaseRecovery {
     fun isCorruptionFailure(failure: Throwable): Boolean =
         generateSequence(failure) { it.cause }.any { cause ->
             val message = cause.message.orEmpty().lowercase()
-            cause is SQLiteDatabaseCorruptException ||
-                message.contains("malformed") ||
+            val corruptionMessage = message.contains("malformed") ||
                 message.contains("not a database") ||
                 message.contains("disk image") ||
                 message.contains("database corruption") ||
                 message.contains("database corrupt")
+            cause is SQLiteDatabaseCorruptException ||
+                (cause is SQLiteException && corruptionMessage) ||
+                corruptionMessage
         }
 
     @Synchronized
