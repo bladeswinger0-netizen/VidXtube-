@@ -194,6 +194,12 @@ private val SwarlyxCollectionSaver: Saver<AudioPlaylist?, List<String>> =
         }
     )
 
+private fun formatSwarlyxTime(milliseconds: Long): String {
+    if (milliseconds <= 0L) return "0:00"
+    val totalSeconds = milliseconds / 1000L
+    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
+}
+
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 internal fun SwarlyxScreen(
@@ -1467,7 +1473,7 @@ internal fun SwarlyxScreen(
                 accent = Color(0xFFE9C77A),
                 onExpand = ::openNowPlaying,
                 onSearch = { navigateTo(SwarlyxRoute.DISCOVER) },
-                onMorph = onTransform,
+                onMorph = { onTransform() },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
@@ -1591,15 +1597,24 @@ internal fun SwarlyxScreen(
                         modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AudioArtwork(activeController.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
-                                Modifier.size(104.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
-                                Text("NOW PLAYING", color = Color(0xFF8F879E),
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
+                        ChronoDisc(
+                            artworkUrl = activeController.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            onSeek = { target -> activeController.seekTo(target) },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                        Text(
+                            formatSwarlyxTime(positionMs) + " / " + formatSwarlyxTime(durationMs),
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                            color = Color(0xFFE9C77A),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text(playingArtist ?: "YouTube audio", color = Color(0xFFB9AEC8))
+                            Text("NOW PLAYING · CHRONO-DISC", color = Color(0xFF8F879E),
+                                style = MaterialTheme.typography.labelSmall)
                         }
                         Text("SOUND PROFILE · DEVICE DSP", color = Color(0xFFE9C77A),
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
