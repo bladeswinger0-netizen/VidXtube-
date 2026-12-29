@@ -51,20 +51,11 @@ jobs:
       - name: Run source integrity checks
         run: bash scripts/check_source_only.sh
 
-      - name: Generate reviewed SHA-256 dependency metadata (bootstrap)
-        run: gradle --write-verification-metadata sha256 :app:dependencies --configuration debugRuntimeClasspath --no-daemon --console=plain
+      - name: Verify pinned dependencies against committed checksums
+        run: gradle --dependency-verification=strict :app:dependencies --configuration debugRuntimeClasspath --no-daemon --stacktrace --console=plain
 
-      - name: Export generated dependency verification metadata
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dependency-verification-bootstrap
-          path: gradle/verification-metadata.xml
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Run unit tests, lint and build debug/release APKs
-        run: gradle test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain
+      - name: Run unit tests, lint and build debug/release APKs with strict verification
+        run: gradle --dependency-verification=strict test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain
 
       - name: Upload generated Room schema exports
         if: success()
@@ -86,7 +77,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
+          script: gradle --dependency-verification=strict :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
 
       - name: Upload Android instrumentation test reports
         if: always()
