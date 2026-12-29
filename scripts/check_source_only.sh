@@ -756,7 +756,8 @@ for case in ('parsesSyllableTimedTtmlAndPreservesSpanWhitespace',
 assert 'LyricsLineFtsEntity::class' in database and 'version = 8' in database
 assert 'MIGRATION_6_7' in database and 'MIGRATION_7_8' in database
 main_activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text()
-assert "VidXtubeDatabase.MIGRATION_6_7" in main_activity, "Lyrics FTS migration must be registered on database open"
+legacy_migrator = Path("core/database/src/main/java/app/vidxtube/core/database/LegacySharedDatabaseMigrator.kt").read_text()
+assert "VidXtubeDatabase.MIGRATION_6_7" in legacy_migrator, "Lyrics FTS migration must be registered on legacy database open"
 assert 'searchCachedLyrics(matchQuery' in dao
 assert 'replaceLyricsSearchLines' in screen
 assert 'lyrics_line_fts MATCH' in dao or 'lyrics_line_fts.lineText MATCH' in dao
