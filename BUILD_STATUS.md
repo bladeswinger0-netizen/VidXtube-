@@ -112,3 +112,9 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 - App version: `1.0.2-peak` (version code 5).
 - Application ID intentionally remains `app.vidxtube` to preserve in-place update compatibility.
 - Custom adaptive launcher icon uses the original V/play/orbit/infinity visual identity.
+
+### Batch 2 compile follow-up — written
+
+- Removed the invalid explicit `drawRect` import from `FluidNebula.kt`; the `DrawScope` receiver supplies the drawing operation.
+- Added the missing `navigationBarsPadding` layout import to `SwarlyxScreen.kt`.
+- These corrections are committed on the Batch 2 engineering branch. A fresh CI run against the updated branch head is required before marking Batch 2 verified.
