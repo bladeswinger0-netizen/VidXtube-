@@ -24,6 +24,13 @@ internal fun FluidNebula(modifier: Modifier = Modifier) {
     val primary = scheme.primary
     val secondary = scheme.secondary
     val accent = scheme.tertiary
+    // PCM RMS is intentionally conservative. Combine it with the lowest FFT
+    // bands and expand the response so ordinary listening produces visible motion.
+    val lowBandEnergy = frame.bands.take(8).average().toFloat()
+    val reactiveEnergy = maxOf(
+        (frame.bassRms * 8f).coerceIn(0f, 1f),
+        (lowBandEnergy * 3.5f).coerceIn(0f, 1f)
+    )
     val shader = remember {
         if (Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(FLUID_NEBULA_AGSL) }.getOrNull()
         else null
@@ -31,21 +38,22 @@ internal fun FluidNebula(modifier: Modifier = Modifier) {
     val brush = remember(shader) { shader?.let(::ShaderBrush) }
 
     Canvas(modifier.fillMaxSize()) {
-        val bass = frame.bassRms.coerceIn(0f, 1f)
         if (shader != null && brush != null) {
             shader.setFloatUniform("uResolution", size.width, size.height)
             shader.setFloatUniform("uTime", frame.sequence.toFloat() * 0.035f)
-            shader.setFloatUniform("uBassEnergy", bass)
+            shader.setFloatUniform("uBassEnergy", reactiveEnergy)
             shader.setFloatUniform("uColorPrimary", primary.red, primary.green, primary.blue, primary.alpha)
             shader.setFloatUniform("uColorSecondary", secondary.red, secondary.green, secondary.blue, secondary.alpha)
             shader.setFloatUniform("uColorAccent", accent.red, accent.green, accent.blue, accent.alpha)
             drawRect(brush)
         } else {
-            val radius = size.minDimension * (0.32f + bass * 0.12f)
-            drawCircle(primary.copy(alpha = 0.035f + bass * 0.10f), radius,
+            val radius = size.minDimension * (0.30f + reactiveEnergy * 0.22f)
+            drawCircle(primary.copy(alpha = 0.055f + reactiveEnergy * 0.24f), radius,
                 Offset(size.width * 0.28f, size.height * 0.48f))
-            drawCircle(secondary.copy(alpha = 0.035f + bass * 0.12f), radius * 0.82f,
+            drawCircle(secondary.copy(alpha = 0.055f + reactiveEnergy * 0.27f), radius * 0.82f,
                 Offset(size.width * 0.72f, size.height * 0.56f))
+            drawCircle(accent.copy(alpha = 0.025f + reactiveEnergy * 0.16f), radius * 0.56f,
+                Offset(size.width * 0.52f, size.height * 0.34f))
         }
     }
 }
@@ -72,13 +80,14 @@ float noise2(float2 p) {
 }
 half4 main(float2 fragCoord) {
     float2 uv = fragCoord / max(uResolution, float2(1.0));
-    float pulse = 1.0 + uBassEnergy * 0.35;
-    float n1 = noise2(uv * 3.2 * pulse + float2(uTime * 0.18, -uTime * 0.12));
-    float n2 = noise2(uv * 5.5 - float2(uTime * 0.14, uTime * 0.22) + n1);
+    float pulse = 1.0 + uBassEnergy * 0.90;
+    float drift = uTime * (0.18 + uBassEnergy * 0.30);
+    float n1 = noise2(uv * 3.2 * pulse + float2(drift, -drift * 0.68));
+    float n2 = noise2(uv * 5.5 - float2(drift * 0.78, drift * 1.22) + n1);
     half4 base = mix(half4(uColorPrimary), half4(uColorSecondary), half(n1));
-    half4 chroma = mix(base, half4(uColorAccent), half(n2 * 0.55));
+    half4 chroma = mix(base, half4(uColorAccent), half(n2 * (0.42 + uBassEnergy * 0.34)));
     float vignette = 1.0 - smoothstep(0.25, 1.15, length(uv - 0.5));
-    float bassGlow = 0.72 + uBassEnergy * 0.28;
-    return half4(chroma.rgb, chroma.a * half(vignette * bassGlow * 0.68));
+    float bassGlow = 0.48 + uBassEnergy * 0.78;
+    return half4(chroma.rgb, chroma.a * half(vignette * bassGlow * 0.72));
 }
 """
