@@ -2,14 +2,22 @@ package app.vidxtube.core.database
 
 import android.content.Context
 import android.content.ContextWrapper
-import android.test.AndroidTestCase
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.UUID
 
-class SqlCipherVaultInstrumentedTest : AndroidTestCase() {
-    fun testBothOrgansPersistIndependentlyAndCorruptCiphertextIsQuarantined() = runBlocking {
-        val app = getContext().applicationContext
+@RunWith(AndroidJUnit4::class)
+class SqlCipherVaultInstrumentedTest {
+    @Test
+    fun bothOrgansPersistIndependentlyAndCorruptCiphertextIsQuarantined() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val root = File(app.cacheDir, "batch1-sqlcipher-${UUID.randomUUID()}")
         val isolated = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
