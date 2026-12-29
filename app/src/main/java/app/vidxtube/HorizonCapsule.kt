@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,8 +87,8 @@ internal fun HorizonCapsule(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = Color(0xE91B1725),
-        contentColor = Color.White,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(28.dp),
         shadowElevation = 16.dp,
         tonalElevation = 8.dp
@@ -179,10 +180,10 @@ internal fun HorizonCapsule(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(organLabel, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text(title.ifBlank { "Nothing playing" }, color = Color.White, fontWeight = FontWeight.SemiBold,
+                Text(title.ifBlank { "Nothing playing" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp,
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onExpand() }) })
-                Text(subtitle.ifBlank { "Horizon Capsule · swipe to scrub" }, color = Color(0xFFB8B1C5),
+                Text(subtitle.ifBlank { "Horizon Capsule · swipe to scrub" }, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
                 Canvas(Modifier.fillMaxWidth().height(12.dp)) {
                     val bars = 28
