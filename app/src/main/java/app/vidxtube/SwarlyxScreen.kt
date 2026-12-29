@@ -99,7 +99,7 @@ import app.vidxtube.core.database.AudioPlaylistTrackEntity
 import app.vidxtube.core.database.LyricsCacheEntity
 import app.vidxtube.core.database.LyricsSearchResult
 import app.vidxtube.core.database.AudioLibraryEntity
-import app.vidxtube.core.database.SwarlyxVault
+import app.vidxtube.core.database.SwarlyxVaultDao
 import app.vidxtube.core.extractor.MusicSourceGateway
 import app.vidxtube.core.extractor.YouTubeMusicRepository
 import app.vidxtube.core.network.LyricsDocument
