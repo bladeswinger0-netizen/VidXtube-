@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import app.vidxtube.core.database.OrganVaultFactory
 import app.vidxtube.core.database.LegacyOrganVaultImporter
@@ -597,6 +599,11 @@ private fun VidXtubeApp(
     val shellStateHolder = rememberSaveableStateHolder()
     val organCoordinator = remember { OrganPlaybackCoordinator() }
     val organTransitionScope = rememberCoroutineScope()
+    val hapticFeedback = LocalHapticFeedback.current
+    var morphTrigger by remember { mutableIntStateOf(0) }
+    var morphOrigin by remember { mutableStateOf(InfinityOrgan.VIDXLY) }
+    var morphBusy by remember { mutableStateOf(false) }
+    var handoffPausedPlayback by remember { mutableStateOf(false) }
     var destination by rememberSaveable {
         mutableStateOf(Destination.values().firstOrNull { it.name == uiState.getString("destination", null) } ?: Destination.HOME)
     }
@@ -1869,57 +1876,76 @@ private fun VidXtubeApp(
         }
     }
 
-    val scheme = darkColorScheme(
-        primary = Color(0xFFFFC65A),
-        onPrimary = Color(0xFF211304),
-        secondary = Color(0xFFB66BFF),
-        onSecondary = Color(0xFF1B0928),
-        background = Color(0xFF080411),
-        surface = Color(0xFF100B1C),
-        surfaceVariant = Color(0xFF1D1530),
-        onSurface = Color(0xFFF7F1FF),
-        onSurfaceVariant = Color(0xFFB6A9C8),
-        outline = Color(0xFF4B3865),
-        outlineVariant = Color(0xFF30223F)
+    val scheme = InfinityOrganTheme.colors(
+        if (experienceMode == ExperienceMode.MUSIC) InfinityOrgan.SWARLYX else InfinityOrgan.VIDXLY
     )
 
     fun switchExperience() {
+        if (morphBusy) return
         val enteringSwarlyx = experienceMode != ExperienceMode.MUSIC
         val current = selectedVideo
+        val wasPlayingBeforeMorph = currentPlaybackPlayWhenReady
         val handoff = ExperienceHandoffPolicy.decide(
             enteringMusic = enteringSwarlyx,
             currentStreamIsAudioOnly = audioOnlyMode,
             currentPositionMs = currentPlaybackPositionMs,
             playWhenReady = currentPlaybackPlayWhenReady
         )
-        // Entering Swarlyx is presentation-only. Returning from a true audio-only
-        // stream requires resolving a video rendition at the exact live playhead.
-        if (!enteringSwarlyx && current != null && handoff.resolveVideoRendition) {
-            openVideo(
-                video = current,
-                requestedResumePositionMs = handoff.resumePositionMs,
-                autoplayItemsForVideo = autoplayItems.takeIf { it.isNotEmpty() },
-                audioOnlyRequested = false,
-                playWhenReady = handoff.playWhenReady
-            )
-        }
-        // Both shells intentionally share the one service-owned Media3 session.
-        // Morphing is a presentation/navigation transition, not a player handoff:
-        // pausing and asynchronously resuming here creates a race and can restart
-        // media that the user paused. Keep the existing session untouched.
-        val destinationOrgan = if (enteringSwarlyx) MediaOrgan.SWARLYX else MediaOrgan.VIDXLY
+        morphBusy = true
+        morphOrigin = if (enteringSwarlyx) InfinityOrgan.VIDXLY else InfinityOrgan.SWARLYX
+        morphTrigger += 1
+        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+
+        // The same service-owned Media3 session is retained across both organs.
+        // A video source yields before Swarlyx can take over; a return from an
+        // audio-only track resolves a video rendition before VidxLY is shown.
         organTransitionScope.launch {
-            organCoordinator.morph(
-                destination = destinationOrgan,
-                yieldSource = { _, _ -> },
-                activateDestination = { _, _ -> }
-            )
-            // Keep each personality's independent navigation/saveable state.
-            experienceMode = if (enteringSwarlyx) ExperienceMode.MUSIC else ExperienceMode.VIDEO
+            delay(175L)
+            try {
+                organCoordinator.morph(
+                    destination = if (enteringSwarlyx) MediaOrgan.SWARLYX else MediaOrgan.VIDXLY,
+                    yieldSource = { source, destination ->
+                        if (source == MediaOrgan.VIDXLY && destination == MediaOrgan.SWARLYX &&
+                            !audioOnlyMode && wasPlayingBeforeMorph) {
+                            PlaybackCommands.pauseForOrganHandoff(context)
+                            handoffPausedPlayback = true
+                        } else if (source == MediaOrgan.SWARLYX && destination == MediaOrgan.VIDXLY &&
+                            audioOnlyMode && currentPlaybackPlayWhenReady) {
+                            PlaybackCommands.pauseForOrganHandoff(context)
+                        }
+                    },
+                    activateDestination = { _, destination ->
+                        if (destination == MediaOrgan.VIDXLY && current != null) {
+                            if (handoff.resolveVideoRendition) {
+                                openVideo(
+                                    video = current,
+                                    requestedResumePositionMs = handoff.resumePositionMs,
+                                    autoplayItemsForVideo = autoplayItems.takeIf { it.isNotEmpty() },
+                                    audioOnlyRequested = false,
+                                    playWhenReady = handoff.playWhenReady
+                                )
+                            } else if (handoffPausedPlayback) {
+                                PlaybackCommands.resumeAfterOrganHandoff(context)
+                                handoffPausedPlayback = false
+                            }
+                        }
+                    }
+                )
+                // Keep each personality's independent navigation/saveable state.
+                experienceMode = if (enteringSwarlyx) ExperienceMode.MUSIC else ExperienceMode.VIDEO
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                searchNotice = failure.message?.take(180) ?: "The organ transition could not complete."
+            } finally {
+                delay(175L)
+                morphBusy = false
+            }
         }
     }
 
     MaterialTheme(colorScheme = scheme) {
+        Box(Modifier.fillMaxSize()) {
         if (experienceMode == ExperienceMode.MUSIC) {
                     shellStateHolder.SaveableStateProvider("swarlyx") {
                         SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
@@ -2669,6 +2695,12 @@ private fun VidXtubeApp(
             }
         }
             }
+        }
+            QuantumMorphOverlay(
+                trigger = morphTrigger,
+                from = morphOrigin,
+                onFinished = { /* overlay lifetime is bounded by its 350 ms animation */ }
+            )
         }
     }
 }
