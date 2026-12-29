@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.StrokeCap
@@ -68,7 +69,16 @@ internal fun ChronoDisc(
 
     val safeDuration = durationMs.coerceAtLeast(0L)
     val progress = if (dragProgress >= 0f) dragProgress else ChronoDiscPolicy.progress(positionMs, safeDuration)
-    Box(modifier = modifier.size(272.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier.size(272.dp).graphicsLayer {
+            // Apply the live rotation-vector attitude to the complete vinyl assembly,
+            // not just its specular highlight, so the artwork and etched ring share depth.
+            rotationX = tiltY * 8f
+            rotationY = tiltX * 8f
+            cameraDistance = 24f * density
+        },
+        contentAlignment = Alignment.Center
+    ) {
         Box(
             Modifier.size(174.dp).clip(CircleShape),
             contentAlignment = Alignment.Center
