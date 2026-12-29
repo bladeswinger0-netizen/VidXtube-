@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -43,6 +44,7 @@ internal fun ChronoDisc(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val accent = MaterialTheme.colorScheme.secondary
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
     var dragProgress by remember { mutableFloatStateOf(-1f) }
@@ -139,7 +141,7 @@ internal fun ChronoDisc(
                 val x2 = center.x + cos(angle) * outer
                 val y2 = center.y + sin(angle) * outer
                 drawLine(
-                    color = if (done) Color(0xFFE9C77A) else Color(0xFF8E78A8).copy(alpha = 0.42f),
+                    color = if (done) accent else Color(0xFF8E78A8).copy(alpha = 0.42f),
                     start = androidx.compose.ui.geometry.Offset(x1, y1),
                     end = androidx.compose.ui.geometry.Offset(x2, y2),
                     strokeWidth = if (index % 4 == 0) 2.dp.toPx() else 1.dp.toPx(),
