@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,6 +47,7 @@ internal fun ChronoDisc(
     val context = LocalContext.current
     val view = LocalView.current
     val accent = MaterialTheme.colorScheme.secondary
+    val spectrumFrame by app.vidxtube.core.player.PcmSpectrumBus.frame.collectAsState()
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
     var dragProgress by remember { mutableFloatStateOf(-1f) }
@@ -79,6 +81,7 @@ internal fun ChronoDisc(
         },
         contentAlignment = Alignment.Center
     ) {
+        FluidNebula(Modifier.size(272.dp))
         Box(
             Modifier.size(174.dp).clip(CircleShape),
             contentAlignment = Alignment.Center
@@ -142,7 +145,8 @@ internal fun ChronoDisc(
             val count = 96
             repeat(count) { index ->
                 val angle = index * (2f * PI.toFloat() / count)
-                val envelope = 0.22f + (0.5f + 0.5f * sin(index * 1.73f)) * 0.72f
+                val spectral = spectrumFrame.bands.getOrElse(index * spectrumFrame.bands.size / count) { 0f }
+                val envelope = 0.16f + spectral * 0.84f
                 val inner = radius - (3.dp.toPx() + envelope * 11.dp.toPx())
                 val outer = radius
                 val done = index.toFloat() / count <= progress

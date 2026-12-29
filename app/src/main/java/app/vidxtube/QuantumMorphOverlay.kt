@@ -52,15 +52,11 @@ internal fun QuantumMorphOverlay(
     trigger: Int,
     from: InfinityOrgan,
     center: Offset = Offset.Zero,
+    refractionShader: RuntimeShader? = null,
     onFinished: () -> Unit
 ) {
     if (trigger == 0) return
     val progress = remember { Animatable(0f) }
-    val runtimeShader = remember {
-        if (Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(MORPH_AGSL) }.getOrNull() else null
-    }
-    val brush = remember(runtimeShader) { runtimeShader?.let(::ShaderBrush) }
-
     LaunchedEffect(trigger) {
         progress.snapTo(0f)
         progress.animateTo(1f, animationSpec = tween(durationMillis = 350))
@@ -75,13 +71,12 @@ internal fun QuantumMorphOverlay(
         val centerX = if (center == Offset.Zero) size.width * 0.5f else center.x.coerceIn(0f, size.width)
         val centerY = if (center == Offset.Zero) size.height * 0.78f else center.y.coerceIn(0f, size.height)
         val maxRadius = hypot(size.width, size.height) * 1.18f
-        if (runtimeShader != null && brush != null) {
-            runtimeShader.setFloatUniform("uResolution", size.width, size.height)
-            runtimeShader.setFloatUniform("uCenter", centerX, centerY)
-            runtimeShader.setFloatUniform("uProgress", p)
-            runtimeShader.setFloatUniform("uFrom", source.red, source.green, source.blue, 1f)
-            runtimeShader.setFloatUniform("uTo", destination.red, destination.green, destination.blue, 1f)
-            drawRect(brush = brush)
+        if (refractionShader != null && Build.VERSION.SDK_INT >= 33) {
+            refractionShader.setFloatUniform("uResolution", size.width, size.height)
+            refractionShader.setFloatUniform("uCenter", centerX, centerY)
+            refractionShader.setFloatUniform("uProgress", p)
+            refractionShader.setFloatUniform("uFrom", source.red, source.green, source.blue, 1f)
+            refractionShader.setFloatUniform("uTo", destination.red, destination.green, destination.blue, 1f)
         } else {
             val radius = maxRadius * p
             val alpha = (1f - p).coerceIn(0f, 1f)
@@ -100,7 +95,12 @@ internal fun QuantumMorphOverlay(
     }
 }
 
-private const val MORPH_AGSL = """
+internal fun createQuantumMorphRefractionShader(): RuntimeShader? =
+    if (Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(MORPH_REFRACTION_AGSL) }.getOrNull()
+    else null
+
+private const val MORPH_REFRACTION_AGSL = """
+uniform shader content;
 uniform float2 uResolution;
 uniform float2 uCenter;
 uniform float uProgress;
@@ -108,14 +108,18 @@ uniform float4 uFrom;
 uniform float4 uTo;
 
 half4 main(float2 fragCoord) {
-    float distanceFromCore = distance(fragCoord, uCenter);
-    float radius = uProgress * length(uResolution) * 1.18;
-    float edge = abs(distanceFromCore - radius);
-    float ring = 1.0 - smoothstep(0.0, 22.0, edge);
-    float halo = exp(-edge * 0.035);
-    float fade = 1.0 - smoothstep(0.72, 1.0, uProgress);
-    float wave = max(ring * 0.58, halo * 0.20) * fade;
+    float2 safeResolution = max(uResolution, float2(1.0));
+    float2 delta = fragCoord - uCenter;
+    float distanceFromCore = length(delta);
+    float radius = uProgress * length(safeResolution) * 1.18;
+    float edge = distanceFromCore - radius;
+    float ring = exp(-(edge * edge) / (2.0 * 17.0 * 17.0));
+    float2 radial = delta / max(distanceFromCore, 0.001);
+    float displacement = 22.0 * ring * (1.0 - smoothstep(0.86, 1.0, uProgress));
+    float2 warpedCoord = clamp(fragCoord + radial * displacement, float2(0.0), safeResolution);
+    half4 scene = content.eval(warpedCoord);
+    float tintAmount = ring * 0.20 * (1.0 - smoothstep(0.72, 1.0, uProgress));
     half3 tint = mix(half3(uFrom.rgb), half3(uTo.rgb), half(uProgress));
-    return half4(tint, half(wave));
+    return half4(mix(scene.rgb, tint, half(tintAmount)), scene.a);
 }
 """

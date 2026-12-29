@@ -7,6 +7,9 @@ required=(
   scripts/apk_inventory.py
   settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml
   app/src/main/java/app/vidxtube/MainActivity.kt
+  app/src/main/java/app/vidxtube/FluidNebula.kt
+  core/player/src/main/java/app/vidxtube/core/player/PcmSpectrumTap.kt
+  core/player/src/test/java/app/vidxtube/core/player/PcmSpectrumTapTest.kt
   app/src/main/java/app/vidxtube/AboutScreen.kt
   app/src/main/res/layout/player_view_texture.xml
   app/src/main/res/layout/player_view_pip.xml
@@ -189,7 +192,7 @@ activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(enco
 search = activity.index("@Composable\nprivate fun SearchContent")
 prefix = activity[:search].rstrip()
 overlay = prefix.index("QuantumMorphOverlay(")
-box = prefix.index("Box(Modifier.fillMaxSize())")
+box = prefix.index("Modifier.fillMaxSize().graphicsLayer")
 assert box < overlay, "Quantum Morph overlay must be drawn inside the shared root Box"
 assert prefix.endswith("        }\n    }\n}"), (
     "The root Box, MaterialTheme and Activity composable must close before file-level composables"
@@ -839,9 +842,29 @@ print("PASS: Swarlyx migration marker is atomic, serialized and non-destructive"
 PY
 
 # Batch 2 spatial organ requirements: exact morph origin, gesture mini-player and Chrono-Disc.
-assert_contains "app/src/main/java/app/vidxtube/QuantumMorphOverlay.kt" 'runtimeShader.setFloatUniform("uCenter", centerX, centerY)'
+assert_contains "app/src/main/java/app/vidxtube/QuantumMorphOverlay.kt" 'refractionShader.setFloatUniform("uCenter", centerX, centerY)'
+assert_contains "app/src/main/java/app/vidxtube/QuantumMorphOverlay.kt" 'uniform shader content;'
+assert_contains "app/src/main/java/app/vidxtube/QuantumMorphOverlay.kt" 'content.eval(warpedCoord)'
+assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'createRuntimeShaderEffect(shader, "content")'
+assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'remainingMorphMs'
+assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'morphRefractionActive = false'
 assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'delay(180L)' # NavHost swap at the exact morph midpoint
-assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'delay(170L)' # Morph guard releases at the 350 ms boundary
+assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'auto_pip_on_morph'
+assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'Auto PiP on Morph'
+assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'enterPictureInPictureSafely()'
+assert_contains "app/src/main/java/app/vidxtube/MainActivity.kt" 'navigationBarsPadding().padding(bottom = 16.dp)'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'spring(dampingRatio = 0.84f, stiffness = 1_350f)'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'fullHeightScale'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'TransformOrigin(0.5f, 1f)'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'onSearch(title.trim())'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'query = searchQuery'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'navigationBarsPadding().padding(bottom = 16.dp)'
+assert_contains "core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt" 'duration = 250L'
+assert_contains "core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt" 'setAudioProcessors(arrayOf(pcmSpectrumTap))'
+assert_contains "core/player/src/main/java/app/vidxtube/core/player/PcmSpectrumTap.kt" 'ENCODING_PCM_FLOAT'
+assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'PcmSpectrumBus.frame.collectAsState()'
+assert_contains "app/src/main/java/app/vidxtube/FluidNebula.kt" 'uBassEnergy'
+assert_contains "core/player/src/test/java/app/vidxtube/core/player/PcmSpectrumTapTest.kt" 'floatPcmIsSupportedAndPassedThrough'
 assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'onMorph(morphCenter)'
 assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'HorizonCapsuleGesturePolicy.shouldExpand(verticalDistance)'
 assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'HorizonCapsuleGesturePolicy.seekTarget('

@@ -1472,9 +1472,13 @@ internal fun SwarlyxScreen(
                 organLabel = "SWARLYX · SOUND",
                 accent = MaterialTheme.colorScheme.secondary,
                 onExpand = ::openNowPlaying,
-                onSearch = { navigateTo(SwarlyxRoute.DISCOVER) },
+                onSearch = { searchQuery ->
+                    query = searchQuery
+                    searched = false
+                    navigateTo(SwarlyxRoute.DISCOVER)
+                },
                 onMorph = { onTransform() },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 12.dp).navigationBarsPadding().padding(bottom = 16.dp)
             )
         }
         if (clearHistoryConfirm) {

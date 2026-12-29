@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.animation.ValueAnimator
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -24,6 +25,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -49,6 +51,9 @@ import kotlinx.coroutines.withContext
 @UnstableApi
 class VidXtubePlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private val pcmSpectrumTap = PcmSpectrumTap()
+    private var handoffVolumeAnimator: ValueAnimator? = null
+    private var preHandoffVolume: Float = 1f
     private var playbackCache: SimpleCache? = null
     private var cronetEngine: CronetEngine? = null
     private val cronetExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -99,8 +104,12 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         migrateLegacyStreamCheckpoint()
+        val audioSink = DefaultAudioSink.Builder(this)
+            .setAudioProcessors(arrayOf(pcmSpectrumTap))
+            .build()
         val renderersFactory = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
+            .setAudioSink(audioSink)
         val exo = ExoPlayer.Builder(this, renderersFactory)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(DefaultMediaSourceFactory(cacheFactory(httpFactory())))
@@ -184,11 +193,41 @@ class VidXtubePlaybackService : MediaSessionService() {
         // asks the extractor for a fresh in-memory stream recipe.
         val commandIntent = intent ?: return START_NOT_STICKY
         if (commandIntent.action == PlaybackCommands.ACTION_ORGAN_HANDOFF_PAUSE) {
-            player?.pause()
+            player?.let { active ->
+                handoffVolumeAnimator?.cancel()
+                preHandoffVolume = active.volume.coerceIn(0f, 1f)
+                if (!active.isPlaying || preHandoffVolume <= 0f) {
+                    active.pause()
+                } else {
+                    handoffVolumeAnimator = ValueAnimator.ofFloat(preHandoffVolume, 0f).apply {
+                        duration = 250L
+                        addUpdateListener { animation ->
+                            if (player === active) active.volume = (animation.animatedValue as Float).coerceIn(0f, 1f)
+                        }
+                        addListener(object : android.animation.AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: android.animation.Animator) {
+                                if (player === active) active.pause()
+                                handoffVolumeAnimator = null
+                            }
+                            override fun onAnimationCancel(animation: android.animation.Animator) {
+                                handoffVolumeAnimator = null
+                            }
+                        })
+                        start()
+                    }
+                }
+            }
             return START_NOT_STICKY
         }
         if (commandIntent.action == PlaybackCommands.ACTION_ORGAN_HANDOFF_RESUME) {
-            player?.let { active -> if (active.currentMediaItem != null) active.play() }
+            handoffVolumeAnimator?.cancel()
+            handoffVolumeAnimator = null
+            player?.let { active ->
+                if (active.currentMediaItem != null) {
+                    active.volume = preHandoffVolume.coerceIn(0f, 1f)
+                    active.play()
+                }
+            }
             return START_NOT_STICKY
         }
         if (commandIntent.action == PlaybackCommands.ACTION_CLEAR_AUDIO_SUCCESSOR ||
@@ -676,6 +715,8 @@ class VidXtubePlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        handoffVolumeAnimator?.cancel()
+        handoffVolumeAnimator = null
         // Capture the final live state before stopAndRelease stops/releases ExoPlayer.
         persistCheckpointPosition(commitToDisk = true)
         stopAndRelease(clearCheckpoint = false)

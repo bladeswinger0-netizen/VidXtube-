@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.RemoteAction
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.RenderEffect as PlatformRenderEffect
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.os.Bundle
@@ -63,6 +64,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -607,6 +610,8 @@ private fun VidXtubeApp(
     var morphTrigger by remember { mutableIntStateOf(0) }
     var morphOrigin by remember { mutableStateOf(InfinityOrgan.VIDXLY) }
     var morphCenter by remember { mutableStateOf(Offset.Zero) }
+    var morphRefractionActive by remember { mutableStateOf(false) }
+    val morphRefractionShader = remember { createQuantumMorphRefractionShader() }
     var morphBusy by remember { mutableStateOf(false) }
     var handoffPausedPlayback by remember { mutableStateOf(false) }
     var destination by rememberSaveable {
@@ -664,6 +669,7 @@ private fun VidXtubeApp(
     var restoredPlaybackAttemptedId by remember { mutableStateOf<String?>(null) }
     var surfaceRebindVersion by remember { mutableIntStateOf(0) }
     var playerExpanded by remember { mutableStateOf(uiState.getBoolean("player_expanded", true)) }
+    var autoPipOnMorph by rememberSaveable { mutableStateOf(uiState.getBoolean("auto_pip_on_morph", false)) }
     var miniPlayerOnLeft by remember { mutableStateOf(false) }
     var playerFullscreen by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
@@ -1900,8 +1906,13 @@ private fun VidXtubeApp(
         morphOrigin = if (enteringSwarlyx) InfinityOrgan.VIDXLY else InfinityOrgan.SWARLYX
         if (center != null) morphCenter = center
         morphTrigger += 1
+        morphRefractionActive = true
         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
         performQuantumMorphHaptic(context)
+        if (enteringSwarlyx && autoPipOnMorph && current != null && !audioOnlyMode && wasPlayingBeforeMorph) {
+            enterPictureInPictureSafely()
+        }
+        val morphStartedAt = android.os.SystemClock.uptimeMillis()
 
         // The same service-owned Media3 session is retained across both organs.
         // A video source yields before Swarlyx can take over; a return from an
@@ -1951,15 +1962,26 @@ private fun VidXtubeApp(
             } catch (failure: Exception) {
                 searchNotice = failure.message?.take(180) ?: "The organ transition could not complete."
             } finally {
-                // Release the morph guard at the 350 ms visual boundary (180 + 170 ms).
-                delay(170L)
+                // Anchor the guard to the original touch timestamp; coordinator work
+                // cannot extend the 350 ms visual lock beyond the shockwave timeline.
+                val remainingMorphMs = (350L -
+                    (android.os.SystemClock.uptimeMillis() - morphStartedAt)).coerceAtLeast(0L)
+                if (remainingMorphMs > 0L) delay(remainingMorphMs)
                 morphBusy = false
             }
         }
     }
 
     MaterialTheme(colorScheme = scheme) {
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                renderEffect = if (Build.VERSION.SDK_INT >= 33 && morphRefractionActive) {
+                    morphRefractionShader?.let { shader ->
+                        PlatformRenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+                    }
+                } else null
+            }
+        ) {
         if (experienceMode == ExperienceMode.MUSIC) {
                     shellStateHolder.SaveableStateProvider("swarlyx") {
                         SwarlyxExperienceShell(onTransform = { switchExperience() }) { shellModifier ->
@@ -2309,7 +2331,12 @@ private fun VidXtubeApp(
                                     onDismiss = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; closePlayer() },
                                     inPipMode = inPipMode,
                                     fullScreen = playerFullscreen,
-                                    onToggleFullscreen = { enabled -> playerFullscreen = enabled; onFullscreenChanged(enabled) }
+                                    onToggleFullscreen = { enabled -> playerFullscreen = enabled; onFullscreenChanged(enabled) },
+                                    autoPipOnMorph = autoPipOnMorph,
+                                    onAutoPipOnMorphChange = { enabled ->
+                                        autoPipOnMorph = enabled
+                                        uiState.edit().putBoolean("auto_pip_on_morph", enabled).apply()
+                                    }
                                 ) }
                                 playbackError != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
                                     Text("Playback couldn't start", style = MaterialTheme.typography.titleLarge,
@@ -2699,7 +2726,12 @@ private fun VidXtubeApp(
                                     onPlaybackPlayingChanged(wasPlaying)
                                     playerExpanded = true
                                 },
-                                onSearch = { searchOpen = true },
+                                onSearch = { contextQuery ->
+                                    query = contextQuery
+                                    activeSearchQuery = contextQuery
+                                    hasSearched = false
+                                    searchOpen = true
+                                },
                                 onMorph = { center -> switchExperience(center) },
                                 onClose = ::closePlayer
                             )
@@ -2714,7 +2746,8 @@ private fun VidXtubeApp(
                 trigger = morphTrigger,
                 from = morphOrigin,
                 center = morphCenter,
-                onFinished = { /* overlay lifetime is bounded by its 350 ms animation */ }
+                refractionShader = morphRefractionShader,
+                onFinished = { morphRefractionActive = false }
             )
         }
     }
@@ -3243,7 +3276,7 @@ private fun VidxlyHorizonCapsule(
     title: String,
     subtitle: String?,
     onExpand: (positionMs: Long, wasPlaying: Boolean) -> Unit,
-    onSearch: () -> Unit,
+    onSearch: (String) -> Unit,
     onMorph: (Offset) -> Unit,
     onClose: () -> Unit
 ) {
@@ -3270,7 +3303,7 @@ private fun VidxlyHorizonCapsule(
             onSearch = onSearch,
             onMorph = onMorph,
             onClose = onClose,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp).navigationBarsPadding().padding(bottom = 16.dp)
         )
     }
 }
@@ -3425,7 +3458,9 @@ private fun PlayerSurface(
     inPipMode: Boolean,
     fullScreen: Boolean,
     onToggleFullscreen: (Boolean) -> Unit,
-    onControllerChanged: (MediaController?) -> Unit
+    onControllerChanged: (MediaController?) -> Unit,
+    autoPipOnMorph: Boolean = false,
+    onAutoPipOnMorphChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     // The controller listener outlives recompositions; read current callbacks.
@@ -4031,6 +4066,14 @@ private fun PlayerSurface(
     }
 }
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Auto PiP on Morph", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                        Text("Keep video floating when switching to Swarlyx.", style = MaterialTheme.typography.labelSmall, color = Color(0xFFAAA5BA))
+                                    }
+                                    Switch(checked = autoPipOnMorph, onCheckedChange = onAutoPipOnMorphChange)
+                                }
                                 Text("Playback speed", style = MaterialTheme.typography.titleSmall, color = Color.White)
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {

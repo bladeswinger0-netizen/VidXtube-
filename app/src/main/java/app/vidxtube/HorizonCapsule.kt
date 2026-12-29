@@ -1,6 +1,8 @@
 package app.vidxtube
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -44,11 +46,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
@@ -67,17 +73,28 @@ internal fun HorizonCapsule(
     organLabel: String,
     accent: Color,
     onExpand: () -> Unit,
-    onSearch: () -> Unit,
+    onSearch: (String) -> Unit,
     onMorph: (Offset) -> Unit,
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val screenHeightPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     var positionMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var durationMs by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
     var playbackActive by remember(player) { mutableStateOf(player.isPlaying) }
     var dragDistance by remember(player) { mutableFloatStateOf(0f) }
     var verticalDistance by remember(player) { mutableFloatStateOf(0f) }
+    var expandRequested by remember(player) { mutableStateOf(false) }
+    val expansionProgress = remember(player) { Animatable(0f) }
+
+    LaunchedEffect(expandRequested) {
+        if (expandRequested) {
+            // Frame-clock spring is refreshed naturally on 60/90/120 Hz displays.
+            expansionProgress.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 1_350f))
+            onExpand()
+        }
+    }
 
     LaunchedEffect(player) {
         while (true) {
@@ -89,7 +106,14 @@ internal fun HorizonCapsule(
     }
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().graphicsLayer {
+            val progress = expansionProgress.value
+            scaleX = 1f + progress * 0.018f
+            val fullHeightScale = (screenHeightPx / size.height.coerceAtLeast(1f)).coerceAtLeast(1f)
+            scaleY = 1f + (fullHeightScale - 1f) * progress
+            transformOrigin = TransformOrigin(0.5f, 1f)
+            alpha = 1f - progress * 0.035f
+        },
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(28.dp),
@@ -112,7 +136,7 @@ internal fun HorizonCapsule(
                         },
                         onDragEnd = {
                             if (HorizonCapsuleGesturePolicy.shouldExpand(verticalDistance)) {
-                                onExpand()
+                                expandRequested = true
                             } else {
                                 HorizonCapsuleGesturePolicy.seekTarget(
                                     positionMs = positionMs,
@@ -134,7 +158,7 @@ internal fun HorizonCapsule(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            IconButton(onClick = onSearch, modifier = Modifier.size(42.dp)) {
+            IconButton(onClick = { onSearch(title.trim()) }, modifier = Modifier.size(42.dp)) {
                 Icon(Icons.Default.Search, contentDescription = if (organLabel == "VIDXLY") "Search videos" else "Search songs and lyrics", tint = accent)
             }
             val orbitTransition = rememberInfiniteTransition(label = "morph-orbit")
