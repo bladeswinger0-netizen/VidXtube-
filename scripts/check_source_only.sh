@@ -803,7 +803,8 @@ assert "doesNotMixVideoAndAudio" in tests
 assert "MIGRATION_7_8" in db and "version = 8" in db
 assert "observeBhavishyaPreferences" in dao and "clearBhavishyaPreferences" in dao
 assert "bhavishyaEnabled" in prefs and "?: false" in prefs
-assert "VidXtubeDatabase.MIGRATION_7_8" in activity
+legacy_migrator = Path("core/database/src/main/java/app/vidxtube/core/database/LegacySharedDatabaseMigrator.kt").read_text()
+assert "VidXtubeDatabase.MIGRATION_7_8" in legacy_migrator
 print("PASS: Bhavishya explicit-feedback foundation is domain-isolated, local-first and opt-in by default")
 PY
 
