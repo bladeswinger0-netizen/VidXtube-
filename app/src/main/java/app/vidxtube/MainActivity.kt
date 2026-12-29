@@ -60,6 +60,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -605,6 +606,7 @@ private fun VidXtubeApp(
     val hapticFeedback = LocalHapticFeedback.current
     var morphTrigger by remember { mutableIntStateOf(0) }
     var morphOrigin by remember { mutableStateOf(InfinityOrgan.VIDXLY) }
+    var morphCenter by remember { mutableStateOf(Offset.Zero) }
     var morphBusy by remember { mutableStateOf(false) }
     var handoffPausedPlayback by remember { mutableStateOf(false) }
     var destination by rememberSaveable {
@@ -1883,7 +1885,7 @@ private fun VidXtubeApp(
         if (experienceMode == ExperienceMode.MUSIC) InfinityOrgan.SWARLYX else InfinityOrgan.VIDXLY
     )
 
-    fun switchExperience() {
+    fun switchExperience(center: Offset? = null) {
         if (morphBusy) return
         val enteringSwarlyx = experienceMode != ExperienceMode.MUSIC
         val current = selectedVideo
@@ -1896,6 +1898,7 @@ private fun VidXtubeApp(
         )
         morphBusy = true
         morphOrigin = if (enteringSwarlyx) InfinityOrgan.VIDXLY else InfinityOrgan.SWARLYX
+        if (center != null) morphCenter = center
         morphTrigger += 1
         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
         performQuantumMorphHaptic(context)
@@ -1957,10 +1960,10 @@ private fun VidXtubeApp(
         Box(Modifier.fillMaxSize()) {
         if (experienceMode == ExperienceMode.MUSIC) {
                     shellStateHolder.SaveableStateProvider("swarlyx") {
-                        SwarlyxExperienceShell(onTransform = ::switchExperience) { shellModifier ->
+                        SwarlyxExperienceShell(onTransform = { switchExperience() }) { shellModifier ->
                                                             SwarlyxScreen(
                                                             dao = organVaults.swarlyx,
-                                                            onTransform = ::switchExperience,
+                                                            onTransform = { switchExperience() },
                                                             repeatMode = audioRepeatMode,
                                                             shuffleEnabled = audioShuffleEnabled,
                                                             shuffleOrder = audioShuffleOrder,
@@ -2100,7 +2103,7 @@ private fun VidXtubeApp(
                         }
                     },
                     actions = {
-                        IconButton(onClick = ::switchExperience) {
+                        IconButton(onClick = { switchExperience() }) {
                             Icon(Icons.Default.MusicNote, contentDescription = if (experienceMode == ExperienceMode.MUSIC) "Switch to SROT × INFINITY" else "Transform to Swarlyx")
                         }
                         IconButton(onClick = { aboutOpen = true; searchOpen = false }) {
@@ -2695,7 +2698,7 @@ private fun VidXtubeApp(
                                     playerExpanded = true
                                 },
                                 onSearch = { searchOpen = true },
-                                onMorph = ::switchExperience,
+                                onMorph = { center -> switchExperience(center) },
                                 onClose = ::closePlayer
                             )
                         }
@@ -2708,6 +2711,7 @@ private fun VidXtubeApp(
             QuantumMorphOverlay(
                 trigger = morphTrigger,
                 from = morphOrigin,
+                center = morphCenter,
                 onFinished = { /* overlay lifetime is bounded by its 350 ms animation */ }
             )
         }
@@ -3238,7 +3242,7 @@ private fun VidxlyHorizonCapsule(
     subtitle: String?,
     onExpand: (positionMs: Long, wasPlaying: Boolean) -> Unit,
     onSearch: () -> Unit,
-    onMorph: () -> Unit,
+    onMorph: (Offset) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
