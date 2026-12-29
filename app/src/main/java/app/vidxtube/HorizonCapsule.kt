@@ -108,11 +108,15 @@ internal fun HorizonCapsule(
                             verticalDistance += amount.y
                         },
                         onDragEnd = {
-                            if (verticalDistance < -24f) {
+                            if (HorizonCapsuleGesturePolicy.shouldExpand(verticalDistance)) {
                                 onExpand()
-                            } else if (durationMs > 0L && abs(dragDistance) > 8f) {
-                                val delta = (dragDistance / size.width.toFloat() * durationMs * 0.32f).toLong()
-                                player.seekTo((positionMs + delta).coerceIn(0L, durationMs))
+                            } else {
+                                HorizonCapsuleGesturePolicy.seekTarget(
+                                    positionMs = positionMs,
+                                    durationMs = durationMs,
+                                    horizontalDistancePx = dragDistance,
+                                    widthPx = size.width.toFloat()
+                                )?.let { target -> player.seekTo(target) }
                             }
                             dragDistance = 0f
                             verticalDistance = 0f
