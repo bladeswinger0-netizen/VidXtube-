@@ -15,13 +15,13 @@ permissions:
 
 concurrency:
   group: srot-infinity-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   android:
     name: Android tests, lint and APK builds
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -77,6 +77,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 2
           disable-animations: true
           script: gradle --dependency-verification=strict :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
 
