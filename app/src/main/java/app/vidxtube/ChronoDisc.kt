@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import android.view.HapticFeedbackConstants
@@ -82,11 +83,14 @@ internal fun ChronoDisc(
         Canvas(
             Modifier.size(272.dp).pointerInput(safeDuration) {
                 var lastHapticBucket = Long.MIN_VALUE
-                fun seekAt(point: androidx.compose.ui.geometry.Offset) {
+                var lastPoint = androidx.compose.ui.geometry.Offset.Zero
+                val velocityTracker = VelocityTracker()
+                fun seekAt(point: androidx.compose.ui.geometry.Offset, inertialDegrees: Float = 0f) {
                     if (safeDuration <= 0L) return
                     val dx = point.x - size.width / 2f
                     val dy = point.y - size.height / 2f
-                    val angle = atan2(dy, dx) * 180f / PI.toFloat() + 90f
+                    lastPoint = point
+                    val angle = atan2(dy, dx) * 180f / PI.toFloat() + 90f + inertialDegrees
                     val target = ChronoDiscPolicy.targetMs(angle, safeDuration) ?: return
                     val fraction = ChronoDiscPolicy.progress(target, safeDuration)
                     dragProgress = fraction
@@ -98,9 +102,25 @@ internal fun ChronoDisc(
                     }
                 }
                 detectDragGestures(
-                    onDragStart = ::seekAt,
-                    onDrag = { change, _ -> change.consume(); seekAt(change.position) },
-                    onDragEnd = { dragProgress = -1f },
+                    onDragStart = { point ->
+                        velocityTracker.resetTracking()
+                        seekAt(point)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                        seekAt(change.position)
+                    },
+                    onDragEnd = {
+                        val velocity = velocityTracker.calculateVelocity()
+                        val dx = lastPoint.x - size.width / 2f
+                        val dy = lastPoint.y - size.height / 2f
+                        val radiusSquared = (dx * dx + dy * dy).coerceAtLeast(1f)
+                        val angularVelocity = (dx * velocity.y - dy * velocity.x) / radiusSquared
+                        val inertialDegrees = (angularVelocity * 180f / PI.toFloat() * 0.12f).coerceIn(-20f, 20f)
+                        if (inertialDegrees != 0f) seekAt(lastPoint, inertialDegrees)
+                        dragProgress = -1f
+                    },
                     onDragCancel = { dragProgress = -1f }
                 )
             }
