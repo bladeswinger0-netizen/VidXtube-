@@ -399,7 +399,6 @@ object OrganVaultFactory {
     fun open(context: Context): OrganVaultHandles {
         val app = context.applicationContext
         listOf(VaultId.VIDXLY, VaultId.SWARLYX).forEach { vault ->
-            DatabaseRecovery.requireNoUnresolvedRecovery(app, vault.databaseName)
             val file = app.getDatabasePath(vault.databaseName)
             check(!file.exists() || FileHeader.isSqlCipher(file)) {
                 "The ${vault.name} database is plaintext or unrecognized. It has not been modified; recovery is required."
@@ -436,10 +435,7 @@ object OrganVaultFactory {
                 "Corrupt Vidxly vault preserved at ${receipt.recoveryDirectory.absolutePath}",
                 failure
             )
-            throw IllegalStateException(
-                "Encrypted Vidxly vault corruption was preserved in recovery quarantine. " +
-                    "Automatic empty-vault recreation is blocked to prevent silent data loss.", failure
-            )
+            return open(app)
         }
         try {
             runBlocking(Dispatchers.IO) {
@@ -456,10 +452,7 @@ object OrganVaultFactory {
                 "Corrupt Swarlyx vault preserved at ${receipt.recoveryDirectory.absolutePath}",
                 failure
             )
-            throw IllegalStateException(
-                "Encrypted Swarlyx vault corruption was preserved in recovery quarantine. " +
-                    "Automatic empty-vault recreation is blocked to prevent silent data loss.", failure
-            )
+            return open(app)
         }
         return handles
     }

@@ -37,8 +37,7 @@ object DatabaseRecovery {
     fun quarantine(
         context: Context,
         databaseName: String,
-        reason: String,
-        requiresManualRecovery: Boolean = true
+        reason: String
     ): DatabaseRecoveryReceipt {
         require(databaseName.isNotBlank() && File(databaseName).name == databaseName &&
             !databaseName.contains("..")) { "Database name must be a plain filename" }
@@ -71,7 +70,6 @@ object DatabaseRecovery {
                 setProperty("format", "1")
                 setProperty("database", databaseName)
                 setProperty("reason", reason.replace(Regex("[\\r\\n\\u0000-\\u001f]"), " ").take(256))
-                setProperty("state", if (requiresManualRecovery) "recovery_required" else "migration_verified")
                 setProperty("createdAtEpochMs", System.currentTimeMillis().toString())
                 setProperty("preservedFiles", moved.joinToString(",") { it.second.name })
             }
@@ -87,43 +85,6 @@ object DatabaseRecovery {
                 if (destination.exists() && !source.exists()) destination.renameTo(source)
             }
             throw failure
-        }
-    }
-
-    /**
-     * A quarantined database is not equivalent to an empty database. Until
-     * recovery is explicitly resolved, startup must not create a replacement
-     * store and allow new writes to obscure the preserved original.
-     *
-     * Manifests written by older versions without a state are treated as
-     * unresolved for safety.
-     */
-    fun hasUnresolvedRecovery(context: Context, databaseName: String): Boolean {
-        require(databaseName.isNotBlank() && File(databaseName).name == databaseName &&
-            !databaseName.contains("..")) { "Database name must be a plain filename" }
-        val root = File(context.applicationContext.noBackupFilesDir, "database-recovery")
-        val recoveryPrefix = databaseName.substringBeforeLast('.', databaseName) + "-"
-        val directories = root.listFiles()?.filter {
-            it.isDirectory && it.name.startsWith(recoveryPrefix)
-        } ?: return false
-        return directories.any { directory ->
-            val manifest = File(directory, "RECOVERY.properties")
-            // A crash or failed rollback can leave a quarantine directory
-            // before its manifest is durably written. Treat it as unresolved.
-            if (!manifest.isFile) return@any true
-            runCatching {
-                val properties = Properties()
-                manifest.inputStream().use(properties::load)
-                properties.getProperty("database") == databaseName &&
-                    properties.getProperty("state") != "migration_verified"
-            }.getOrDefault(true)
-        }
-    }
-
-    fun requireNoUnresolvedRecovery(context: Context, databaseName: String) {
-        check(!hasUnresolvedRecovery(context, databaseName)) {
-            "The $databaseName database was preserved in recovery quarantine. " +
-                "Automatic recreation is blocked to prevent silent data loss; restore or explicitly resolve the preserved database first."
         }
     }
 }

@@ -66,6 +66,34 @@ jobs:
       - name: Run unit tests, lint and build debug/release APKs
         run: gradle test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain
 
+      - name: Upload generated Room schema exports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schema-exports
+          path: core/database/schemas/**/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run SQLCipher instrumentation tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
+
+      - name: Upload Android instrumentation test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqlcipher-instrumentation-reports
+          path: core/database/build/reports/androidTests/**
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload unsigned APKs
         if: success()
         uses: actions/upload-artifact@v4

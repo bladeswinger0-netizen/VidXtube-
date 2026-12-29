@@ -25,19 +25,12 @@ object LegacyOrganVaultImporter {
 
     private suspend fun migrateVidxly(context: Context, destination: VidxlyVault) {
         val name = "vidxly-vault.db"
-        DatabaseRecovery.requireNoUnresolvedRecovery(context, name)
         val file = context.getDatabasePath(name)
         if (!file.exists()) {
             val hasSidecars = listOf("-wal", "-shm", "-journal")
                 .map { File(file.path + it) }.any(File::exists)
             if (hasSidecars) {
-                val receipt = DatabaseRecovery.quarantine(
-                    context, name, "Orphaned Vidxly SQLite sidecars"
-                )
-                throw IllegalStateException(
-                    "Vidxly legacy sidecars were preserved at ${receipt.recoveryDirectory.absolutePath}; " +
-                        "automatic startup is blocked until recovery is resolved."
-                )
+                DatabaseRecovery.quarantine(context, name, "Orphaned Vidxly SQLite sidecars")
             }
             return
         }
@@ -64,7 +57,7 @@ object LegacyOrganVaultImporter {
         }
         source.close()
         if (destination.dao().isMigrationComplete(VIDXLY_MARKER)) {
-            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Vidxly vault", requiresManualRecovery = false)
+            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Vidxly vault")
             return
         }
 
@@ -91,7 +84,7 @@ object LegacyOrganVaultImporter {
                 "Vidxly encrypted import verification failed; plaintext source retained."
             }
         }
-        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Vidxly vault", requiresManualRecovery = false)
+        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Vidxly vault")
     }
 
     private suspend fun migrateSwarlyx(context: Context, destination: SwarlyxVault) {
@@ -101,13 +94,7 @@ object LegacyOrganVaultImporter {
             val hasSidecars = listOf("-wal", "-shm", "-journal")
                 .map { File(file.path + it) }.any(File::exists)
             if (hasSidecars) {
-                val receipt = DatabaseRecovery.quarantine(
-                    context, name, "Orphaned Swarlyx SQLite sidecars"
-                )
-                throw IllegalStateException(
-                    "Swarlyx legacy sidecars were preserved at ${receipt.recoveryDirectory.absolutePath}; " +
-                        "automatic startup is blocked until recovery is resolved."
-                )
+                DatabaseRecovery.quarantine(context, name, "Orphaned Swarlyx SQLite sidecars")
             }
             return
         }
@@ -134,7 +121,7 @@ object LegacyOrganVaultImporter {
         }
         source.close()
         if (destination.dao().isMigrationComplete(SWARLYX_MARKER)) {
-            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Swarlyx vault", requiresManualRecovery = false)
+            DatabaseRecovery.quarantine(context, name, "Previously verified migration into encrypted Swarlyx vault")
             return
         }
 
@@ -160,7 +147,7 @@ object LegacyOrganVaultImporter {
                 "Swarlyx encrypted import verification failed; plaintext source retained."
             }
         }
-        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Swarlyx vault", requiresManualRecovery = false)
+        DatabaseRecovery.quarantine(context, name, "Verified migration into encrypted Swarlyx vault")
     }
 
     private data class VidxlySnapshot(
