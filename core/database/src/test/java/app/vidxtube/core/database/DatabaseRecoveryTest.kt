@@ -73,6 +73,15 @@ class DatabaseRecoveryTest {
         }
     }
 
+    @Test
+    fun incompleteQuarantineWithoutManifestStillBlocksStartup() {
+        val context = RuntimeEnvironment.getApplication()
+        val root = java.io.File(context.noBackupFilesDir, "database-recovery")
+        val incomplete = java.io.File(root, "interrupted-recovery-123-uuid")
+        assertTrue(incomplete.mkdirs())
+
+        assertTrue(DatabaseRecovery.hasUnresolvedRecovery(context, "interrupted-recovery.db"))
+    }
     @Test(expected = IllegalArgumentException::class)
     fun rejectsPathTraversalDatabaseNames() {
         DatabaseRecovery.quarantine(
