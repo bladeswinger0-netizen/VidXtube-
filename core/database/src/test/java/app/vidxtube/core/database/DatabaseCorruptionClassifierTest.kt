@@ -11,7 +11,7 @@ class DatabaseCorruptionClassifierTest {
         assertTrue(DatabaseRecovery.isCorruptionFailure(SQLiteDatabaseCorruptException("corrupt")))
         assertTrue(DatabaseRecovery.isCorruptionFailure(SQLiteException("database disk image is malformed")))
         assertTrue(DatabaseRecovery.isCorruptionFailure(IllegalStateException("wrapped",
-            SQLiteException("file is not a database"))))
+            IllegalStateException("file is not a database"))))
     }
 
     @Test fun doesNotQuarantineTransientSqliteFailures() {
