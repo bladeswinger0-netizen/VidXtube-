@@ -167,7 +167,7 @@ python3 - <<'PY'
 from pathlib import Path
 activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
 music_root = activity.index("if (experienceMode == ExperienceMode.MUSIC) {")
-music_shell = activity.index("SwarlyxExperienceShell(onTransform = ::switchExperience)", music_root)
+music_shell = activity.index("SwarlyxExperienceShell(onTransform = { switchExperience() })", music_root)
 video_provider = activity.index('SaveableStateProvider("vidxsrot")', music_shell)
 video_scaffold = activity.index("Scaffold(", video_provider)
 assert music_root < music_shell < video_provider < video_scaffold
@@ -837,3 +837,16 @@ assert "SwarlyxLegacyImporter.migrateIfNeeded(legacy, destinations.swarlyxDataba
 assert "fallbackToDestructiveMigration" not in vaults
 print("PASS: Swarlyx migration marker is atomic, serialized and non-destructive")
 PY
+
+# Batch 2 spatial organ requirements: exact morph origin, gesture mini-player and Chrono-Disc.
+assert_contains "app/src/main/java/app/vidxtube/QuantumMorphOverlay.kt" 'runtimeShader.setFloatUniform("uCenter", centerX, centerY)'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'onMorph(morphCenter)'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'if (verticalDistance < -24f)'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'player.seekTo((positionMs + delta).coerceIn(0L, durationMs))'
+assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'Sensor.TYPE_ROTATION_VECTOR'
+assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'ChronoDiscPolicy.targetMs(angle, safeDuration)'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'ChronoDisc('
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'onSeek = { target -> activeController.seekTo(target) }'
+assert_contains "app/src/test/java/app/vidxtube/ChronoDiscPolicyTest.kt" 'angleMapsAroundTheFullCircle'
+assert_contains "app/src/test/java/app/vidxtube/ChronoDiscPolicyTest.kt" 'invalidDurationOrAngleCannotSeek'
+echo 'PASS: Batch 2 morph origin, capsule gestures, gyro Chrono-Disc and circular seek guards'
