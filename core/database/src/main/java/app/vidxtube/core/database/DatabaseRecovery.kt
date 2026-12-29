@@ -28,9 +28,13 @@ object DatabaseRecovery {
             val message = cause.message.orEmpty().lowercase()
             val sqliteType = cause.javaClass.simpleName.contains("SQLite", ignoreCase = true)
             cause is SQLiteDatabaseCorruptException ||
-                (sqliteType && (cause is SQLiteException ||
-                    message.contains("malformed") || message.contains("not a database") ||
-                    message.contains("disk image")))
+                (sqliteType && (
+                    message.contains("malformed") ||
+                    message.contains("not a database") ||
+                    message.contains("disk image") ||
+                    message.contains("database corruption") ||
+                    message.contains("database corrupt")
+                ))
         }
 
     @Synchronized
