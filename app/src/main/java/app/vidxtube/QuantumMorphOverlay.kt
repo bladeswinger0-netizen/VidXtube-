@@ -1,5 +1,6 @@
 package app.vidxtube
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.RuntimeShader
 import android.os.VibrationEffect
@@ -44,6 +45,7 @@ internal fun performQuantumMorphHaptic(context: Context) {
  * 350 ms Quantum Morph shockwave. Android 13+ uses the AGSL refraction shader;
  * older supported devices receive a lightweight Canvas ring fallback.
  */
+@SuppressLint("NewApi") // RuntimeShader is instantiated and used only behind the API 33 guard.
 @Composable
 internal fun QuantumMorphOverlay(
     trigger: Int,
