@@ -14,8 +14,9 @@ class HorizonCapsuleGesturePolicyTest {
     }
 
     @Test fun horizontalSwipeMapsToBoundedPlaybackPosition() {
-        assertEquals(66_000L, HorizonCapsuleGesturePolicy.seekTarget(50_000L, 100_000L, 100f, 500f))
-        assertEquals(34_000L, HorizonCapsuleGesturePolicy.seekTarget(50_000L, 100_000L, -100f, 500f))
+        // The policy maps 32% of the media duration across one full capsule width.
+        assertEquals(56_400L, HorizonCapsuleGesturePolicy.seekTarget(50_000L, 100_000L, 100f, 500f))
+        assertEquals(43_600L, HorizonCapsuleGesturePolicy.seekTarget(50_000L, 100_000L, -100f, 500f))
         assertEquals(100_000L, HorizonCapsuleGesturePolicy.seekTarget(99_000L, 100_000L, 500f, 500f))
         assertEquals(0L, HorizonCapsuleGesturePolicy.seekTarget(1_000L, 100_000L, -500f, 500f))
     }
