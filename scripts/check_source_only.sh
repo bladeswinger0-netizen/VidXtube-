@@ -225,7 +225,7 @@ assert_contains "$APP" 'enterPictureInPictureMode(pictureInPictureParams())'
 assert_contains "$APP" 'onPictureInPictureModeChanged'
 if grep -Fq 'PipPlayerActivity' app/src/main/AndroidManifest.xml; then echo 'FAIL: duplicate PiP activity remains registered'; exit 1; fi
 assert_contains "$APP" 'collapseOnDownSwipe'
-assert_contains "$APP" 'database.dao().getHistoryItem(video.id)'
+assert_contains "$APP" 'vidxlyDao.getHistoryItem(video.id)'
 assert_contains "$APP" 'QueueItemEntity'
 assert_contains "$PLAYER" 'MediaSession.Builder'
 assert_contains "$PLAYER" 'val resumePosition = requestedPosition'

@@ -67,7 +67,7 @@ jobs:
         run: gradle test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain
 
       - name: Upload generated Room schema exports
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: room-schema-exports
