@@ -34,7 +34,7 @@ class VidXtubeMigrationTest {
                         """.trimIndent())
                         db.execSQL(
                             "INSERT INTO lyrics_cache VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                            arrayOf("track-1", "Track", "Artist", "first line\n\nsecond line\r\nthird line", "test", 1, 0, 1)
+                            arrayOf<Any?>("track-1", "Track", "Artist", "first line\n\nsecond line\r\nthird line", "test", 1, 0, 1)
                         )
                     }
                     override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
