@@ -189,23 +189,24 @@ internal fun HorizonCapsule(
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onExpand() }) })
                 Text(subtitle.ifBlank { "Horizon Capsule · swipe to scrub" }, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
-                Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                    val bars = 28
-                    val step = size.width / bars
-                    val phase = if (playbackActive) positionMs / 170f else 0f
-                    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-                    repeat(bars) { index ->
-                        val envelope = (0.22f + abs(sin(index * 0.72f + phase)) * 0.72f)
-                        val barHeight = size.height * envelope * if (playbackActive) 1f else 0.55f
-                        val x = step * index + step * 0.5f
-                        drawLine(
-                            color = accent.copy(alpha = if (index.toFloat() / bars <= progress) 0.95f else 0.28f),
-                            start = androidx.compose.ui.geometry.Offset(x, (size.height - barHeight) / 2f),
-                            end = androidx.compose.ui.geometry.Offset(x, (size.height + barHeight) / 2f),
-                            strokeWidth = 1.5.dp.toPx(),
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round
-                        )
-                    }
+            }
+            // Dedicated right wing: a compact playback-reactive micro waveform.
+            Canvas(Modifier.size(width = 42.dp, height = 26.dp)) {
+                val bars = 9
+                val step = size.width / bars
+                val phase = if (playbackActive) positionMs / 170f else 0f
+                val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+                repeat(bars) { index ->
+                    val envelope = 0.22f + abs(sin(index * 0.72f + phase)) * 0.72f
+                    val barHeight = size.height * envelope * if (playbackActive) 1f else 0.55f
+                    val x = step * index + step * 0.5f
+                    drawLine(
+                        color = accent.copy(alpha = if (index.toFloat() / bars <= progress) 0.95f else 0.28f),
+                        start = androidx.compose.ui.geometry.Offset(x, (size.height - barHeight) / 2f),
+                        end = androidx.compose.ui.geometry.Offset(x, (size.height + barHeight) / 2f),
+                        strokeWidth = 1.5.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
                 }
             }
             IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(42.dp)) {
