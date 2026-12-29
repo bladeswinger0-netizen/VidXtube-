@@ -2,6 +2,7 @@ package app.vidxtube.core.player
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.animation.ValueAnimator
@@ -25,6 +26,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -104,12 +106,19 @@ class VidXtubePlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         migrateLegacyStreamCheckpoint()
-        val audioSink = DefaultAudioSink.Builder(this)
-            .setAudioProcessors(arrayOf(pcmSpectrumTap))
-            .build()
-        val renderersFactory = DefaultRenderersFactory(this)
-            .setEnableDecoderFallback(true)
-            .setAudioSink(audioSink)
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean
+            ): AudioSink {
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioProcessors(arrayOf(pcmSpectrumTap))
+                    .build()
+            }
+        }.setEnableDecoderFallback(true)
         val exo = ExoPlayer.Builder(this, renderersFactory)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMediaSourceFactory(DefaultMediaSourceFactory(cacheFactory(httpFactory())))
