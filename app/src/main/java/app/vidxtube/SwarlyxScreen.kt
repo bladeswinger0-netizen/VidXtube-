@@ -127,27 +127,27 @@ internal fun SwarlyxExperienceShell(
     content: @Composable (Modifier) -> Unit
 ) {
     Scaffold(
-        containerColor = Color(0xFF090711),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text("SWARLYX", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        Text("SWARLYX", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         Text(
                             "Your Sound. Your World. Unbound.",
-                            color = Color(0xFFAAA2B9),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall
                         )
                     }
                 },
                 actions = {
                     TextButton(onClick = onTransform) {
-                        Text("VIDXSROT", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        Text("VIDXLY", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(0xFF090711),
-                    titleContentColor = Color(0xFFF8F2FF)
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
         }
