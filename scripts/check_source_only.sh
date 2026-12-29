@@ -826,7 +826,8 @@ assert "imported = target.markMigrationComplete(" in importer
 assert "!= -1L" in importer
 assert "        imported" in importer
 assert "target.isMigrationComplete(KEY)" in importer
-assert "SwarlyxLegacyImporter.migrateIfNeeded(database, organVaults.swarlyx)" in main
+legacy_migrator = Path("core/database/src/main/java/app/vidxtube/core/database/LegacySharedDatabaseMigrator.kt").read_text(encoding="utf-8")
+assert "SwarlyxLegacyImporter.migrateIfNeeded(legacy, destinations.swarlyxDatabase)" in legacy_migrator
 assert "fallbackToDestructiveMigration" not in vaults
 print("PASS: Swarlyx migration marker is atomic, serialized and non-destructive")
 PY
