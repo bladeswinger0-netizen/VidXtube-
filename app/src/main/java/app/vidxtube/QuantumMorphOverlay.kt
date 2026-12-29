@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -50,6 +51,7 @@ internal fun performQuantumMorphHaptic(context: Context) {
 internal fun QuantumMorphOverlay(
     trigger: Int,
     from: InfinityOrgan,
+    center: Offset = Offset.Zero,
     onFinished: () -> Unit
 ) {
     if (trigger == 0) return
@@ -70,11 +72,12 @@ internal fun QuantumMorphOverlay(
 
     Canvas(Modifier.fillMaxSize()) {
         val p = progress.value.coerceIn(0f, 1f)
-        val centerX = size.width * 0.5f
-        val centerY = size.height * 0.78f
+        val centerX = if (center == Offset.Zero) size.width * 0.5f else center.x.coerceIn(0f, size.width)
+        val centerY = if (center == Offset.Zero) size.height * 0.78f else center.y.coerceIn(0f, size.height)
         val maxRadius = hypot(size.width, size.height) * 1.18f
         if (runtimeShader != null && brush != null) {
             runtimeShader.setFloatUniform("uResolution", size.width, size.height)
+            runtimeShader.setFloatUniform("uCenter", centerX, centerY)
             runtimeShader.setFloatUniform("uProgress", p)
             runtimeShader.setFloatUniform("uFrom", source.red, source.green, source.blue, 1f)
             runtimeShader.setFloatUniform("uTo", destination.red, destination.green, destination.blue, 1f)
@@ -99,13 +102,13 @@ internal fun QuantumMorphOverlay(
 
 private const val MORPH_AGSL = """
 uniform float2 uResolution;
+uniform float2 uCenter;
 uniform float uProgress;
 uniform float4 uFrom;
 uniform float4 uTo;
 
 half4 main(float2 fragCoord) {
-    float2 center = float2(uResolution.x * 0.5, uResolution.y * 0.78);
-    float distanceFromCore = distance(fragCoord, center);
+    float distanceFromCore = distance(fragCoord, uCenter);
     float radius = uProgress * length(uResolution) * 1.18;
     float edge = abs(distanceFromCore - radius);
     float ring = 1.0 - smoothstep(0.0, 22.0, edge);
