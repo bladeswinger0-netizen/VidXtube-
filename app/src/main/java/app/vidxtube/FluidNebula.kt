@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.drawscope.drawRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.MaterialTheme
 import app.vidxtube.core.player.PcmSpectrumBus
