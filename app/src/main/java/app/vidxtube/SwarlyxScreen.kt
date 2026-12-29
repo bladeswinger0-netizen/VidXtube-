@@ -1994,7 +1994,7 @@ private object AudioArtworkMemoryCache : LruCache<String, Bitmap>(12 * 1024) {
 }
 
 @Composable
-private fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
+internal fun AudioArtwork(url: String?, modifier: Modifier = Modifier) {
     val bitmap by produceState<Bitmap?>(initialValue = null, key1 = url) {
         value = url?.let(AudioArtworkMemoryCache::get)
         if (value == null && !url.isNullOrBlank() && url.startsWith("https://")) {
