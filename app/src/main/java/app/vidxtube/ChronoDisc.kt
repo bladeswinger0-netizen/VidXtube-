@@ -1,0 +1,138 @@
+package app.vidxtube
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Rotation-vector tilt and a true 360-degree, position-synchronised waveform scrub ring. */
+@Composable
+internal fun ChronoDisc(
+    artworkUrl: String?,
+    positionMs: Long,
+    durationMs: Long,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var tiltX by remember { mutableFloatStateOf(0f) }
+    var tiltY by remember { mutableFloatStateOf(0f) }
+    var dragProgress by remember { mutableFloatStateOf(-1f) }
+    val sensorManager = remember(context) { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
+    DisposableEffect(sensorManager) {
+        val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val listener = object : SensorEventListener {
+            private val matrix = FloatArray(9)
+            private val orientation = FloatArray(3)
+            override fun onSensorChanged(event: SensorEvent) {
+                SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                SensorManager.getOrientation(matrix, orientation)
+                tiltX = (orientation[2] / 0.65f).coerceIn(-1f, 1f)
+                tiltY = (orientation[1] / 0.65f).coerceIn(-1f, 1f)
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sensor != null) sensorManager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { sensorManager?.unregisterListener(listener) }
+    }
+
+    val safeDuration = durationMs.coerceAtLeast(0L)
+    val progress = if (dragProgress >= 0f) dragProgress else
+        if (safeDuration > 0L) (positionMs.toFloat() / safeDuration).coerceIn(0f, 1f) else 0f
+    Box(modifier = modifier.size(272.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(174.dp).clip(CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            AudioArtwork(artworkUrl, Modifier.size(174.dp))
+            Canvas(Modifier.size(174.dp)) {
+                drawCircle(Color.White.copy(alpha = 0.10f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                drawCircle(Color.White.copy(alpha = 0.10f), radius = size.minDimension * 0.43f,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                drawCircle(Color.White.copy(alpha = 0.15f), radius = size.minDimension * 0.48f,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            }
+        }
+        Canvas(
+            Modifier.size(272.dp).pointerInput(safeDuration) {
+                fun seekAt(point: androidx.compose.ui.geometry.Offset) {
+                    if (safeDuration <= 0L) return
+                    val dx = point.x - size.width / 2f
+                    val dy = point.y - size.height / 2f
+                    val angle = (atan2(dy, dx) * 180f / PI.toFloat() + 90f + 360f) % 360f
+                    val fraction = angle / 360f
+                    dragProgress = fraction
+                    onSeek((safeDuration * fraction).toLong().coerceIn(0L, safeDuration))
+                }
+                detectDragGestures(
+                    onDragStart = ::seekAt,
+                    onDrag = { change, _ -> change.consume(); seekAt(change.position) },
+                    onDragEnd = { dragProgress = -1f },
+                    onDragCancel = { dragProgress = -1f }
+                )
+            }
+        ) {
+            val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.455f
+            val count = 96
+            repeat(count) { index ->
+                val angle = index * (2f * PI.toFloat() / count)
+                val envelope = 0.22f + (0.5f + 0.5f * sin(index * 1.73f)) * 0.72f
+                val inner = radius - (3.dp.toPx() + envelope * 11.dp.toPx())
+                val outer = radius
+                val done = index.toFloat() / count <= progress
+                val x1 = center.x + cos(angle) * inner
+                val y1 = center.y + sin(angle) * inner
+                val x2 = center.x + cos(angle) * outer
+                val y2 = center.y + sin(angle) * outer
+                drawLine(
+                    color = if (done) Color(0xFFE9C77A) else Color(0xFF8E78A8).copy(alpha = 0.42f),
+                    start = androidx.compose.ui.geometry.Offset(x1, y1),
+                    end = androidx.compose.ui.geometry.Offset(x2, y2),
+                    strokeWidth = if (index % 4 == 0) 2.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+            drawArc(
+                color = Color(0xFFE9C77A).copy(alpha = 0.95f),
+                startAngle = -90f,
+                sweepAngle = progress * 360f,
+                useCenter = false,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        // Subtle specular highlight shifts opposite to device tilt, creating parallax.
+        Canvas(Modifier.size(174.dp)) {
+            val cx = size.width * (0.34f - tiltX * 0.055f)
+            val cy = size.height * (0.24f + tiltY * 0.055f)
+            drawCircle(Color.White.copy(alpha = 0.14f), radius = size.minDimension * 0.18f,
+                center = androidx.compose.ui.geometry.Offset(cx, cy))
+        }
+    }
+}
