@@ -31,7 +31,13 @@ object LegacyOrganVaultImporter {
             val hasSidecars = listOf("-wal", "-shm", "-journal")
                 .map { File(file.path + it) }.any(File::exists)
             if (hasSidecars) {
-                DatabaseRecovery.quarantine(context, name, "Orphaned Vidxly SQLite sidecars")
+                val receipt = DatabaseRecovery.quarantine(
+                    context, name, "Orphaned Vidxly SQLite sidecars"
+                )
+                throw IllegalStateException(
+                    "Vidxly legacy sidecars were preserved at ${receipt.recoveryDirectory.absolutePath}; " +
+                        "automatic startup is blocked until recovery is resolved."
+                )
             }
             return
         }
@@ -95,7 +101,13 @@ object LegacyOrganVaultImporter {
             val hasSidecars = listOf("-wal", "-shm", "-journal")
                 .map { File(file.path + it) }.any(File::exists)
             if (hasSidecars) {
-                DatabaseRecovery.quarantine(context, name, "Orphaned Swarlyx SQLite sidecars")
+                val receipt = DatabaseRecovery.quarantine(
+                    context, name, "Orphaned Swarlyx SQLite sidecars"
+                )
+                throw IllegalStateException(
+                    "Swarlyx legacy sidecars were preserved at ${receipt.recoveryDirectory.absolutePath}; " +
+                        "automatic startup is blocked until recovery is resolved."
+                )
             }
             return
         }
