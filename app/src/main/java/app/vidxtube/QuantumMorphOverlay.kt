@@ -77,21 +77,29 @@ internal fun QuantumMorphOverlay(
             refractionShader.setFloatUniform("uProgress", p)
             refractionShader.setFloatUniform("uFrom", source.red, source.green, source.blue, 1f)
             refractionShader.setFloatUniform("uTo", destination.red, destination.green, destination.blue, 1f)
-        } else {
-            val radius = maxRadius * p
-            val alpha = (1f - p).coerceIn(0f, 1f)
-            drawCircle(
-                color = source.copy(alpha = alpha * 0.10f),
-                radius = radius,
-                center = androidx.compose.ui.geometry.Offset(centerX, centerY)
-            )
-            drawCircle(
-                color = destination.copy(alpha = alpha * 0.8f),
-                radius = radius,
-                center = androidx.compose.ui.geometry.Offset(centerX, centerY),
-                style = Stroke(width = (3f + 12f * (1f - p)).dp.toPx())
-            )
         }
+        // Always render a visible shockwave on top of the refraction pass. Previously
+        // the API 33+ path only updated shader uniforms, so a timing/layer-order issue
+        // could make the whole morph appear invisible even though the transition ran.
+        val radius = maxRadius * p
+        val fade = (1f - p).coerceIn(0f, 1f)
+        drawCircle(
+            color = source.copy(alpha = fade * 0.12f),
+            radius = radius,
+            center = androidx.compose.ui.geometry.Offset(centerX, centerY)
+        )
+        drawCircle(
+            color = destination.copy(alpha = fade * 0.92f),
+            radius = radius,
+            center = androidx.compose.ui.geometry.Offset(centerX, centerY),
+            style = Stroke(width = (4f + 14f * (1f - p)).dp.toPx())
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = fade * 0.55f),
+            radius = radius * 0.985f,
+            center = androidx.compose.ui.geometry.Offset(centerX, centerY),
+            style = Stroke(width = 1.5.dp.toPx())
+        )
     }
 }
 
