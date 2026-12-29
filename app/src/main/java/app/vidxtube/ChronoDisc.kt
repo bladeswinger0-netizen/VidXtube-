@@ -77,19 +77,24 @@ internal fun ChronoDisc(
             // not just its specular highlight, so the artwork and etched ring share depth.
             rotationX = tiltY * 8f
             rotationY = tiltX * 8f
-            // Keep the vinyl visibly spinning in sync with the actual player clock.
-            // Position is stable while paused and jumps consistently after a seek.
-            rotationZ = ((positionMs.coerceAtLeast(0L) % 5_000L) * 0.072f)
             cameraDistance = 24f * density
         },
         contentAlignment = Alignment.Center
     ) {
-        FluidNebula(Modifier.size(272.dp))
+        // Keep every visual layer inside the circular record. The former full-size
+        // Nebula shader was a square panel behind the artwork, which made the
+        // entire tilted assembly look like a rotating album-cover tile.
         Box(
-            Modifier.size(174.dp).clip(CircleShape),
+            Modifier.size(174.dp)
+                .clip(CircleShape)
+                .graphicsLayer {
+                    // Spin only the circular vinyl face; the outer seek ring stays fixed.
+                    rotationZ = ((positionMs.coerceAtLeast(0L) % 5_000L) * 0.072f)
+                },
             contentAlignment = Alignment.Center
         ) {
-            AudioArtwork(artworkUrl, Modifier.size(174.dp))
+            FluidNebula(Modifier.size(174.dp).clip(CircleShape))
+            AudioArtwork(artworkUrl, Modifier.size(174.dp).clip(CircleShape))
             Canvas(Modifier.size(174.dp)) {
                 drawCircle(Color.White.copy(alpha = 0.10f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 drawCircle(Color.White.copy(alpha = 0.10f), radius = size.minDimension * 0.43f,
