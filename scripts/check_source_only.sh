@@ -180,16 +180,22 @@ print("PASS: VidxSrot and Swarlyx compose as independent conditional shell roots
 PY
 
 # Keep Activity-level shell scopes closed before file-level composables.
+# The Quantum Morph overlay is the final child of the shared MaterialTheme/Box,
+# so validate its placement and the final enclosing scope closures independently
+# of the number of conditional organ branches above it.
 python3 - <<'PY'
 from pathlib import Path
 activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
 search = activity.index("@Composable\nprivate fun SearchContent")
 prefix = activity[:search].rstrip()
-assert prefix.endswith("}\n        }\n            }\n        }\n    }\n}"), (
-    "The shell and saveable-state scopes must close before file-level composables"
+overlay = prefix.index("QuantumMorphOverlay(")
+box = prefix.index("Box(Modifier.fillMaxSize())")
+assert box < overlay, "Quantum Morph overlay must be drawn inside the shared root Box"
+assert prefix.endswith("        }\n    }\n}"), (
+    "The root Box, MaterialTheme and Activity composable must close before file-level composables"
 )
 assert activity.index("@Composable\nprivate fun SearchResultCard") > search
-print("PASS: Activity shell scopes close before file-level composables")
+print("PASS: Activity root scopes close and Quantum Morph overlay stays inside the shared root Box")
 PY
 
 assert_contains "$APP" 'MediaController.Builder'
