@@ -1898,6 +1898,7 @@ private fun VidXtubeApp(
         morphOrigin = if (enteringSwarlyx) InfinityOrgan.VIDXLY else InfinityOrgan.SWARLYX
         morphTrigger += 1
         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        performQuantumMorphHaptic(context)
 
         // The same service-owned Media3 session is retained across both organs.
         // A video source yields before Swarlyx can take over; a return from an
