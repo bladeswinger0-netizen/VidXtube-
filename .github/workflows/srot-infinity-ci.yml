@@ -49,7 +49,22 @@ jobs:
           gradle-version: '9.6.0'
 
       - name: Generate checksum candidate by resolving build, test and lint dependencies
-        run: gradle --write-verification-metadata sha256 test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            echo "Checksum candidate attempt ${attempt}/6"
+            if gradle --write-verification-metadata sha256 test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 6 ]; then
+              delay=$((attempt * 20))
+              echo "Dependency resolution/build failed; retrying in ${delay}s to tolerate Maven Central throttling."
+              sleep "${delay}"
+            fi
+          done
+          echo "Checksum candidate generation failed after six attempts."
+          exit 1
 
       - name: Upload checksum candidate for review
         uses: actions/upload-artifact@v4
