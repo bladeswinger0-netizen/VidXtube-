@@ -1,6 +1,7 @@
 package app.vidxtube
 import android.graphics.BitmapFactory
 import java.net.URL
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -299,21 +300,24 @@ internal fun SwarlyxImmersiveLyricsDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "SYNC OFFSET · ${if (userOffsetMs > 0L) "+" else ""}${userOffsetMs} ms",
-                    color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Slider(
-                    value = userOffsetMs.toFloat(),
-                    onValueChange = { value ->
-                        userOffsetMs = (value / 50f).roundToInt() * 50L
-                        onOffsetChange(userOffsetMs)
-                    },
-                    valueRange = -500f..500f,
-                    steps = 19,
-                    enabled = document?.isSynced == true
-                )
+                AnimatedVisibility(visible = document?.isSynced == true) {
+                    Column {
+                        Text(
+                            "SYNC OFFSET · ${if (userOffsetMs > 0L) "+" else ""}${userOffsetMs} ms",
+                            color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Slider(
+                            value = userOffsetMs.toFloat(),
+                            onValueChange = { value ->
+                                userOffsetMs = (value / 50f).roundToInt() * 50L
+                                onOffsetChange(userOffsetMs)
+                            },
+                            valueRange = -500f..500f,
+                            steps = 19
+                        )
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { userOffsetMs = 0L; onOffsetChange(0L) }, enabled = userOffsetMs != 0L) {
                         Text("RESET SYNC", color = Color(0xFFB9AEC8))
