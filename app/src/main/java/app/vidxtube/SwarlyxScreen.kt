@@ -1315,7 +1315,7 @@ internal fun SwarlyxScreen(
                         }
                         if (lines.isEmpty()) null else app.vidxtube.core.network.LyricsDocument(
                             trackName = title, artistName = artist ?: "Unknown Artist", lines = lines,
-                            isSynced = found.isSynced, provider = found.source, rawLyrics = found.plainLyrics
+                            isSynced = found.isSynced, provider = found.source, rawLyrics = found.plainLyrics,\n                            submitterName = found.submitterName, submitterKeyId = found.submitterKeyId
                         )
                     }
                     // A slow response for the previous song must never overwrite the
