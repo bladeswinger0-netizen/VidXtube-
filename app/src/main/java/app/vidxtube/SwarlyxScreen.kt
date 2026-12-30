@@ -250,9 +250,9 @@ internal fun SwarlyxScreen(
                 .getInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0).coerceIn(-1_200, 0)
         )
     }
-    var positionMs by remember { mutableStateOf(0L) }
-    var lyricPositionMs by remember { mutableStateOf(0L) }
-    var durationMs by remember { mutableStateOf(0L) }
+    val positionMs by swarlyxViewModel.positionMs.collectAsState()
+    val lyricPositionMs = positionMs
+    val durationMs by swarlyxViewModel.durationMs.collectAsState()
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsFullScreenOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsRomanizationEnabled by rememberSaveable { mutableStateOf(false) }
@@ -270,25 +270,12 @@ internal fun SwarlyxScreen(
     val vmLyrics by swarlyxViewModel.lyrics.collectAsState()
     val isPlaying by swarlyxViewModel.isPlaying.collectAsState()
     val playbackError by swarlyxViewModel.error.collectAsState()
-    LaunchedEffect(controller) {
-        val player = controller ?: return@LaunchedEffect
-        while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.takeIf { it > 0L } ?: 0L
-            delay(100L)
-        }
-    }
-    // A separate 20 Hz UI clock keeps word highlighting fluid without changing
-    // the 10 Hz shared-session handoff/checkpoint contract above.
-    LaunchedEffect(controller) {
-        val player = controller ?: return@LaunchedEffect
-        while (true) {
-            lyricPositionMs = player.currentPosition.coerceAtLeast(0L)
-            delay(50L)
-        }
-    }
-
-    val currentMediaId = activeController?.currentMediaItem?.mediaId
+    val currentMediaId by swarlyxViewModel.currentMediaId.collectAsState()
+    val playingTitleState by swarlyxViewModel.currentTitle.collectAsState()
+    val playingArtistState by swarlyxViewModel.currentArtist.collectAsState()
+    val playingArtworkUrl by swarlyxViewModel.currentArtworkUrl.collectAsState()
+    val vmRepeatMode by swarlyxViewModel.repeatModeState.collectAsState()
+    val vmShuffleEnabled by swarlyxViewModel.shuffleEnabledState.collectAsState()
     LaunchedEffect(currentMediaId) {
         lyricsDocument = null
         lyricOffsetMs = 0L
@@ -992,7 +979,7 @@ internal fun SwarlyxScreen(
                                 Text(queued.artistName ?: "YouTube artist", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                             TextButton(
-                                enabled = queued.videoId != activeController?.currentMediaItem?.mediaId,
+                                enabled = queued.videoId != currentMediaId,
                                 onClick = {
                                     scope.launch {
                                         try {
@@ -1294,18 +1281,16 @@ internal fun SwarlyxScreen(
             }
         }
 
-        val playingTitle = activeController?.mediaMetadata?.title?.toString()
-            ?.takeIf(String::isNotBlank)
-        val playingArtist = activeController?.mediaMetadata?.artist?.toString()
-            ?.takeIf(String::isNotBlank)
+        val playingTitle = playingTitleState?.takeIf(String::isNotBlank) ?: vmTrack?.title
+        val playingArtist = playingArtistState?.takeIf(String::isNotBlank) ?: vmTrack?.artistName
 
         fun loadLyrics() {
             val title = playingTitle ?: return
             val artist = playingArtist
             // Read duration from the newly transitioned Media3 item directly.
             // The 500 ms UI ticker may still hold the previous song's duration.
-            val duration = activeController?.duration?.takeIf { it > 0L }
-            val requestedMediaId = activeController?.currentMediaItem?.mediaId ?: return
+            val duration = durationMs.takeIf { it > 0L }
+            val requestedMediaId = currentMediaId ?: return
             scope.launch {
                 lyricsLoading = true
                 lyricsError = null
@@ -1317,7 +1302,7 @@ internal fun SwarlyxScreen(
                             cached.trackName, cached.artistName, cached.rawLyrics,
                             cached.provider, cached.isSynced
                         )
-                        if (cachedDocument != null && activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                        if (cachedDocument != null && currentMediaId == requestedMediaId) {
                             lyricsDocument = cachedDocument
                             lyricOffsetMs = cached.userOffsetMs.coerceIn(-500L, 500L)
                         }
@@ -1400,7 +1385,7 @@ internal fun SwarlyxScreen(
                 )
             }
         }
-        if (activeController?.currentMediaItem != null) {
+        if (currentMediaId != null) {
             HorizonCapsule(
                 player = activeController,
                 title = playingTitle ?: "Now playing",
@@ -1524,7 +1509,7 @@ internal fun SwarlyxScreen(
             )
         }
 
-        if (nowPlayingOpen && activeController?.currentMediaItem != null) {
+        if (nowPlayingOpen && currentMediaId != null) {
             AlertDialog(
                 onDismissRequest = ::closeNowPlaying,
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1538,10 +1523,10 @@ internal fun SwarlyxScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ChronoDisc(
-                            artworkUrl = activeController?.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
+                            artworkUrl = playingArtworkUrl,
                             positionMs = positionMs,
                             durationMs = durationMs,
-                            onSeek = { target -> activeController?.seekTo(target) },
+                            onSeek = swarlyxViewModel::seekTo,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         )
                         Text(
@@ -1731,7 +1716,7 @@ internal fun SwarlyxScreen(
                             Slider(
                                 value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
                                 onValueChange = { fraction ->
-                                    activeController?.seekTo((fraction * durationMs).toLong())
+                                    swarlyxViewModel.seekTo((fraction * durationMs).toLong())
                                     positionMs = (fraction * durationMs).toLong()
                                 }
                             )
@@ -1746,7 +1731,7 @@ internal fun SwarlyxScreen(
                         Text("Playing through Swarlyx's shared media session.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         val radioSeed = queuedTracks.firstOrNull {
-                            it.videoId == activeController?.currentMediaItem?.mediaId
+                            it.videoId == currentMediaId
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(
@@ -1837,13 +1822,13 @@ internal fun SwarlyxScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val activeMediaId = vmTrack?.videoId ?: activeController?.currentMediaItem?.mediaId
+                            val activeMediaId = vmTrack?.videoId ?: currentMediaId
                             val currentIndex = queuedTracks.indexOfFirst { it.videoId == activeMediaId }
                             val activeShuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
                             val previousIndex = AudioQueuePolicy.previousIndex(
                                 queueSize = queuedTracks.size,
                                 currentIndex = currentIndex,
-                                currentPositionMs = (activeController?.currentPosition ?: positionMs),
+                                currentPositionMs = positionMs,
                                 shuffleOrder = activeShuffleOrder
                             )
                             val nextIndex = AudioQueuePolicy.nextIndex(
@@ -1855,8 +1840,7 @@ internal fun SwarlyxScreen(
                             TextButton(
                                 enabled = previousIndex != null,
                                 onClick = {
-                                    if (previousIndex == currentIndex) activeController?.seekTo(0L)
-                                    else swarlyxViewModel.skipPrevious()
+                                    swarlyxViewModel.skipPrevious()
                                 }
                             ) { Text("Previous", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             TextButton(onClick = { swarlyxViewModel.togglePlayback() }) {
@@ -1879,12 +1863,12 @@ internal fun SwarlyxScreen(
             )
         }
         if (lyricsFullScreenOpen) {
-            activeController?.takeIf { it.currentMediaItem != null }?.let { lyricsPlayer ->
+            activeController?.let { lyricsPlayer ->
                 SwarlyxImmersiveLyricsDialog(
                     trackId = currentMediaId ?: "swarlyx-current",
                     title = playingTitle ?: "Now playing",
                     artist = playingArtist ?: "YouTube Music",
-                    artworkUrl = lyricsPlayer.mediaMetadata.artworkUri?.toString(),
+                    artworkUrl = playingArtworkUrl,
                     document = lyricsDocument,
                     player = lyricsPlayer,
                     loading = lyricsLoading,
