@@ -1299,22 +1299,32 @@ internal fun SwarlyxScreen(
                     val result = lyricsRepository.findLyrics(title, artist, duration, videoId = requestedMediaId)
                     val dedicatedLyrics = vmLyrics?.takeIf { currentMediaId == requestedMediaId }
                     val dedicatedDocument = dedicatedLyrics?.let { found ->
-                        val raw = if (found.syncedLines.isNotEmpty()) {
-                            found.syncedLines.joinToString("\n") { line ->
-                                val totalSeconds = line.timestampMs / 1_000L
-                                "[${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}.${((line.timestampMs % 1_000L) / 10L).toString().padStart(2, '0')}]${line.text}"
+                        val lines = if (found.syncedLines.isNotEmpty()) {
+                            found.syncedLines.map { line ->
+                                app.vidxtube.core.network.LyricLine(
+                                    timestampMs = line.timestampMs,
+                                    text = line.text,
+                                    words = line.words.map { word ->
+                                        app.vidxtube.core.network.LyricWord(word.startTimeMs, word.endTimeMs, word.text)
+                                    }
+                                )
                             }
-                        } else found.plainLyrics.orEmpty()
-                        lyricsRepository.parseCachedLyrics(title, artist ?: "Unknown Artist", raw,
-                            if (found.isSynced) "LRCLIB/InnerTube" else "LRCLIB/InnerTube (plain)", found.isSynced)
+                        } else {
+                            lyricsRepository.parseCachedLyrics(title, artist ?: "Unknown Artist", found.plainLyrics.orEmpty(),
+                                "${found.source} (plain)", false)?.lines.orEmpty()
+                        }
+                        if (lines.isEmpty()) null else app.vidxtube.core.network.LyricsDocument(
+                            trackName = title, artistName = artist ?: "Unknown Artist", lines = lines,
+                            isSynced = found.isSynced, provider = found.source, rawLyrics = found.plainLyrics
+                        )
                     }
                     // A slow response for the previous song must never overwrite the
                     // lyrics panel after the MediaSession has advanced to another item.
                     if (currentMediaId == requestedMediaId) {
                         if (result != null || dedicatedDocument != null) {
-                            lyricsDocument = result ?: dedicatedDocument
+                            lyricsDocument = dedicatedDocument?.takeIf { it.provider.startsWith("Better Lyrics") || it.provider == "Unison" } ?: result ?: dedicatedDocument
                             lyricsError = null
-                            val accepted = result ?: dedicatedDocument!!
+                            val accepted = lyricsDocument ?: result ?: dedicatedDocument!!
                             dao.replaceLyricsSearchLines(requestedMediaId, accepted.lines.map { it.text })
                             accepted.rawLyrics?.takeIf(String::isNotBlank)?.let { raw ->
                                 dao.saveLyricsCache(
