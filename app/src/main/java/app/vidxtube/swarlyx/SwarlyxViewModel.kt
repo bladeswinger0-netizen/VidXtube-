@@ -177,7 +177,7 @@ class SwarlyxViewModel(
                         // Snapshot every MediaController value while inside its listener
                         // callback (application looper). Never dereference the controller
                         // from the IO coroutine used for Room writes.
-                        val metadata = item.mediaMetadata
+                        val metadata = mediaItem.mediaMetadata
                         val durationSnapshot = mediaController.duration.takeIf { it > 0L }
                         val title = metadata.title?.toString()?.takeIf(String::isNotBlank)
                         if (title != null) {
