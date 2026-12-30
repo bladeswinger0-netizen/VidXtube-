@@ -3,6 +3,8 @@ package app.vidxtube.swarlyx
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -553,9 +555,16 @@ class SwarlyxViewModel(
         val active = controller
         val listener = controllerListener
         if (active != null) {
-            if (listener != null) runCatching { active.removeListener(listener) }
+            val releaseAction = Runnable {
+                if (listener != null) runCatching { active.removeListener(listener) }
+                runCatching { active.release() }
+            }
+            if (Looper.myLooper() == active.applicationLooper) {
+                releaseAction.run()
+            } else {
+                Handler(active.applicationLooper).post(releaseAction)
+            }
             PlaybackFocusManager.registerSwarlyx(null)
-            runCatching { active.release() }
         } else {
             PlaybackFocusManager.registerSwarlyx(null)
             controllerFuture?.let { future -> runCatching { MediaController.releaseFuture(future) } }
