@@ -1010,7 +1010,8 @@ private fun VidXtubeApp(
         audioOnlyRequested: Boolean = false,
         updateAutoplayContext: Boolean = true,
         playWhenReady: Boolean = true,
-        audioFailureHistory: Set<String> = emptySet()
+        audioFailureHistory: Set<String> = emptySet(),
+        recommendationsOwnUpNextForVideo: Boolean = false
     ) {
         fun skipUnavailableAutoplayItem(message: String) {
             if (!isAutoplayTransition) {
@@ -1077,7 +1078,10 @@ private fun VidXtubeApp(
             }
         }
         if (updateAutoplayContext && !isAutomaticRefresh) {
-            recommendationsOwnUpNext = false
+            // A recommendation tap keeps the recommendation rail as the sole
+            // automatic successor source. Never fall through to stale search
+            // results after that rail is exhausted.
+            recommendationsOwnUpNext = recommendationsOwnUpNextForVideo
         }
         if (!isAutomaticRefresh) {
             autoRefreshAttemptedVideoId = null
@@ -2537,8 +2541,16 @@ private fun VidXtubeApp(
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { playFromList(suggestion, listOfNotNull(selectedVideo) + relatedVideos) })
-                                            Column(Modifier.weight(1f).clickable { playFromList(suggestion, listOfNotNull(selectedVideo) + relatedVideos) }) {
+                                            Thumbnail(suggestion.thumbnailUrl, Modifier.width(132.dp).clickable { openVideo(
+                                                    suggestion,
+                                                    autoplayItemsForVideo = listOfNotNull(selectedVideo) + relatedVideos,
+                                                    recommendationsOwnUpNextForVideo = true
+                                                ) })
+                                            Column(Modifier.weight(1f).clickable { openVideo(
+                                                    suggestion,
+                                                    autoplayItemsForVideo = listOfNotNull(selectedVideo) + relatedVideos,
+                                                    recommendationsOwnUpNextForVideo = true
+                                                ) }) {
                                                 Text(suggestion.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                                                 Text(suggestion.channelName ?: "Recommended video",
                                                     style = MaterialTheme.typography.bodySmall,
