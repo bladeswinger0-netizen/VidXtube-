@@ -93,9 +93,9 @@ class SwarlyxViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            // Database work stays on IO. MediaController state is read only after its
+            // connection callback runs on the application/main looper.
             _queuedTracks.value = dao.getAudioQueue().map(AudioQueueEntity::toTrack)
-            val activeId = controller?.currentMediaItem?.mediaId
-            _currentTrack.value = _queuedTracks.value.firstOrNull { it.videoId == activeId }
         }
         val token = SessionToken(appContext, ComponentName(appContext, SwarlyxPlaybackService::class.java))
         val future = MediaController.Builder(appContext, token).buildAsync()
@@ -145,7 +145,11 @@ class SwarlyxViewModel(
                     lastHandledEndedMediaId = null
                     _queuedTracks.value.firstOrNull { it.videoId == id }?.let { _currentTrack.value = it }
                     if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+                        // Snapshot every MediaController value while inside its listener
+                        // callback (application looper). Never dereference the controller
+                        // from the IO coroutine used for Room writes.
                         val metadata = item.mediaMetadata
+                        val durationSnapshot = mediaController.duration.takeIf { it > 0L }
                         val title = metadata.title?.toString()?.takeIf(String::isNotBlank)
                         if (title != null) {
                             viewModelScope.launch(Dispatchers.IO) {
@@ -156,7 +160,7 @@ class SwarlyxViewModel(
                                             title = title,
                                             artistName = metadata.artist?.toString()?.takeIf(String::isNotBlank),
                                             artworkUrl = metadata.artworkUri?.toString(),
-                                            durationMs = mediaController.duration.takeIf { it > 0L },
+                                            durationMs = durationSnapshot,
                                             watchUrl = "https://www.youtube.com/watch?v=$id",
                                             playedAt = System.currentTimeMillis()
                                         )
