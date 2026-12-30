@@ -1385,7 +1385,7 @@ internal fun SwarlyxScreen(
                 )
             }
         }
-        if (currentMediaId != null) {
+        if (currentMediaId != null && activeController != null) {
             HorizonCapsule(
                 player = activeController,
                 title = playingTitle ?: "Now playing",
