@@ -560,7 +560,13 @@ LYRICS_UI=app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt
 assert_contains "$SWARLYX" 'lyricsFullScreenOpen'
 assert_contains "$SWARLYX" 'SwarlyxImmersiveLyricsDialog('
 assert_contains "$LYRICS_UI" 'withFrameNanos'
-assert_contains "$LYRICS_UI" 'LaunchedEffect(player, isPlaying)'
+assert_contains "$LYRICS_UI" 'LaunchedEffect(isPlaying, trackId)'
+assert_contains "$LYRICS_UI" 'positionMs: Long'
+assert_contains "$LYRICS_UI" 'onSeekTo: (Long) -> Unit'
+assert_contains "$LYRICS_UI" 'playheadMs = positionMs.coerceAtLeast(0L)'
+if grep -Fq 'LaunchedEffect(player, isPlaying)' "$LYRICS_UI"; then
+  echo 'FAIL: immersive lyrics must not own or observe a Media3 Player directly'; exit 1
+fi
 assert_contains "$LYRICS_UI" 'delay(3_000L)'
 assert_contains "$LYRICS_UI" 'InstrumentalBreakVisualizer()'
 assert_contains "$LYRICS_UI" 'SwarlyxAmbientMesh(artworkUrl'
@@ -573,7 +579,7 @@ assert_contains "core/database/src/main/java/app/vidxtube/core/database/VidXtube
 assert_contains "core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt" 'val MIGRATION_5_6'
 assert_contains "core/database/src/main/java/app/vidxtube/core/database/LegacySharedDatabaseMigrator.kt" 'VidXtubeDatabase.MIGRATION_5_6'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'fun parseCachedLyrics('
-assert_contains "$LYRICS_UI" 'player.seekTo(timestamp)'
+assert_contains "$LYRICS_UI" 'onSeekTo(timestamp)'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/SwarlyxLyricsEngineProvider.kt" 'if (url.scheme != "https")'
 assert_contains "app/build.gradle.kts" 'SWARLYX_LYRICS_API_BASE_URL'
 assert_contains "lyrics-service/main.py" 'CREATE TABLE IF NOT EXISTS lyrics_cache'
@@ -694,7 +700,12 @@ assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsPlus
 
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val nativeBest = LyricsSelectionPolicy.best(exact, searched, better, aggregated)'
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'nativeBest?.lines?.any { it.words.isNotEmpty() }'
-assert_contains "$LYRICS_UI" 'DisposableEffect(player)'
+assert_contains "$LYRICS_UI" 'LaunchedEffect(positionMs, trackId)'
+assert_contains "$LYRICS_UI" 'LaunchedEffect(isPlaying, trackId)'
+assert_contains "$LYRICS_UI" 'onSeekTo(timestamp)'
+if grep -Fq 'DisposableEffect(player)' "$LYRICS_UI"; then
+  echo 'FAIL: immersive lyrics must not attach a second player listener'; exit 1
+fi
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'wordSyncedLyricsBeatLineSyncedAndPlainResults'
 assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsSelectionPolicyTest.kt" 'stableSourceOrderBreaksEqualQualityTies'
