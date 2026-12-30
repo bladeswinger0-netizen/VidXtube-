@@ -846,7 +846,7 @@ assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'rotationY = tilt
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'ChronoDiscPolicy.targetMs(angle, safeDuration)'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'ChronoDisc('
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'onSeek = swarlyxViewModel::seekTo'
-assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'val activeMediaId = vmTrack?.videoId ?: activeController?.currentMediaItem?.mediaId'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'val activeMediaId = vmTrack?.videoId ?: currentMediaId'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'val isPlaying by swarlyxViewModel.isPlaying.collectAsState()'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'val playbackError by swarlyxViewModel.error.collectAsState()'
 if grep -Fq 'DisposableEffect(activeController)' "app/src/main/java/app/vidxtube/SwarlyxScreen.kt"; then
