@@ -1669,6 +1669,16 @@ internal fun SwarlyxScreen(
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                             }
+                            if (lyricsDocument!!.provider == "Unison") {
+                                TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/song/${currentMediaId.orEmpty()}") }) {
+                                    Text("LYRICS FROM UNISON", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (!lyricsDocument!!.submitterName.isNullOrBlank() && !lyricsDocument!!.submitterKeyId.isNullOrBlank()) {
+                                    TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/curator/${lyricsDocument!!.submitterKeyId}") }) {
+                                        Text("SUBMITTED BY ${lyricsDocument!!.submitterName}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
                             LazyColumn(
                                 state = lyricsListState,
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
