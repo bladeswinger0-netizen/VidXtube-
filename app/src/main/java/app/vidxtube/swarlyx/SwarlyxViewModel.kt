@@ -129,10 +129,16 @@ class SwarlyxViewModel(
             controller = mediaController
             _playerController.value = mediaController
             PlaybackFocusManager.registerSwarlyx(mediaController)
-            _isPlaying.value = mediaController.isPlaying
-            _durationMs.value = mediaController.duration.takeIf { it > 0L } ?: 0L
-            _currentTrack.value = _queuedTracks.value.firstOrNull {
-                it.videoId == mediaController.currentMediaItem?.mediaId
+            mediaController.onControllerLooper { active ->
+                _isPlaying.value = active.isPlaying
+                _durationMs.value = active.duration.takeIf { it > 0L } ?: 0L
+                active.currentMediaItem?.let { item ->
+                    _currentMediaId.value = item.mediaId
+                    _currentTitle.value = item.mediaMetadata.title?.toString()
+                    _currentArtist.value = item.mediaMetadata.artist?.toString()
+                    _currentArtworkUrl.value = item.mediaMetadata.artworkUri?.toString()
+                    _currentTrack.value = _queuedTracks.value.firstOrNull { it.videoId == item.mediaId }
+                }
             }
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
