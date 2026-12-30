@@ -191,19 +191,25 @@ class SwarlyxViewModel(
                 }
             }
             controllerListener = listener
-            try {
-                mediaController.addListener(listener)
-            } catch (failure: Throwable) {
-                controller = null
-                _playerController.value = null
-                PlaybackFocusManager.registerSwarlyx(null)
-                runCatching { mediaController.release() }
-                _error.value = failure.localizedMessage ?: "Swarlyx player listener could not attach."
+            mediaController.onControllerLooper { active ->
+                try {
+                    active.addListener(listener)
+                } catch (failure: Throwable) {
+                    controller = null
+                    _playerController.value = null
+                    PlaybackFocusManager.registerSwarlyx(null)
+                    runCatching { active.release() }
+                    _error.value = failure.localizedMessage ?: "Swarlyx player listener could not attach."
+                }
             }
         }, ContextCompat.getMainExecutor(appContext))
         viewModelScope.launch {
             while (true) {
-                controller?.takeIf { it.isConnected }?.let { _positionMs.value = it.currentPosition.coerceAtLeast(0L) }
+                controller.onControllerLooper { active ->
+                    _positionMs.value = active.currentPosition.coerceAtLeast(0L)
+                    _durationMs.value = active.duration.takeIf { it > 0L } ?: 0L
+                    _isPlaying.value = active.isPlaying
+                }
                 delay(200L)
             }
         }
