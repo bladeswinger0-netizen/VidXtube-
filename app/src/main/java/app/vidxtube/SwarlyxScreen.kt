@@ -250,7 +250,6 @@ internal fun SwarlyxScreen(
                 .getInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0).coerceIn(-1_200, 0)
         )
     }
-    var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableStateOf(0L) }
     var lyricPositionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
@@ -263,65 +262,14 @@ internal fun SwarlyxScreen(
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
     var lyricOffsetMs by remember { mutableStateOf(0L) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
-    var playbackError by remember { mutableStateOf<String?>(null) }
     var radioLoading by remember { mutableStateOf(false) }
     var radioMessage by remember { mutableStateOf<String?>(null) }
 
     val activeController = controller
     val vmTrack by swarlyxViewModel.currentTrack.collectAsState()
     val vmLyrics by swarlyxViewModel.lyrics.collectAsState()
-    val vmError by swarlyxViewModel.error.collectAsState()
-    LaunchedEffect(vmError) {
-        if (!vmError.isNullOrBlank()) playbackError = vmError
-    }
-    DisposableEffect(activeController) {
-        val listener = activeController?.let { player ->
-            object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) {
-                    isPlaying = playing
-                }
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_READY) playbackError = null
-                }
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    playbackError = error.message?.takeIf(String::isNotBlank)
-                        ?: "Swarlyx couldn't play this audio stream. Try another track."
-                }
-                override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
-                    isPlaying = player.isPlaying
-                }
-                override fun onMediaItemTransition(
-                    mediaItem: androidx.media3.common.MediaItem?,
-                    reason: Int
-                ) {
-                    val item = mediaItem ?: return
-                    val videoId = item.mediaId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return
-                    val metadata = item.mediaMetadata
-                    val title = metadata.title?.toString()?.takeIf(String::isNotBlank) ?: return
-                    val artist = metadata.artist?.toString()?.takeIf(String::isNotBlank)
-                    val artwork = metadata.artworkUri?.toString()
-                    val duration = player.duration.takeIf { it > 0L }
-                    scope.launch {
-                        dao.recordAudioHistory(
-                            AudioHistoryEntity(
-                                videoId = videoId,
-                                title = title,
-                                artistName = artist,
-                                artworkUrl = artwork,
-                                durationMs = duration,
-                                watchUrl = "https://www.youtube.com/watch?v=$videoId",
-                                playedAt = System.currentTimeMillis()
-                            )
-                        )
-                    }
-                }
-            }.also {
-                isPlaying = player.isPlaying
-                player.addListener(it)
-            }
-        }
-        onDispose { if (listener != null) activeController?.removeListener(listener) }
-    }
+    val isPlaying by swarlyxViewModel.isPlaying.collectAsState()
+    val playbackError by swarlyxViewModel.error.collectAsState()
     LaunchedEffect(controller) {
         val player = controller ?: return@LaunchedEffect
         while (true) {
@@ -1590,10 +1538,10 @@ internal fun SwarlyxScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ChronoDisc(
-                            artworkUrl = activeController.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
+                            artworkUrl = activeController?.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
                             positionMs = positionMs,
                             durationMs = durationMs,
-                            onSeek = { target -> activeController.seekTo(target) },
+                            onSeek = { target -> activeController?.seekTo(target) },
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         )
                         Text(
@@ -1783,7 +1731,7 @@ internal fun SwarlyxScreen(
                             Slider(
                                 value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
                                 onValueChange = { fraction ->
-                                    activeController.seekTo((fraction * durationMs).toLong())
+                                    activeController?.seekTo((fraction * durationMs).toLong())
                                     positionMs = (fraction * durationMs).toLong()
                                 }
                             )
@@ -1798,7 +1746,7 @@ internal fun SwarlyxScreen(
                         Text("Playing through Swarlyx's shared media session.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         val radioSeed = queuedTracks.firstOrNull {
-                            it.videoId == activeController.currentMediaItem?.mediaId
+                            it.videoId == activeController?.currentMediaItem?.mediaId
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(
@@ -1824,7 +1772,7 @@ internal fun SwarlyxScreen(
                             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         val queueCurrentIndex = queuedTracks.indexOfFirst {
-                            it.videoId == activeController.currentMediaItem?.mediaId
+                            it.videoId == activeController?.currentMediaItem?.mediaId
                         }
                         val upNextIndex = AudioQueuePolicy.nextIndex(
                             queueSize = queuedTracks.size,
@@ -1889,14 +1837,13 @@ internal fun SwarlyxScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val currentIndex = queuedTracks.indexOfFirst {
-                                it.videoId == activeController.currentMediaItem?.mediaId
-                            }
+                            val activeMediaId = vmTrack?.videoId ?: activeController?.currentMediaItem?.mediaId
+                            val currentIndex = queuedTracks.indexOfFirst { it.videoId == activeMediaId }
                             val activeShuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
                             val previousIndex = AudioQueuePolicy.previousIndex(
                                 queueSize = queuedTracks.size,
                                 currentIndex = currentIndex,
-                                currentPositionMs = activeController.currentPosition,
+                                currentPositionMs = (activeController?.currentPosition ?: positionMs),
                                 shuffleOrder = activeShuffleOrder
                             )
                             val nextIndex = AudioQueuePolicy.nextIndex(
@@ -1908,7 +1855,7 @@ internal fun SwarlyxScreen(
                             TextButton(
                                 enabled = previousIndex != null,
                                 onClick = {
-                                    if (previousIndex == currentIndex) activeController.seekTo(0L)
+                                    if (previousIndex == currentIndex) activeController?.seekTo(0L)
                                     else swarlyxViewModel.skipPrevious()
                                 }
                             ) { Text("Previous", color = MaterialTheme.colorScheme.onSurfaceVariant) }
