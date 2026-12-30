@@ -1,7 +1,10 @@
 package app.vidxtube.swarlyx.extraction
 
 import app.vidxtube.core.extractor.NewPipeRuntime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.AudioStream
@@ -22,20 +25,42 @@ data class ExtractedSwarlyxAudio(
 class SwarlyxAudioExtractor {
     suspend fun extractBestAudio(watchUrlOrId: String): Result<ExtractedSwarlyxAudio> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 NewPipeRuntime.initialize()
-                val url = if (watchUrlOrId.startsWith("http", true)) watchUrlOrId
-                    else "https://www.youtube.com/watch?v=$watchUrlOrId"
+                currentCoroutineContext().ensureActive()
+                val url = if (watchUrlOrId.startsWith("http", ignoreCase = true)) {
+                    watchUrlOrId
+                } else {
+                    "https://www.youtube.com/watch?v=$watchUrlOrId"
+                }
                 val info = StreamInfo.getInfo(ServiceList.YouTube, url)
+                currentCoroutineContext().ensureActive()
                 val best: AudioStream = info.audioStreams
-                    .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !it.content.isNullOrBlank() }
-                    .maxWithOrNull(compareBy<AudioStream> { it.averageBitrate }
-                        .thenBy { it.format?.mimeType?.contains("mp4") == true })
+                    .filter {
+                        it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+                            !it.content.isNullOrBlank()
+                    }
+                    .maxWithOrNull(
+                        compareBy<AudioStream> { it.averageBitrate }
+                            .thenBy { it.format?.mimeType?.contains("mp4") == true }
+                    )
                     ?: error("No progressive audio-only stream was returned for ${info.id}")
-                ExtractedSwarlyxAudio(
-                    info.id, info.name, info.uploaderName, info.duration,
-                    best.content, best.format?.mimeType, best.averageBitrate
+                currentCoroutineContext().ensureActive()
+                Result.success(
+                    ExtractedSwarlyxAudio(
+                        videoId = info.id,
+                        title = info.name,
+                        artistName = info.uploaderName,
+                        durationSeconds = info.duration,
+                        streamUrl = best.content,
+                        mimeType = best.format?.mimeType,
+                        bitrate = best.averageBitrate
+                    )
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                Result.failure(failure)
             }
         }
 }

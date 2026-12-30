@@ -11,7 +11,6 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.vidxtube.core.player.AudioEngineEffects
 import app.vidxtube.core.player.PlaybackCommands
-import app.vidxtube.core.player.organ.PlaybackFocusManager
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioEqualizerBands
 
@@ -46,9 +45,8 @@ class SwarlyxPlaybackService : MediaSessionService() {
             setAudioAttributes(audio, true)
             setHandleAudioBecomingNoisy(true)
             addListener(object : androidx.media3.common.Player.Listener {
-                override fun onAudioSessionIdChanged(audioSessionId: Int) { syncEffects(audioSessionId) }
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (isPlaying) PlaybackFocusManager.onSwarlyxPlaybackStarting()
+                override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                    syncEffects(audioSessionId)
                 }
             })
         }
@@ -120,13 +118,15 @@ class SwarlyxPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        effects?.release()
+        runCatching { effects?.release() }
         effects = null
         effectsSessionId = 0
-        player?.release()
-        session?.release()
-        player = null
+
+        // The MediaSession owns the player connection; release the session before its player.
+        runCatching { session?.release() }
         session = null
+        runCatching { player?.release() }
+        player = null
         super.onDestroy()
     }
 }

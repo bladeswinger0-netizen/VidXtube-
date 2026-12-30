@@ -32,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +66,10 @@ class SwarlyxViewModel(
     // Tracks the destination while extraction is in flight so rapid Next/Previous
     // taps advance from the pending item instead of repeatedly selecting the old one.
     private var pendingTrackId: String? = null
+    private var requestGeneration = 0L
+    private var controllerListener: Player.Listener? = null
+    private var controllerConnectionReleased = false
+    private var lastHandledEndedMediaId: String? = null
 
     private val _queuedTracks = MutableStateFlow<List<SwarlyxTrack>>(emptyList())
     val queuedTracks: StateFlow<List<SwarlyxTrack>> = _queuedTracks.asStateFlow()
@@ -94,33 +100,62 @@ class SwarlyxViewModel(
         val future = MediaController.Builder(appContext, token).buildAsync()
         controllerFuture = future
         future.addListener({
-            runCatching { future.get() }.onSuccess { mediaController ->
-                controller = mediaController
-                _playerController.value = mediaController
-                PlaybackFocusManager.registerSwarlyx(mediaController)
-                _isPlaying.value = mediaController.isPlaying
-                _durationMs.value = mediaController.duration.takeIf { it > 0L } ?: 0L
-                _currentTrack.value = _queuedTracks.value.firstOrNull {
-                    it.videoId == mediaController.currentMediaItem?.mediaId
+            if (controllerConnectionReleased) return@addListener
+            val mediaController = try {
+                future.get()
+            } catch (failure: Throwable) {
+                if (!controllerConnectionReleased) {
+                    _error.value = failure.localizedMessage ?: "Swarlyx audio service could not connect."
                 }
-                mediaController.addListener(object : Player.Listener {
-                    override fun onIsPlayingChanged(isPlaying: Boolean) { _isPlaying.value = isPlaying }
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        _durationMs.value = mediaController.duration.takeIf { it > 0L } ?: 0L
-                        if (playbackState == Player.STATE_ENDED && mediaController.currentMediaItem != null) {
-                            skipNext()
-                        }
+                return@addListener
+            }
+            if (controllerConnectionReleased) return@addListener
+
+            controller = mediaController
+            _playerController.value = mediaController
+            PlaybackFocusManager.registerSwarlyx(mediaController)
+            _isPlaying.value = mediaController.isPlaying
+            _durationMs.value = mediaController.duration.takeIf { it > 0L } ?: 0L
+            _currentTrack.value = _queuedTracks.value.firstOrNull {
+                it.videoId == mediaController.currentMediaItem?.mediaId
+            }
+            val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (controller !== mediaController || controllerConnectionReleased) return
+                    _isPlaying.value = isPlaying
+                }
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (controller !== mediaController || controllerConnectionReleased) return
+                    _durationMs.value = mediaController.duration.takeIf { it > 0L } ?: 0L
+                    val endedId = mediaController.currentMediaItem?.mediaId
+                    if (playbackState == Player.STATE_ENDED && endedId != null &&
+                        endedId != lastHandledEndedMediaId
+                    ) {
+                        lastHandledEndedMediaId = endedId
+                        skipNext()
                     }
-                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                        val id = mediaItem?.mediaId ?: return
-                        _currentTrack.value = _queuedTracks.value.firstOrNull { it.videoId == id }
-                    }
-                })
-            }.onFailure { _error.value = it.localizedMessage ?: "Swarlyx audio service could not connect." }
+                }
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (controller !== mediaController || controllerConnectionReleased) return
+                    val id = mediaItem?.mediaId ?: return
+                    lastHandledEndedMediaId = null
+                    _currentTrack.value = _queuedTracks.value.firstOrNull { it.videoId == id }
+                }
+            }
+            controllerListener = listener
+            try {
+                mediaController.addListener(listener)
+            } catch (failure: Throwable) {
+                controller = null
+                _playerController.value = null
+                PlaybackFocusManager.registerSwarlyx(null)
+                runCatching { mediaController.release() }
+                _error.value = failure.localizedMessage ?: "Swarlyx player listener could not attach."
+            }
         }, ContextCompat.getMainExecutor(appContext))
         viewModelScope.launch {
             while (true) {
-                controller?.let { _positionMs.value = it.currentPosition.coerceAtLeast(0L) }
+                controller?.takeIf { it.isConnected }?.let { _positionMs.value = it.currentPosition.coerceAtLeast(0L) }
                 delay(200L)
             }
         }
@@ -170,30 +205,90 @@ class SwarlyxViewModel(
     }
 
     fun playTrackAtIndex(index: Int, failureHistory: Set<String> = emptySet()) {
-        val track = _queuedTracks.value.getOrNull(index) ?: return
-        extractionJob?.cancel(); lyricsJob?.cancel()
-        pendingTrackId = track.videoId
-        _error.value = null; _currentTrack.value = track; _lyrics.value = null; _positionMs.value = 0L
-        // Stop the outgoing item while the next recording's signed audio URL is resolved.
-        controller?.pause()
-        PlaybackFocusManager.onSwarlyxPlaybackStarting()
-        lyricsJob = viewModelScope.launch {
-            val primary = lrclib.getLyrics(track.title, track.artistName, track.durationMs?.div(1_000L))
-            _lyrics.value = if (primary?.isSynced == true) primary else innerTubeLyrics.getLyricsByVideoId(track.videoId) ?: primary
+        val initialQueue = _queuedTracks.value
+        val initialTrack = initialQueue.getOrNull(index) ?: return
+        val generation = ++requestGeneration
+        extractionJob?.cancel()
+        lyricsJob?.cancel()
+        pendingTrackId = initialTrack.videoId
+        _error.value = null
+        _currentTrack.value = initialTrack
+        _lyrics.value = null
+        _positionMs.value = 0L
+
+        runCatching {
+            controller?.takeIf { it.isConnected }?.pause()
         }
-        extractionJob = viewModelScope.launch {
-            val result = extractor.extractBestAudio(track.watchUrl)
-            result.onSuccess { audio ->
-                val item = MediaItem.Builder().setMediaId(track.videoId).setUri(Uri.parse(audio.streamUrl))
-                    .apply { audio.mimeType?.let { setMimeType(it) } }
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artistName)
-                        .setArtworkUri(track.artworkUrl?.let { Uri.parse(it) }).build()).build()
-                val active = controller ?: run {
-                    pendingTrackId = null
-                    _error.value = "Swarlyx audio service is not connected."
-                    return@onSuccess
+        PlaybackFocusManager.onSwarlyxPlaybackStarting()
+
+        lyricsJob = viewModelScope.launch {
+            val primary = try {
+                lrclib.getLyrics(
+                    initialTrack.title,
+                    initialTrack.artistName,
+                    initialTrack.durationMs?.div(1_000L)
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                null
+            }
+            currentCoroutineContext().ensureActive()
+            if (generation != requestGeneration) return@launch
+            val resolved = if (primary?.isSynced == true) {
+                primary
+            } else {
+                val fallback = try {
+                    innerTubeLyrics.getLyricsByVideoId(initialTrack.videoId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    null
                 }
+                currentCoroutineContext().ensureActive()
+                fallback ?: primary
+            }
+            if (generation == requestGeneration) _lyrics.value = resolved
+        }
+
+        extractionJob = viewModelScope.launch(Dispatchers.Main.immediate) {
+            val attemptedIds = failureHistory.toMutableSet()
+            var candidateIndex = index
+            while (generation == requestGeneration) {
+                val queue = _queuedTracks.value
+                val track = queue.getOrNull(candidateIndex) ?: run {
+                    pendingTrackId = null
+                    _error.value = "No playable audio stream was returned."
+                    return@launch
+                }
+                pendingTrackId = track.videoId
+                _currentTrack.value = track
                 try {
+                    val audio = extractor.extractBestAudio(track.watchUrl).getOrThrow()
+                    currentCoroutineContext().ensureActive()
+                    if (generation != requestGeneration) return@launch
+
+                    val active = controller
+                    if (active == null || !active.isConnected) {
+                        pendingTrackId = null
+                        _error.value = "Swarlyx audio service is not connected."
+                        return@launch
+                    }
+                    val item = MediaItem.Builder()
+                        .setMediaId(track.videoId)
+                        .setUri(Uri.parse(audio.streamUrl))
+                        .apply { audio.mimeType?.let { setMimeType(it) } }
+                        .setMediaMetadata(
+                            MediaMetadata.Builder()
+                                .setTitle(track.title)
+                                .setArtist(track.artistName)
+                                .setArtworkUri(track.artworkUrl?.let { Uri.parse(it) })
+                                .build()
+                        )
+                        .build()
+
+                    // Main.immediate keeps the generation check and player mutation in one main-thread turn.
+                    if (generation != requestGeneration) return@launch
                     PlaybackFocusManager.onSwarlyxPlaybackStarting()
                     active.setMediaItem(item, 0L)
                     active.prepare()
@@ -201,21 +296,38 @@ class SwarlyxViewModel(
                     active.play()
                     pendingTrackId = null
                     _durationMs.value = track.durationMs ?: 0L
-                } catch (failure: Exception) {
-                    pendingTrackId = null
-                    _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
-                        ?: "Swarlyx playback service could not start. Please try again."
+                    return@launch
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    currentCoroutineContext().ensureActive()
+                    if (generation != requestGeneration) return@launch
+                    attemptedIds.add(track.videoId)
+                    val currentQueue = _queuedTracks.value
+                    if (attemptedIds.size >= currentQueue.size) {
+                        pendingTrackId = null
+                        _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                            ?: "No playable audio stream was returned."
+                        return@launch
+                    }
+                    val attemptedIndices = currentQueue.mapIndexedNotNull { i, value ->
+                        i.takeIf { value.videoId in attemptedIds }
+                    }.toSet()
+                    val next = AudioQueuePolicy.nextAfterFailure(
+                        currentQueue.size,
+                        candidateIndex,
+                        if (repeatMode == AudioRepeatMode.ONE) AudioRepeatMode.OFF else repeatMode,
+                        shuffleOrder.takeIf { it.size == currentQueue.size },
+                        attemptedIndices
+                    )
+                    if (next == null || next == candidateIndex) {
+                        pendingTrackId = null
+                        _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                            ?: "No playable audio stream was returned."
+                        return@launch
+                    }
+                    candidateIndex = next
                 }
-            }.onFailure { failure ->
-                if (failure is CancellationException) throw failure
-                pendingTrackId = null
-                val history = failureHistory + track.videoId
-                val attempted = _queuedTracks.value.mapIndexedNotNull { i, value -> i.takeIf { value.videoId in history } }.toSet()
-                val next = AudioQueuePolicy.nextAfterFailure(_queuedTracks.value.size, index,
-                    if (repeatMode == AudioRepeatMode.ONE) AudioRepeatMode.OFF else repeatMode,
-                    shuffleOrder.takeIf { it.size == _queuedTracks.value.size }, attempted)
-                if (next != null) playTrackAtIndex(next, history)
-                else _error.value = failure.localizedMessage ?: "No playable audio stream was returned."
             }
         }
     }
@@ -307,10 +419,25 @@ class SwarlyxViewModel(
         }
     }
     override fun onCleared() {
-        PlaybackFocusManager.registerSwarlyx(null)
+        controllerConnectionReleased = true
+        requestGeneration++
+        extractionJob?.cancel()
+        lyricsJob?.cancel()
+        radioJob?.cancel()
+
+        val active = controller
+        val listener = controllerListener
+        if (active != null) {
+            if (listener != null) runCatching { active.removeListener(listener) }
+            PlaybackFocusManager.registerSwarlyx(null)
+            runCatching { active.release() }
+        } else {
+            PlaybackFocusManager.registerSwarlyx(null)
+            controllerFuture?.let { future -> runCatching { MediaController.releaseFuture(future) } }
+        }
+        controllerListener = null
         controller = null
         _playerController.value = null
-        controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         super.onCleared()
     }
