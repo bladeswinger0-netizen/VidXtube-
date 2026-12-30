@@ -1,5 +1,6 @@
 name: SROT × INFINITY Android CI
-# Re-run strict CI against the committed checksum metadata.
+# Fast JVM checks run on every change. Native SQLCipher is verified only when
+# database, native, or build configuration inputs change.
 
 on:
   push:
@@ -12,16 +13,37 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: srot-infinity-ci-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  android:
-    name: Android tests, lint and APK builds
+  changes:
+    name: Detect database and native changes
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    outputs:
+      database: ${{ steps.filter.outputs.database }}
+    steps:
+      - name: Detect database/native/build paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            database:
+              - 'core/database/**'
+              - 'gradle/**'
+              - 'build.gradle.kts'
+              - 'settings.gradle.kts'
+              - 'gradle.properties'
+              - 'gradle/verification-metadata.xml'
+              - '.github/workflows/srot-infinity-ci.yml'
+
+  android:
+    name: JVM unit tests, lint and APK builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -55,7 +77,7 @@ jobs:
       - name: Verify pinned dependencies against committed checksums
         run: gradle --dependency-verification=strict :app:dependencies --configuration debugRuntimeClasspath --no-daemon --stacktrace --console=plain
 
-      - name: Run unit tests, lint and build debug/release APKs with strict verification
+      - name: Run Robolectric/JVM unit tests, lint and build debug/release APKs
         run: gradle --dependency-verification=strict test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain
 
       - name: Upload generated Room schema exports
@@ -77,24 +99,64 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Run SQLCipher instrumentation tests on Android emulator
+  sqlcipher-native:
+    name: SQLCipher native encryption instrumentation
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.database == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Accept Android SDK licences and install emulator dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platforms;android-34" "system-images;android-34;default;x86_64" "emulator"
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Enable KVM when available
+        shell: bash
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KVM device is available'
+            sudo chmod 666 /dev/kvm
+          else
+            echo 'KVM is unavailable; emulator runner will use software acceleration'
+          fi
+
+      - name: Run SQLCipher native tests on AOSP emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub-hosted Linux runners may not expose KVM; opt in to the emulator's TCG fallback.
-          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -no-snapshot -wipe-data -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 2
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -no-snapshot-save -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             adb wait-for-device
             gradle --dependency-verification=strict :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
 
-      - name: Upload Android instrumentation test reports
+      - name: Upload SQLCipher instrumentation reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
