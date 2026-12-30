@@ -11,8 +11,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-data class SwarlyxLyricLine(val timestampMs: Long, val text: String)
-data class SwarlyxTrackLyrics(val plainLyrics: String?, val syncedLines: List<SwarlyxLyricLine>, val isSynced: Boolean)
+data class SwarlyxWordTiming(val text: String, val startTimeMs: Long, val endTimeMs: Long)
+data class SwarlyxLyricLine(val timestampMs: Long, val text: String, val words: List<SwarlyxWordTiming> = emptyList())
+data class SwarlyxTrackLyrics(
+    val plainLyrics: String?,
+    val syncedLines: List<SwarlyxLyricLine>,
+    val isSynced: Boolean,
+    val source: String = "LRCLIB",
+    val submitterName: String? = null,
+    val submitterKeyId: String? = null
+)
 
 class LrclibLyricsRepository(
     private val client: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
@@ -131,5 +139,167 @@ class YtMusicInnerTubeLyricsClient(
             is JSONArray -> for (i in 0 until node.length()) collectPlain(node.opt(i))?.let { return it }
         }
         return null
+    }
+}
+
+
+// Better Lyrics and Unison are queried before LRCLIB. Both endpoints are public,
+// cache-first APIs; Unison attribution metadata is retained for the UI.
+private abstract class SwarlyxLyricsHttpClient(
+    protected val httpClient: OkHttpClient
+) {
+    protected fun get(url: String): String? = runCatching {
+        val request = Request.Builder().url(url)
+            .header("User-Agent", "Swarlyx-Android/3.0")
+            .header("Accept", "application/json")
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            if (response.isSuccessful) response.body?.string()?.takeIf(String::isNotBlank) else null
+        }
+    }.getOrNull()
+
+    protected fun parseTtml(ttml: String, source: String): SwarlyxTrackLyrics? {
+        val pTag = Regex("""(?is)<p\\b([^>]*)>(.*?)</p>""")
+        val spanTag = Regex("""(?is)<span\\b([^>]*)>(.*?)</span>""")
+        fun attr(attrs: String, name: String): String? =
+            Regex("""(?i)\\b$name\\s*=\\s*["']([^"']+)["']""").find(attrs)?.groupValues?.get(1)
+        fun time(raw: String?): Long? {
+            val value = raw?.trim()?.removeSuffix("s") ?: return null
+            val parts = value.split(":")
+            return runCatching {
+                when (parts.size) {
+                    1 -> (parts[0].toDouble() * 1000.0).toLong()
+                    2 -> parts[0].toLong() * 60_000L + (parts[1].toDouble() * 1000.0).toLong()
+                    3 -> parts[0].toLong() * 3_600_000L + parts[1].toLong() * 60_000L +
+                        (parts[2].toDouble() * 1000.0).toLong()
+                    else -> null
+                }
+            }.getOrNull()?.takeIf { it >= 0L }
+        }
+        fun clean(raw: String) = raw.replace(Regex("""(?is)<br\\s*/?>"""), " ")
+            .replace(Regex("""(?is)<[^>]+>"""), "")
+            .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&apos;", "'").trim()
+        val lines = pTag.findAll(ttml).mapNotNull { p ->
+            val attrs = p.groupValues[1]
+            val inner = p.groupValues[2]
+            val words = spanTag.findAll(inner).mapNotNull { span ->
+                val word = clean(span.groupValues[2])
+                val start = time(attr(span.groupValues[1], "begin")) ?: return@mapNotNull null
+                val end = time(attr(span.groupValues[1], "end")) ?: (start + 350L)
+                if (word.isBlank()) null else SwarlyxWordTiming(word, start, end.coerceAtLeast(start + 1L))
+            }.toList()
+            val text = if (words.isNotEmpty()) words.joinToString("") { it.text } else clean(inner)
+            if (text.isBlank()) return@mapNotNull null
+            val start = time(attr(attrs, "begin")) ?: words.firstOrNull()?.startTimeMs ?: return@mapNotNull null
+            SwarlyxLyricLine(start, text, words)
+        }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
+        return lines.takeIf { it.isNotEmpty() }?.let {
+            SwarlyxTrackLyrics(it.joinToString("\\n") { line -> line.text }, it, true, source)
+        }
+    }
+
+    protected fun parseLrc(raw: String, source: String): SwarlyxTrackLyrics? {
+        val regex = Regex("""^\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?](.*)$""")
+        val lines = raw.lineSequence().mapNotNull { row ->
+            val match = regex.find(row.trim()) ?: return@mapNotNull null
+            val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+            val seconds = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
+            if (seconds !in 0..59) return@mapNotNull null
+            val fraction = match.groupValues[3]
+            val millis = when (fraction.length) {
+                1 -> (fraction.toLongOrNull() ?: 0L) * 100L
+                2 -> (fraction.toLongOrNull() ?: 0L) * 10L
+                3 -> fraction.toLongOrNull() ?: 0L
+                else -> 0L
+            }
+            val text = match.groupValues[4].trim()
+            if (text.isBlank()) null else SwarlyxLyricLine(minutes * 60_000L + seconds * 1_000L + millis, text)
+        }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
+        return lines.takeIf { it.isNotEmpty() }?.let {
+            SwarlyxTrackLyrics(it.joinToString("\\n") { line -> line.text }, it, true, source)
+        }
+    }
+
+    protected fun parsePayloadLyrics(
+        raw: String, format: String, source: String,
+        submitterName: String? = null, submitterKeyId: String? = null
+    ): SwarlyxTrackLyrics? {
+        val parsed = when (format.lowercase()) {
+            "ttml" -> parseTtml(raw, source)
+            "lrc" -> parseLrc(raw, source)
+            "plain" -> SwarlyxTrackLyrics(raw.trim(), emptyList(), false, source)
+            else -> parseLrc(raw, source)
+        } ?: return null
+        return parsed.copy(submitterName = submitterName, submitterKeyId = submitterKeyId)
+    }
+}
+
+class BetterLyricsClient(
+    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS).build()
+) : SwarlyxLyricsHttpClient(httpClient) {
+    suspend fun getLyrics(title: String, artist: String, durationSeconds: Long?): SwarlyxTrackLyrics? =
+        withContext(Dispatchers.IO) {
+            val cleanTitle = sanitize(title)
+            val cleanArtist = sanitizeArtist(artist)
+            if (cleanTitle.isBlank() || cleanArtist.isBlank() || durationSeconds == null || durationSeconds <= 0L) {
+                return@withContext null
+            }
+            val url = "https://api.betterlyrics.org/getLyrics".toHttpUrl().newBuilder()
+                .addQueryParameter("s", cleanTitle)
+                .addQueryParameter("a", cleanArtist)
+                .addQueryParameter("d", durationSeconds.toString())
+                .build()
+            val payload = get(url.toString()) ?: return@withContext null
+            val json = runCatching { JSONObject(payload) }.getOrNull() ?: return@withContext null
+            val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
+                ?: return@withContext null
+            parseTtml(ttml, "Better Lyrics · TTML")
+        }
+
+    private fun sanitize(raw: String) = raw
+        .replace(Regex("""\\(.*?\\)|\\[.*?]"""), "")
+        .substringBefore("|").substringBefore(" - ").trim()
+
+    private fun sanitizeArtist(raw: String) = raw
+        .split(",", "&", " feat.", " ft.", " x ")
+        .firstOrNull()?.trim().orEmpty()
+}
+
+class UnisonLyricsClient(
+    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS).build()
+) : SwarlyxLyricsHttpClient(httpClient) {
+    suspend fun getLyrics(videoId: String, title: String, artist: String): SwarlyxTrackLyrics? =
+        withContext(Dispatchers.IO) {
+            val cleanId = videoId.trim()
+            if (cleanId.isBlank()) return@withContext null
+            val byId = "https://unison.betterlyrics.org/lyrics".toHttpUrl().newBuilder()
+                .addQueryParameter("v", cleanId).build()
+            val direct = get(byId.toString())?.let(::parseResponse)
+            if (direct != null) return@withContext direct
+
+            val byMeta = "https://unison.betterlyrics.org/lyrics".toHttpUrl().newBuilder()
+                .addQueryParameter("song", title.trim())
+                .addQueryParameter("artist", artist.trim())
+                .build()
+            get(byMeta.toString())?.let(::parseResponse)
+        }
+
+    private fun parseResponse(raw: String): SwarlyxTrackLyrics? {
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        if (!root.optBoolean("success", false)) return null
+        val data = root.optJSONObject("data") ?: return null
+        val lyrics = data.optString("lyrics").takeIf { it.isNotBlank() && it != "null" } ?: return null
+        val format = data.optString("format", "lrc")
+        val submitter = data.optJSONObject("submitter")
+        return parsePayloadLyrics(
+            lyrics, format, "Unison",
+            submitter?.optString("displayName")?.takeIf { it.isNotBlank() && it != "null" },
+            submitter?.optString("keyId")?.takeIf { it.isNotBlank() && it != "null" }
+        )
     }
 }
