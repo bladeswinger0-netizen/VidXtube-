@@ -20,6 +20,7 @@ import androidx.media3.common.util.UnstableApi
 import app.vidxtube.swarlyx.SwarlyxViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.vidxtube.swarlyx.service.SwarlyxPlaybackService
+import app.vidxtube.swarlyx.search.SwarlyxTrack
 import app.vidxtube.core.player.PlaybackCommands
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -273,9 +274,6 @@ internal fun SwarlyxScreen(
     LaunchedEffect(vmError) {
         if (!vmError.isNullOrBlank()) playbackError = vmError
     }
-    LaunchedEffect(repeatMode, shuffleEnabled, shuffleOrder, queuedTracks.size) {
-        swarlyxViewModel.setQueuePolicy(repeatMode, shuffleOrder.takeIf { shuffleEnabled }.orEmpty())
-    }
     DisposableEffect(activeController) {
         val listener = activeController?.let { player ->
             object : Player.Listener {
@@ -440,6 +438,9 @@ internal fun SwarlyxScreen(
             AudioTrack(track.videoId, track.title, track.artistName, track.artistId,
                 track.artworkUrl, track.durationMs, track.watchUrl)
         }
+    }
+    LaunchedEffect(repeatMode, shuffleEnabled, shuffleOrder, queuedTracks.size) {
+        swarlyxViewModel.setQueuePolicy(repeatMode, shuffleOrder.takeIf { shuffleEnabled }.orEmpty())
     }
     LaunchedEffect(activeController, repeatMode, queuedTracks.size) {
         activeController?.repeatMode = if (
