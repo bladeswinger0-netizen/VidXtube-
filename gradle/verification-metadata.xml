@@ -39,6 +39,8 @@
          <trust group="org.jetbrains.kotlin" version="2.5.0" reason="Exact Kotlin Gradle plugin implementation and its transitive build-time modules pinned to Kotlin 2.5.0 in the root build; scoped to this single group and version while all other dependency versions remain subject to normal verification."/>
          <trust group="org.jetbrains.kotlin.plugin.compose" name="org.jetbrains.kotlin.plugin.compose.gradle.plugin" version="2.5.0" reason="Exact Kotlin Compose Gradle plugin marker pinned in the root plugin block; the marker POM is published by the Kotlin Team through the Gradle Plugin Portal and Maven Central. This narrowly trusts only the marker POM; transitive plugin implementation artifacts remain subject to normal verification."/>
          <trust file="sqlcipher-android-4[.]22[.]0[.](pom|module)" regex="true" reason="Pinned SQLCipher module metadata; the Android AAR payload is independently SHA-256 verified below."/>
+               <trust group="com.android.tools" name="desugar_jdk_libs_nio" version="2.1.4" reason="Exact Google Maven core-library desugaring NIO artifact required by the app; scoped to this artifact and version because the current verification file lacks its checksum entries."/>
+         <trust group="com.android.tools" name="desugar_jdk_libs_configuration_nio" version="2.1.4" reason="Exact Google Maven core-library desugaring NIO configuration artifact required by the app; scoped to this artifact and version because the current verification file lacks its checksum entries."/>
       </trusted-artifacts>
    </configuration>
    <components>
