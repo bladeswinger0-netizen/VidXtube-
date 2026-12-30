@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.media3.common.Player
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsTimeline
 import kotlinx.coroutines.CancellationException
@@ -74,12 +73,16 @@ internal fun SwarlyxImmersiveLyricsDialog(
     artist: String,
     artworkUrl: String?,
     document: LyricsDocument?,
-    player: Player,
+    positionMs: Long,
+    durationMs: Long,
+    isPlaying: Boolean,
     loading: Boolean,
     error: String?,
     initialOffsetMs: Long,
     romanizationEnabled: Boolean,
     onRomanizationChange: (Boolean) -> Unit,
+    onSeekTo: (Long) -> Unit,
+    onTogglePlayback: () -> Unit,
     onOffsetChange: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -89,38 +92,31 @@ internal fun SwarlyxImmersiveLyricsDialog(
         if (romanizationEnabled) document?.lines?.map { SwarlyxRomanizer.romanize(it.text) }.orEmpty()
         else emptyList()
     }
-    var playheadMs by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
-    var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
+    var playheadMs by remember(trackId) { mutableLongStateOf(positionMs.coerceAtLeast(0L)) }
     var userOffsetMs by rememberSaveable(trackId) { mutableLongStateOf(initialOffsetMs.coerceIn(-500L, 500L)) }
     LaunchedEffect(trackId, initialOffsetMs) {
         userOffsetMs = initialOffsetMs.coerceIn(-500L, 500L)
     }
-    var userIsScrolling by remember { mutableStateOf(false) }
-
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
-
-    // Frame-aligned playback sampling: word fills are recomposed on the display
-    // frame clock while playing, and the loop sleeps entirely while paused.
-    LaunchedEffect(player, isPlaying) {
+    LaunchedEffect(positionMs, trackId) { playheadMs = positionMs.coerceAtLeast(0L) }
+    // Interpolate locally between looper-safe StateFlow snapshots.
+    LaunchedEffect(isPlaying, trackId) {
         if (!isPlaying) {
-            playheadMs = player.currentPosition.coerceAtLeast(0L)
+            playheadMs = positionMs.coerceAtLeast(0L)
             return@LaunchedEffect
         }
+        var lastFrameNanos = withFrameNanos { it }
         while (true) {
-            withFrameNanos {
-                playheadMs = player.currentPosition.coerceAtLeast(0L)
-                isPlaying = player.isPlaying
+            withFrameNanos { nowNanos ->
+                val deltaMs = (nowNanos - lastFrameNanos) / 1_000_000L
+                lastFrameNanos = nowNanos
+                if (deltaMs in 1L..250L) {
+                    playheadMs = (playheadMs + deltaMs)
+                        .let { if (durationMs > 0L) it.coerceAtMost(durationMs) else it }
+                }
             }
         }
     }
+    var userIsScrolling by remember { mutableStateOf(false) }
 
     val effectivePositionMs = (playheadMs - userOffsetMs).coerceAtLeast(0L)
     val activeIndex by remember(document, effectivePositionMs) {
@@ -166,6 +162,9 @@ internal fun SwarlyxImmersiveLyricsDialog(
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         Text(artist, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        if (document?.provider == "Unison" && !document.submitterName.isNullOrBlank()) {
+                            Text("Synced via Unison · Contributed by ${document.submitterName}", color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
                     }
                     if (document?.provider?.startsWith("Better Lyrics") == true) {
                         TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
@@ -268,8 +267,8 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                         .blur(if (abs(index - activeIndex) > 1) 2.dp else 0.dp)
                                         .clickable(enabled = line.timestampMs != null) {
                                             line.timestampMs?.let { timestamp ->
-                                                player.seekTo(timestamp)
                                                 playheadMs = timestamp
+                                                onSeekTo(timestamp)
                                             }
                                         }.padding(vertical = 5.dp)
                                 ) {
@@ -316,7 +315,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                         Text("RESET SYNC", color = Color(0xFFB9AEC8))
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { if (isPlaying) player.pause() else player.play() }) {
+                    TextButton(onClick = onTogglePlayback) {
                         Text(if (isPlaying) "PAUSE" else "PLAY", color = Color(0xFFE9C77A))
                     }
                 }
