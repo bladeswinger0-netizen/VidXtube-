@@ -171,9 +171,6 @@ internal fun SwarlyxImmersiveLyricsDialog(
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         Text(artist, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                        if (document?.provider == "Unison" && !document.submitterName.isNullOrBlank()) {
-                            Text("Synced via Unison · Contributed by ${document.submitterName}", color = Color(0xFFE9C77A), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        }
                     }
                     if (document?.provider?.startsWith("Better Lyrics") == true) {
                         TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
@@ -198,14 +195,20 @@ internal fun SwarlyxImmersiveLyricsDialog(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                val subtitleText = buildString {
+                    append(if (document?.isSynced == true) "SYNCED LYRICS" else "UNSYNCED TEXT")
+                    document?.provider?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                    document?.submitterName?.takeIf { it.isNotBlank() }?.let {
+                        append(" · Synced by ").append(it)
+                    }
+                    if (document == null) {
+                        if (loading) { clear(); append("FINDING LYRICS") }
+                        else if (error != null) { clear(); append("LYRICS UNAVAILABLE") }
+                        else { clear(); append("LYRICS") }
+                    }
+                }
                 Text(
-                    when {
-                        loading -> "FINDING LYRICS"
-                        document?.isSynced == true -> "LIVE SYNC · ${document.provider}"
-                        document != null -> "UNSYNCED TEXT · ${document.provider}"
-                        error != null -> "LYRICS UNAVAILABLE"
-                        else -> "LYRICS"
-                    },
+                    subtitleText,
                     color = Color(0xFF8F879E), style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
