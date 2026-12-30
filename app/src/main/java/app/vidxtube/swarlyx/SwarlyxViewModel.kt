@@ -24,6 +24,8 @@ import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.player.organ.PlaybackFocusManager
 import app.vidxtube.core.player.organ.onControllerLooper
 import app.vidxtube.swarlyx.extraction.SwarlyxAudioExtractor
+import app.vidxtube.swarlyx.lyrics.BetterLyricsClient
+import app.vidxtube.swarlyx.lyrics.UnisonLyricsClient
 import app.vidxtube.swarlyx.lyrics.LrclibLyricsRepository
 import app.vidxtube.swarlyx.lyrics.SwarlyxTrackLyrics
 import app.vidxtube.swarlyx.lyrics.YtMusicInnerTubeLyricsClient
@@ -55,7 +57,7 @@ class SwarlyxViewModel(
     private val extractor = SwarlyxAudioExtractor()
     private val searchClient = YtMusicInnerTubeSearchClient()
     private val radioClient = YtMusicRadioQueueClient()
-    private val lrclib = LrclibLyricsRepository()
+    private val betterLyrics = BetterLyricsClient()\n    private val unisonLyrics = UnisonLyricsClient()\n    private val lrclib = LrclibLyricsRepository()
     private val innerTubeLyrics = YtMusicInnerTubeLyricsClient()
     private val queueMutex = Mutex()
     private var controller: MediaController? = null
@@ -303,32 +305,41 @@ class SwarlyxViewModel(
         PlaybackFocusManager.onSwarlyxPlaybackStarting()
 
         lyricsJob = viewModelScope.launch {
-            val primary = try {
-                lrclib.getLyrics(
-                    initialTrack.title,
-                    initialTrack.artistName,
-                    initialTrack.durationMs?.div(1_000L)
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                null
-            }
-            currentCoroutineContext().ensureActive()
-            if (generation != requestGeneration) return@launch
-            val resolved = if (primary?.isSynced == true) {
-                primary
-            } else {
-                val fallback = try {
-                    innerTubeLyrics.getLyricsByVideoId(initialTrack.videoId)
+            val durationSeconds = initialTrack.durationMs?.takeIf { it > 0L }?.div(1_000L)
+            suspend fun attempt(provider: suspend () -> SwarlyxTrackLyrics?): SwarlyxTrackLyrics? =
+                try {
+                    provider()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Throwable) {
                     null
                 }
-                currentCoroutineContext().ensureActive()
-                fallback ?: primary
+
+            // Provider priority: syllable TTML, videoId-keyed community lyrics,
+            // LRCLIB metadata match, then YouTube Music timed/plain fallback.
+            val better = attempt {
+                betterLyrics.getLyrics(initialTrack.title, initialTrack.artistName, durationSeconds)
             }
+            currentCoroutineContext().ensureActive()
+            if (generation != requestGeneration) return@launch
+            val unison = if (better?.syncedLines?.isNotEmpty() == true) null else attempt {
+                unisonLyrics.getLyrics(initialTrack.videoId, initialTrack.title, initialTrack.artistName)
+            }
+            currentCoroutineContext().ensureActive()
+            if (generation != requestGeneration) return@launch
+            val lrclibResult = if (better?.syncedLines?.isNotEmpty() == true ||
+                unison?.syncedLines?.isNotEmpty() == true) null else attempt {
+                lrclib.getLyrics(initialTrack.title, initialTrack.artistName, durationSeconds)
+            }
+            currentCoroutineContext().ensureActive()
+            if (generation != requestGeneration) return@launch
+            val innerTube = if (better?.syncedLines?.isNotEmpty() == true ||
+                unison?.syncedLines?.isNotEmpty() == true ||
+                lrclibResult?.syncedLines?.isNotEmpty() == true) null else attempt {
+                innerTubeLyrics.getLyricsByVideoId(initialTrack.videoId)
+            }
+            currentCoroutineContext().ensureActive()
+            val resolved = better ?: unison ?: lrclibResult ?: innerTube
             if (generation == requestGeneration) _lyrics.value = resolved
         }
 
