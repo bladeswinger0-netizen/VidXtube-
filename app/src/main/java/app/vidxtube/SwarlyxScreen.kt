@@ -1706,7 +1706,6 @@ internal fun SwarlyxScreen(
                                 value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
                                 onValueChange = { fraction ->
                                     swarlyxViewModel.seekTo((fraction * durationMs).toLong())
-                                    positionMs = (fraction * durationMs).toLong()
                                 }
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
