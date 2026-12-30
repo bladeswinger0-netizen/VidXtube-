@@ -61,6 +61,9 @@ class SwarlyxViewModel(
     private var radioJob: Job? = null
     private var shuffleOrder: List<Int> = emptyList()
     private var repeatMode: AudioRepeatMode = AudioRepeatMode.OFF
+    // Tracks the destination while extraction is in flight so rapid Next/Previous
+    // taps advance from the pending item instead of repeatedly selecting the old one.
+    private var pendingTrackId: String? = null
 
     private val _queuedTracks = MutableStateFlow<List<SwarlyxTrack>>(emptyList())
     val queuedTracks: StateFlow<List<SwarlyxTrack>> = _queuedTracks.asStateFlow()
@@ -169,7 +172,10 @@ class SwarlyxViewModel(
     fun playTrackAtIndex(index: Int, failureHistory: Set<String> = emptySet()) {
         val track = _queuedTracks.value.getOrNull(index) ?: return
         extractionJob?.cancel(); lyricsJob?.cancel()
+        pendingTrackId = track.videoId
         _error.value = null; _currentTrack.value = track; _lyrics.value = null; _positionMs.value = 0L
+        // Stop the outgoing item while the next recording's signed audio URL is resolved.
+        controller?.pause()
         PlaybackFocusManager.onSwarlyxPlaybackStarting()
         lyricsJob = viewModelScope.launch {
             val primary = lrclib.getLyrics(track.title, track.artistName, track.durationMs?.div(1_000L))
@@ -182,20 +188,27 @@ class SwarlyxViewModel(
                     .apply { audio.mimeType?.let { setMimeType(it) } }
                     .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artistName)
                         .setArtworkUri(track.artworkUrl?.let { Uri.parse(it) }).build()).build()
-                val active = controller ?: run { _error.value = "Swarlyx audio service is not connected."; return@onSuccess }
+                val active = controller ?: run {
+                    pendingTrackId = null
+                    _error.value = "Swarlyx audio service is not connected."
+                    return@onSuccess
+                }
                 try {
                     PlaybackFocusManager.onSwarlyxPlaybackStarting()
                     active.setMediaItem(item, 0L)
                     active.prepare()
                     active.playWhenReady = true
                     active.play()
+                    pendingTrackId = null
                     _durationMs.value = track.durationMs ?: 0L
-                } catch (failure: RuntimeException) {
+                } catch (failure: Exception) {
+                    pendingTrackId = null
                     _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
                         ?: "Swarlyx playback service could not start. Please try again."
                 }
             }.onFailure { failure ->
                 if (failure is CancellationException) throw failure
+                pendingTrackId = null
                 val history = failureHistory + track.videoId
                 val attempted = _queuedTracks.value.mapIndexedNotNull { i, value -> i.takeIf { value.videoId in history } }.toSet()
                 val next = AudioQueuePolicy.nextAfterFailure(_queuedTracks.value.size, index,
@@ -221,7 +234,7 @@ class SwarlyxViewModel(
 
     fun skipNext() {
         val queue = _queuedTracks.value
-        val currentId = controller?.currentMediaItem?.mediaId ?: _currentTrack.value?.videoId
+        val currentId = pendingTrackId ?: controller?.currentMediaItem?.mediaId ?: _currentTrack.value?.videoId
         val index = queue.indexOfFirst { it.videoId == currentId }
         val next = AudioQueuePolicy.nextIndex(
             queue.size, index, repeatMode,
@@ -257,7 +270,8 @@ class SwarlyxViewModel(
     fun skipPrevious() {
         val active = controller ?: return
         val queue = _queuedTracks.value
-        val index = queue.indexOfFirst { it.videoId == _currentTrack.value?.videoId }
+        val currentId = pendingTrackId ?: active.currentMediaItem?.mediaId ?: _currentTrack.value?.videoId
+        val index = queue.indexOfFirst { it.videoId == currentId }
         val previous = AudioQueuePolicy.previousIndex(queue.size, index, active.currentPosition, shuffleOrder = shuffleOrder.takeIf { it.size == queue.size }) ?: return
         if (previous == index) active.seekTo(0L) else playTrackAtIndex(previous)
     }
