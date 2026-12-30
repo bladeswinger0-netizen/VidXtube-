@@ -57,7 +57,8 @@ class SwarlyxViewModel(
     private val extractor = SwarlyxAudioExtractor()
     private val searchClient = YtMusicInnerTubeSearchClient()
     private val radioClient = YtMusicRadioQueueClient()
-    private val betterLyrics = BetterLyricsClient()\n    private val unisonLyrics = UnisonLyricsClient()\n    private val lrclib = LrclibLyricsRepository()
+    private val betterLyrics = BetterLyricsClient()
+    private val unisonLyrics = UnisonLyricsClient()\n    private val lrclib = LrclibLyricsRepository()
     private val innerTubeLyrics = YtMusicInnerTubeLyricsClient()
     private val queueMutex = Mutex()
     private var controller: MediaController? = null
@@ -317,30 +318,28 @@ class SwarlyxViewModel(
 
             // Provider priority: syllable TTML, videoId-keyed community lyrics,
             // LRCLIB metadata match, then YouTube Music timed/plain fallback.
+            // Strict priority: Better Lyrics TTML/LRC, Unison videoId LRC,
+            // LRCLIB exact/search, then YouTube Music InnerTube.
             val better = attempt {
                 betterLyrics.getLyrics(initialTrack.title, initialTrack.artistName, durationSeconds)
             }
             currentCoroutineContext().ensureActive()
             if (generation != requestGeneration) return@launch
-            val unison = if (better?.syncedLines?.isNotEmpty() == true) null else attempt {
+            val unison = if (better == null) attempt {
                 unisonLyrics.getLyrics(initialTrack.videoId, initialTrack.title, initialTrack.artistName)
-            }
+            } else null
             currentCoroutineContext().ensureActive()
             if (generation != requestGeneration) return@launch
-            val lrclibResult = if (better?.syncedLines?.isNotEmpty() == true ||
-                unison?.syncedLines?.isNotEmpty() == true) null else attempt {
+            val lrclibResult = if (better == null && unison == null) attempt {
                 lrclib.getLyrics(initialTrack.title, initialTrack.artistName, durationSeconds)
-            }
+            } else null
             currentCoroutineContext().ensureActive()
             if (generation != requestGeneration) return@launch
-            val innerTube = if (better?.syncedLines?.isNotEmpty() == true ||
-                unison?.syncedLines?.isNotEmpty() == true ||
-                lrclibResult?.syncedLines?.isNotEmpty() == true) null else attempt {
+            val innerTube = if (better == null && unison == null && lrclibResult == null) attempt {
                 innerTubeLyrics.getLyricsByVideoId(initialTrack.videoId)
-            }
+            } else null
             currentCoroutineContext().ensureActive()
-            val resolved = better ?: unison?.takeIf { it.isSynced } ?:
-                innerTube?.takeIf { it.isSynced } ?: lrclibResult ?: unison ?: innerTube
+            val resolved = better ?: unison ?: lrclibResult ?: innerTube
             if (generation == requestGeneration) _lyrics.value = resolved
         }
 
