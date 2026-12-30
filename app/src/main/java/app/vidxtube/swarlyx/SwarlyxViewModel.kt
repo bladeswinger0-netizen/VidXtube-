@@ -221,13 +221,36 @@ class SwarlyxViewModel(
 
     fun skipNext() {
         val queue = _queuedTracks.value
-        val index = queue.indexOfFirst { it.videoId == _currentTrack.value?.videoId }
-        val next = AudioQueuePolicy.nextIndex(queue.size, index, repeatMode, shuffleOrder.takeIf { it.size == queue.size })
-        if (next != null) { playTrackAtIndex(next); return }
-        val seed = _currentTrack.value ?: return
-        viewModelScope.launch {
-            val more = radioClient.fetchRadioQueue(seed.videoId, queue.map(SwarlyxTrack::videoId).toSet())
-            if (more.isNotEmpty()) { val start = _queuedTracks.value.size; appendTracks(more); playTrackAtIndex(start) }
+        val currentId = controller?.currentMediaItem?.mediaId ?: _currentTrack.value?.videoId
+        val index = queue.indexOfFirst { it.videoId == currentId }
+        val next = AudioQueuePolicy.nextIndex(
+            queue.size, index, repeatMode,
+            shuffleOrder.takeIf { it.size == queue.size }
+        )
+        if (next != null) {
+            playTrackAtIndex(next)
+            return
+        }
+        val seed = _currentTrack.value ?: queue.getOrNull(index) ?: return
+        if (radioJob?.isActive == true) return
+        radioJob = viewModelScope.launch {
+            try {
+                val more = radioClient.fetchRadioQueue(
+                    seed.videoId, _queuedTracks.value.map(SwarlyxTrack::videoId).toSet()
+                )
+                if (more.isEmpty()) {
+                    _error.value = "YouTube Music did not return more radio recommendations."
+                    return@launch
+                }
+                appendTracks(more)
+                val firstAdded = _queuedTracks.value.indexOfFirst { it.videoId == more.first().videoId }
+                if (firstAdded >= 0) playTrackAtIndex(firstAdded)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "Swarlyx could not advance to the next song."
+            }
         }
     }
 
