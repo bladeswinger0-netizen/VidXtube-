@@ -249,7 +249,11 @@ class BetterLyricsClient(
             val url = "https://api.betterlyrics.org/getLyrics".toHttpUrl().newBuilder()
                 .addQueryParameter("s", cleanTitle)
                 .addQueryParameter("a", cleanArtist)
-                .addQueryParameter("d", durationSeconds.toString())
+                .apply {
+                    if (durationSeconds != null && durationSeconds > 0L) {
+                        addQueryParameter("d", durationSeconds.toString())
+                    }
+                }
                 .build()
             val payload = get(url.toString()) ?: return@withContext null
             val json = runCatching { JSONObject(payload) }.getOrNull() ?: return@withContext null
