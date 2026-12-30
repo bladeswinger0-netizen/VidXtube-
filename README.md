@@ -33,7 +33,9 @@ Srot × Infinity 3.0 is the consolidated Android experience built around the Vid
 
 ## Playback architecture
 
-`NewPipeProvider` exposes progressive combined renditions, paired DASH video/audio renditions, and HLS when no direct rendition is available. For a paired DASH rendition, the resolver returns both URLs and the playback service constructs a Media3 `MergingMediaSource`. The watch UI does not own ExoPlayer; it attaches a `MediaController` to `VidXtubePlaybackService`.
+`NewPipeProvider` exposes progressive combined renditions, paired DASH video/audio renditions, and HLS when no direct rendition is available. For a paired DASH rendition, the resolver returns both URLs and the playback service constructs a Media3 `MergingMediaSource`. The watch UI does not own ExoPlayer; it attaches a `MediaController` to `VidxlyPlaybackService`.
+
+VidxLY and Swarlyx use separate Media3 services and sessions: `VidxlyPlaybackService` (`vidxly_session`, notification `1001`) owns video playback, while `SwarlyxPlaybackService` (`swarlyx_session`, notification `1002`) owns audio playback. `PlaybackFocusManager` pauses the other organ when playback starts. Swarlyx song search, audio extraction, radio and lyrics are owned by `SwarlyxViewModel`; VidxLY selection and adaptive renditions are owned by `VidxlyViewModel`.
 
 `VideoExtractionRepository` calls the primary provider first and invokes yt-dlp only for failures classified as eligible for an alternate extractor. Explicitly unavailable, private, removed, age-restricted and members-only errors are not blindly retried. The yt-dlp adapter is isolated with reflection to tolerate wrapper API variations; its actual runtime API, QuickJS/native ABI availability and output format must be verified on device. It is not an anti-bot or access-control bypass.
 

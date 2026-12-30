@@ -2,7 +2,6 @@ package app.vidxtube
 
 import androidx.activity.compose.BackHandler
 
-import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -14,19 +13,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.AlertDialog
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
-import app.vidxtube.core.player.VidXtubePlaybackService
+import app.vidxtube.swarlyx.service.SwarlyxPlaybackService
 import app.vidxtube.core.player.PlaybackCommands
-import app.vidxtube.core.player.AudioSuccessorPolicy
-import app.vidxtube.core.player.StreamErrorClassifier
-import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -212,10 +204,6 @@ internal fun SwarlyxScreen(
     onRepeatModeChange: (AudioRepeatMode) -> Unit,
     onShuffleChange: (Boolean) -> Unit,
     onQueueChanged: (List<AudioTrack>) -> Unit,
-    onPlay: (List<AudioTrack>, Int) -> Unit,
-    onPlaybackSnapshot: (positionMs: Long, playWhenReady: Boolean, isPlaying: Boolean) -> Unit,
-    onTrackTransition: (mediaId: String) -> Unit,
-    onRecoverableStreamError: (positionMs: Long) -> Boolean,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { MusicSourceGateway(YouTubeMusicRepository()) }
@@ -224,8 +212,11 @@ internal fun SwarlyxScreen(
     // commit stale snapshots over newer enqueue, play-selection, or removal work.
     val audioQueueMutex = remember { Mutex() }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val swarlyxViewModel: SwarlyxViewModel = viewModel(
+        factory = SwarlyxViewModel.Factory(context, dao)
+    )
     val uriHandler = LocalUriHandler.current
-    var controller by remember { mutableStateOf<MediaController?>(null) }
+    val controller by swarlyxViewModel.playerController.collectAsState()
     var audioEnginePreset by rememberSaveable {
         mutableStateOf(
             AudioEnginePreset.fromId(
@@ -273,23 +264,17 @@ internal fun SwarlyxScreen(
     var radioLoading by remember { mutableStateOf(false) }
     var radioMessage by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(context) {
-        val token = SessionToken(
-            context.applicationContext,
-            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java)
-        )
-        val future: ListenableFuture<MediaController> =
-            MediaController.Builder(context.applicationContext, token).buildAsync()
-        future.addListener({
-            runCatching { controller = future.get() }
-        }, java.util.concurrent.Executor { command ->
-            Handler(Looper.getMainLooper()).post(command)
-        })
-        onDispose { MediaController.releaseFuture(future) }
-    }
-
     val activeController = controller
-    DisposableEffect(activeController, onTrackTransition) {
+    val vmTrack by swarlyxViewModel.currentTrack.collectAsState()
+    val vmLyrics by swarlyxViewModel.lyrics.collectAsState()
+    val vmError by swarlyxViewModel.error.collectAsState()
+    LaunchedEffect(vmError) {
+        if (!vmError.isNullOrBlank()) playbackError = vmError
+    }
+    LaunchedEffect(repeatMode, shuffleEnabled, shuffleOrder, queuedTracks.size) {
+        swarlyxViewModel.setQueuePolicy(repeatMode, shuffleOrder.takeIf { shuffleEnabled }.orEmpty())
+    }
+    DisposableEffect(activeController) {
         val listener = activeController?.let { player ->
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
@@ -299,12 +284,8 @@ internal fun SwarlyxScreen(
                     if (playbackState == Player.STATE_READY) playbackError = null
                 }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    val recovered = StreamErrorClassifier.isRecoverable(error) &&
-                        onRecoverableStreamError(player.currentPosition.coerceAtLeast(0L))
-                    if (!recovered) {
-                        playbackError = error.message?.takeIf(String::isNotBlank)
-                            ?: "Swarlyx couldn't play this audio stream. Try another track."
-                    }
+                    playbackError = error.message?.takeIf(String::isNotBlank)
+                        ?: "Swarlyx couldn't play this audio stream. Try another track."
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
                     isPlaying = player.isPlaying
@@ -315,7 +296,6 @@ internal fun SwarlyxScreen(
                 ) {
                     val item = mediaItem ?: return
                     val videoId = item.mediaId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return
-                    onTrackTransition(videoId)
                     val metadata = item.mediaMetadata
                     val title = metadata.title?.toString()?.takeIf(String::isNotBlank) ?: return
                     val artist = metadata.artist?.toString()?.takeIf(String::isNotBlank)
@@ -347,7 +327,6 @@ internal fun SwarlyxScreen(
         while (true) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.takeIf { it > 0L } ?: 0L
-            onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)
             delay(100L)
         }
     }
@@ -453,9 +432,14 @@ internal fun SwarlyxScreen(
     var newPlaylistName by remember { mutableStateOf("") }
     var createPlaylistOpen by remember { mutableStateOf(false) }
     var clearHistoryConfirm by remember { mutableStateOf(false) }
-    val queuedEntities by dao.observeAudioQueue().collectAsState(initial = emptyList())
-    val queuedTracks = remember(queuedEntities) { queuedEntities.map { AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl) } }
-    LaunchedEffect(activeController, repeatMode) {
+    val vmQueuedTracks by swarlyxViewModel.queuedTracks.collectAsState()
+    val queuedTracks = remember(vmQueuedTracks) {
+        vmQueuedTracks.map { track ->
+            AudioTrack(track.videoId, track.title, track.artistName, track.artistId,
+                track.artworkUrl, track.durationMs, track.watchUrl)
+        }
+    }
+    LaunchedEffect(activeController, repeatMode, queuedTracks.size) {
         activeController?.repeatMode = if (
             AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)
         ) {
@@ -466,12 +450,9 @@ internal fun SwarlyxScreen(
             Player.REPEAT_MODE_OFF
         }
     }
-    // Rehydrate the app-level playback coordinator from Room whenever Swarlyx
-    // enters composition or its persisted queue changes. Without this handoff,
-    // process restoration can leave audio auto-advance with an empty in-memory queue.
-    LaunchedEffect(queuedTracks) {
-        onQueueChanged(queuedTracks)
-    }
+    // Keep only the shell's legacy display mirror synchronized; the ViewModel
+    // remains the authoritative queue owner and playback coordinator.
+    LaunchedEffect(queuedTracks) { onQueueChanged(queuedTracks) }
     val savedTracks by dao.observeAudioLibrary().collectAsState(initial = emptyList())
     val historyEntities by dao.observeAudioHistory().collectAsState(initial = emptyList())
     val audioPlaylists by dao.observeAudioPlaylists().collectAsState(initial = emptyList())
@@ -544,6 +525,7 @@ internal fun SwarlyxScreen(
                             watchUrl = item.watchUrl, queueOrder = order
                         )
                     })
+                    swarlyxViewModel.reloadQueue()
                     onQueueChanged(updated)
                 }
             } catch (cancelled: CancellationException) {
@@ -563,19 +545,15 @@ internal fun SwarlyxScreen(
             error = null
             try {
                 audioQueueMutex.withLock {
-                    // Commit the new ordered queue before starting playback. Otherwise a
-                    // fast process death can restore the previous queue while the new
-                    // track is already playing. Keep playback start inside the lock so
-                    // another queue mutation cannot overtake this selected queue.
-                    dao.replaceAudioQueue(queue.mapIndexed { order, track ->
-                        AudioQueueEntity(
-                            videoId = track.videoId, title = track.title, artistName = track.artistName,
-                            artistId = track.artistId, artworkUrl = track.artworkUrl, durationMs = track.durationMs,
-                            watchUrl = track.watchUrl, queueOrder = order
-                        )
-                    })
+                    // The ViewModel is the single owner of durable queue replacement
+                    // and service dispatch; do not write a competing Room snapshot here.
+                    val vmQueue = queue.map { track ->
+                        SwarlyxTrack(track.videoId, track.title, track.artistName ?: "Unknown Artist", track.artistId,
+                            track.artworkUrl, track.durationMs, track.watchUrl)
+                    }
+                    if (vmQueue.size == 1) swarlyxViewModel.playTrackWithRadio(vmQueue.first())
+                    else swarlyxViewModel.playNewQueue(vmQueue, index)
                     onQueueChanged(queue)
-                    onPlay(queue, index)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -588,56 +566,19 @@ internal fun SwarlyxScreen(
 
     fun startRadio(seed: AudioTrack) {
         if (radioLoading) return
+        radioLoading = true
+        radioMessage = "Finding songs with YouTube Music Radio…"
+        val vmSeed = SwarlyxTrack(seed.videoId, seed.title, seed.artistName ?: "Unknown Artist",
+            seed.artistId, seed.artworkUrl, seed.durationMs, seed.watchUrl)
         scope.launch {
-            radioLoading = true
-            radioMessage = "Finding songs with a similar sound…"
             try {
-                val candidates = mutableListOf<AudioTrack>()
-                var page = repository.loadRadioTracks(seed)
-                candidates += page.tracks
-                var continuation = page.continuation
-                var pages = 1
-                while (candidates.size < 40 && continuation != null && pages < 4) {
-                    page = repository.loadRadioTracks(seed, continuation)
-                    candidates += page.tracks
-                    continuation = page.continuation
-                    pages++
-                }
-                audioQueueMutex.withLock {
-                    // A radio lookup can outlive the track it was requested for.
-                    // Never splice its recommendations into a different song's queue.
-                    if (activeController?.currentMediaItem?.mediaId != seed.videoId) {
-                        radioMessage = "The playing track changed before radio finished. Your queue is unchanged."
-                        return@withLock
-                    }
-                    val current = dao.getAudioQueue().map {
-                        AudioTrack(it.videoId, it.title, it.artistName, it.artistId, it.artworkUrl, it.durationMs, it.watchUrl)
-                    }
-                    val additions = AudioRadioPolicy.select(seed, current, candidates, limit = 30)
-                    if (additions.isNotEmpty()) {
-                        // Radio tracks become the actual next items, not merely
-                        // recommendations appended behind stale search results.
-                        // The persisted queue is also the source for UI, manual Next,
-                        // service pre-resolution and automatic end-of-track advance.
-                        val updated = AudioRadioPolicy.insertAfterSeed(seed, current, additions)
-                        dao.replaceAudioQueue(updated.mapIndexed { order, track ->
-                            AudioQueueEntity(
-                                videoId = track.videoId, title = track.title, artistName = track.artistName,
-                                artistId = track.artistId, artworkUrl = track.artworkUrl,
-                                durationMs = track.durationMs, watchUrl = track.watchUrl, queueOrder = order
-                            )
-                        })
-                        onQueueChanged(updated)
-                        radioMessage = "Radio added ${additions.size} songs directly to the front of Up Next."
-                    } else {
-                        radioMessage = "Your current queue already contains these recommendations."
-                    }
-                }
+                val added = swarlyxViewModel.startRadio(vmSeed)
+                radioMessage = if (added > 0) "$added YouTube Music Radio recommendations added to Up Next."
+                    else "No new radio recommendations were returned."
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (exception: Exception) {
-                radioMessage = exception.localizedMessage?.takeIf(String::isNotBlank)
-                    ?: "Couldn't build a radio queue right now. Your current queue is unchanged."
+            } catch (failure: Exception) {
+                radioMessage = failure.localizedMessage ?: "Couldn't build a radio queue right now."
             } finally {
                 radioLoading = false
             }
@@ -677,9 +618,12 @@ internal fun SwarlyxScreen(
                         if (collections.isEmpty()) error = "No playlist results were returned."
                     }
                     else -> {
-                        val page = repository.searchSongs(term)
-                        tracks = page.tracks
-                        continuation = page.continuation
+                        val found = swarlyxViewModel.searchTracksNow(term)
+                        tracks = found.map { item ->
+                            AudioTrack(item.videoId, item.title, item.artistName, item.artistId,
+                                item.artworkUrl, item.durationMs, item.watchUrl)
+                        }
+                        continuation = null
                         if (tracks.isEmpty()) error = "No song results were returned for this search."
                     }
                 }
@@ -1093,6 +1037,7 @@ internal fun SwarlyxScreen(
                                                     AudioQueueEntity(track.videoId, track.title, track.artistName, track.artistId,
                                                         track.artworkUrl, track.durationMs, track.watchUrl, order)
                                                 })
+                                                swarlyxViewModel.reloadQueue()
                                                 onQueueChanged(remaining)
                                             }
                                         } catch (cancelled: CancellationException) {
@@ -1406,22 +1351,34 @@ internal fun SwarlyxScreen(
                         }
                     }
                     val result = lyricsRepository.findLyrics(title, artist, duration, videoId = requestedMediaId)
+                    val dedicatedLyrics = vmLyrics?.takeIf { activeController?.currentMediaItem?.mediaId == requestedMediaId }
+                    val dedicatedDocument = dedicatedLyrics?.let { found ->
+                        val raw = if (found.syncedLines.isNotEmpty()) {
+                            found.syncedLines.joinToString("\n") { line ->
+                                val totalSeconds = line.timestampMs / 1_000L
+                                "[${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}.${((line.timestampMs % 1_000L) / 10L).toString().padStart(2, '0')}]${line.text}"
+                            }
+                        } else found.plainLyrics.orEmpty()
+                        lyricsRepository.parseCachedLyrics(title, artist ?: "Unknown Artist", raw,
+                            if (found.isSynced) "LRCLIB/InnerTube" else "LRCLIB/InnerTube (plain)", found.isSynced)
+                    }
                     // A slow response for the previous song must never overwrite the
                     // lyrics panel after the MediaSession has advanced to another item.
                     if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
-                        if (result != null) {
-                            lyricsDocument = result
+                        if (result != null || dedicatedDocument != null) {
+                            lyricsDocument = result ?: dedicatedDocument
                             lyricsError = null
-                            dao.replaceLyricsSearchLines(requestedMediaId, result.lines.map { it.text })
-                            result.rawLyrics?.takeIf(String::isNotBlank)?.let { raw ->
+                            val accepted = result ?: dedicatedDocument!!
+                            dao.replaceLyricsSearchLines(requestedMediaId, accepted.lines.map { it.text })
+                            accepted.rawLyrics?.takeIf(String::isNotBlank)?.let { raw ->
                                 dao.saveLyricsCache(
                                     LyricsCacheEntity(
                                         videoId = requestedMediaId,
-                                        trackName = result.trackName,
-                                        artistName = result.artistName,
+                                        trackName = accepted.trackName,
+                                        artistName = accepted.artistName,
                                         rawLyrics = raw,
-                                        provider = result.provider,
-                                        isSynced = result.isSynced,
+                                        provider = accepted.provider,
+                                        isSynced = accepted.isSynced,
                                         userOffsetMs = lyricOffsetMs.coerceIn(-500L, 500L)
                                     )
                                 )
@@ -1442,6 +1399,12 @@ internal fun SwarlyxScreen(
                         lyricsLoading = false
                     }
                 }
+            }
+        }
+
+        LaunchedEffect(currentMediaId, vmTrack?.videoId, vmLyrics) {
+            if (vmLyrics != null && currentMediaId == vmTrack?.videoId && lyricsDocument == null) {
+                loadLyrics()
             }
         }
 
@@ -1922,29 +1885,16 @@ internal fun SwarlyxScreen(
                                 enabled = previousIndex != null,
                                 onClick = {
                                     if (previousIndex == currentIndex) activeController.seekTo(0L)
-                                    else previousIndex?.let { playTracks(queuedTracks, it) }
+                                    else swarlyxViewModel.skipPrevious()
                                 }
                             ) { Text("Previous", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            TextButton(onClick = {
-                                if (activeController.isPlaying) activeController.pause() else activeController.play()
-                            }) {
+                            TextButton(onClick = { swarlyxViewModel.togglePlayback() }) {
                                 Text(if (isPlaying) "Pause" else "Play", color = MaterialTheme.colorScheme.secondary)
                             }
                             TextButton(
                                 enabled = nextIndex != null,
                                 onClick = {
-                                    // Resolve the queue target through the same authoritative path
-                                    // used when a user taps a song. A staged Media3 successor can be
-                                    // stale after queue edits or service handoffs; advancing it directly
-                                    // may leave the UI on the new item while the old stream restarts.
-                                    val currentId = activeController.currentMediaItem?.mediaId
-                                    val targetIndex = AudioQueuePolicy.nextIndex(
-                                        queueSize = queuedTracks.size,
-                                        currentIndex = queuedTracks.indexOfFirst { it.videoId == currentId },
-                                        repeatMode = repeatMode,
-                                        shuffleOrder = shuffleOrder.takeIf { shuffleEnabled }
-                                    ) ?: return@TextButton
-                                    playTracks(queuedTracks, targetIndex)
+                                    swarlyxViewModel.skipNext()
                                 }
                             ) { Text("Next", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }

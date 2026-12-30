@@ -108,7 +108,10 @@ import app.vidxtube.core.player.CinemaGesturePolicy
 import app.vidxtube.core.player.PlaybackDiagnosticEvent
 import app.vidxtube.core.player.StreamRecoveryPolicy
 import app.vidxtube.core.player.StreamErrorClassifier
-import app.vidxtube.core.player.VidXtubePlaybackService
+import app.vidxtube.core.player.VidxlyPlaybackService
+import app.vidxtube.core.player.organ.PlaybackFocusManager
+import app.vidxtube.vidxly.VidxlyViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.vidxtube.core.community.CommunityApi
 import app.vidxtube.core.community.SponsorCategories
 import app.vidxtube.core.community.SponsorSegment
@@ -406,10 +409,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val token = SessionToken(applicationContext, ComponentName(applicationContext, VidXtubePlaybackService::class.java))
+        val token = SessionToken(applicationContext, ComponentName(applicationContext, VidxlyPlaybackService::class.java))
         pipControllerFuture = MediaController.Builder(applicationContext, token).buildAsync().also { future ->
             future.addListener({
-                runCatching { pipController = future.get().also { it.addListener(activityPlaybackListener) } }
+                runCatching { pipController = future.get().also {
+                    it.addListener(activityPlaybackListener)
+                    PlaybackFocusManager.registerVidxly(it)
+                } }
             }, java.util.concurrent.Executor { command -> Handler(Looper.getMainLooper()).post(command) })
         }
         setContent {
@@ -448,13 +454,13 @@ class MainActivity : ComponentActivity() {
         }
         val toggleIntent = PendingIntent.getService(
             this, 41,
-            android.content.Intent(this, VidXtubePlaybackService::class.java)
+            android.content.Intent(this, VidxlyPlaybackService::class.java)
                 .setAction(PlaybackCommands.ACTION_PIP_PLAY_PAUSE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val stopIntent = PendingIntent.getService(
             this, 42,
-            android.content.Intent(this, VidXtubePlaybackService::class.java)
+            android.content.Intent(this, VidxlyPlaybackService::class.java)
                 .setAction(PlaybackCommands.ACTION_PIP_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -545,6 +551,7 @@ class MainActivity : ComponentActivity() {
         detachPictureInPictureSurface()
         restoreCinemaGestureBrightness()
         pipController?.removeListener(activityPlaybackListener)
+        PlaybackFocusManager.registerVidxly(null)
         pipController = null
         pipSurfaceController = null
         pipControllerFuture?.let { MediaController.releaseFuture(it) }
@@ -588,6 +595,16 @@ private fun VidXtubeApp(
 ) {
     val context = LocalContext.current
     val uiState = remember(context) { context.getSharedPreferences("vidxsrot_ui_state", android.content.Context.MODE_PRIVATE) }
+    // VidxLY owns its independent selection, adaptive stream set, player surface and history.
+    val organVaults = remember(context) { OrganVaultFactory.open(context) }
+    val vidxlyDao = remember(organVaults) { organVaults.vidxly }
+    val initialSelectedVideo = remember(uiState) { decodeVideoSnapshot(uiState.getString("selected_video", null)).firstOrNull() }
+    val vidxlyViewModel: VidxlyViewModel = viewModel(
+        factory = VidxlyViewModel.Factory(context, vidxlyDao, initialSelectedVideo)
+    )
+    val selectedVideo by vidxlyViewModel.selectedVideo.collectAsState()
+    val streamVariants by vidxlyViewModel.adaptiveStreams.collectAsState()
+    val vidxlyWatchHistory by vidxlyViewModel.watchHistory.collectAsState()
     val watchPageListState = rememberLazyListState(
         initialFirstVisibleItemIndex = uiState.getInt("watch_scroll_index", 0).coerceAtLeast(0),
         initialFirstVisibleItemScrollOffset = uiState.getInt("watch_scroll_offset", 0).coerceAtLeast(0)
@@ -649,7 +666,6 @@ private fun VidXtubeApp(
     var error by remember { mutableStateOf<String?>(null) }
     var searchNotice by remember { mutableStateOf<String?>(null) }
     var hasSearched by rememberSaveable { mutableStateOf(uiState.getBoolean("has_searched", searchOpen && activeSearchQuery.isNotBlank())) }
-    var selectedVideo by remember { mutableStateOf(decodeVideoSnapshot(uiState.getString("selected_video", null)).firstOrNull()) }
     var audioOnlyMode by rememberSaveable { mutableStateOf(uiState.getBoolean("audio_only_mode", false)) }
     var audioRepeatMode by rememberSaveable {
         mutableStateOf(runCatching {
@@ -684,7 +700,6 @@ private fun VidXtubeApp(
     var streamChapters by remember { mutableStateOf<List<StreamChapter>>(emptyList()) }
     var storyboardPreview by remember { mutableStateOf<StoryboardPreview?>(null) }
     var resumePositionMs by remember { mutableLongStateOf(0L) }
-    var streamVariants by remember { mutableStateOf<List<StreamVariant>>(emptyList()) }
     var selectedStreamIndex by remember { mutableIntStateOf(0) }
     var playlistMenuExpanded by remember { mutableStateOf(false) }
     var channelVideos by remember { mutableStateOf<List<Video>>(emptyList()) }
@@ -731,10 +746,7 @@ private fun VidXtubeApp(
     val sponsorBlockEnabled by PlaybackPreferences.sponsorBlockEnabled(context).collectAsState(initial = true)
     val sponsorCategories by PlaybackPreferences.sponsorCategories(context).collectAsState(initial = SponsorCategories.defaults)
     val preferredStreamHeight by PlaybackPreferences.preferredVideoHeight(context).collectAsState(initial = null)
-    // Open isolated organ stores while the legacy database remains available for staged migration.
-    val organVaults = remember(context) { OrganVaultFactory.open(context) }
-
-    val vidxlyDao = remember(organVaults) { organVaults.vidxly }
+    // Isolated organ stores remain available for staged legacy migration and both organ shells.
     val searchRepository = remember { YouTubeSearchRepository() }
     val channelFeedRepository = remember { YouTubeRssRepository() }
     val communityApi = remember { CommunityApi() }
@@ -829,7 +841,7 @@ private fun VidXtubeApp(
     DisposableEffect(context) {
         val token = SessionToken(
             context.applicationContext,
-            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java)
+            ComponentName(context.applicationContext, VidxlyPlaybackService::class.java)
         )
         val future = MediaController.Builder(context.applicationContext, token).buildAsync()
         future.addListener({
@@ -850,7 +862,7 @@ private fun VidXtubeApp(
                         artwork ?: previous?.thumbnailUrl, previous?.durationSeconds,
                         url = "https://www.youtube.com/watch?v=$mediaId"
                     )
-                    selectedVideo = restored
+                    vidxlyViewModel.selectVideo(restored)
                     if (autoplayItems.none { it.id == mediaId }) {
                         autoplayItems = listOf(restored)
                         autoplayIndex = 0
@@ -925,33 +937,40 @@ private fun VidXtubeApp(
     // Swarlyx intentionally does not compose the video PlayerSurface, so starting media
     // from that surface silently prevented every music selection from reaching Media3.
     LaunchedEffect(
-        streamUrl, streamAudioUrl, streamMimeType, sabrPlaybackMetadata, selectedVideo?.id, resumePositionMs,
-        streamHeaders, streamAudioHeaders, captionTracks, audioOnlyMode, attachToExistingSession
+        playbackRequest, streamUrl, streamAudioUrl, streamMimeType, sabrPlaybackMetadata,
+        selectedVideo?.id, resumePositionMs, streamHeaders, streamAudioHeaders,
+        captionTracks, audioOnlyMode, attachToExistingSession
     ) {
         val media = selectedVideo
         val uri = streamUrl
         if (media != null && uri != null && !attachToExistingSession) {
-            PlaybackCommands.play(
-                context.applicationContext,
-                uri,
-                media.title,
-                media.id,
-                streamAudioUrl,
-                resumePositionMs,
-                streamHeaders,
-                streamAudioHeaders,
-                captionTracks,
-                media.channelName,
-                media.thumbnailUrl,
-                streamMimeType,
-                audioOnlyMode,
-                currentPlaybackPlayWhenReady,
-                sourceUrl = media.url,
-                preferredHeight = streamVariants.getOrNull(selectedStreamIndex)?.height,
-                audioMimeType = streamVariants.getOrNull(selectedStreamIndex)?.audioMimeType,
-                preferredBitrate = streamVariants.getOrNull(selectedStreamIndex)?.bitrate,
-                sabrMetadata = sabrPlaybackMetadata
-            )
+            try {
+                PlaybackCommands.play(
+                    context.applicationContext,
+                    uri,
+                    media.title,
+                    media.id,
+                    streamAudioUrl,
+                    resumePositionMs,
+                    streamHeaders,
+                    streamAudioHeaders,
+                    captionTracks,
+                    media.channelName,
+                    media.thumbnailUrl,
+                    streamMimeType,
+                    audioOnlyMode,
+                    currentPlaybackPlayWhenReady,
+                    sourceUrl = media.url,
+                    preferredHeight = streamVariants.getOrNull(selectedStreamIndex)?.height,
+                    audioMimeType = streamVariants.getOrNull(selectedStreamIndex)?.audioMimeType,
+                    preferredBitrate = streamVariants.getOrNull(selectedStreamIndex)?.bitrate,
+                    sabrMetadata = sabrPlaybackMetadata
+                )
+            } catch (exception: RuntimeException) {
+                android.util.Log.e("SrotInfinity", "Media3 playback service could not be started for ${media.id}", exception)
+                playbackError = exception.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "Playback could not be started. Please try this track again."
+            }
         }
     }
 
@@ -961,7 +980,7 @@ private fun VidXtubeApp(
         sponsorRefreshGeneration += 1L
         PlaybackCommands.stopAndDismiss(context)
         onPlayerDismissed()
-        selectedVideo = null
+        vidxlyViewModel.selectVideo(null)
         attachToExistingSession = false
         playerExpanded = true
         queueMessage = null
@@ -1070,7 +1089,7 @@ private fun VidXtubeApp(
         val sponsorRequestId = sponsorRefreshGeneration
         val prefetchedAudio = preResolvedAudio?.takeIf { audioOnlyRequested && it.first == video.id }
         preResolvedAudio = null
-        selectedVideo = video
+        vidxlyViewModel.selectVideo(video)
         transcriptStatus = null
         transcriptLoading = false
         attachToExistingSession = false
@@ -1141,7 +1160,7 @@ private fun VidXtubeApp(
         captionTracks = emptyList()
         streamChapters = emptyList()
         storyboardPreview = null
-        streamVariants = emptyList()
+        vidxlyViewModel.updateAdaptiveStreams(emptyList())
         selectedStreamIndex = 0
         playbackError = null
         resolving = true
@@ -1180,7 +1199,7 @@ private fun VidXtubeApp(
                             }
                         }
                         if (requestId == playbackRequest) {
-                            selectedVideo = outcome.video
+                            vidxlyViewModel.selectVideo(outcome.video)
                             relatedVideos = outcome.relatedVideos
                                 .asSequence()
                                 .filterNot { it.id == video.id }
@@ -1202,15 +1221,14 @@ private fun VidXtubeApp(
                             streamChapters = outcome.chapters
                             storyboardPreview = outcome.storyboard
                             sabrPlaybackMetadata = outcome.sabr
-                            streamVariants = if (audioOnlyMode) {
-                                AudioStreamHealthPolicy.filterPlayableAudio(outcome.streams)
-                            } else {
-                                outcome.streams.filter { it.url.isNotBlank() && !it.isAudioOnly }
+                            val resolvedVideoVariants = outcome.streams.filter {
+                                it.url.isNotBlank() && !it.isAudioOnly
                             }
-                            selectedStreamIndex = if (audioOnlyMode) {
-                                AudioStreamSelector.bestIndex(streamVariants)
-                            } else StreamVariantSelector.selectIndex(streamVariants, preferredStreamHeight)
-                            val selectedStream = streamVariants.getOrNull(selectedStreamIndex)
+                            vidxlyViewModel.updateAdaptiveStreams(resolvedVideoVariants)
+                            selectedStreamIndex = StreamVariantSelector.selectIndex(
+                                resolvedVideoVariants, preferredStreamHeight
+                            )
+                            val selectedStream = resolvedVideoVariants.getOrNull(selectedStreamIndex)
                             val playable = selectedStream?.url
                             streamUrl = playable
                             streamMimeType = selectedStream?.mimeType
@@ -1914,9 +1932,9 @@ private fun VidXtubeApp(
         }
         val morphStartedAt = android.os.SystemClock.uptimeMillis()
 
-        // The same service-owned Media3 session is retained across both organs.
-        // A video source yields before Swarlyx can take over; a return from an
-        // audio-only track resolves a video rendition before VidxLY is shown.
+        // The organ sessions are independent. Yield the active VidxLY session
+        // before the Swarlyx shell appears; on return, resume VidxLY from its own
+        // saved player state. PlaybackFocusManager enforces mutual pause as well.
         organTransitionScope.launch {
             // The root NavHost swap is aligned to the exact 180 ms midpoint of the 350 ms shockwave.
             delay(180L)
@@ -2015,88 +2033,6 @@ private fun VidXtubeApp(
                                                                 audioShuffleOrder = if (audioShuffleEnabled && currentAudioIndex >= 0) {
                                                                     listOf(currentAudioIndex) + videos.indices.filter { it != currentAudioIndex }.shuffled()
                                                                 } else emptyList()
-                                                            },
-                                                            onPlay = { tracks, selectedIndex ->
-                                                                val videos = tracks.map { track ->
-                                                                    Video(
-                                                                        id = track.videoId,
-                                                                        title = track.title,
-                                                                        channelId = track.artistId,
-                                                                        channelName = track.artistName,
-                                                                        thumbnailUrl = track.artworkUrl,
-                                                                        durationSeconds = track.durationMs?.div(1_000L),
-                                                                        url = track.watchUrl
-                                                                    )
-                                                                }
-                                                                val selected = videos.getOrNull(selectedIndex)
-                                                                if (selected != null) {
-                                                                    audioQueueItems = videos
-                                                                    audioShuffleOrder = if (audioShuffleEnabled) {
-                                                                        listOf(selectedIndex) + videos.indices.filter { it != selectedIndex }.shuffled()
-                                                                    } else emptyList()
-                                                                    currentPlaybackPlayWhenReady = true
-                                                                    openVideo(
-                                                                        selected,
-                                                                        audioOnlyRequested = true,
-                                                                        updateAutoplayContext = false,
-                                                                        playWhenReady = true
-                                                                    )
-                                                                }
-                                                            },
-                                                            onPlaybackSnapshot = { positionMs, playWhenReady, isPlaying ->
-                                                                currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)
-                                                                currentPlaybackPlayWhenReady = playWhenReady
-                                                                onPlaybackPlayingChanged(isPlaying)
-                                                            },
-                                                            onTrackTransition = { mediaId ->
-                                                                audioQueueItems.firstOrNull { it.id == mediaId }?.let { track ->
-                                                                    selectedVideo = track
-                                                                    currentPlaybackPositionMs = 0L
-                                                                    autoRefreshAttemptedVideoId = null
-                                                                    autoRefreshAttemptCount = 0
-                                                                }
-                                                            },
-                                                            onRecoverableStreamError = { positionMs ->
-                                                                val current = selectedVideo
-                                                                if (current == null) {
-                                                                    false
-                                                                } else if (autoRefreshAttemptedVideoId != current.id) {
-                                                                    // Expiring signed URLs affect both video and audio renditions.
-                                                                    // Re-extract once before stepping through alternate renditions.
-                                                                    autoRefreshAttemptedVideoId = current.id
-                                                                    autoRefreshAttemptCount = 1
-                                                                    openVideo(
-                                                                        current,
-                                                                        positionMs,
-                                                                        isAutomaticRefresh = true,
-                                                                        audioOnlyRequested = audioOnlyMode,
-                                                                        playWhenReady = currentPlaybackPlayWhenReady
-                                                                    )
-                                                                    true
-                                                                } else {
-                                                                    val fallbackIndex = if (audioOnlyMode) {
-                                                                        AudioStreamSelector.fallbackIndex(streamVariants, selectedStreamIndex)
-                                                                    } else {
-                                                                        StreamVariantSelector.fallbackIndex(streamVariants, selectedStreamIndex)
-                                                                    }
-                                                                    val fallback = fallbackIndex?.let(streamVariants::getOrNull)
-                                                                    val nextRecoveryAttempt = StreamRecoveryPolicy.nextFallbackAttemptCount(
-                                                                        autoRefreshAttemptCount,
-                                                                        fallbackAvailable = fallback != null
-                                                                    )
-                                                                    if (nextRecoveryAttempt != null && fallbackIndex != null && fallback != null) {
-                                                                        autoRefreshAttemptCount = nextRecoveryAttempt
-                                                                        selectedStreamIndex = fallbackIndex
-                                                                        resumePositionMs = positionMs.coerceAtLeast(0L)
-                                                                        currentPlaybackPositionMs = resumePositionMs
-                                                                        streamUrl = fallback.url
-                                                                        streamMimeType = fallback.mimeType
-                                                                        streamAudioUrl = fallback.audioUrl
-                                                                        streamHeaders = fallback.httpHeaders
-                                                                        streamAudioHeaders = fallback.audioHeaders
-                                                                        true
-                                                                    } else false
-                                                                }
                                                             },
                                                             modifier = shellModifier
                                                             )
@@ -2327,7 +2263,10 @@ private fun VidXtubeApp(
                                         playerExpanded = false
                                     },
                                     onPopOut = enterPictureInPictureSafely,
-                                    onControllerChanged = onPipSurfaceControllerChanged,
+                                    onControllerChanged = { controller ->
+                                        vidxlyViewModel.attachPlayerSurface(controller)
+                                        onPipSurfaceControllerChanged(controller)
+                                    },
                                     onDismiss = { if (playerFullscreen) { playerFullscreen = false; onFullscreenChanged(false) }; closePlayer() },
                                     inPipMode = inPipMode,
                                     fullScreen = playerFullscreen,
@@ -3284,7 +3223,7 @@ private fun VidxlyHorizonCapsule(
     var controller by remember(mediaId) { mutableStateOf<MediaController?>(null) }
     DisposableEffect(mediaId) {
         val token = SessionToken(context.applicationContext,
-            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
+            ComponentName(context.applicationContext, VidxlyPlaybackService::class.java))
         val future = MediaController.Builder(context.applicationContext, token).buildAsync()
         future.addListener({
             runCatching { controller = future.get() }
@@ -3511,7 +3450,7 @@ private fun PlayerSurface(
             PlaybackCommands.play(context.applicationContext, streamUrl, title, mediaId, audioUrl, startPositionMs, videoHeaders, audioHeaders, captions, artist, artworkUri, videoMimeType, audioOnlyMode)
         }
         val token = SessionToken(context.applicationContext,
-            ComponentName(context.applicationContext, VidXtubePlaybackService::class.java))
+            ComponentName(context.applicationContext, VidxlyPlaybackService::class.java))
         val future: ListenableFuture<MediaController> =
             MediaController.Builder(context.applicationContext, token).buildAsync()
         future.addListener({

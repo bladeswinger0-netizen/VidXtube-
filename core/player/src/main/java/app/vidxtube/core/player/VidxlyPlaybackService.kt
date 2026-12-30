@@ -1,5 +1,7 @@
 package app.vidxtube.core.player
 
+import app.vidxtube.core.player.organ.PlaybackFocusManager
+
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.Context
@@ -31,16 +33,14 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSessionService
-import app.vidxtube.core.model.AudioEnginePreset
-import app.vidxtube.core.model.AudioEqualizerBands
 import app.vidxtube.core.network.HttpRequestHeaderPolicy
 import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
 import app.vidxtube.core.model.ResolveOutcome
 import app.vidxtube.core.model.StreamVariantSelector
-import app.vidxtube.core.model.AudioStreamSelector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,7 +51,13 @@ import kotlinx.coroutines.withContext
 
 /** One long-lived player/session owner. UI surfaces only attach a MediaController. */
 @UnstableApi
-class VidXtubePlaybackService : MediaSessionService() {
+class VidxlyPlaybackService : MediaSessionService() {
+    companion object {
+        const val SESSION_ID = "vidxly_session"
+        const val NOTIFICATION_ID = 1001
+        const val CHANNEL_ID = "vidxly_video_channel"
+    }
+
     private var player: ExoPlayer? = null
     private val pcmSpectrumTap = PcmSpectrumTap()
     private var handoffVolumeAnimator: ValueAnimator? = null
@@ -66,13 +72,6 @@ class VidXtubePlaybackService : MediaSessionService() {
     private val extractionRepository by lazy {
         VideoExtractionRepository(NewPipeProvider(), YtDlpFallbackProvider(applicationContext))
     }
-    private var audioEffects: AudioEngineEffects? = null
-    private var audioEffectsSessionId: Int = 0
-    private var audioOnlyActive: Boolean = false
-    private var audioEnginePreset: AudioEnginePreset = AudioEnginePreset.FLAT
-    private var customEqGains: List<Int>? = null
-    private var preampMillibels: Int = 0
-    private val audioEnginePrefs by lazy { getSharedPreferences("dhwyani_audio_engine", MODE_PRIVATE) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
     private val skippedSegments = mutableSetOf<Int>()
@@ -130,14 +129,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 setHandleAudioBecomingNoisy(true)
             }
         player = exo
-        audioEnginePreset = AudioEnginePreset.fromId(audioEnginePrefs.getString("preset", AudioEnginePreset.FLAT.name))
-        customEqGains = parseCustomEq(audioEnginePrefs.getString(PlaybackCommands.EXTRA_CUSTOM_EQ, null))
-        preampMillibels = audioEnginePrefs.getInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0).coerceIn(-1_200, 0)
         exo.addListener(object : androidx.media3.common.Player.Listener {
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                syncAudioEffects(audioSessionId)
-            }
-
             override fun onPlayWhenReadyChanged(
                 playWhenReady: Boolean,
                 reason: Int
@@ -149,7 +141,10 @@ class VidXtubePlaybackService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 mainHandler.removeCallbacks(sponsorTicker)
-                if (isPlaying) mainHandler.post(sponsorTicker)
+                if (isPlaying) {
+                    PlaybackFocusManager.onVidxlyPlaybackStarting()
+                    mainHandler.post(sponsorTicker)
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -191,8 +186,15 @@ class VidXtubePlaybackService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         session = MediaSession.Builder(this, exo)
+            .setId(SESSION_ID)
             .setSessionActivity(sessionActivity)
             .build()
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this)
+                .setNotificationId(NOTIFICATION_ID)
+                .setChannelId(CHANNEL_ID)
+                .build()
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -239,76 +241,6 @@ class VidXtubePlaybackService : MediaSessionService() {
             }
             return START_NOT_STICKY
         }
-        if (commandIntent.action == PlaybackCommands.ACTION_CLEAR_AUDIO_SUCCESSOR ||
-            commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_SUCCESSOR) {
-            val activePlayer = player ?: return START_NOT_STICKY
-            if (!audioOnlyActive || activePlayer.currentMediaItem == null) return START_NOT_STICKY
-            val insertIndex = AudioSuccessorPolicy.insertIndex(
-                activePlayer.currentMediaItemIndex, activePlayer.mediaItemCount
-            ) ?: return START_NOT_STICKY
-            if (insertIndex < activePlayer.mediaItemCount) {
-                activePlayer.removeMediaItems(insertIndex, activePlayer.mediaItemCount)
-            }
-            if (commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_SUCCESSOR) {
-                val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)
-                val uri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_URI)
-                if (AudioSuccessorPolicy.isEligible(mediaId, uri, activePlayer.currentMediaItem?.mediaId)) {
-                    val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)
-                        ?.takeIf(String::isNotBlank)
-                    if (title != null) {
-                        val metadataBuilder = MediaMetadata.Builder().setTitle(title)
-                        commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)
-                            ?.takeIf(String::isNotBlank)?.let(metadataBuilder::setArtist)
-                        commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)
-                            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                            ?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
-                        metadataBuilder.setExtras(android.os.Bundle().apply {
-                            putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, true)
-                        })
-                        val item = MediaItem.Builder().setMediaId(mediaId!!).setUri(uri!!)
-                            .apply {
-                                commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_MIME)
-                                    ?.takeIf(String::isNotBlank)?.let { setMimeType(it) }
-                            }
-                            .setMediaMetadata(metadataBuilder.build()).build()
-                        val headers = parseHeaders(
-                            commandIntent.getStringExtra(PlaybackCommands.EXTRA_SUCCESSOR_HEADERS)
-                        )
-                        val source = DefaultMediaSourceFactory(httpFactory(headers)).createMediaSource(item)
-                        activePlayer.addMediaSource(insertIndex, source)
-                    }
-                }
-            }
-            return START_NOT_STICKY
-        }
-        if (commandIntent.action == PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET) {
-            audioEnginePreset = AudioEnginePreset.fromId(
-                commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET)
-            )
-            customEqGains = null
-            audioEnginePrefs.edit().putString("preset", audioEnginePreset.name)
-                .remove(PlaybackCommands.EXTRA_CUSTOM_EQ).apply()
-            applyAudioPreset()
-            return START_NOT_STICKY
-        }
-        if (commandIntent?.action == PlaybackCommands.ACTION_SET_AUDIO_PREAMP) {
-            preampMillibels = commandIntent.getIntExtra(PlaybackCommands.EXTRA_AUDIO_PREAMP, 0)
-                .coerceIn(-1_200, 0)
-            audioEnginePrefs.edit()
-                .putInt(PlaybackCommands.EXTRA_AUDIO_PREAMP, preampMillibels).apply()
-            applyAudioPreset()
-            return START_NOT_STICKY
-        }
-        if (commandIntent?.action == PlaybackCommands.ACTION_SET_CUSTOM_EQ) {
-            val gains = parseCustomEq(commandIntent.getStringExtra(PlaybackCommands.EXTRA_CUSTOM_EQ))
-            if (gains != null) {
-                customEqGains = gains
-                audioEnginePrefs.edit()
-                    .putString(PlaybackCommands.EXTRA_CUSTOM_EQ, gains.joinToString(",")).apply()
-                applyAudioPreset()
-            }
-            return START_NOT_STICKY
-        }
         // A sticky service restart has no fresh command intent. Preserve the
         // checkpoint's playWhenReady value so an intentionally paused session
         // remains paused after the stream recipe is rebuilt.
@@ -330,6 +262,7 @@ class VidXtubePlaybackService : MediaSessionService() {
         }
         val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
         if (!videoUri.isNullOrBlank()) {
+            PlaybackFocusManager.onVidxlyPlaybackStarting()
             val sabrMetadata = SabrPlaybackRegistry.take(
                 commandIntent.getStringExtra(PlaybackCommands.EXTRA_SABR_REGISTRY_ID)
             )
@@ -342,15 +275,10 @@ class VidXtubePlaybackService : MediaSessionService() {
             recoveryGeneration += 1L
             recoveryJob?.cancel()
             val activePlayer = player ?: return START_NOT_STICKY
-            val audioOnly = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
-            audioOnlyActive = audioOnly
             activePlayer.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                    .setContentType(if (audioOnly) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .build(),
-                true
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true
             )
-            syncAudioEffects()
             val requestedPosition = commandIntent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L)
             // The caller supplies the position captured from the failing/replaced stream.
             // Reusing currentPosition for the same mediaId can silently jump to zero after
@@ -372,7 +300,6 @@ class VidXtubePlaybackService : MediaSessionService() {
                 putString(PlaybackCommands.EXTRA_VIDEO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_VIDEO_HEADERS))
                 putString(PlaybackCommands.EXTRA_AUDIO_HEADERS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_HEADERS))
                 putString(PlaybackCommands.EXTRA_CAPTIONS, commandIntent.getStringExtra(PlaybackCommands.EXTRA_CAPTIONS))
-                putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnly)
                 putString(PlaybackCommands.EXTRA_SOURCE_URL, commandIntent.getStringExtra(PlaybackCommands.EXTRA_SOURCE_URL))
                 putInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, commandIntent.getIntExtra(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1))
                 putLong(PlaybackCommands.EXTRA_PREFERRED_BITRATE, commandIntent.getLongExtra(PlaybackCommands.EXTRA_PREFERRED_BITRATE, -1L))
@@ -396,7 +323,7 @@ class VidXtubePlaybackService : MediaSessionService() {
             if (sabrMetadata != null) {
                 val source = SabrPlaybackSourceFactory.create(this, sabrMetadata, videoItem)
                 activePlayer.setMediaSource(source, resumePosition)
-            } else if (audioOnly || audioUri == null) {
+            } else if (audioUri == null) {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
                 activePlayer.setMediaSource(source, resumePosition)
             } else {
@@ -423,15 +350,13 @@ class VidXtubePlaybackService : MediaSessionService() {
         val sourceUrl = extras.getString(PlaybackCommands.EXTRA_SOURCE_URL)
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return
         val mediaId = item.mediaId
-        val audioOnly = extras.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false)
         val previousAttempt = extras.getInt("recovery_attempt_count", 0).coerceIn(0, StreamRecoveryPolicy.MAX_ATTEMPTS_PER_ITEM)
         if (previousAttempt >= StreamRecoveryPolicy.MAX_ATTEMPTS_PER_ITEM) return
         recoveryJob?.cancel()
         val generation = ++recoveryGeneration
         recoveryJob = recoveryScope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                if (audioOnly) extractionRepository.resolveAudioOnly(sourceUrl)
-                else extractionRepository.resolve(sourceUrl)
+                extractionRepository.resolve(sourceUrl)
             }
             if (!PlaybackContinuityPolicy.isCurrentRecovery(
                     generation, recoveryGeneration, mediaId, active.currentMediaItem?.mediaId, player === active
@@ -441,16 +366,14 @@ class VidXtubePlaybackService : MediaSessionService() {
             if (streams.isEmpty()) return@launch
             val preferredHeight = extras.getInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1).takeIf { it > 0 }
             val preferredBitrate = extras.getLong(PlaybackCommands.EXTRA_PREFERRED_BITRATE, -1L).takeIf { it > 0L }
-            val initialIndex = if (audioOnly) AudioStreamSelector.selectIndex(streams, preferredBitrate) else {
-                val videoIndices = streams.indices.filter { !streams[it].isAudioOnly && streams[it].url.isNotBlank() }
-                val selected = StreamVariantSelector.selectIndex(videoIndices.map(streams::get), preferredHeight)
-                videoIndices.getOrNull(selected) ?: -1
-            }
+            val videoIndices = streams.indices.filter { !streams[it].isAudioOnly && streams[it].url.isNotBlank() }
+            val initialIndex = videoIndices.getOrNull(
+                StreamVariantSelector.selectIndex(videoIndices.map(streams::get), preferredHeight)
+            ) ?: -1
             val selectedIndex = if (previousAttempt == 0) initialIndex else {
                 // Re-map the previous quality against refreshed results; provider ordering is not stable.
                 val base = initialIndex
-                if (audioOnly) AudioStreamSelector.fallbackIndex(streams, base) ?: -1
-                else StreamVariantSelector.fallbackIndex(streams, base) ?: -1
+                StreamVariantSelector.fallbackIndex(streams, base) ?: -1
             }
             val variant = streams.getOrNull(selectedIndex) ?: return@launch
             val nextAttempt = if (previousAttempt == 0) StreamRecoveryPolicy.INITIAL_REFRESH_ATTEMPT
@@ -484,7 +407,7 @@ class VidXtubePlaybackService : MediaSessionService() {
                 .setMediaMetadata(metadata).setSubtitleConfigurations(parseCaptions(encodedCaptions))
                 .apply { variant.mimeType?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }.build()
             val videoFactory = cacheFactory(httpFactory(variant.httpHeaders), variant.httpHeaders)
-            val source = if (audioOnly || variant.audioUrl.isNullOrBlank()) {
+            val source = if (variant.audioUrl.isNullOrBlank()) {
                 DefaultMediaSourceFactory(videoFactory).createMediaSource(replacement)
             } else {
                 val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(variant.audioUrl!!)
@@ -506,36 +429,6 @@ class VidXtubePlaybackService : MediaSessionService() {
             active.playWhenReady = continuity.playWhenReady
             PlaybackDiagnostics.record(PlaybackDiagnosticEvent.RECOVERY_REQUESTED)
         }
-    }
-
-    private fun syncAudioEffects(audioSessionId: Int = player?.audioSessionId ?: 0) {
-        if (!audioOnlyActive || audioSessionId <= 0) {
-            audioEffects?.release()
-            audioEffects = null
-            audioEffectsSessionId = 0
-            return
-        }
-        if (audioEffectsSessionId != audioSessionId) {
-            audioEffects?.release()
-            audioEffects = AudioEngineEffects(audioSessionId)
-            audioEffectsSessionId = audioSessionId
-        }
-        applyAudioPreset()
-    }
-
-    private fun applyAudioPreset() {
-        if (!audioOnlyActive) {
-            audioEffects?.release()
-            audioEffects = null
-            audioEffectsSessionId = 0
-            return
-        }
-        customEqGains?.let { audioEffects?.applyCustom(it, preampMillibels) }
-            ?: audioEffects?.apply(audioEnginePreset, preampMillibels)
-    }
-    private fun parseCustomEq(encoded: String?): List<Int>? {
-        val values = encoded?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
-        return AudioEqualizerBands.normalize(values)
     }
 
     private fun persistCheckpointPosition(commitToDisk: Boolean = false) {
@@ -566,7 +459,6 @@ class VidXtubePlaybackService : MediaSessionService() {
             .putString("media_id", mediaId)
             .putString("title", source.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.take(256) ?: "YouTube media")
             .putString("artist", source.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.take(256))
-            .putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, source.getBooleanExtra(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
             .putLong("position_ms", PlaybackCheckpointPolicy.positionMs(positionMs))
             .putBoolean("was_playing", wasPlaying)
             .apply()
@@ -593,8 +485,6 @@ class VidXtubePlaybackService : MediaSessionService() {
             editor.putString("media_id", mediaId)
                 .putString("title", prefs.getString(PlaybackCommands.EXTRA_TITLE, null)?.take(256) ?: "YouTube media")
                 .putString("artist", prefs.getString(PlaybackCommands.EXTRA_ARTIST, null)?.take(256))
-                .putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY,
-                    prefs.getBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, false))
                 .putLong("position_ms", PlaybackCheckpointPolicy.positionMs(prefs.getLong("position_ms", 0L)))
                 .putBoolean("was_playing", prefs.getBoolean("was_playing", true))
         }
@@ -714,9 +604,6 @@ class VidXtubePlaybackService : MediaSessionService() {
         if (clearCheckpoint) checkpointPrefs.edit().clear().apply()
         sponsorSegments = emptyList()
         skippedSegments.clear()
-        audioEffects?.release()
-        audioEffects = null
-        audioEffectsSessionId = 0
         player?.run { playWhenReady = false; stop(); clearMediaItems() }
         session?.release(); session = null
         player?.release(); player = null

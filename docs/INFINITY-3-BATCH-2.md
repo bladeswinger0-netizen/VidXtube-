@@ -11,7 +11,7 @@
 - Added play/pause, current-track identity, progress-reactive micro-waveform, search handoff, close control and upward expansion.
 - Added horizontal drag-to-seek with bounded duration mapping and invalid/tiny gesture rejection.
 - Connected the VidxLY capsule's morph action to the app-level organ transition coordinator.
-- Kept the same service-owned Media3 session across VidxLY and Swarlyx transitions. Video-to-music handoff pauses video when required; returning to VidxLY can resolve a video rendition while preserving the intended playhead and play state.
+- Kept playback continuous within each organ while separating VidxLY and Swarlyx Media3 services. `PlaybackFocusManager` pauses the other organ when playback starts; each organ retains its own playhead, queue and service session.
 
 ### Quantum Morph and refraction
 - Added the 350 ms transition overlay and a tick-then-thud haptic detent, with a legacy waveform fallback.
@@ -48,3 +48,28 @@ The initial Batch 2 playback service attempted to call a non-existent `DefaultRe
 - Device checks remain necessary for Android 13+ AGSL rendering, legacy fallback, audio sink processor lifecycle, PiP handoff and playback continuity.
 
 Batch 2 is therefore recorded as **written**, not **verified** or **release complete**.
+
+## Playback dispatch hardening — 2026-12-30
+- Added the app-level `playbackRequest` generation to the shared playback `LaunchedEffect` keys. Selecting the same paused Swarlyx track again now produces a fresh service dispatch even when its canonical ID and resolved URL are unchanged; service playback snapshots are deliberately not used as effect keys, avoiding unintended restarts on ordinary play/pause state updates.
+- Guarded `startForegroundService` runtime failures at the coordinator boundary, logged the failing media ID, and surfaced a playback error in the UI instead of allowing an uncaught service-start exception to terminate the Activity.
+- Added source-integrity assertions for both behaviors.
+- This is a source-level regression correction. Android compilation, runtime service startup, Next/Previous behavior and device playback still require CI/device verification.
+
+## PDF architecture refactor — 2026-12-30
+
+Implemented source changes against `SrotInfinity_Master_Swarlyx_VidxLY_Spec.pdf`:
+
+- Split the runtime into `VidxlyPlaybackService` (`vidxly_session`, notification `1001`) and `SwarlyxPlaybackService` (`swarlyx_session`, notification `1002`), both registered in the app manifest.
+- Removed audio-only mode state and Swarlyx sound-profile command handling from the VidxLY service. Swarlyx DSP profile commands now target its own service.
+- Added `PlaybackFocusManager` for mutual pause coordination between the registered service controllers.
+- Added `VidxlyViewModel` and moved selected-video/adaptive-stream state ownership into it; the ViewModel also exposes VidxLY watch history and the attached player surface.
+- Added `SwarlyxViewModel`, wired SwarlyxScreen to the dedicated Swarlyx service, and routed single-track selection, queue selection, Next and Previous through the ViewModel.
+- Added the PDF's NewPipe progressive audio extractor, WEB_REMIX song search, RDAMVM radio queue and LRCLIB → YouTube Music InnerTube lyrics fallback. The audio extractor reuses the app's existing `NewPipeRuntime` so there is only one global NewPipe initialization.
+- Pinned NewPipeExtractor to `v0.27.1` and added `desugar_jdk_libs_nio:2.1.4` core-library desugaring.
+
+**Verification status:** source checks are being updated for the new architecture. Android Gradle compilation, unit tests, CI workflow, APK generation and device validation remain outstanding. This section records implementation work, not a verified build or release. No push has been performed.
+
+### Manifest ownership correction — 2026-12-30
+- Removed the duplicate VidxLY service declaration from the app manifest. The `core:player` library manifest is the single owner of `VidxlyPlaybackService`; the app manifest owns `SwarlyxPlaybackService`. The merged manifest therefore receives one declaration per independent Media3 service.
+- Added a source assertion to prevent reintroducing the duplicate.
+- Android manifest-merger execution remains pending because Gradle is unavailable in this environment.

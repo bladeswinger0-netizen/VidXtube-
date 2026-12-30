@@ -119,3 +119,14 @@ This archive is a consolidated source project, not a signed APK or a device-veri
 - Added the missing `navigationBarsPadding` layout import to `SwarlyxScreen.kt`.
 - These corrections are committed on the Batch 2 engineering branch. A fresh CI run against the updated branch head is required before marking Batch 2 verified.
 - Added a file-level Media3 `UnstableApi` opt-in to `PcmSpectrumTap.kt` after strict Android lint flagged the `AudioProcessor` API usage. This is a targeted API opt-in, not a lint-baseline bypass.
+
+## PDF dual-service refactor — 2026-12-30
+
+Source work now follows the master Swarlyx/VidxLY PDF: separate VidxLY and Swarlyx Media3 services, fixed session and notification identifiers, mutual-pause coordinator, separate organ ViewModels, dedicated Swarlyx NewPipe audio extraction, WEB_REMIX song search, RDAMVM radio, and LRCLIB → InnerTube lyrics fallback. SwarlyxScreen now connects to the Swarlyx service rather than the VidxLY service. NewPipeExtractor is pinned to the PDF's v0.27.1 and app core-library desugaring is enabled.
+
+**Not yet verified:** no Gradle wrapper or Gradle executable is available in this source-edit environment. Android compilation, unit tests, lint, CI workflow, APK generation and physical-device playback checks remain outstanding. Do not treat this source update as a successful build or release.
+
+### Manifest ownership correction — 2026-12-30
+- Removed the duplicate VidxLY service declaration from the app manifest. The `core:player` library manifest is the single owner of `VidxlyPlaybackService`; the app manifest owns `SwarlyxPlaybackService`. The merged manifest therefore receives one declaration per independent Media3 service.
+- Added a source assertion to prevent reintroducing the duplicate.
+- Android manifest-merger execution remains pending because Gradle is unavailable in this environment.

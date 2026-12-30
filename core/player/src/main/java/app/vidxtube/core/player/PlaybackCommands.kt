@@ -60,7 +60,7 @@ object PlaybackCommands {
         sabrMetadata: SabrPlaybackMetadata? = null
     ) {
         val registryId = sabrMetadata?.let(SabrPlaybackRegistry::register)
-        val intent = Intent(context, VidXtubePlaybackService::class.java).apply {
+        val intent = Intent(context, VidxlyPlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
             putExtra(EXTRA_VIDEO_MIME_TYPE, videoMimeType)
             putExtra(EXTRA_AUDIO_URI, audioUri)
@@ -108,7 +108,7 @@ object PlaybackCommands {
         headers: Map<String, String>
     ) {
         if (!AudioSuccessorPolicy.isEligible(mediaId, uri, null)) return
-        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+        context.startService(Intent(context, VidxlyPlaybackService::class.java)
             .setAction(ACTION_SET_AUDIO_SUCCESSOR)
             .putExtra(EXTRA_MEDIA_ID, mediaId)
             .putExtra(EXTRA_SUCCESSOR_URI, uri)
@@ -121,12 +121,12 @@ object PlaybackCommands {
 
     /** Discards the queued successor when Swarlyx's queue context changes. */
     fun clearAudioSuccessor(context: Context) {
-        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+        context.startService(Intent(context, VidxlyPlaybackService::class.java)
             .setAction(ACTION_CLEAR_AUDIO_SUCCESSOR))
     }
 
     fun setAudioEnginePreset(context: Context, preset: AudioEnginePreset) {
-        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+        context.startService(Intent().setClassName(context, "app.vidxtube.swarlyx.service.SwarlyxPlaybackService")
             .setAction(ACTION_SET_AUDIO_ENGINE_PRESET)
             .putExtra(EXTRA_AUDIO_ENGINE_PRESET, preset.name))
     }
@@ -134,13 +134,13 @@ object PlaybackCommands {
     fun setCustomEqualizer(context: Context, gainsMillibels: List<Int>) {
         require(gainsMillibels.size == 10)
         val encoded = gainsMillibels.joinToString(",") { it.coerceIn(-600, 600).toString() }
-        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+        context.startService(Intent().setClassName(context, "app.vidxtube.swarlyx.service.SwarlyxPlaybackService")
             .setAction(ACTION_SET_CUSTOM_EQ)
             .putExtra(EXTRA_CUSTOM_EQ, encoded))
     }
 
     fun setAudioPreamp(context: Context, preampMillibels: Int) {
-        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+        context.startService(Intent().setClassName(context, "app.vidxtube.swarlyx.service.SwarlyxPlaybackService")
             .setAction(ACTION_SET_AUDIO_PREAMP)
             .putExtra(EXTRA_AUDIO_PREAMP, preampMillibels.coerceIn(-1_200, 0)))
     }
@@ -148,20 +148,20 @@ object PlaybackCommands {
     fun updateSponsorSegments(context: Context, segments: List<Pair<Double, Double>>) {
         val encoded = segments.filter { it.first >= 0.0 && it.second > it.first }
             .joinToString(";") { "${it.first},${it.second}" }
-        context.startService(Intent(context, VidXtubePlaybackService::class.java)
+        context.startService(Intent(context, VidxlyPlaybackService::class.java)
             .setAction(ACTION_UPDATE_SPONSOR_SEGMENTS)
             .putExtra(EXTRA_SPONSOR_SEGMENTS, encoded))
     }
 
     fun pauseForOrganHandoff(context: Context) {
-        context.startService(Intent(context, VidXtubePlaybackService::class.java).setAction(ACTION_ORGAN_HANDOFF_PAUSE))
+        context.startService(Intent(context, VidxlyPlaybackService::class.java).setAction(ACTION_ORGAN_HANDOFF_PAUSE))
     }
 
     fun resumeAfterOrganHandoff(context: Context) {
-        context.startService(Intent(context, VidXtubePlaybackService::class.java).setAction(ACTION_ORGAN_HANDOFF_RESUME))
+        context.startService(Intent(context, VidxlyPlaybackService::class.java).setAction(ACTION_ORGAN_HANDOFF_RESUME))
     }
 
     fun stopAndDismiss(context: Context) {
-        context.startService(Intent(context, VidXtubePlaybackService::class.java).setAction(ACTION_STOP_AND_DISMISS))
+        context.startService(Intent(context, VidxlyPlaybackService::class.java).setAction(ACTION_STOP_AND_DISMISS))
     }
 }

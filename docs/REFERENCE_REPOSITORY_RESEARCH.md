@@ -70,7 +70,7 @@ This repo already has a multi-module Kotlin/Compose/Media3 foundation, a service
 ## Cross-repository architecture recommendation
 
 1. **Experience layer:** introduce `ExperienceMode.VIDEO | MUSIC` and two top-level shells with independent navigation/back-stack and presentation state. The transform control changes only this mode.
-2. **Canonical playback state:** one service-owned state contract: media ID, media kind, stream identity, queue + index, current position, duration, playWhenReady/isPlaying, repeat/shuffle, selected quality/audio format, captions/lyrics offset and playback generation.
+2. **Canonical playback state:** independent organ state contracts: VidxLY owns video identity, rendition, position and captions; Swarlyx owns audio identity, queue, lyrics, repeat/shuffle and playback generation. `PlaybackFocusManager` coordinates mutual pause without merging those states.
 3. **Track policy:** in Music mode, prefer a true audio-only rendition where available; if continuing an existing paired DASH session, disable/remove the video track only through a tested Media3 track-selection path. Do not restart from a newly resolved URI just to change shell.
 4. **Queue coordinator:** all play/next/add/remove/reorder/autoplay operations pass through one coordinator with generation tokens; video and music screens observe the same queue state but may present different metadata/actions.
 5. **Catalog vs resolver separation:** YouTube Music InnerTube catalog search/browse is not the same operation as resolving a playable media stream. Keep catalog results, normalized song metadata, and stream resolution separate.
@@ -100,7 +100,7 @@ This repo already has a multi-module Kotlin/Compose/Media3 foundation, a service
 
 ## Current project gap
 
-The current app has `VidXtubePlaybackService`, `PlaybackCommands`, a NewPipe-backed `VideoExtractionRepository`, and an audio-only playback flag. It does not yet have the complete two-shell architecture described above. The most urgent implementation is not a visual redesign: it is a canonical playback controller and an explicit experience-mode shell boundary, with tests proving that transform does not replace the active MediaItem or reset the playhead.
+The current app has `VidxlyPlaybackService`, `PlaybackCommands`, a NewPipe-backed `VideoExtractionRepository`, and an audio-only playback flag. It does not yet have the complete two-shell architecture described above. The most urgent implementation is not a visual redesign: it is a canonical playback controller and an explicit experience-mode shell boundary, with tests proving that transform does not replace the active MediaItem or reset the playhead.
 
 ## Validation gates
 

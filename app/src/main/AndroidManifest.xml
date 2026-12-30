@@ -24,7 +24,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name="app.vidxtube.core.player.VidXtubePlaybackService"
+            android:name="app.vidxtube.swarlyx.service.SwarlyxPlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>

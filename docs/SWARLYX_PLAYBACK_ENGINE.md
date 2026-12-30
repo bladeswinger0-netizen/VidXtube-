@@ -1,25 +1,9 @@
-# Swarlyx playback engine — recovery, privacy and transition status
+# Swarlyx playback engine
 
-## Playback ownership and stream lifetime
-
-- One service-owned Media3 ExoPlayer and MediaSession serve both VidxSrot and Swarlyx.
-- Swarlyx resolves and validates one immediate successor ahead of time. The successor is inserted into the same service-owned Media3 playlist immediately after the current item; an older staged successor is removed before replacement.
-- A successor must have a canonical 11-character YouTube media identity, differ from the active identity, and use an HTTPS stream URL. Recording matching and playable-audio filtering happen before the command is sent.
-- Signed stream URLs and request headers travel only in transient in-memory service commands and MediaItems. They are not written to the playback checkpoint, Room or diagnostics. The checkpoint stores stable identity/metadata, audio-only state, position and play intent. A sticky service restart without a fresh command is non-sticky so the Activity can re-resolve the stream.
-- Media3 media-item transition callbacks synchronize the active Swarlyx selection and listening history. The staged playlist avoids manually replacing the active source at the natural end of each track.
-- Repeat-one uses Media3 repeat-one. Repeat-all stages the next item in queue order, including wrap-around; a one-track repeat-all queue uses native repeat-one because no distinct successor exists. Shuffle order remains owned by the audio queue.
-- This is a single-player playlist-transition foundation, **not a guarantee of bit-perfect or gapless playback**. Network buffering, decoder reinitialization, source/container behavior and device scheduling can still create audible gaps. Crossfade is not implemented and must not be simulated with a second player.
-
-## Bounded recovery
-
-A recoverable stream failure is classified as either an expired/forbidden signed stream (HTTP 403 or 410), which can trigger a fresh extraction, or a transient transport/server failure (HTTP 408, 425, 429, 5xx, or I/O failure), which can enter the bounded recovery path.
-
-For each media item, the app allows one fresh extraction followed by at most two available alternate-rendition attempts. The shared StreamRecoveryPolicy owns this budget for both Swarlyx and VidxSrot. Ordinary permanent 4xx responses do not qualify as transient failures. Recovery preserves the captured playhead and play/pause intent.
-
-## Privacy-safe diagnostics
-
-Playback diagnostics are held in a bounded process-local buffer. Events contain only coarse state transitions; no track title, canonical media ID, stream URL, request headers, user/account identifier or exception message is retained. The buffer is not uploaded or persisted.
-
-## Validation boundary
-
-Unit tests and CI source/build gates cover queue policy, successor identity/URL validation, insertion position and playlist command wiring. GitHub CI cannot prove real-world gapless playback, YouTube stream availability, Bluetooth/headset behavior, OEM DSP compatibility, audio-focus behavior or process-death restoration. Those remain physical-device checks.
+- Swarlyx owns its own `SwarlyxPlaybackService`, ExoPlayer and MediaSession (`swarlyx_session`, notification `1002`). VidxLY owns the separate `VidxlyPlaybackService` and session (`vidxly_session`, notification `1001`).
+- `SwarlyxViewModel` resolves fresh progressive audio-only renditions through the shared NewPipe runtime and sends them only to the Swarlyx MediaController.
+- A selected song starts immediately. A selected collection persists the ordered queue and starts at the chosen index. Next/Previous use the Swarlyx queue policy and never route through VidxLY.
+- Radio requests use the RDAMVM InnerTube endpoint and append unique recommendations to the persistent Swarlyx queue.
+- `PlaybackFocusManager` pauses the other organ when either service starts playback.
+- Room stores canonical track IDs and metadata only. Expiring stream URLs are transient and are resolved again when needed.
+- LRCLIB is the primary lyrics provider; YouTube Music InnerTube is the fallback. Lyrics and user sync offsets remain keyed to canonical media ID.

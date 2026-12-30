@@ -7,7 +7,7 @@ import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioEqualizerBands
 
 /** Owns optional DSP effects for one Media3 audio session; OEM failures never interrupt playback. */
-internal class AudioEngineEffects(sessionId: Int) {
+class AudioEngineEffects(sessionId: Int) {
     private val equalizer: Equalizer? = runCatching { Equalizer(0, sessionId) }.getOrNull()
     private val bassBoost: BassBoost? = runCatching { BassBoost(0, sessionId) }.getOrNull()
     private val virtualizer: Virtualizer? = runCatching { Virtualizer(0, sessionId) }.getOrNull()

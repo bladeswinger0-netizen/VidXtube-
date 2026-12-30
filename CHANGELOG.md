@@ -167,3 +167,22 @@ No Android Gradle build or device run was possible in the packaging workspace. T
 - The playback service no longer substitutes a potentially reset ExoPlayer position after an expired URL failure.
 - The checkpoint recipe is written with the exact replacement position before the new media source is prepared, closing the short crash window before the periodic checkpoint ticker runs.
 - Source-only checks guard the explicit-position path and reject reintroduction of the stale same-media-ID position override.
+
+## Batch 2 playback dispatch hardening — 2026-12-30
+- Playback command dispatch now keys off the explicit playback request generation, allowing a paused track to be selected again without relying on a changed stream URL or media ID.
+- Foreground playback-service startup exceptions are logged and surfaced as a recoverable playback error rather than escaping the app-level Compose coordinator.
+- Added source-integrity regression checks. Android build and device playback remain pending.
+
+## 3.0.0-infinity-dev — PDF dual-service architecture
+
+- Split VidxLY and Swarlyx into independent Media3 playback services and sessions with separate notification IDs.
+- Added mutual-pause coordination and dedicated VidxLY / Swarlyx ViewModels.
+- Added Swarlyx NewPipe audio extraction, YouTube Music InnerTube song search and RDAMVM radio, and LRCLIB with InnerTube lyrics fallback.
+- Moved Swarlyx sound-effect command ownership to the Swarlyx playback service.
+- Aligned NewPipeExtractor and core-library desugaring dependencies with the master PDF.
+- Android build and physical-device verification are still pending.
+
+### Manifest ownership correction — 2026-12-30
+- Removed the duplicate VidxLY service declaration from the app manifest. The `core:player` library manifest is the single owner of `VidxlyPlaybackService`; the app manifest owns `SwarlyxPlaybackService`. The merged manifest therefore receives one declaration per independent Media3 service.
+- Added a source assertion to prevent reintroducing the duplicate.
+- Android manifest-merger execution remains pending because Gradle is unavailable in this environment.

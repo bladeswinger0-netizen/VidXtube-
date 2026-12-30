@@ -24,7 +24,7 @@ required=(
   core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioStreamHealthPolicyTest.kt
   core/model/src/test/java/app/vidxtube/core/model/AudioTrackMatchPolicyTest.kt
-  core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
+  core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt
   core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt
   core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
   core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
@@ -58,7 +58,7 @@ assert_contains() {
   grep -Fq -- "$2" "$1" || { echo "FAIL: expected '$2' in $1"; exit 1; }
 }
 APP=app/src/main/java/app/vidxtube/MainActivity.kt
-PLAYER=core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt
+PLAYER=core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt
 EXTRACT=core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt
 DB=core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt
 COMM=core/community/src/main/java/app/vidxtube/core/community/CommunityApi.kt
@@ -68,101 +68,65 @@ SWARLYX=app/src/main/java/app/vidxtube/SwarlyxScreen.kt
 python3 - <<'PY'
 from pathlib import Path
 activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
-model = Path("core/model/src/main/java/app/vidxtube/core/model/AudioTrackMatchPolicy.kt").read_text(encoding="utf-8")
-test = Path("core/model/src/test/java/app/vidxtube/core/model/AudioTrackMatchPolicyTest.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/vidxly/VidxlyViewModel.kt").read_text(encoding="utf-8")
 resolved = activity.index("is ResolveOutcome.Resolved -> {")
-match = activity.index("AudioTrackMatchPolicy.evaluate(video, outcome.video)", resolved)
-stream_select = activity.index("streamVariants = if (audioOnlyMode)", match)
-assert match < stream_select, "Swarlyx must validate track identity before accepting stream variants"
-assert "if (requestId == playbackRequest && audioOnlyMode)" in activity[resolved:match]
-assert "DEFAULT_DURATION_TOLERANCE_SECONDS = 5L" in model
-assert "requested.id != resolved.id" in model
-assert "requestedTitle != resolvedTitle" in model
-assert "requestedArtist != resolvedArtist" in model
-assert "difference > tolerance" in model
-for case in ("acceptsExactRecordingAndFiveSecondDurationDifference",
-             "rejectsDurationDifferenceGreaterThanFiveSeconds",
-             "rejectsDifferentCanonicalRecordingId",
-             "rejectsTitleMismatch",
-             "rejectsArtistMismatchButNormalizesTopicChannelSuffix",
-             "toleratesUnavailableOptionalMetadata"):
-    assert case in test, f"Missing audio match test: {case}"
-print("PASS: Swarlyx recording identity and ±5-second duration gate precede stream acceptance")
+stream_update = activity.index("vidxlyViewModel.updateAdaptiveStreams(resolvedVideoVariants)", resolved)
+assert resolved < stream_update
+assert "val selectedVideo by vidxlyViewModel.selectedVideo.collectAsState()" in activity
+assert "val streamVariants by vidxlyViewModel.adaptiveStreams.collectAsState()" in activity
+assert "dao.observeHistory()" in vm
+assert "fun attachPlayerSurface(controller: MediaController?)" in vm
+assert "fun updateAdaptiveStreams(streams: List<StreamVariant>)" in vm
+print("PASS: VidxLY ViewModel owns selected video, adaptive streams, player surface and watch history")
 PY
 
-# Selecting a Swarlyx track must not race ahead of its durable queue update.
+# Swarlyx owns its own MediaSession, extraction, queue, search, radio and lyrics pipeline.
 python3 - <<'PY'
 from pathlib import Path
-source = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
-start = source.index("fun playTracks(")
-end = source.index("\n    fun search()", start)
-block = source[start:end]
-assert block.index("dao.replaceAudioQueue") < block.index("onPlay(queue, index)"), (
-    "Swarlyx must persist its replacement queue before starting the selected track"
-)
-assert "catch (cancelled: CancellationException)" in block, (
-    "Swarlyx queue persistence must propagate coroutine cancellation"
-)
-assert "The audio queue could not be saved" in block, (
-    "Swarlyx must surface queue persistence failures"
-)
-
-# Audio-only Swarlyx handoffs must never construct a merged video/audio source.
-player = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
-audio_source_branch = player.index("if (audioOnly || audioUri == null)")
-merge_branch = player.index("MergingMediaSource(videoSource, audioSource)")
-assert audio_source_branch < merge_branch
-assert "if (audioOnly || audioUri == null)" in player, (
-    "Audio-only playback must use one genuine audio source, not a merged source pair"
-)
-assert "val audioQueueMutex = remember { Mutex() }" in source, (
-    "Swarlyx queue mutations must share a composition-scoped mutex"
-)
-enqueue_start = source.index("fun enqueueTrack(")
-play_start = source.index("fun playTracks(", enqueue_start)
-enqueue_block = source[enqueue_start:play_start]
-assert "audioQueueMutex.withLock" in enqueue_block, (
-    "Swarlyx enqueue must serialize its read-modify-write operation"
-)
-assert "dao.getAudioQueue()" in enqueue_block, (
-    "Swarlyx enqueue must read the latest persisted queue while holding the lock"
-)
-assert source.count("audioQueueMutex.withLock") >= 3, (
-    "Swarlyx enqueue, play-selection, and removal must share the queue mutex"
-)
-assert "val remaining = dao.getAudioQueue()" in source, (
-    "Swarlyx queue removal must read the latest persisted queue, not a stale Compose snapshot"
-)
-assert "onQueueChanged(queue)" in block, (
-    "Swarlyx must publish the exact queue snapshot that was persisted before playback"
-)
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+service = Path("app/src/main/java/app/vidxtube/swarlyx/service/SwarlyxPlaybackService.kt").read_text(encoding="utf-8")
+video = Path("core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt").read_text(encoding="utf-8")
+manager = Path("core/player/src/main/java/app/vidxtube/core/player/organ/PlaybackFocusManager.kt").read_text(encoding="utf-8")
+manifest = Path("app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+assert "SwarlyxPlaybackService::class.java" in vm
+assert "SwarlyxViewModel.Factory(context, dao)" in screen
+assert "playTrackWithRadio" in screen and "playNewQueue" in screen
+assert "swarlyxViewModel.skipNext()" in screen and "swarlyxViewModel.skipPrevious()" in screen
+assert "ComponentName(appContext, SwarlyxPlaybackService::class.java)" in vm
+assert "SwarlyxAudioExtractor" in vm and "YtMusicRadioQueueClient" in vm
+assert "LrclibLyricsRepository" in vm and "YtMusicInnerTubeLyricsClient" in vm
+assert "dao.replaceAudioQueue" in vm
+assert 'SESSION_ID = "swarlyx_session"' in service and "NOTIFICATION_ID = 1002" in service
+assert 'SESSION_ID = "vidxly_session"' in video and "NOTIFICATION_ID = 1001" in video
+assert "SwarlyxPlaybackService" in manifest
+player_manifest = Path("core/player/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+assert "VidxlyPlaybackService" in player_manifest
+assert "VidxlyPlaybackService" not in manifest, "VidxLY must not be duplicated in the app manifest"
+assert "onSwarlyxPlaybackStarting" in manager and "onVidxlyPlaybackStarting" in manager
+assert "audioOnlyActive" not in video and "EXTRA_AUDIO_ONLY" not in video
+print("PASS: PDF dual-service architecture and Swarlyx ViewModel wiring")
+PY
 
 # Every audio queue handoff must preserve VidxSrot's independent video Up Next context.
-activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
-audio_failure_start = activity.index("if (audioOnlyRequested) {")
-audio_failure_end = activity.index("val failedIndex = autoplayItems.indexOfFirst", audio_failure_start)
-audio_failure = activity[audio_failure_start:audio_failure_end]
-assert "updateAutoplayContext = false" in audio_failure, (
-    "Skipping an unavailable Swarlyx track must not replace VidxSrot's video Up Next state"
-)
-ended_start = activity.index("if (audioOnlyMode) {", activity.index("fun handleVideoEnded()"))
-ended_end = activity.index("} else {", ended_start)
-audio_ended = activity[ended_start:ended_end]
-assert "updateAutoplayContext = false" in audio_ended, (
-    "Natural Swarlyx queue advance must not replace VidxSrot's video Up Next state"
-)
-assert "autoplayItemsForVideo = autoplayItems" not in audio_failure + audio_ended, (
-    "Audio queue transitions must not pass the video autoplay list as their queue"
-)
-open_video_start = activity.index("fun openVideo(")
-open_video_end = activity.index("LaunchedEffect(playbackSessionChecked", open_video_start)
-open_video = activity[open_video_start:open_video_end]
-reset_guard = open_video.index("if (updateAutoplayContext && !isAutomaticRefresh)")
-reset_assignment = open_video.index("recommendationsOwnUpNext = false")
-assert reset_guard < reset_assignment, (
-    "Swarlyx track selection must preserve VidxSrot's recommendations-owned Up Next mode"
-)
-print("PASS: Swarlyx queue persistence, playback ordering, mutation serialization, and cross-queue isolation")
+python3 - <<'PY'
+from pathlib import Path
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+search = Path("app/src/main/java/app/vidxtube/swarlyx/search/YtMusicInnerTubeClients.kt").read_text(encoding="utf-8")
+tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt").read_text(encoding="utf-8")
+assert "extractor.extractBestAudio(track.watchUrl)" in vm
+assert "AudioQueuePolicy.nextAfterFailure(" in vm
+assert "radioClient.fetchRadioQueue" in vm
+assert '"RDAMVM$seedVideoId"' in search
+assert '"WEB_REMIX"' in search and 'FILTER_SONGS' in search
+assert "playTrackWithRadio" in vm and "playNewQueue" in vm
+for case in ("unavailableTrackSkipsForwardWithoutRepeatingFailedItems",
+             "unavailableTrackWrapsOnlyForRepeatAll",
+             "unavailableTrackUsesValidatedShuffleOrder",
+             "unavailableQueueTerminatesWhenEveryOtherTrackFailed"):
+    assert case in tests, f"Missing queue failure test: {case}"
+print("PASS: Swarlyx owns extraction, verified queue navigation and RDAMVM radio")
 PY
 
 # The two personalities must be separate conditional shell roots, not nested scaffolds.
@@ -216,6 +180,21 @@ if grep -Fqi 'AI-assisted development' app/src/main/java/app/vidxtube/AboutScree
 if grep -Fq 'installedVersion(context)' app/src/main/java/app/vidxtube/AboutScreen.kt; then echo 'FAIL: application details must remain omitted from About'; exit 1; fi
 assert_contains "$APP" 'YtDlpFallbackProvider(context.applicationContext)'
 assert_contains "$APP" 'PlaybackCommands.play'
+python3 - <<'PY_CHECK'
+from pathlib import Path
+activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+start = activity.index("// Playback belongs to the shared app coordinator")
+end = activity.index("    fun closePlayer()", start)
+playback_effect = activity[start:end]
+assert "LaunchedEffect(\n        playbackRequest," in playback_effect, (
+    "Every explicit openVideo request, including replaying the same paused track, must retrigger playback dispatch"
+)
+assert "catch (exception: RuntimeException)" in playback_effect, (
+    "Foreground-service startup failures must be surfaced instead of crashing the Compose playback coordinator"
+)
+assert "currentPlaybackPlayWhenReady" in playback_effect, "Playback dispatch must preserve the selected play intent"
+print("PASS: explicit playback requests retrigger same-track playback and service-start failures are surfaced")
+PY_CHECK
 assert_contains "$APP" 'Playback belongs to the shared app coordinator'
 assert_contains "$APP" 'extractionRepository.resolveAudioOnly(video.url)'
 assert_contains "$APP" 'livePositionMs, wasPlaying ->'
@@ -229,7 +208,6 @@ assert_contains "$APP" 'LaunchedEffect('
 assert_contains "$APP" 'startPlayback = false, // shared coordinator starts both video and audio experiences'
 assert_contains "$APP" 'audioOnlyMode = extras?.getBoolean('
 assert_contains "$APP" 'PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnlyMode'
-assert_contains "$PLAYER" 'putBoolean(PlaybackCommands.EXTRA_AUDIO_ONLY, audioOnly)'
 assert_contains "$APP" 'enterPictureInPictureMode(pictureInPictureParams())'
 assert_contains "$APP" 'onPictureInPictureModeChanged'
 if grep -Fq 'PipPlayerActivity' app/src/main/AndroidManifest.xml; then echo 'FAIL: duplicate PiP activity remains registered'; exit 1; fi
@@ -246,7 +224,7 @@ assert_contains "$PLAYER" 'private fun migrateLegacyStreamCheckpoint()'
 assert_contains "$PLAYER" 'editor.commit()'
 python3 - <<'PY'
 from pathlib import Path
-service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+service = Path("core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt").read_text(encoding="utf-8")
 start = service.index("private fun saveCheckpointRecipe(")
 end = service.index("\n    /**", start)
 recipe = service[start:end]
@@ -342,10 +320,6 @@ assert_contains "$APP" 'onToggleFullscreen'
 assert_contains "$APP" 'Compact, video-first transport'
 assert_contains 'app/src/main/res/layout/player_view_texture.xml' 'app:surface_type="surface_view"'
 assert_contains "$APP" 'StreamVariantSelector.qualityOptionIndices(streamVariants).forEach { index ->'
-assert_contains "$APP" 'AudioStreamSelector.bestIndex(streamVariants)'
-assert_contains "$APP" 'AudioStreamSelector.fallbackIndex('
-assert_contains "$SWARLYX" 'onRecoverableStreamError(player.currentPosition.coerceAtLeast(0L))'
-assert_contains "$SWARLYX" 'StreamErrorClassifier.isRecoverable(error)'
 assert_contains "core/model/src/test/java/app/vidxtube/core/model/AudioStreamSelectorTest.kt" 'fallbackPrefersNearestLowerAudioBitrate'
 assert_contains "$APP" 'streamPrimaryLabel(variant)'
 assert_contains "$APP" 'StreamVariantSelector.standardQualityLabel(height)'
@@ -434,8 +408,8 @@ if grep -RIn 'fallbackToDestructiveMigration' app core --include='*.kt'; then
 fi
 
 # Obvious embedded credentials/private keys are not acceptable in source archives.
-if grep -RInE 'AIza[0-9A-Za-z_-]{30,}|BEGIN PRIVATE KEY|BEGIN RSA PRIVATE KEY' \
-  --exclude-dir=.gradle --exclude-dir=build --exclude='*.md' --exclude='check_source_only.sh' --exclude='check_project.sh' .; then
+if grep -RInE --binary-files=without-match 'AIza[0-9A-Za-z_-]{30,}|BEGIN PRIVATE KEY|BEGIN RSA PRIVATE KEY' \
+  --exclude-dir=.gradle --exclude-dir=build --exclude='*.md' --exclude='*.zip' --exclude='*.apk' --exclude='check_source_only.sh' --exclude='check_project.sh' .; then
   echo 'FAIL: possible embedded credential found'; exit 1
 fi
 
@@ -453,12 +427,13 @@ assert "currentPositionMs = currentPlaybackPositionMs" in main
 assert "playWhenReady = currentPlaybackPlayWhenReady" in main
 assert "if (enteringMusic) false else currentStreamIsAudioOnly" in policy
 commands = Path("core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt").read_text(encoding="utf-8")
-service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+service = Path("core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt").read_text(encoding="utf-8")
 assert "EXTRA_PLAY_WHEN_READY" in commands
 assert "commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)" in service
-assert "onPlaybackSnapshot = { positionMs, playWhenReady, isPlaying ->" in main
-assert "onPlaybackPlayingChanged(isPlaying)" in main
-print("PASS: experience handoff preserves the active session, live position, and play intent")
+assert "PlaybackFocusManager.registerVidxly(it)" in main
+assert "PlaybackFocusManager.onVidxlyPlaybackStarting()" in service
+assert "PlaybackFocusManager.registerSwarlyx(mediaController)" in Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+print("PASS: independent organ controllers register with mutual-pause coordination")
 PY
 
 python3 - <<'PY'
@@ -481,7 +456,7 @@ main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding
 assert "private enum class ExperienceMode { VIDEO, MUSIC }" in main
 assert "var experienceMode by rememberSaveable" in main
 assert 'shellStateHolder.SaveableStateProvider("swarlyx")' in main
-effect_start = main.index("    LaunchedEffect(\n        streamUrl, streamAudioUrl")
+effect_start = main.index("    LaunchedEffect(\n        playbackRequest, streamUrl, streamAudioUrl")
 effect_end = main.index("    ) {", effect_start)
 effect_keys = main[effect_start:effect_end]
 assert "currentPlaybackPlayWhenReady" not in effect_keys, (
@@ -497,7 +472,7 @@ PY
 
 python3 - <<'PY'
 from pathlib import Path
-service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
+service = Path("core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt").read_text(encoding="utf-8")
 assert "override fun onPlayWhenReadyChanged(" in service
 assert "persistCheckpointPosition()" in service.split("override fun onPlayWhenReadyChanged(", 1)[1].split("override fun onIsPlayingChanged", 1)[0]
 assert "val requestedPlayWhenReady = commandIntent.getBooleanExtra(PlaybackCommands.EXTRA_PLAY_WHEN_READY, true)" in service
@@ -531,23 +506,27 @@ assert_contains "core/network/src/test/java/app/vidxtube/core/network/LyricsRepo
 python3 - <<'PY'
 from pathlib import Path
 main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
-playback = main.split("onPlay = { tracks, selectedIndex ->", 1)[1].split("onPlaybackSnapshot =", 1)[0]
-assert "audioOnlyRequested = true" in playback
-assert "updateAutoplayContext = false" in playback
-assert "autoplayItemsForVideo = autoplayItems" not in playback
-open_video = main.split("fun openVideo(", 1)[1].split("fun closePlayer(", 1)[0]
+screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+open_video_start = main.index("fun openVideo(")
+open_video_end = main.index("LaunchedEffect(playbackSessionChecked", open_video_start)
+open_video = main[open_video_start:open_video_end]
 assert "updateAutoplayContext: Boolean = true" in open_video
 assert "if (updateAutoplayContext)" in open_video
-print("PASS: Swarlyx playback preserves VidxSrot's independent autoplay context")
+assert "onPlay = { tracks, selectedIndex ->" not in main
+assert "SwarlyxPlaybackService::class.java" in vm
+assert "VidxlyPlaybackService::class.java" not in screen
+assert "onTrackTransition:" not in screen
+print("PASS: Swarlyx playback is isolated from VidxLY's video playback route")
 PY
 
 
 python3 - <<'PY'
 from pathlib import Path
 screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
-queue_block = screen.split("val queuedTracks = remember(queuedEntities)", 1)[1].split("val savedTracks", 1)[0]
-assert "LaunchedEffect(queuedTracks)" in queue_block
-assert "onQueueChanged(queuedTracks)" in queue_block
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+assert "val vmQueuedTracks by swarlyxViewModel.queuedTracks.collectAsState()" in screen
+assert "dao.getAudioQueue().map(AudioQueueEntity::toTrack)" in Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
 print("PASS: persisted Swarlyx queue is rehydrated into the playback coordinator")
 PY
 
@@ -574,8 +553,8 @@ assert_contains "$SWARLYX" 'PREAMP · HEADROOM'
 assert_contains "$SWARLYX" 'PlaybackCommands.setAudioPreamp(context, preampMillibels)'
 AUDIO_EFFECTS=core/player/src/main/java/app/vidxtube/core/player/AudioEngineEffects.kt
 assert_contains "$AUDIO_EFFECTS" 'AudioEqualizerBands.applyPreampAndHeadroom(gains, preampMillibels)'
-assert_contains "$PLAYER" 'ACTION_SET_AUDIO_PREAMP'
-assert_contains "$PLAYER" 'audioEffects?.apply(audioEnginePreset, preampMillibels)'
+assert_contains "app/src/main/java/app/vidxtube/swarlyx/service/SwarlyxPlaybackService.kt" 'ACTION_SET_AUDIO_PREAMP'
+assert_contains "app/src/main/java/app/vidxtube/swarlyx/service/SwarlyxPlaybackService.kt" 'effects?.apply(preset, preampMillibels)'
 echo 'PASS: source structure and required integrations are present'
 LYRICS_UI=app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt
 assert_contains "$SWARLYX" 'lyricsFullScreenOpen'
@@ -604,6 +583,7 @@ echo 'PASS: Swarlyx immersive lyrics uses the shared player clock and manual syn
 python3 - <<'PY'
 from pathlib import Path
 screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
 adapter = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/YouTubeMusicRepository.kt").read_text(encoding="utf-8")
 contract = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/MusicCatalogueProvider.kt").read_text(encoding="utf-8")
 gateway = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/MusicSourceGateway.kt").read_text(encoding="utf-8")
@@ -618,10 +598,11 @@ PY
 
 python3 - <<'PY'
 from pathlib import Path
-activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
+extractor = Path("app/src/main/java/app/vidxtube/swarlyx/extraction/SwarlyxAudioExtractor.kt").read_text(encoding="utf-8")
 policy = Path("core/model/src/main/java/app/vidxtube/core/model/AudioStreamHealthPolicy.kt").read_text(encoding="utf-8")
 tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioStreamHealthPolicyTest.kt").read_text(encoding="utf-8")
-assert "AudioStreamHealthPolicy.filterPlayableAudio(outcome.streams)" in activity
+assert "filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP" in extractor
+assert "NewPipeRuntime.initialize()" in extractor
 assert "uri.scheme.equals(\"https\"" in policy
 assert "mime.startsWith(\"audio/\")" in policy
 assert "uri.rawUserInfo != null" in policy
@@ -630,36 +611,25 @@ for case in ("acceptsHttpsAudioRendition", "rejectsHttpAndMalformedUrls",
              "toleratesMissingMimeAndBitrateButRejectsDuplicateUrls",
              "rejectsCredentialsAndLocalhost"):
     assert case in tests
-print("PASS: Swarlyx filters insecure, malformed and non-audio stream candidates before playback")
+print("PASS: Swarlyx extractor accepts genuine progressive audio-only streams")
 PY
 python3 - <<'PY'
 from pathlib import Path
-activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
-policy = Path("core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+search = Path("app/src/main/java/app/vidxtube/swarlyx/search/YtMusicInnerTubeClients.kt").read_text(encoding="utf-8")
 tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt").read_text(encoding="utf-8")
-assert "extractionRepository.resolveAudioOnly(nextTrack.url)" in activity
-assert "withTimeout(15_000L)" in activity
-assert "preResolvedAudio = nextTrack.id to resolved" in activity
-assert "prefetchedAudio?.second" in activity
-assert "AudioTrackMatchPolicy.evaluate(nextTrack, resolved.video)" in activity
-assert "val candidates = AudioStreamHealthPolicy.filterPlayableAudio(resolved.streams)" in activity
-assert "AudioStreamSelector.bestIndex(candidates)" in activity
-assert "PlaybackCommands.setAudioSuccessor(" in activity
-assert "PlaybackCommands.clearAudioSuccessor(" in activity
-assert "onTrackTransition = { mediaId ->" in activity
-service = Path("core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt").read_text(encoding="utf-8")
-commands = Path("core/player/src/main/java/app/vidxtube/core/player/PlaybackCommands.kt").read_text(encoding="utf-8")
-assert "AudioSuccessorPolicy.insertIndex(" in service
-assert "activePlayer.addMediaSource(insertIndex, source)" in service
-assert "AudioSuccessorPolicy.isEligible(" in commands
-assert "AudioQueuePolicy.nextAfterFailure(" in activity
-assert "audioFailureHistory = audioFailureHistory + video.id" in activity
+assert "extractor.extractBestAudio(track.watchUrl)" in vm
+assert "AudioQueuePolicy.nextAfterFailure(" in vm
+assert "radioClient.fetchRadioQueue" in vm
+assert '"RDAMVM$seedVideoId"' in search
+assert '"WEB_REMIX"' in search and 'FILTER_SONGS' in search
+assert "playTrackWithRadio" in vm and "playNewQueue" in vm
 for case in ("unavailableTrackSkipsForwardWithoutRepeatingFailedItems",
              "unavailableTrackWrapsOnlyForRepeatAll",
              "unavailableTrackUsesValidatedShuffleOrder",
              "unavailableQueueTerminatesWhenEveryOtherTrackFailed"):
     assert case in tests, f"Missing queue failure test: {case}"
-print("PASS: Swarlyx pre-resolves one verified next track and bounds unavailable-track skipping")
+print("PASS: Swarlyx owns extraction, verified queue navigation and RDAMVM radio")
 PY
 
 # Swarlyx premium sound profiles expose only bounded ten-band curves and a persisted custom reset.
@@ -668,6 +638,7 @@ from pathlib import Path
 preset = Path("core/model/src/main/java/app/vidxtube/core/model/AudioEnginePreset.kt").read_text(encoding="utf-8")
 test = Path("core/model/src/test/java/app/vidxtube/core/model/AudioEnginePresetTest.kt").read_text(encoding="utf-8")
 screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
 for profile in ("PODCAST", "CLASSICAL", "ELECTRONIC", "NIGHT"):
     assert profile in preset, f"Missing Swarlyx sound profile: {profile}"
 assert "expandedProfilesHaveDistinctIntentAndStableIds" in test
@@ -680,6 +651,7 @@ PY
 python3 - <<'PY'
 from pathlib import Path
 screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
 policy = Path("app/src/main/java/app/vidxtube/SwarlyxNavigationPolicy.kt").read_text(encoding="utf-8")
 tests = Path("app/src/test/java/app/vidxtube/SwarlyxNavigationPolicyTest.kt").read_text(encoding="utf-8")
 for route in ("DISCOVER", "LIBRARY", "QUEUE", "HISTORY", "PLAYLISTS",
@@ -702,12 +674,17 @@ PY
 python3 - <<'PY'
 from pathlib import Path
 screen = Path("app/src/main/java/app/vidxtube/SwarlyxScreen.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
 main = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text(encoding="utf-8")
-assert "onPlaybackSnapshot(positionMs, player.playWhenReady, player.isPlaying)" in screen
-assert "delay(100L)" in screen, "Handoff snapshot cadence must remain at 10 Hz"
-assert "currentPlaybackPositionMs = positionMs.coerceAtLeast(0L)" in main
-assert "currentPlaybackPlayWhenReady = playWhenReady" in main
-print("PASS: shared-session handoff snapshot refreshes position and play intent at 10 Hz")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+assert "swarlyxViewModel.setQueuePolicy(repeatMode" in screen
+assert "val vmLyrics by swarlyxViewModel.lyrics.collectAsState()" in screen
+assert "val positionMs: StateFlow<Long>" in vm
+assert "val isPlaying: StateFlow<Boolean>" in vm
+assert "onPlaybackSnapshot" not in screen
+assert "onTrackTransition:" not in screen
+assert "selectedVideo by vidxlyViewModel.selectedVideo.collectAsState()" in main
+print("PASS: independent ViewModels keep organ playback snapshots and queues isolated")
 PY
 
 assert_contains "core/network/src/main/java/app/vidxtube/core/network/LyricsRepository.kt" 'lyricsPlus.findLyrics(title, it, duration)'
@@ -781,39 +758,23 @@ PY
 # Media3 successor staging and repeat edge cases must remain covered by source checks.
 python3 - <<'PY'
 from pathlib import Path
-queue = Path('core/model/src/main/java/app/vidxtube/core/model/AudioQueuePolicy.kt').read_text()
-queue_tests = Path('core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt').read_text()
-successor = Path('core/player/src/main/java/app/vidxtube/core/player/AudioSuccessorPolicy.kt').read_text()
-successor_tests = Path('core/player/src/test/java/app/vidxtube/core/player/AudioSuccessorPolicyTest.kt').read_text()
-screen = Path('app/src/main/java/app/vidxtube/SwarlyxScreen.kt').read_text()
-service = Path('core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt').read_text()
-assert 'shouldRepeatCurrent(queueSize: Int' in queue
-assert 'repeatAllUsesNativeRepeatForASingleTrackQueue' in queue_tests
-assert 'repeatOneUsesNativeRepeatForAnyNonEmptyQueue' in queue_tests
-assert 'AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)' in screen
-assert 'it.startsWith("https://")' in successor and 'it.startsWith("http://")' not in successor
-assert 'rejectsInvalidIdentityAndNonHttpsStream' in successor_tests
-assert 'ACTION_SET_AUDIO_SUCCESSOR' in service and 'ACTION_CLEAR_AUDIO_SUCCESSOR' in service
-assert 'onMediaItemTransition' in screen and 'onTrackTransition(videoId)' in screen
-print('PASS: HTTPS-only successor validation, transition sync, and repeat edge cases')
-PY
-
-python3 - <<'PY'
-from pathlib import Path
 model = Path("core/model/src/main/java/app/vidxtube/core/model/BhavishyaPreferencePolicy.kt").read_text()
 tests = Path("core/model/src/test/java/app/vidxtube/core/model/BhavishyaPreferencePolicyTest.kt").read_text()
 db = Path("core/database/src/main/java/app/vidxtube/core/database/VidXtubeDatabase.kt").read_text()
 dao = Path("core/database/src/main/java/app/vidxtube/core/database/VidXtubeDao.kt").read_text()
 prefs = Path("app/src/main/java/app/vidxtube/PlaybackPreferences.kt").read_text()
 activity = Path("app/src/main/java/app/vidxtube/MainActivity.kt").read_text()
-assert "enum class BhavishyaDomain" in model
-assert "enum class BhavishyaFeedback" in model
-assert "doesNotMixVideoAndAudio" in tests
-assert "MIGRATION_7_8" in db and "version = 8" in db
-assert "observeBhavishyaPreferences" in dao and "clearBhavishyaPreferences" in dao
-assert "bhavishyaEnabled" in prefs and "?: false" in prefs
+checks = {
+    "domain": "enum class BhavishyaDomain" in model,
+    "feedback": "enum class BhavishyaFeedback" in model,
+    "isolation": "doesNotMixVideoAndAudio" in tests,
+    "migration": "MIGRATION_7_8" in db and "version = 8" in db,
+    "dao": "observeBhavishyaPreferences" in dao and "clearBhavishyaPreferences" in dao,
+    "prefs": "bhavishyaEnabled" in prefs and "?: false" in prefs,
+}
+assert all(checks.values()), checks
 legacy_migrator = Path("core/database/src/main/java/app/vidxtube/core/database/LegacySharedDatabaseMigrator.kt").read_text()
-assert "VidXtubeDatabase.MIGRATION_7_8" in legacy_migrator
+assert "VidXtubeDatabase.MIGRATION_7_8" in legacy_migrator, "legacy migrator missing Bhavishya migration registration"
 print("PASS: Bhavishya explicit-feedback foundation is domain-isolated, local-first and opt-in by default")
 PY
 
@@ -859,8 +820,8 @@ assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'TransformOri
 assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'onSearch(title.trim())'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'query = searchQuery'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'navigationBarsPadding().padding(bottom = 16.dp)'
-assert_contains "core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt" 'duration = 250L'
-assert_contains "core/player/src/main/java/app/vidxtube/core/player/VidXtubePlaybackService.kt" 'setAudioProcessors(arrayOf(pcmSpectrumTap))'
+assert_contains "core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt" 'duration = 250L'
+assert_contains "core/player/src/main/java/app/vidxtube/core/player/VidxlyPlaybackService.kt" 'setAudioProcessors(arrayOf(pcmSpectrumTap))'
 assert_contains "core/player/src/main/java/app/vidxtube/core/player/PcmSpectrumTap.kt" 'ENCODING_PCM_FLOAT'
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'PcmSpectrumBus.frame.collectAsState()'
 assert_contains "app/src/main/java/app/vidxtube/FluidNebula.kt" 'uBassEnergy'

@@ -23,11 +23,14 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+    implementation(libs.newpipe)
     implementation(project(":core:model"))
     implementation(project(":core:network"))
     implementation(project(":core:extractor"))
@@ -45,6 +48,7 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.lifecycle.runtime)
     implementation(libs.lifecycle.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.datastore)
     implementation(libs.work.runtime)
     implementation(libs.media3.exoplayer)

@@ -1,29 +1,23 @@
-# Architecture
+# Srot × Infinity runtime architecture
 
-## Runtime ownership
+## Independent organ playback ownership
 
-`VidXtubePlaybackService` owns the sole ExoPlayer and MediaSession instance. UI surfaces connect through MediaController. The Compose player view is a client surface; it must never construct a second ExoPlayer. Playback commands carry media identity, stream URLs, resume position and per-format HTTP headers.
+VidxLY and Swarlyx have separate Media3 service owners. `VidxlyPlaybackService` owns the video ExoPlayer and `vidxly_session` (`1001` notification); `SwarlyxPlaybackService` owns the audio ExoPlayer and `swarlyx_session` (`1002` notification). A controller attached to one service never controls the other service's player. `PlaybackFocusManager` coordinates mutual pause when either organ begins playback.
 
-## Extraction pipeline
+`VidxlyViewModel` owns VidxLY selected-video identity, adaptive video renditions, the attached player surface and watch-history flow. `SwarlyxViewModel` owns the independent audio queue/current track, audio service controller, extraction lifecycle, search/radio state, playback position and lyrics state. Swarlyx persists queue metadata in its own Room vault; expiring stream URLs are resolved at playback time and are not stored.
 
-`VideoExtractionRepository` invokes `NewPipeProvider` first. A failure can be sent to the optional yt-dlp Android adapter only when classified as eligible for an alternate extractor. The fallback calls the wrapper's `getInfo(YoutubeDLRequest)` API, reads its format list and maps combined formats or separate video/audio formats into `StreamVariant` objects. The pinned `youtubedl-android` 0.18.1 runtime supplies QuickJS, so the adapter explicitly selects `--js-runtimes quickjs` and enables the official yt-dlp EJS scripts through `--remote-components ejs:github`. The Android manifest opts into native-library extraction as required by the wrapper. This deliberately uses the supported Android QuickJS integration instead of adding a second Python/Chaquopy runtime or shipping an unverified Deno binary. EJS script retrieval requires network access to GitHub; if that source is unavailable, yt-dlp may still fail to solve YouTube's JavaScript challenges.
+## VidxLY extraction pipeline
 
-A `StreamVariant` may be:
+`VideoExtractionRepository` invokes `NewPipeProvider` first. A failure can be sent to the optional yt-dlp Android adapter only when classified as eligible for an alternate extractor. The fallback maps combined formats or separate video/audio formats into `StreamVariant` objects. VidxLY supports progressive, HLS and merged DASH video/audio playback. Stream request headers remain attached to the live MediaItem recipe, not durable playback checkpoints.
 
-- `PROGRESSIVE`: one combined audio/video URL.
-- `HLS`: a manifest URL consumed by Media3's HLS source implementation.
-- `DASH_MERGED`: a video-only URL plus a separate audio URL, merged by Media3.
+## Swarlyx extraction, search and lyrics
 
-The model carries HTTP headers for each resource. A missing or invalid audio companion is not silently treated as a valid video-only playback item.
+`SwarlyxAudioExtractor` uses the shared `NewPipeRuntime` and accepts progressive audio-only NewPipe streams. `YtMusicInnerTubeSearchClient` uses the WEB_REMIX songs filter; `YtMusicRadioQueueClient` requests `RDAMVM{videoId}` and appends unique recommendations to the persistent audio queue. `LrclibLyricsRepository` is the primary lyrics source; `YtMusicInnerTubeLyricsClient` is the fallback for timed/plain lyrics. Search, extraction, radio and lyrics run off the main thread and keep canonical video IDs as identity.
 
 ## Persistence
 
-Room stores subscriptions, feed cache, history/resume positions, saved videos, playlists, playlist item metadata and playback queue. Database versions 1→2 and 2→3 use explicit migrations. Destructive migration fallback is prohibited.
+VidxLY and Swarlyx use separate Room vaults. VidxLY stores video history, saved videos, playlists and video queue state. Swarlyx stores audio library, audio queue, listening history, playlists and lyrics cache. Database migrations are explicit and destructive migration fallback is prohibited.
 
 ## Community enhancements
 
-SponsorBlock, DeArrow and Return YouTube Dislike are optional external lookups. Failure of a community endpoint must not block playback. SponsorBlock segments are handed to the service, so auto-skip continues while the watch UI is collapsed. DeArrow title and RYD dislike count are currently watch-page display integrations; full voting, thumbnail replacement and preference controls remain roadmap work.
-
-## Discovery
-
-Search results come from NewPipe. Watch recommendations come from NewPipe related items. Same-channel recent uploads and Subscriptions feed come from public YouTube RSS. This is not equivalent to private YouTube personalization and does not upload raw watch history.
+SponsorBlock, DeArrow and Return YouTube Dislike are optional external lookups. Failure of a community endpoint must not block VidxLY playback. SponsorBlock segments are handed to the VidxLY service, so auto-skip continues while the watch UI is collapsed.
