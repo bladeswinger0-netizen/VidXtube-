@@ -19,7 +19,8 @@ data class SwarlyxTrackLyrics(
     val isSynced: Boolean,
     val source: String = "LRCLIB",
     val submitterName: String? = null,
-    val submitterKeyId: String? = null
+    val submitterKeyId: String? = null,
+    val rawLyrics: String? = null
 )
 
 class LrclibLyricsRepository(
@@ -195,7 +196,7 @@ abstract class SwarlyxLyricsHttpClient(
             SwarlyxLyricLine(start, text, words)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source, rawLyrics = ttml)
         }
     }
 
@@ -205,7 +206,7 @@ abstract class SwarlyxLyricsHttpClient(
             val match = regex.find(row.trim()) ?: return@mapNotNull null
             val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
             val seconds = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
-            if (seconds !in 0..59) return@mapNotNull null
+            if (seconds !in 0L..59L) return@mapNotNull null
             val fraction = match.groupValues[3]
             val millis = when (fraction.length) {
                 1 -> (fraction.toLongOrNull() ?: 0L) * 100L
@@ -217,7 +218,7 @@ abstract class SwarlyxLyricsHttpClient(
             if (text.isBlank()) null else SwarlyxLyricLine(minutes * 60_000L + seconds * 1_000L + millis, text)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source, rawLyrics = raw)
         }
     }
 
@@ -231,7 +232,7 @@ abstract class SwarlyxLyricsHttpClient(
             "plain" -> SwarlyxTrackLyrics(raw.trim(), emptyList(), false, source)
             else -> parseLrc(raw, source)
         } ?: return null
-        return parsed.copy(submitterName = submitterName, submitterKeyId = submitterKeyId)
+        return parsed.copy(submitterName = submitterName, submitterKeyId = submitterKeyId, rawLyrics = raw)
     }
 }
 
