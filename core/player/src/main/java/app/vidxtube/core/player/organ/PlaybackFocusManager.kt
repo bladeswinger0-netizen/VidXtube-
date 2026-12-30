@@ -1,7 +1,27 @@
 package app.vidxtube.core.player.organ
 
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.session.MediaController
 import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Executes a MediaController operation on the exact application looper owned by
+ * that controller. The connection check is deliberately performed on that looper.
+ */
+inline fun MediaController?.onControllerLooper(
+    crossinline block: (MediaController) -> Unit
+) {
+    val active = this ?: return
+    val looper = active.applicationLooper
+    if (Looper.myLooper() == looper) {
+        if (active.isConnected) runCatching { block(active) }
+    } else {
+        Handler(looper).post {
+            if (active.isConnected) runCatching { block(active) }
+        }
+    }
+}
 
 /** Coordinates focus between the two independent organ sessions without cross-callback recursion. */
 object PlaybackFocusManager {
@@ -29,15 +49,24 @@ object PlaybackFocusManager {
 
     private fun pausePeerSafely(target: MediaController?) {
         val peer = target ?: return
-        if (!pausingPeer.compareAndSet(false, true)) return
-        try {
-            runCatching {
-                if (peer.isConnected && (peer.isPlaying || peer.playWhenReady)) {
-                    peer.pause()
+        val looper = peer.applicationLooper
+        val pauseAction = Runnable {
+            if (!pausingPeer.compareAndSet(false, true)) return@Runnable
+            try {
+                runCatching {
+                    if (peer.isConnected && (peer.isPlaying || peer.playWhenReady)) {
+                        peer.pause()
+                    }
                 }
+            } finally {
+                pausingPeer.set(false)
             }
-        } finally {
-            pausingPeer.set(false)
+        }
+
+        if (Looper.myLooper() == looper) {
+            pauseAction.run()
+        } else {
+            Handler(looper).post(pauseAction)
         }
     }
 }
