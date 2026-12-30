@@ -83,14 +83,16 @@ jobs:
           # GitHub-hosted Linux runners may not expose KVM; opt in to the emulator's TCG fallback.
           ANDROID_I_WANT_MY_TCG: 'yes'
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 900
-          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 2
+          emulator-options: -no-window -no-snapshot -wipe-data -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 2
           disable-animations: true
-          script: gradle --dependency-verification=strict :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
+          script: |
+            adb wait-for-device
+            gradle --dependency-verification=strict :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
 
       - name: Upload Android instrumentation test reports
         if: always()
@@ -100,4 +102,3 @@ jobs:
           path: core/database/build/reports/androidTests/**
           if-no-files-found: warn
           retention-days: 14
-
