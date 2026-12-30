@@ -567,6 +567,27 @@ internal fun SwarlyxScreen(
         }
     }
 
+    /** A search tap starts the selected recording only; radio recommendations build Up Next. */
+    fun playSearchTrack(track: AudioTrack) {
+        scope.launch {
+            error = null
+            try {
+                swarlyxViewModel.playTrackWithRadio(
+                    SwarlyxTrack(
+                        track.videoId, track.title, track.artistName ?: "Unknown Artist",
+                        track.artistId, track.artworkUrl, track.durationMs, track.watchUrl
+                    )
+                )
+                onQueueChanged(listOf(track))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "The selected song could not be started."
+            }
+        }
+    }
+
     fun startRadio(seed: AudioTrack) {
         if (radioLoading) return
         radioLoading = true
@@ -1270,7 +1291,7 @@ internal fun SwarlyxScreen(
                         modifier = Modifier.fillMaxWidth()
                             .background(Color(0xFF171320), RoundedCornerShape(16.dp))
                             .clickable {
-                                playTracks(tracks, tracks.indexOfFirst { it.videoId == track.videoId })
+                                playSearchTrack(track)
                             }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
