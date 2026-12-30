@@ -21,6 +21,21 @@ data class SwarlyxTrack(
     val watchUrl: String = "https://music.youtube.com/watch?v=$videoId"
 )
 
+private fun highestResolutionArtwork(thumbnails: JSONArray?): String? {
+    if (thumbnails == null || thumbnails.length() == 0) return null
+    val best = (0 until thumbnails.length()).mapNotNull { index ->
+        thumbnails.optJSONObject(index)?.let { item ->
+            val url = item.optString("url").takeIf(String::isNotBlank) ?: return@let null
+            val width = item.optInt("width", 0)
+            val height = item.optInt("height", 0)
+            Triple(url, width, height)
+        }
+    }.maxByOrNull { (_, width, height) -> width.toLong() * height.toLong() } ?: return null
+    // YouTube Music commonly returns the same artwork endpoint with a small
+    // requested rendition. Ask that endpoint for a high-resolution square.
+    return best.first.replace(Regex("([=/])w[0-9]+-h[0-9]+"), "$1w1200-h1200")
+}
+
 private object InnerTubeRequest {
     private val mediaType = "application/json; charset=utf-8".toMediaType()
     private const val CLIENT_VERSION = "1.20241127.01.00"
@@ -100,8 +115,7 @@ class YtMusicInnerTubeSearchClient(
         }
         val thumbs = item.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")
             ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
-        val artwork = thumbs?.optJSONObject((thumbs.length() - 1).coerceAtLeast(0))?.optString("url")
-            ?.takeIf(String::isNotBlank)
+        val artwork = highestResolutionArtwork(thumbs)
         return SwarlyxTrack(id, title, artist, artistId, artwork, duration)
     }
 }
@@ -146,7 +160,7 @@ class YtMusicRadioQueueClient(
         }
         val duration = InnerTubeRequest.runsText(item.optJSONObject("lengthText"))?.let(InnerTubeRequest::duration)
         val thumbs = item.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
-        val artwork = thumbs?.optJSONObject((thumbs.length() - 1).coerceAtLeast(0))?.optString("url")
+        val artwork = highestResolutionArtwork(thumbs)
         return SwarlyxTrack(id, title, artist, artistId, artwork, duration)
     }
 }
