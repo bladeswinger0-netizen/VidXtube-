@@ -60,7 +60,7 @@ class LrclibLyricsRepository(
             val fraction = match.groupValues[3]
             val millis = when (fraction.length) { 1 -> (fraction.toLongOrNull() ?: 0) * 100; 2 -> (fraction.toLongOrNull() ?: 0) * 10; 3 -> fraction.toLongOrNull() ?: 0; else -> 0 }
             SwarlyxLyricLine(minutes * 60_000 + seconds * 1_000 + millis, match.groupValues[4].trim().ifBlank { "♪" })
-        }?.sortedBy(SwarlyxLyricLine::timestampMs).orEmpty()
+        }?.toList()?.sortedBy(SwarlyxLyricLine::timestampMs).orEmpty()
         return if (lines.isEmpty() && plain == null) null else SwarlyxTrackLyrics(plain, lines, lines.isNotEmpty())
     }
 }
