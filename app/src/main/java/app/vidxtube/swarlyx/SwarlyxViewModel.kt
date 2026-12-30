@@ -339,7 +339,7 @@ class SwarlyxViewModel(
                     if (generation != requestGeneration) return@launch
 
                     val active = controller
-                    if (active == null || !active.isConnected) {
+                    if (active == null) {
                         pendingTrackId = null
                         _error.value = "Swarlyx audio service is not connected."
                         return@launch
@@ -357,15 +357,16 @@ class SwarlyxViewModel(
                         )
                         .build()
 
-                    // Main.immediate keeps the generation check and player mutation in one main-thread turn.
-                    if (generation != requestGeneration) return@launch
-                    PlaybackFocusManager.onSwarlyxPlaybackStarting()
-                    active.setMediaItem(item, 0L)
-                    active.prepare()
-                    active.playWhenReady = true
-                    active.play()
-                    pendingTrackId = null
-                    _durationMs.value = track.durationMs ?: 0L
+                    active.onControllerLooper { connected ->
+                        if (generation != requestGeneration) return@onControllerLooper
+                        PlaybackFocusManager.onSwarlyxPlaybackStarting()
+                        connected.setMediaItem(item, 0L)
+                        connected.prepare()
+                        connected.playWhenReady = true
+                        connected.play()
+                        pendingTrackId = null
+                        _durationMs.value = track.durationMs ?: 0L
+                    }
                     return@launch
                 } catch (cancelled: CancellationException) {
                     throw cancelled
