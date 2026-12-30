@@ -256,8 +256,9 @@ class BetterLyricsClient(
             val payload = get(url.toString()) ?: return@withContext null
             val json = runCatching { JSONObject(payload) }.getOrNull() ?: return@withContext null
             val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
-                ?: return@withContext null
-            parseTtml(ttml, "Better Lyrics · TTML")
+            if (ttml != null) parseTtml(ttml, "Better Lyrics · TTML")?.let { return@withContext it }
+            val lrc = json.optString("lrc").takeIf { it.isNotBlank() && it != "null" }
+            if (lrc != null) parseLrc(lrc, "Better Lyrics · LRC") else null
         }
 
     private fun sanitize(raw: String) = raw
@@ -299,7 +300,7 @@ class UnisonLyricsClient(
         val submitter = data.optJSONObject("submitter")
         return parsePayloadLyrics(
             lyrics, format, "Unison",
-            submitter?.optString("displayName")?.takeIf { it.isNotBlank() && it != "null" },
+            (submitter?.optString("name") ?: submitter?.optString("displayName"))?.takeIf { it.isNotBlank() && it != "null" },
             submitter?.optString("keyId")?.takeIf { it.isNotBlank() && it != "null" }
         )
     }
