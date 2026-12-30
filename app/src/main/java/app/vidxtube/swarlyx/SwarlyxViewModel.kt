@@ -24,8 +24,7 @@ import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.player.organ.PlaybackFocusManager
 import app.vidxtube.core.player.organ.onControllerLooper
 import app.vidxtube.swarlyx.extraction.SwarlyxAudioExtractor
-import app.vidxtube.swarlyx.lyrics.BetterLyricsClient
-import app.vidxtube.swarlyx.lyrics.UnisonLyricsClient
+import app.vidxtube.swarlyx.lyrics.BetterLyricsAndUnisonClient
 import app.vidxtube.swarlyx.lyrics.LrclibLyricsRepository
 import app.vidxtube.swarlyx.lyrics.SwarlyxTrackLyrics
 import app.vidxtube.swarlyx.lyrics.YtMusicInnerTubeLyricsClient
@@ -57,8 +56,7 @@ class SwarlyxViewModel(
     private val extractor = SwarlyxAudioExtractor()
     private val searchClient = YtMusicInnerTubeSearchClient()
     private val radioClient = YtMusicRadioQueueClient()
-    private val betterLyrics = BetterLyricsClient()
-    private val unisonLyrics = UnisonLyricsClient()
+    private val betterLyricsAndUnison = BetterLyricsAndUnisonClient()
     private val lrclib = LrclibLyricsRepository()
     private val innerTubeLyrics = YtMusicInnerTubeLyricsClient()
     private val queueMutex = Mutex()
@@ -322,12 +320,14 @@ class SwarlyxViewModel(
             // Strict priority: Better Lyrics TTML/LRC, Unison videoId LRC,
             // LRCLIB exact/search, then YouTube Music InnerTube.
             val better = attempt {
-                betterLyrics.getLyrics(initialTrack.title, initialTrack.artistName, durationSeconds)
+                betterLyricsAndUnison.getBetterLyrics(
+                    initialTrack.videoId, initialTrack.title, initialTrack.artistName, durationSeconds
+                )
             }
             currentCoroutineContext().ensureActive()
             if (generation != requestGeneration) return@launch
             val unison = if (better == null) attempt {
-                unisonLyrics.getLyrics(initialTrack.videoId, initialTrack.title, initialTrack.artistName)
+                betterLyricsAndUnison.getUnisonLyrics(initialTrack.videoId)
             } else null
             currentCoroutineContext().ensureActive()
             if (generation != requestGeneration) return@launch
