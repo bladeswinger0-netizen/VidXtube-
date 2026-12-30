@@ -47,6 +47,7 @@ jobs:
               - 'settings.gradle.kts'
               - 'gradle.properties'
               - 'gradle/verification-metadata.xml'
+              - '.github/workflows/srot-infinity-ci.yml'
 
   android:
     name: JVM unit tests, lint and APK builds
@@ -78,6 +79,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
+            ${{ env.ANDROID_HOME }}/licenses
             ${{ env.ANDROID_HOME }}/platforms/android-37.1
             ${{ env.ANDROID_HOME }}/build-tools/37.0.0
           key: android-sdk-platform-37.1-build-tools-37.0.0
@@ -208,7 +210,7 @@ jobs:
           profile: pixel_2
           force-avd-creation: false
           emulator-boot-timeout: 300
-          emulator-options: -no-window -gpu swiftshader_indirect -memory 2048 -noaudio -no-boot-anim -no-metrics -camera-back none
+          emulator-options: -no-window -no-snapshot-save -gpu swiftshader_indirect -memory 2048 -noaudio -no-boot-anim -no-metrics -camera-back none
           disable-animations: true
           script: |
             adb wait-for-device
