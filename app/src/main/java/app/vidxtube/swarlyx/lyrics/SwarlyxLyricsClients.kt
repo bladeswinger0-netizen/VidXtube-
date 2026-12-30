@@ -159,10 +159,10 @@ abstract class SwarlyxLyricsHttpClient(
     }.getOrNull()
 
     protected fun parseTtml(ttml: String, source: String): SwarlyxTrackLyrics? {
-        val pTag = Regex("""(?is)<p\\b([^>]*)>(.*?)</p>""")
-        val spanTag = Regex("""(?is)<span\\b([^>]*)>(.*?)</span>""")
+        val pTag = Regex("""(?is)<p\b([^>]*)>(.*?)</p>""")
+        val spanTag = Regex("""(?is)<span\b([^>]*)>(.*?)</span>""")
         fun attr(attrs: String, name: String): String? =
-            Regex("""(?i)\\b$name\\s*=\\s*["']([^"']+)["']""").find(attrs)?.groupValues?.get(1)
+            Regex("""(?i)\b$name\s*=\s*["']([^"']+)["']""").find(attrs)?.groupValues?.get(1)
         fun time(raw: String?): Long? {
             val value = raw?.trim()?.removeSuffix("s") ?: return null
             val parts = value.split(":")
@@ -176,7 +176,7 @@ abstract class SwarlyxLyricsHttpClient(
                 }
             }.getOrNull()?.takeIf { it >= 0L }
         }
-        fun clean(raw: String) = raw.replace(Regex("""(?is)<br\\s*/?>"""), " ")
+        fun clean(raw: String) = raw.replace(Regex("""(?is)<br\s*/?>"""), " ")
             .replace(Regex("""(?is)<[^>]+>"""), "")
             .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
             .replace("&quot;", "\"").replace("&apos;", "'").trim()
@@ -195,12 +195,12 @@ abstract class SwarlyxLyricsHttpClient(
             SwarlyxLyricLine(start, text, words)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\\n") { line -> line.text }, it, true, source)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source)
         }
     }
 
     protected fun parseLrc(raw: String, source: String): SwarlyxTrackLyrics? {
-        val regex = Regex("""^\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?](.*)$""")
+        val regex = Regex("""^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?](.*)$""")
         val lines = raw.lineSequence().mapNotNull { row ->
             val match = regex.find(row.trim()) ?: return@mapNotNull null
             val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
@@ -217,7 +217,7 @@ abstract class SwarlyxLyricsHttpClient(
             if (text.isBlank()) null else SwarlyxLyricLine(minutes * 60_000L + seconds * 1_000L + millis, text)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\\n") { line -> line.text }, it, true, source)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source)
         }
     }
 
@@ -260,7 +260,7 @@ class BetterLyricsClient(
         }
 
     private fun sanitize(raw: String) = raw
-        .replace(Regex("""\\(.*?\\)|\\[.*?]"""), "")
+        .replace(Regex("""\(.*?\)|\[.*?]"""), "")
         .substringBefore("|").substringBefore(" - ").trim()
 
     private fun sanitizeArtist(raw: String) = raw
