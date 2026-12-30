@@ -58,7 +58,8 @@ class SwarlyxViewModel(
     private val searchClient = YtMusicInnerTubeSearchClient()
     private val radioClient = YtMusicRadioQueueClient()
     private val betterLyrics = BetterLyricsClient()
-    private val unisonLyrics = UnisonLyricsClient()\n    private val lrclib = LrclibLyricsRepository()
+    private val unisonLyrics = UnisonLyricsClient()
+    private val lrclib = LrclibLyricsRepository()
     private val innerTubeLyrics = YtMusicInnerTubeLyricsClient()
     private val queueMutex = Mutex()
     private var controller: MediaController? = null
