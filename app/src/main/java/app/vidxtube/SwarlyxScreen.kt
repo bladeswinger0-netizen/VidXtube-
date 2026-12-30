@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.AlertDialog
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import app.vidxtube.swarlyx.SwarlyxViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.vidxtube.swarlyx.service.SwarlyxPlaybackService
 import app.vidxtube.core.player.PlaybackCommands
 import androidx.compose.foundation.background
