@@ -149,17 +149,24 @@ class SwarlyxViewModel(
                         val title = metadata.title?.toString()?.takeIf(String::isNotBlank)
                         if (title != null) {
                             viewModelScope.launch(Dispatchers.IO) {
-                                dao.recordAudioHistory(
-                                    AudioHistoryEntity(
-                                        videoId = id,
-                                        title = title,
-                                        artistName = metadata.artist?.toString()?.takeIf(String::isNotBlank),
-                                        artworkUrl = metadata.artworkUri?.toString(),
-                                        durationMs = mediaController.duration.takeIf { it > 0L },
-                                        watchUrl = "https://www.youtube.com/watch?v=$id",
-                                        playedAt = System.currentTimeMillis()
+                                try {
+                                    dao.recordAudioHistory(
+                                        AudioHistoryEntity(
+                                            videoId = id,
+                                            title = title,
+                                            artistName = metadata.artist?.toString()?.takeIf(String::isNotBlank),
+                                            artworkUrl = metadata.artworkUri?.toString(),
+                                            durationMs = mediaController.duration.takeIf { it > 0L },
+                                            watchUrl = "https://www.youtube.com/watch?v=$id",
+                                            playedAt = System.currentTimeMillis()
+                                        )
                                     )
-                                )
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                                        ?: "Playback history could not be saved."
+                                }
                             }
                         }
                     }
@@ -203,8 +210,20 @@ class SwarlyxViewModel(
         replaceQueue(listOf(seedTrack), 0)
         playTrackAtIndex(0)
         radioJob = viewModelScope.launch {
-            val radio = radioClient.fetchRadioQueue(seedTrack.videoId, setOf(seedTrack.videoId))
-            if (radio.isNotEmpty()) appendTracks(radio)
+            try {
+                val radio = radioClient.fetchRadioQueue(seedTrack.videoId, setOf(seedTrack.videoId))
+                currentCoroutineContext().ensureActive()
+                if (radio.isNotEmpty() && _currentTrack.value?.videoId == seedTrack.videoId) {
+                    appendTracks(radio)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // Radio is supplementary: a provider/network failure must never
+                // terminate the process or interrupt the selected song.
+                _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "Radio recommendations are temporarily unavailable."
+            }
         }
     }
 
