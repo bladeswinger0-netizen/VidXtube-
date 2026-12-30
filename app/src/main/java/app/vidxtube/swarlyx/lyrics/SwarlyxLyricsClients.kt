@@ -149,11 +149,12 @@ class YtMusicInnerTubeLyricsClient(
 abstract class SwarlyxLyricsHttpClient(
     protected val httpClient: OkHttpClient
 ) {
-    protected fun get(url: String): String? = runCatching {
-        val request = Request.Builder().url(url)
+    protected fun get(url: String, apiKey: String? = null): String? = runCatching {
+        val builder = Request.Builder().url(url)
             .header("User-Agent", "Swarlyx-Android/3.0")
             .header("Accept", "application/json")
-            .build()
+        apiKey?.takeIf(String::isNotBlank)?.let { builder.header("Authorization", "Bearer $it") }
+        val request = builder.build()
         httpClient.newCall(request).execute().use { response ->
             if (response.isSuccessful) response.body?.string()?.takeIf(String::isNotBlank) else null
         }
@@ -236,32 +237,73 @@ abstract class SwarlyxLyricsHttpClient(
     }
 }
 
-class BetterLyricsClient(
+class BetterLyricsAndUnisonClient(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
-        .callTimeout(15, TimeUnit.SECONDS).build()
+        .callTimeout(15, TimeUnit.SECONDS).build(),
+    private val betterLyricsApiKey: String? = null
 ) : SwarlyxLyricsHttpClient(httpClient) {
-    suspend fun getLyrics(title: String, artist: String, durationSeconds: Long?): SwarlyxTrackLyrics? =
-        withContext(Dispatchers.IO) {
-            val cleanTitle = sanitize(title)
-            val cleanArtist = sanitizeArtist(artist)
-            if (cleanTitle.isBlank()) return@withContext null
-            val url = "https://api.betterlyrics.org/getLyrics".toHttpUrl().newBuilder()
+
+    suspend fun getBetterLyrics(
+        videoId: String,
+        title: String,
+        artist: String,
+        durationSeconds: Long?
+    ): SwarlyxTrackLyrics? = withContext(Dispatchers.IO) {
+        val cleanTitle = sanitize(title)
+        val cleanArtist = sanitizeArtist(artist)
+        if (cleanTitle.isBlank()) return@withContext null
+
+        val endpoints = listOf(
+            "getLyrics" to "Better Lyrics · TTML",
+            "kugou/getLyrics" to "Better Lyrics · Kugou",
+            "qq/getLyrics" to "Better Lyrics · QQ"
+        )
+        for ((path, label) in endpoints) {
+            val builder = "https://api.betterlyrics.org".toHttpUrl().newBuilder()
+                .addPathSegments(path)
                 .addQueryParameter("s", cleanTitle)
                 .addQueryParameter("a", cleanArtist)
+                .apply { videoId.trim().takeIf(String::isNotBlank)?.let { addQueryParameter("v", it) } }
                 .apply {
                     if (durationSeconds != null && durationSeconds > 0L) {
                         addQueryParameter("d", durationSeconds.toString())
                     }
                 }
-                .build()
-            val payload = get(url.toString()) ?: return@withContext null
-            val json = runCatching { JSONObject(payload) }.getOrNull() ?: return@withContext null
+            val payload = get(builder.build().toString(), betterLyricsApiKey) ?: continue
+            val json = runCatching { JSONObject(payload) }.getOrNull() ?: continue
             val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
-            if (ttml != null) parseTtml(ttml, "Better Lyrics · TTML")?.let { return@withContext it }
+            if (ttml != null) parseTtml(ttml, label)?.let { return@withContext it }
             val lrc = json.optString("lrc").takeIf { it.isNotBlank() && it != "null" }
-            if (lrc != null) parseLrc(lrc, "Better Lyrics · LRC") else null
+            if (lrc != null) parseLrc(lrc, label)?.let { return@withContext it }
+            // Some line-level endpoints return a raw LRC body instead of a JSON envelope.
+            parseLrc(payload, label)?.let { return@withContext it }
         }
+        null
+    }
+
+    suspend fun getUnisonLyrics(videoId: String): SwarlyxTrackLyrics? = withContext(Dispatchers.IO) {
+        val id = videoId.trim()
+        if (id.isBlank()) return@withContext null
+        val url = "https://unison.boidu.dev/lyrics".toHttpUrl().newBuilder()
+            .addQueryParameter("v", id).build()
+        val raw = get(url.toString()) ?: return@withContext null
+        parseUnison(raw)
+    }
+
+    private fun parseUnison(raw: String): SwarlyxTrackLyrics? {
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        if (!root.optBoolean("success", false)) return null
+        val data = root.optJSONObject("data") ?: return null
+        val body = data.optString("lyrics").takeIf { it.isNotBlank() && it != "null" } ?: return null
+        val submitter = data.optJSONObject("submitter")
+        val name = submitter?.optString("name")?.takeIf { it.isNotBlank() && it != "null" }
+            ?: data.optString("submitterName").takeIf { it.isNotBlank() && it != "null" }
+            ?: "Community Contributor"
+        val keyId = submitter?.optString("keyId")?.takeIf { it.isNotBlank() && it != "null" }
+            ?: data.optString("submitterKeyId").takeIf { it.isNotBlank() && it != "null" }
+        return parsePayloadLyrics(body, data.optString("format", "lrc"), "Unison", name, keyId)
+    }
 
     private fun sanitize(raw: String) = raw
         .replace(Regex("""\(.*?\)|\[.*?]"""), "")
@@ -270,40 +312,4 @@ class BetterLyricsClient(
     private fun sanitizeArtist(raw: String) = raw
         .split(",", "&", " feat.", " ft.", " x ")
         .firstOrNull()?.trim().orEmpty()
-}
-
-class UnisonLyricsClient(
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
-        .callTimeout(15, TimeUnit.SECONDS).build()
-) : SwarlyxLyricsHttpClient(httpClient) {
-    suspend fun getLyrics(videoId: String, title: String, artist: String): SwarlyxTrackLyrics? =
-        withContext(Dispatchers.IO) {
-            val cleanId = videoId.trim()
-            if (cleanId.isBlank()) return@withContext null
-            val byId = "https://unison.betterlyrics.org/lyrics".toHttpUrl().newBuilder()
-                .addQueryParameter("v", cleanId).build()
-            val direct = get(byId.toString())?.let(::parseResponse)
-            if (direct != null) return@withContext direct
-
-            val byMeta = "https://unison.betterlyrics.org/lyrics".toHttpUrl().newBuilder()
-                .addQueryParameter("song", title.trim())
-                .addQueryParameter("artist", artist.trim())
-                .build()
-            get(byMeta.toString())?.let(::parseResponse)
-        }
-
-    private fun parseResponse(raw: String): SwarlyxTrackLyrics? {
-        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-        if (!root.optBoolean("success", false)) return null
-        val data = root.optJSONObject("data") ?: return null
-        val lyrics = data.optString("lyrics").takeIf { it.isNotBlank() && it != "null" } ?: return null
-        val format = data.optString("format", "lrc")
-        val submitter = data.optJSONObject("submitter")
-        return parsePayloadLyrics(
-            lyrics, format, "Unison",
-            (submitter?.optString("name") ?: submitter?.optString("displayName"))?.takeIf { it.isNotBlank() && it != "null" },
-            submitter?.optString("keyId")?.takeIf { it.isNotBlank() && it != "null" }
-        )
-    }
 }
