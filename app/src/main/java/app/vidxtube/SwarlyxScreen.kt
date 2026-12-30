@@ -1872,31 +1872,33 @@ internal fun SwarlyxScreen(
             )
         }
         if (lyricsFullScreenOpen) {
-            activeController?.let { lyricsPlayer ->
-                SwarlyxImmersiveLyricsDialog(
-                    trackId = currentMediaId ?: "swarlyx-current",
-                    title = playingTitle ?: "Now playing",
-                    artist = playingArtist ?: "YouTube Music",
-                    artworkUrl = playingArtworkUrl,
-                    document = lyricsDocument,
-                    player = lyricsPlayer,
-                    loading = lyricsLoading,
-                    error = lyricsError,
-                    initialOffsetMs = lyricOffsetMs,
-                    romanizationEnabled = lyricsRomanizationEnabled,
-                    onRomanizationChange = { lyricsRomanizationEnabled = it },
-                    onOffsetChange = { offset ->
-                        lyricOffsetMs = offset.coerceIn(-500L, 500L)
-                        scope.launch {
-                            dao.updateLyricsOffset(
-                                currentMediaId ?: return@launch,
-                                lyricOffsetMs
-                            )
-                        }
-                    },
-                    onDismiss = ::closeImmersiveLyrics
-                )
-            }
+            SwarlyxImmersiveLyricsDialog(
+                trackId = currentMediaId ?: "swarlyx-current",
+                title = playingTitle ?: "Now playing",
+                artist = playingArtist ?: "YouTube Music",
+                artworkUrl = playingArtworkUrl,
+                document = lyricsDocument,
+                positionMs = lyricPositionMs,
+                durationMs = durationMs,
+                isPlaying = isPlaying,
+                loading = lyricsLoading,
+                error = lyricsError,
+                initialOffsetMs = lyricOffsetMs,
+                romanizationEnabled = lyricsRomanizationEnabled,
+                onRomanizationChange = { lyricsRomanizationEnabled = it },
+                onSeekTo = swarlyxViewModel::seekTo,
+                onTogglePlayback = swarlyxViewModel::togglePlayback,
+                onOffsetChange = { offset ->
+                    lyricOffsetMs = offset.coerceIn(-500L, 500L)
+                    scope.launch {
+                        dao.updateLyricsOffset(
+                            currentMediaId ?: return@launch,
+                            lyricOffsetMs
+                        )
+                    }
+                },
+                onDismiss = ::closeImmersiveLyrics
+            )
         }
     }
 }
