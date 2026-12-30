@@ -117,7 +117,9 @@ class SwarlyxPlaybackService : MediaSessionService() {
 
         runCatching {
             if (effectsSessionId != audioSessionId) {
-                effects?.release()
+                runCatching { effects?.release() }
+                effects = null
+                effectsSessionId = 0
                 effects = AudioEngineEffects(audioSessionId)
                 effectsSessionId = audioSessionId
             }
@@ -134,6 +136,10 @@ class SwarlyxPlaybackService : MediaSessionService() {
             customGains?.let { gains ->
                 effects?.applyCustom(gains, preampMillibels)
             } ?: effects?.apply(preset, preampMillibels)
+        }.onFailure {
+            runCatching { effects?.release() }
+            effects = null
+            effectsSessionId = 0
         }
     }
 
