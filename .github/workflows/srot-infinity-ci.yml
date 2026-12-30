@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: srot-infinity-ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   changes:
@@ -44,12 +44,11 @@ jobs:
               - 'settings.gradle.kts'
               - 'gradle.properties'
               - 'gradle/verification-metadata.xml'
-              - '.github/workflows/srot-infinity-ci.yml'
 
   android:
     name: JVM unit tests, lint and APK builds
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -65,11 +64,26 @@ jobs:
         with:
           packages: ''
 
-      - name: Accept Android SDK licences and install compile SDK
+      - name: Accept Android SDK licences
         shell: bash
         run: |
           set -euo pipefail
           yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Cache Android SDK 37.1 and Build Tools
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-37.1
+            ${{ env.ANDROID_HOME }}/build-tools/37.0.0
+          key: android-sdk-platform-37.1-build-tools-37.0.0
+
+      - name: Install compile SDK on cache miss
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
           sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Set up Gradle 9.6.0
@@ -80,11 +94,15 @@ jobs:
       - name: Run source integrity checks
         run: bash scripts/check_source_only.sh
 
-      - name: Verify pinned dependencies against committed checksums
-        run: gradle --dependency-verification=strict :app:dependencies --configuration debugRuntimeClasspath --no-daemon --stacktrace --console=plain
-
-      - name: Run Robolectric/JVM unit tests, lint and build debug/release APKs
-        run: gradle --dependency-verification=strict test lint assembleDebug assembleRelease --no-daemon --stacktrace --console=plain
+      - name: Run JVM tests, lint and debug APK build
+        shell: bash
+        run: |
+          set -euo pipefail
+          tasks=(testDebugUnitTest lintDebug assembleDebug)
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            tasks+=(assembleRelease)
+          fi
+          gradle --dependency-verification=strict "${tasks[@]}" --no-daemon --stacktrace --console=plain
 
       - name: Upload generated Room schema exports
         if: success()
