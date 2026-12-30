@@ -305,8 +305,13 @@ class SwarlyxViewModel(
         PlaybackFocusManager.onSwarlyxPlaybackStarting()
 
         lyricsJob = viewModelScope.launch {
-            val durationSeconds = initialTrack.durationMs?.takeIf { it > 0L }?.div(1_000L)
-            suspend fun attempt(provider: suspend () -> SwarlyxTrackLyrics?): SwarlyxTrackLyrics? =
+            val durationSeconds = initialTrack.durationMs
+                ?.takeIf { it > 0L }
+                ?.div(1_000L)
+
+            suspend fun attempt(
+                provider: suspend () -> SwarlyxTrackLyrics?
+            ): SwarlyxTrackLyrics? =
                 try {
                     provider()
                 } catch (cancelled: CancellationException) {
@@ -315,33 +320,50 @@ class SwarlyxViewModel(
                     null
                 }
 
-            // Provider priority: syllable TTML, videoId-keyed community lyrics,
-            // LRCLIB metadata match, then YouTube Music timed/plain fallback.
-            // Strict priority: Better Lyrics TTML/LRC, Unison videoId LRC,
-            // LRCLIB exact/search, then YouTube Music InnerTube.
-            val better = attempt {
-                betterLyricsAndUnison.getBetterLyrics(
-                    initialTrack.videoId, initialTrack.title, initialTrack.artistName, durationSeconds
-                )
+            val providers: List<suspend () -> SwarlyxTrackLyrics?> = listOf(
+                {
+                    betterLyricsAndUnison.getBetterLyrics(
+                        initialTrack.videoId,
+                        initialTrack.title,
+                        initialTrack.artistName,
+                        durationSeconds
+                    )
+                },
+                {
+                    betterLyricsAndUnison.getUnisonLyrics(initialTrack.videoId)
+                },
+                {
+                    lrclib.getLyrics(
+                        initialTrack.title,
+                        initialTrack.artistName,
+                        durationSeconds
+                    )
+                },
+                {
+                    innerTubeLyrics.getLyricsByVideoId(initialTrack.videoId)
+                }
+            )
+
+            var plainFallback: SwarlyxTrackLyrics? = null
+            var syncedMatch: SwarlyxTrackLyrics? = null
+
+            for (provider in providers) {
+                currentCoroutineContext().ensureActive()
+                if (generation != requestGeneration) return@launch
+
+                val result = attempt(provider) ?: continue
+                if (result.isSynced && result.syncedLines.isNotEmpty()) {
+                    syncedMatch = result
+                    break
+                } else if (plainFallback == null && !result.plainLyrics.isNullOrBlank()) {
+                    plainFallback = result
+                }
             }
+
             currentCoroutineContext().ensureActive()
-            if (generation != requestGeneration) return@launch
-            val unison = if (better == null) attempt {
-                betterLyricsAndUnison.getUnisonLyrics(initialTrack.videoId)
-            } else null
-            currentCoroutineContext().ensureActive()
-            if (generation != requestGeneration) return@launch
-            val lrclibResult = if (better == null && unison == null) attempt {
-                lrclib.getLyrics(initialTrack.title, initialTrack.artistName, durationSeconds)
-            } else null
-            currentCoroutineContext().ensureActive()
-            if (generation != requestGeneration) return@launch
-            val innerTube = if (better == null && unison == null && lrclibResult == null) attempt {
-                innerTubeLyrics.getLyricsByVideoId(initialTrack.videoId)
-            } else null
-            currentCoroutineContext().ensureActive()
-            val resolved = better ?: unison ?: lrclibResult ?: innerTube
-            if (generation == requestGeneration) _lyrics.value = resolved
+            if (generation == requestGeneration) {
+                _lyrics.value = syncedMatch ?: plainFallback
+            }
         }
 
         extractionJob = viewModelScope.launch(Dispatchers.Main.immediate) {
