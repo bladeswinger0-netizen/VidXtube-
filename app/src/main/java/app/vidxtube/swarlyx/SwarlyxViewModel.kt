@@ -14,6 +14,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import app.vidxtube.core.database.AudioHistoryEntity
 import app.vidxtube.core.database.AudioQueueEntity
 import app.vidxtube.core.database.SwarlyxVaultDao
 import app.vidxtube.core.model.AudioQueuePolicy
@@ -139,11 +140,28 @@ class SwarlyxViewModel(
                 }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     if (controller !== mediaController || controllerConnectionReleased) return
-                    val id = mediaItem?.mediaId ?: return
+                    val item = mediaItem ?: return
+                    val id = item.mediaId
                     lastHandledEndedMediaId = null
-                    val matched = _queuedTracks.value.firstOrNull { it.videoId == id }
-                    if (matched != null) {
-                        _currentTrack.value = matched
+                    _queuedTracks.value.firstOrNull { it.videoId == id }?.let { _currentTrack.value = it }
+                    if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+                        val metadata = item.mediaMetadata
+                        val title = metadata.title?.toString()?.takeIf(String::isNotBlank)
+                        if (title != null) {
+                            viewModelScope.launch(Dispatchers.IO) {
+                                dao.recordAudioHistory(
+                                    AudioHistoryEntity(
+                                        videoId = id,
+                                        title = title,
+                                        artistName = metadata.artist?.toString()?.takeIf(String::isNotBlank),
+                                        artworkUrl = metadata.artworkUri?.toString(),
+                                        durationMs = mediaController.duration.takeIf { it > 0L },
+                                        watchUrl = "https://www.youtube.com/watch?v=$id",
+                                        playedAt = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }
