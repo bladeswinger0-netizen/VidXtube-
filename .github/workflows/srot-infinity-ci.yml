@@ -131,7 +131,7 @@ jobs:
     needs: changes
     if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.database == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -147,11 +147,31 @@ jobs:
         with:
           packages: ''
 
-      - name: Accept Android SDK licences and install emulator dependencies
+      - name: Cache Android SDK & Emulator System Image
+        id: emulator-sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-37.1
+            ${{ env.ANDROID_HOME }}/platforms/android-34
+            ${{ env.ANDROID_HOME }}/build-tools/37.0.0
+            ${{ env.ANDROID_HOME }}/system-images/android-34/default/x86_64
+            ${{ env.ANDROID_HOME }}/emulator
+            ${{ env.ANDROID_HOME }}/licenses
+            ${{ env.ANDROID_HOME }}/packages.xml
+          key: ${{ runner.os }}-android-emulator-sdk-37.1-api34-default-x86_64-v1
+
+      - name: Accept Android SDK licences
         shell: bash
         run: |
           set -euo pipefail
           yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Install emulator dependencies on cache miss
+        if: steps.emulator-sdk-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
           sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platforms;android-34" "system-images;android-34;default;x86_64" "emulator"
 
       - name: Set up Gradle 9.6.0
@@ -172,6 +192,13 @@ jobs:
             echo 'KVM is unavailable; emulator runner will use software acceleration'
           fi
 
+      - name: Cache AVD instance and snapshots
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd
+          key: ${{ runner.os }}-avd-api34-default-x86_64-pixel2-v1
+
       - name: Run SQLCipher native tests on AOSP emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -179,12 +206,13 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 600
-          emulator-options: -no-window -no-snapshot-save -noaudio -no-boot-anim -camera-back none
+          force-avd-creation: false
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -memory 2048 -noaudio -no-boot-anim -no-metrics -camera-back none
           disable-animations: true
           script: |
             adb wait-for-device
-            gradle --dependency-verification=strict :core:database:connectedDebugAndroidTest --no-daemon --stacktrace --console=plain
+            gradle --dependency-verification=strict :core:database:connectedDebugAndroidTest --stacktrace --console=plain
 
       - name: Upload SQLCipher instrumentation reports
         if: always()
