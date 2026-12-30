@@ -245,9 +245,7 @@ class BetterLyricsClient(
         withContext(Dispatchers.IO) {
             val cleanTitle = sanitize(title)
             val cleanArtist = sanitizeArtist(artist)
-            if (cleanTitle.isBlank() || cleanArtist.isBlank() || durationSeconds == null || durationSeconds <= 0L) {
-                return@withContext null
-            }
+            if (cleanTitle.isBlank()) return@withContext null
             val url = "https://api.betterlyrics.org/getLyrics".toHttpUrl().newBuilder()
                 .addQueryParameter("s", cleanTitle)
                 .addQueryParameter("a", cleanArtist)
