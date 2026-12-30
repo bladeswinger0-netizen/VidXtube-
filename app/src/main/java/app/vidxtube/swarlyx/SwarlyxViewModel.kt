@@ -41,7 +41,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Independent Swarlyx state owner. No VidxLY selected-video or stream state is referenced. */
-@OptIn(UnstableApi::class)
+@UnstableApi
 class SwarlyxViewModel(
     private val appContext: Context,
     private val dao: SwarlyxVaultDao
