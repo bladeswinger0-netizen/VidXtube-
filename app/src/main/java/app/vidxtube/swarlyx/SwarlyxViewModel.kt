@@ -20,6 +20,7 @@ import app.vidxtube.core.database.SwarlyxVaultDao
 import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.model.AudioRepeatMode
 import app.vidxtube.core.player.organ.PlaybackFocusManager
+import app.vidxtube.core.player.organ.onControllerLooper
 import app.vidxtube.swarlyx.extraction.SwarlyxAudioExtractor
 import app.vidxtube.swarlyx.lyrics.LrclibLyricsRepository
 import app.vidxtube.swarlyx.lyrics.SwarlyxTrackLyrics
@@ -64,6 +65,7 @@ class SwarlyxViewModel(
     private var radioJob: Job? = null
     private var shuffleOrder: List<Int> = emptyList()
     private var repeatMode: AudioRepeatMode = AudioRepeatMode.OFF
+    private var shuffleEnabled: Boolean = false
     // Tracks the destination while extraction is in flight so rapid Next/Previous
     // taps advance from the pending item instead of repeatedly selecting the old one.
     private var pendingTrackId: String? = null
@@ -86,6 +88,18 @@ class SwarlyxViewModel(
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
     private val _durationMs = MutableStateFlow(0L)
     val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
+    private val _repeatMode = MutableStateFlow(AudioRepeatMode.OFF)
+    val repeatModeState: StateFlow<AudioRepeatMode> = _repeatMode.asStateFlow()
+    private val _shuffleEnabled = MutableStateFlow(false)
+    val shuffleEnabledState: StateFlow<Boolean> = _shuffleEnabled.asStateFlow()
+    private val _currentMediaId = MutableStateFlow<String?>(null)
+    val currentMediaId: StateFlow<String?> = _currentMediaId.asStateFlow()
+    private val _currentTitle = MutableStateFlow<String?>(null)
+    val currentTitle: StateFlow<String?> = _currentTitle.asStateFlow()
+    private val _currentArtist = MutableStateFlow<String?>(null)
+    val currentArtist: StateFlow<String?> = _currentArtist.asStateFlow()
+    private val _currentArtworkUrl = MutableStateFlow<String?>(null)
+    val currentArtworkUrl: StateFlow<String?> = _currentArtworkUrl.asStateFlow()
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
     private val _searchLoading = MutableStateFlow(false)
@@ -262,9 +276,7 @@ class SwarlyxViewModel(
         _lyrics.value = null
         _positionMs.value = 0L
 
-        runCatching {
-            controller?.takeIf { it.isConnected }?.pause()
-        }
+        controller.onControllerLooper { it.pause() }
         PlaybackFocusManager.onSwarlyxPlaybackStarting()
 
         lyricsJob = viewModelScope.launch {
