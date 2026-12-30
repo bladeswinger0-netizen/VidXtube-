@@ -171,6 +171,10 @@ internal fun SwarlyxImmersiveLyricsDialog(
                         TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
                             Text("CREDIT", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
                         }
+                    }                    if (document?.provider == "Unison") {
+                        TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/song/$trackId") }) {
+                            Text("UNISON", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        }
                     }
                     TextButton(onClick = { onRomanizationChange(!romanizationEnabled) }) {
                         Text(if (romanizationEnabled) "ROMANIZED" else "ROMANIZE",
