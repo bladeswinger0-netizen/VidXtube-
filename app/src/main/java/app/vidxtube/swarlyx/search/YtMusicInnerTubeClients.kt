@@ -33,7 +33,7 @@ private fun highestResolutionArtwork(thumbnails: JSONArray?): String? {
     }.maxByOrNull { (_, width, height) -> width.toLong() * height.toLong() } ?: return null
     // YouTube Music commonly returns the same artwork endpoint with a small
     // requested rendition. Ask that endpoint for a high-resolution square.
-    return best.first.replace(Regex("([=/])w[0-9]+-h[0-9]+"), "$1w1200-h1200")
+    return best.first.replace(Regex("([=/])w[0-9]+-h[0-9]+"), "${'1w1200-h1200")}1w1200-h1200")
 }
 
 private object InnerTubeRequest {
