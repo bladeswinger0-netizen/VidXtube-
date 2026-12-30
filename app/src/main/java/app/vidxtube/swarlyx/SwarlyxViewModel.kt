@@ -339,7 +339,7 @@ class SwarlyxViewModel(
                 innerTubeLyrics.getLyricsByVideoId(initialTrack.videoId)
             }
             currentCoroutineContext().ensureActive()
-            val resolved = better ?: unison ?: lrclibResult ?: innerTube
+            val resolved = better ?: unison?.takeIf { it.isSynced } ?:\n                innerTube?.takeIf { it.isSynced } ?: lrclibResult ?: unison ?: innerTube
             if (generation == requestGeneration) _lyrics.value = resolved
         }
 
