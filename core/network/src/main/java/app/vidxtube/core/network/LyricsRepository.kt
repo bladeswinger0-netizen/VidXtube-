@@ -29,7 +29,9 @@ data class LyricsDocument(
     val lines: List<LyricLine>,
     val isSynced: Boolean,
     val provider: String = "LRCLIB",
-    val rawLyrics: String? = null
+    val rawLyrics: String? = null,
+    val submitterName: String? = null,
+    val submitterKeyId: String? = null
 )
 
 /**
