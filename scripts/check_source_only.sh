@@ -834,7 +834,14 @@ assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'rotationX = tilt
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'rotationY = tiltX * 8f'
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'ChronoDiscPolicy.targetMs(angle, safeDuration)'
 assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'ChronoDisc('
-assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'onSeek = { target -> activeController.seekTo(target) }'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'onSeek = { target -> activeController?.seekTo(target) }'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'val activeMediaId = vmTrack?.videoId ?: activeController?.currentMediaItem?.mediaId'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'val isPlaying by swarlyxViewModel.isPlaying.collectAsState()'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxScreen.kt" 'val playbackError by swarlyxViewModel.error.collectAsState()'
+if grep -Fq 'DisposableEffect(activeController)' "app/src/main/java/app/vidxtube/SwarlyxScreen.kt"; then
+  echo 'FAIL: Swarlyx UI must not attach a duplicate MediaController listener' >&2
+  exit 1
+fi
 assert_contains "app/src/test/java/app/vidxtube/ChronoDiscPolicyTest.kt" 'angleMapsAroundTheFullCircle'
 assert_contains "app/src/test/java/app/vidxtube/ChronoDiscPolicyTest.kt" 'invalidDurationOrAngleCannotSeek'
 echo 'PASS: Batch 2 morph origin, capsule gestures, gyro Chrono-Disc and circular seek guards'
