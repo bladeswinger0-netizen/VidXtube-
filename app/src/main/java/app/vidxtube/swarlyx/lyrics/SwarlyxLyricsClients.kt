@@ -145,7 +145,7 @@ class YtMusicInnerTubeLyricsClient(
 
 // Better Lyrics and Unison are queried before LRCLIB. Both endpoints are public,
 // cache-first APIs; Unison attribution metadata is retained for the UI.
-private abstract class SwarlyxLyricsHttpClient(
+abstract class SwarlyxLyricsHttpClient(
     protected val httpClient: OkHttpClient
 ) {
     protected fun get(url: String): String? = runCatching {
