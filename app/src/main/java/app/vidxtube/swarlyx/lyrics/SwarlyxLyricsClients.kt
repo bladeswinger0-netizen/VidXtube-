@@ -238,11 +238,11 @@ abstract class SwarlyxLyricsHttpClient(
 }
 
 class BetterLyricsAndUnisonClient(
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+    client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
         .callTimeout(15, TimeUnit.SECONDS).build(),
     private val betterLyricsApiKey: String? = null
-) : SwarlyxLyricsHttpClient(httpClient) {
+) : SwarlyxLyricsHttpClient(client) {
 
     suspend fun getBetterLyrics(
         videoId: String,
