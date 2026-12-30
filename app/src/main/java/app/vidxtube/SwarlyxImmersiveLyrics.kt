@@ -4,6 +4,10 @@ import java.net.URL
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -43,7 +47,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -215,7 +223,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                     else -> {
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier.weight(1f).fillMaxWidth().liquidLyricsVignette(),
                             contentPadding = PaddingValues(vertical = 150.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
@@ -261,16 +269,12 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                         )) { append(line.text) }
                                     }
                                 }
-                                Column(
-                                    Modifier.fillMaxWidth()
-                                        .graphicsLayer { scaleX = activeScale; scaleY = activeScale; alpha = activeAlpha }
-                                        .blur(if (abs(index - activeIndex) > 1) 2.dp else 0.dp)
-                                        .clickable(enabled = line.timestampMs != null) {
-                                            line.timestampMs?.let { timestamp ->
-                                                playheadMs = timestamp
-                                                onSeekTo(timestamp)
-                                            }
-                                        }.padding(vertical = 5.dp)
+                                LiquidLyricRowPhysics(
+                                    index = index, activeIndex = activeIndex,
+                                    isSynced = document.isSynced, isUserScrolling = userIsScrolling,
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = line.timestampMs != null) {
+                                        line.timestampMs?.let { timestamp -> playheadMs = timestamp; onSeekTo(timestamp) }
+                                    }.padding(vertical = 5.dp)
                                 ) {
                                     Text(
                                         text = lyric,
@@ -326,6 +330,69 @@ internal fun SwarlyxImmersiveLyricsDialog(
     }
 }
 
+
+
+private fun Modifier.liquidLyricsVignette(
+    topFadeFraction: Float = 0.08f,
+    bottomFadeFraction: Float = 0.14f
+): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+    drawContent()
+    drawRect(
+        brush = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0f to Color.Transparent,
+                topFadeFraction.coerceIn(0.01f, 0.49f) to Color.Black,
+                (1f - bottomFadeFraction).coerceIn(0.51f, 0.99f) to Color.Black,
+                1f to Color.Transparent
+            )
+        ),
+        blendMode = BlendMode.DstIn
+    )
+}
+
+@Composable
+internal fun LiquidLyricRowPhysics(
+    index: Int,
+    activeIndex: Int,
+    isSynced: Boolean,
+    isUserScrolling: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val distance = if (isSynced && activeIndex >= 0) index - activeIndex else 0
+    val absDistance = kotlin.math.abs(distance)
+    val active = isSynced && distance == 0
+    val scale by animateFloatAsState(
+        if (!isSynced) 1f else if (active) 1.035f else if (absDistance == 1) 0.97f else 0.93f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
+        label = "liquid-row-scale"
+    )
+    val targetAlpha = when {
+        !isSynced -> 0.90f
+        active -> 1f
+        isUserScrolling -> 0.78f
+        absDistance == 1 -> 0.54f
+        absDistance == 2 -> 0.32f
+        else -> 0.20f
+    }
+    val alpha by animateFloatAsState(targetAlpha, animationSpec = tween(300, easing = FastOutSlowInEasing), label = "liquid-row-alpha")
+    val blurRadius by animateDpAsState(
+        if (!isSynced || active || isUserScrolling) 0.dp else if (absDistance == 1) 0.6.dp else 1.8.dp,
+        animationSpec = tween(280), label = "liquid-row-blur"
+    )
+    val wave by animateFloatAsState(
+        if (isSynced && distance > 0) distance.coerceAtMost(5) * 6f else 0f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 175f),
+        label = "liquid-row-wave"
+    )
+    Box(modifier.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        this.alpha = alpha
+        translationY = wave * density
+        transformOrigin = TransformOrigin(0f, 0.5f)
+    }.blur(blurRadius)) { content() }
+}
 
 @Composable
 private fun InstrumentalBreakVisualizer() {
