@@ -129,7 +129,9 @@ class SwarlyxViewModel(
                     _durationMs.value = mediaController.duration.takeIf { it > 0L } ?: 0L
                     val endedId = mediaController.currentMediaItem?.mediaId
                     if (playbackState == Player.STATE_ENDED && endedId != null &&
-                        endedId != lastHandledEndedMediaId
+                        endedId != lastHandledEndedMediaId &&
+                        pendingTrackId == null &&
+                        extractionJob?.isActive != true
                     ) {
                         lastHandledEndedMediaId = endedId
                         skipNext()
@@ -139,7 +141,10 @@ class SwarlyxViewModel(
                     if (controller !== mediaController || controllerConnectionReleased) return
                     val id = mediaItem?.mediaId ?: return
                     lastHandledEndedMediaId = null
-                    _currentTrack.value = _queuedTracks.value.firstOrNull { it.videoId == id }
+                    val matched = _queuedTracks.value.firstOrNull { it.videoId == id }
+                    if (matched != null) {
+                        _currentTrack.value = matched
+                    }
                 }
             }
             controllerListener = listener
