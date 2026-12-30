@@ -27,6 +27,11 @@ jobs:
     outputs:
       database: ${{ steps.filter.outputs.database }}
     steps:
+      - name: Check out source for path comparison
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Detect database/native/build paths
         id: filter
         uses: dorny/paths-filter@v3
