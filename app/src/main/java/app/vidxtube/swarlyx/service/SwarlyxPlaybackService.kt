@@ -1,6 +1,9 @@
 package app.vidxtube.swarlyx.service
 
 import android.app.PendingIntent
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -34,6 +37,18 @@ class SwarlyxPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationManager = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Swarlyx music playback",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Playback controls and status for Swarlyx"
+                setShowBadge(false)
+            }
+            notificationManager.createNotificationChannel(channel)
+        }
         val audio = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -99,17 +114,27 @@ class SwarlyxPlaybackService : MediaSessionService() {
 
     private fun syncEffects(audioSessionId: Int) {
         if (audioSessionId <= 0) return
-        if (effectsSessionId != audioSessionId) {
-            effects?.release()
-            effects = AudioEngineEffects(audioSessionId)
-            effectsSessionId = audioSessionId
+
+        runCatching {
+            if (effectsSessionId != audioSessionId) {
+                effects?.release()
+                effects = AudioEngineEffects(audioSessionId)
+                effectsSessionId = audioSessionId
+            }
+            applyEffects()
+        }.onFailure {
+            runCatching { effects?.release() }
+            effects = null
+            effectsSessionId = 0
         }
-        applyEffects()
     }
 
     private fun applyEffects() {
-        customGains?.let { effects?.applyCustom(it, preampMillibels) }
-            ?: effects?.apply(preset, preampMillibels)
+        runCatching {
+            customGains?.let { gains ->
+                effects?.applyCustom(gains, preampMillibels)
+            } ?: effects?.apply(preset, preampMillibels)
+        }
     }
 
     private fun parseCustomGains(encoded: String?): List<Int>? {
