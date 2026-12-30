@@ -391,36 +391,74 @@ class SwarlyxViewModel(
     }
 
     fun skipNext() {
-        val queue = _queuedTracks.value
-        val currentId = pendingTrackId ?: controller?.currentMediaItem?.mediaId ?: _currentTrack.value?.videoId
-        val index = queue.indexOfFirst { it.videoId == currentId }
-        val next = AudioQueuePolicy.nextIndex(
-            queue.size, index, repeatMode,
-            shuffleOrder.takeIf { it.size == queue.size }
-        )
-        if (next != null) {
-            playTrackAtIndex(next)
-            return
-        }
-        val seed = _currentTrack.value ?: queue.getOrNull(index) ?: return
-        if (radioJob?.isActive == true) return
-        radioJob = viewModelScope.launch {
-            try {
-                val more = radioClient.fetchRadioQueue(
-                    seed.videoId, _queuedTracks.value.map(SwarlyxTrack::videoId).toSet()
-                )
-                if (more.isEmpty()) {
-                    _error.value = "YouTube Music did not return more radio recommendations."
-                    return@launch
+        // MediaController is bound to its application looper. Keep every controller
+        // read and all transition decisions in this main-immediate coroutine.
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            val queue = _queuedTracks.value
+
+            val controllerMediaId = runCatching {
+                controller?.takeIf { it.isConnected }?.currentMediaItem?.mediaId
+            }.getOrNull()
+
+            val currentId = pendingTrackId
+                ?: controllerMediaId
+                ?: _currentTrack.value?.videoId
+
+            val index = queue.indexOfFirst {
+                it.videoId == currentId
+            }
+
+            val next = AudioQueuePolicy.nextIndex(
+                queue.size,
+                index,
+                repeatMode,
+                shuffleOrder.takeIf {
+                    it.size == queue.size
                 }
-                appendTracks(more)
-                val firstAdded = _queuedTracks.value.indexOfFirst { it.videoId == more.first().videoId }
-                if (firstAdded >= 0) playTrackAtIndex(firstAdded)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
-                    ?: "Swarlyx could not advance to the next song."
+            )
+
+            if (next != null) {
+                playTrackAtIndex(next)
+                return@launch
+            }
+
+            val seed = _currentTrack.value
+                ?: queue.getOrNull(index)
+                ?: return@launch
+
+            if (radioJob?.isActive == true) return@launch
+
+            radioJob = viewModelScope.launch(Dispatchers.Main.immediate) {
+                try {
+                    val more = radioClient.fetchRadioQueue(
+                        seed.videoId,
+                        _queuedTracks.value
+                            .map(SwarlyxTrack::videoId)
+                            .toSet()
+                    )
+
+                    if (more.isEmpty()) {
+                        _error.value =
+                            "YouTube Music did not return more radio recommendations."
+                        return@launch
+                    }
+
+                    appendTracks(more)
+
+                    val firstAdded = _queuedTracks.value.indexOfFirst {
+                        it.videoId == more.first().videoId
+                    }
+
+                    if (firstAdded >= 0) {
+                        playTrackAtIndex(firstAdded)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    _error.value =
+                        failure.localizedMessage?.takeIf(String::isNotBlank)
+                            ?: "Swarlyx could not advance to the next song."
+                }
             }
         }
     }
