@@ -403,99 +403,115 @@ class SwarlyxViewModel(
     }
 
     fun skipNext() {
-        // MediaController is bound to its application looper. Keep every controller
-        // read and all transition decisions in this main-immediate coroutine.
-        viewModelScope.launch(Dispatchers.Main.immediate) {
-            val queue = _queuedTracks.value
-
-            val controllerMediaId = runCatching {
-                controller?.takeIf { it.isConnected }?.currentMediaItem?.mediaId
-            }.getOrNull()
-
+        val active = controller
+        if (active == null) {
+            advanceQueueFromId(pendingTrackId ?: _currentTrack.value?.videoId)
+            return
+        }
+        active.onControllerLooper { connected ->
             val currentId = pendingTrackId
-                ?: controllerMediaId
+                ?: connected.currentMediaItem?.mediaId
                 ?: _currentTrack.value?.videoId
+            advanceQueueFromId(currentId)
+        }
+    }
 
-            val index = queue.indexOfFirst {
-                it.videoId == currentId
-            }
+    private fun advanceQueueFromId(currentId: String?) {
+        val queue = _queuedTracks.value
+        val index = queue.indexOfFirst { it.videoId == currentId }
+        val next = AudioQueuePolicy.nextIndex(
+            queue.size,
+            index,
+            repeatMode,
+            shuffleOrder.takeIf { it.size == queue.size }
+        )
+        if (next != null) {
+            playTrackAtIndex(next)
+            return
+        }
 
-            val next = AudioQueuePolicy.nextIndex(
-                queue.size,
-                index,
-                repeatMode,
-                shuffleOrder.takeIf {
-                    it.size == queue.size
+        val seed = _currentTrack.value ?: queue.getOrNull(index) ?: return
+        if (radioJob?.isActive == true) return
+        radioJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val more = radioClient.fetchRadioQueue(
+                    seed.videoId,
+                    _queuedTracks.value.map(SwarlyxTrack::videoId).toSet()
+                )
+                currentCoroutineContext().ensureActive()
+                if (more.isEmpty()) {
+                    _error.value = "YouTube Music did not return more radio recommendations."
+                    return@launch
                 }
-            )
-
-            if (next != null) {
-                playTrackAtIndex(next)
-                return@launch
-            }
-
-            val seed = _currentTrack.value
-                ?: queue.getOrNull(index)
-                ?: return@launch
-
-            if (radioJob?.isActive == true) return@launch
-
-            radioJob = viewModelScope.launch(Dispatchers.Main.immediate) {
-                try {
-                    val more = radioClient.fetchRadioQueue(
-                        seed.videoId,
-                        _queuedTracks.value
-                            .map(SwarlyxTrack::videoId)
-                            .toSet()
-                    )
-
-                    if (more.isEmpty()) {
-                        _error.value =
-                            "YouTube Music did not return more radio recommendations."
-                        return@launch
-                    }
-
-                    appendTracks(more)
-
-                    val firstAdded = _queuedTracks.value.indexOfFirst {
-                        it.videoId == more.first().videoId
-                    }
-
-                    if (firstAdded >= 0) {
-                        playTrackAtIndex(firstAdded)
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    _error.value =
-                        failure.localizedMessage?.takeIf(String::isNotBlank)
-                            ?: "Swarlyx could not advance to the next song."
-                }
+                appendTracks(more)
+                val firstAdded = _queuedTracks.value.indexOfFirst { it.videoId == more.first().videoId }
+                if (firstAdded >= 0) playTrackAtIndex(firstAdded)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "Swarlyx could not advance to the next song."
             }
         }
     }
 
     fun skipPrevious() {
-        val active = controller ?: return
-        val queue = _queuedTracks.value
-        val currentId = pendingTrackId ?: active.currentMediaItem?.mediaId ?: _currentTrack.value?.videoId
-        val index = queue.indexOfFirst { it.videoId == currentId }
-        val previous = AudioQueuePolicy.previousIndex(queue.size, index, active.currentPosition, shuffleOrder = shuffleOrder.takeIf { it.size == queue.size }) ?: return
-        if (previous == index) active.seekTo(0L) else playTrackAtIndex(previous)
+        controller.onControllerLooper { active ->
+            val queue = _queuedTracks.value
+            val currentId = pendingTrackId
+                ?: active.currentMediaItem?.mediaId
+                ?: _currentTrack.value?.videoId
+            val index = queue.indexOfFirst { it.videoId == currentId }
+            val posMs = active.currentPosition.coerceAtLeast(0L)
+            val previous = AudioQueuePolicy.previousIndex(
+                queueSize = queue.size,
+                currentIndex = index,
+                currentPositionMs = posMs,
+                shuffleOrder = shuffleOrder.takeIf { it.size == queue.size }
+            )
+            if (previous == index) {
+                active.seekTo(0L)
+                _positionMs.value = 0L
+            } else if (previous != null) {
+                playTrackAtIndex(previous)
+            }
+        }
     }
 
     fun setQueuePolicy(mode: AudioRepeatMode, order: List<Int>) {
         repeatMode = mode
         shuffleOrder = order.toList()
-        controller?.repeatMode = when {
-            mode == AudioRepeatMode.ONE -> Player.REPEAT_MODE_ONE
-            mode == AudioRepeatMode.ALL && _queuedTracks.value.size == 1 -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
+        shuffleEnabled = order.isNotEmpty()
+        _repeatMode.value = mode
+        _shuffleEnabled.value = shuffleEnabled
+        controller.onControllerLooper { active ->
+            active.repeatMode = when {
+                mode == AudioRepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                mode == AudioRepeatMode.ALL && _queuedTracks.value.size == 1 -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+            active.shuffleModeEnabled = shuffleEnabled
         }
     }
 
-    fun togglePlayback() { controller?.let { if (it.isPlaying || it.playWhenReady) it.pause() else it.play() } }
-    fun seekTo(positionMs: Long) { controller?.seekTo(positionMs.coerceAtLeast(0L)) }
+    fun togglePlayback() {
+        controller.onControllerLooper { active ->
+            if (active.isPlaying) {
+                active.pause()
+            } else {
+                PlaybackFocusManager.onSwarlyxPlaybackStarting()
+                active.play()
+            }
+        }
+    }
+
+    fun seekTo(positionMs: Long) {
+        val clamped = positionMs.coerceAtLeast(0L)
+        _positionMs.value = clamped
+        controller.onControllerLooper { active ->
+            active.seekTo(clamped)
+        }
+    }
 
     private suspend fun replaceQueue(queue: List<SwarlyxTrack>, selectedIndex: Int) {
         queueMutex.withLock {
