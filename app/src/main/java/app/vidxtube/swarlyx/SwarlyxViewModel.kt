@@ -162,10 +162,15 @@ class SwarlyxViewModel(
                 }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     if (controller !== mediaController || controllerConnectionReleased) return
-                    val item = mediaItem ?: return
-                    val id = item.mediaId
+                    val id = mediaItem?.mediaId ?: return
                     lastHandledEndedMediaId = null
-                    _queuedTracks.value.firstOrNull { it.videoId == id }?.let { _currentTrack.value = it }
+                    _currentMediaId.value = id
+                    _queuedTracks.value.firstOrNull { it.videoId == id }?.let { matched ->
+                        _currentTrack.value = matched
+                        _currentTitle.value = matched.title
+                        _currentArtist.value = matched.artistName
+                        _currentArtworkUrl.value = matched.artworkUrl
+                    }
                     if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
                         // Snapshot every MediaController value while inside its listener
                         // callback (application looper). Never dereference the controller
@@ -287,6 +292,10 @@ class SwarlyxViewModel(
         pendingTrackId = initialTrack.videoId
         _error.value = null
         _currentTrack.value = initialTrack
+        _currentMediaId.value = initialTrack.videoId
+        _currentTitle.value = initialTrack.title
+        _currentArtist.value = initialTrack.artistName
+        _currentArtworkUrl.value = initialTrack.artworkUrl
         _lyrics.value = null
         _positionMs.value = 0L
 
@@ -471,11 +480,26 @@ class SwarlyxViewModel(
     }
 
     fun skipPrevious() {
-        controller.onControllerLooper { active ->
+        val active = controller
+        if (active == null) {
+            val queue = _queuedTracks.value
+            val currentId = pendingTrackId ?: _currentMediaId.value ?: _currentTrack.value?.videoId
+            val index = queue.indexOfFirst { it.videoId == currentId }
+            val previous = AudioQueuePolicy.previousIndex(
+                queueSize = queue.size,
+                currentIndex = index,
+                currentPositionMs = _positionMs.value,
+                shuffleOrder = shuffleOrder.takeIf { it.size == queue.size }
+            )
+            if (previous != null && previous != index) playTrackAtIndex(previous)
+            return
+        }
+        active.onControllerLooper { active ->
             val queue = _queuedTracks.value
             val currentId = pendingTrackId
                 ?: active.currentMediaItem?.mediaId
-                ?: _currentTrack.value?.videoId
+                ?: _currentMediaId.value
+            ?: _currentTrack.value?.videoId
             val index = queue.indexOfFirst { it.videoId == currentId }
             val posMs = active.currentPosition.coerceAtLeast(0L)
             val previous = AudioQueuePolicy.previousIndex(
