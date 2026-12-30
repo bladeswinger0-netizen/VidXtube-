@@ -173,7 +173,12 @@ internal fun SwarlyxImmersiveLyricsDialog(
                         }
                     }                    if (document?.provider == "Unison") {
                         TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/song/$trackId") }) {
-                            Text("UNISON", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                            Text("LYRICS FROM UNISON", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (document?.provider == "Unison" && !document.submitterName.isNullOrBlank() && !document.submitterKeyId.isNullOrBlank()) {
+                        TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/curator/${document.submitterKeyId}") }) {
+                            Text("SUBMITTED BY ${document.submitterName}", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
                         }
                     }
                     TextButton(onClick = { onRomanizationChange(!romanizationEnabled) }) {
