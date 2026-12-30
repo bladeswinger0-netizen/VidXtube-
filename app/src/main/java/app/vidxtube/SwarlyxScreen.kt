@@ -377,17 +377,6 @@ internal fun SwarlyxScreen(
     LaunchedEffect(repeatMode, shuffleEnabled, shuffleOrder, queuedTracks.size) {
         swarlyxViewModel.setQueuePolicy(repeatMode, shuffleOrder.takeIf { shuffleEnabled }.orEmpty())
     }
-    LaunchedEffect(activeController, repeatMode, queuedTracks.size) {
-        activeController?.repeatMode = if (
-            AudioQueuePolicy.shouldRepeatCurrent(queuedTracks.size, repeatMode)
-        ) {
-            Player.REPEAT_MODE_ONE
-        } else {
-            // Repeat-all is managed by the queue's staged successor. Repeating
-            // the whole Media3 playlist could replay a stale queue snapshot.
-            Player.REPEAT_MODE_OFF
-        }
-    }
     // Keep only the shell's legacy display mirror synchronized; the ViewModel
     // remains the authoritative queue owner and playback coordinator.
     LaunchedEffect(queuedTracks) { onQueueChanged(queuedTracks) }
@@ -1308,7 +1297,7 @@ internal fun SwarlyxScreen(
                         }
                     }
                     val result = lyricsRepository.findLyrics(title, artist, duration, videoId = requestedMediaId)
-                    val dedicatedLyrics = vmLyrics?.takeIf { activeController?.currentMediaItem?.mediaId == requestedMediaId }
+                    val dedicatedLyrics = vmLyrics?.takeIf { currentMediaId == requestedMediaId }
                     val dedicatedDocument = dedicatedLyrics?.let { found ->
                         val raw = if (found.syncedLines.isNotEmpty()) {
                             found.syncedLines.joinToString("\n") { line ->
@@ -1321,7 +1310,7 @@ internal fun SwarlyxScreen(
                     }
                     // A slow response for the previous song must never overwrite the
                     // lyrics panel after the MediaSession has advanced to another item.
-                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                    if (currentMediaId == requestedMediaId) {
                         if (result != null || dedicatedDocument != null) {
                             lyricsDocument = result ?: dedicatedDocument
                             lyricsError = null
@@ -1347,12 +1336,12 @@ internal fun SwarlyxScreen(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId && lyricsDocument == null) {
+                    if (currentMediaId == requestedMediaId && lyricsDocument == null) {
                         lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
                             ?: "Lyrics could not be retrieved."
                     }
                 } finally {
-                    if (activeController?.currentMediaItem?.mediaId == requestedMediaId) {
+                    if (currentMediaId == requestedMediaId) {
                         lyricsLoading = false
                     }
                 }
@@ -1757,7 +1746,7 @@ internal fun SwarlyxScreen(
                             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         val queueCurrentIndex = queuedTracks.indexOfFirst {
-                            it.videoId == activeController?.currentMediaItem?.mediaId
+                            it.videoId == currentMediaId
                         }
                         val upNextIndex = AudioQueuePolicy.nextIndex(
                             queueSize = queuedTracks.size,
