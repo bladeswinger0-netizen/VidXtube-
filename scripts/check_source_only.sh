@@ -347,7 +347,7 @@ assert_contains "$APP" 'autoplayItems = (listOf(outcome.video) + relatedVideos).
 assert_contains "core/model/src/test/java/app/vidxtube/core/model/AutoplayQueuePolicyTest.kt" 'returnsTheNextItemInVisibleOrder'
 assert_contains "$APP" 'var recommendationsOwnUpNext by remember { mutableStateOf(uiState.getBoolean("recommendations_own_up_next", false)) }'
 assert_contains "$APP" '{ openVideo(it) }, ::enqueueVideo, ::openPlaylist, ::openChannel,'
-assert_contains "$APP" 'playFromList(suggestion, listOfNotNull(selectedVideo) + relatedVideos)'
+assert_contains "$APP" 'recommendationsOwnUpNextForVideo = true'
 assert_contains "$APP" 'if (!autoplayListIsExplicit && searchOpen && activeSearchQuery.isNotBlank()'
 assert_contains "core/model/src/test/java/app/vidxtube/core/model/AutoplayQueuePolicyTest.kt" 'recommendationRailContinuesAfterTheTappedRecommendationInRailOrder'
 assert_contains "$APP" 'The recommendation rail is the Up Next source'
