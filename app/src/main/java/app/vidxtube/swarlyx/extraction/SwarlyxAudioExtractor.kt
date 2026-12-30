@@ -36,9 +36,8 @@ class SwarlyxAudioExtractor {
                 val info = StreamInfo.getInfo(ServiceList.YouTube, url)
                 currentCoroutineContext().ensureActive()
                 val best: AudioStream = info.audioStreams
-                    .filter {
-                        it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
-                            !it.content.isNullOrBlank()
+                    .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+                        !it.content.isNullOrBlank()
                     }
                     .maxWithOrNull(
                         compareBy<AudioStream> { it.averageBitrate }
