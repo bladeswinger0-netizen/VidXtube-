@@ -172,7 +172,13 @@ class SabrPlaybackSessionCoordinator(
             sessionContexts = snapshot.contexts,
             poToken = token
         )
-        val body = SabrPlaybackRequestEncoder.encode(request)
+        // The token is a short-lived credential. The request encoder consumes it
+        // synchronously, so wipe our private copy immediately after serialization.
+        val body = try {
+            SabrPlaybackRequestEncoder.encode(request)
+        } finally {
+            token?.fill(0)
+        }
         val transportRequest = SabrTransportContract.buildRequest(
             streamingUrl = metadata.endpoint,
             requestNumber = snapshot.transport.nextRequestNumber,
