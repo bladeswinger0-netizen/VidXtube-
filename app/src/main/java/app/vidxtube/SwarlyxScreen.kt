@@ -1658,24 +1658,25 @@ internal fun SwarlyxScreen(
                                 }
                             }
                         }
-                        if (lyricsDocument != null) {
+                        val displayedLyricsDocument = lyricsDocument
+                        if (displayedLyricsDocument != null) {
                             Text(
-                                if (lyricsDocument!!.isSynced) "FOLLOWING THE SONG" else "LYRICS",
+                                if (displayedLyricsDocument.isSynced) "FOLLOWING THE SONG" else "LYRICS",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall
                             )
-                            if (lyricsDocument!!.provider.startsWith("Better Lyrics")) {
+                            if (displayedLyricsDocument.provider.startsWith("Better Lyrics")) {
                                 TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
                                     Text("SOURCE CREDIT · BETTER LYRICS", color = MaterialTheme.colorScheme.secondary,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                             }
-                            if (lyricsDocument!!.provider == "Unison") {
+                            if (displayedLyricsDocument.provider == "Unison") {
                                 TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/song/${currentMediaId.orEmpty()}") }) {
                                     Text("LYRICS FROM UNISON", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
                                 }
-                                if (!lyricsDocument!!.submitterName.isNullOrBlank() && !lyricsDocument!!.submitterKeyId.isNullOrBlank()) {
-                                    TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/curator/${lyricsDocument!!.submitterKeyId}") }) {
-                                        Text("SUBMITTED BY ${lyricsDocument!!.submitterName}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                                if (!displayedLyricsDocument.submitterName.isNullOrBlank() && !displayedLyricsDocument.submitterKeyId.isNullOrBlank()) {
+                                    TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/curator/${displayedLyricsDocument.submitterKeyId}") }) {
+                                        Text("SUBMITTED BY ${displayedLyricsDocument.submitterName}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -1684,8 +1685,8 @@ internal fun SwarlyxScreen(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                itemsIndexed(lyricsDocument!!.lines) { index, line ->
-                                    val lineIsActive = lyricsDocument!!.isSynced && index == activeLyricIndex
+                                itemsIndexed(displayedLyricsDocument.lines) { index, line ->
+                                    val lineIsActive = displayedLyricsDocument.isSynced && index == activeLyricIndex
                                     val activeWordIndex = LyricsTimeline.activeWordIndex(line, lyricPositionMs, lyricOffsetMs)
                                     val lyricText = buildAnnotatedString {
                                         if (line.words.isNotEmpty()) {
