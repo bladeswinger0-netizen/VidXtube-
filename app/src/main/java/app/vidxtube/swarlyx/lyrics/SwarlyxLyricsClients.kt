@@ -202,7 +202,7 @@ abstract class SwarlyxLyricsHttpClient(
             SwarlyxLyricLine(start, text, words)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, "Better Lyrics · QQ", rawLyrics = raw)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, "Better Lyrics · QQ", rawLyrics = ttml)
         }
     }
 
