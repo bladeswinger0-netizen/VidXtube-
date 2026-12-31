@@ -71,3 +71,16 @@ This milestone deliberately does not decompress media, rewrite MP4/WebM containe
 ## Passive session policy metadata milestone
 
 The response pipeline now retains bounded snapshots of NextRequestPolicy (part 35) and RequestCancellationPolicy (part 53). The playback-cookie field is dropped at the session-store boundary. Cancellation and scheduling values are metadata only: no requests are scheduled, throttled, retried, or cancelled by this layer. See [SABR_SESSION_POLICY_METADATA_MILESTONE.md](SABR_SESSION_POLICY_METADATA_MILESTONE.md).
+
+
+## Batch 3 lifecycle hardening (December 31, 2026)
+
+The isolated coordinator now accepts an optional `SabrOnesiePrewarmer`. When a response contains a decoded `PrewarmConnection` control part, the coordinator passes the advertised URL to the prewarmer. The prewarmer schedules a bounded asynchronous HEAD request only for HTTPS `googlevideo.com` hosts (including subdomains), rejects credentials/fragments/non-default ports, and does not follow redirects. A scheduled request is only a connection warm-up; its response is never treated as proof of authorization or playback success. The prewarmer remains optional and must be explicitly injected by a future runtime integration.
+
+Proof-token handling now treats a non-null provider array as a one-shot transferred buffer: the coordinator copies it and zeroes the provider-returned array immediately. Its private copy is zeroed after request serialization and also on intervening validation failures. This reduces in-memory lifetime but does not supply a token issuer. No supported Android PoToken minting implementation is present in this repository.
+
+The checked-in `streamer_context.proto` schema defines `po_token` at field 2 and does not define a `visitorData` field. No undocumented protobuf field is added. Visitor data must only be introduced through a verified supported player-request/session contract when an upstream provider exposes it.
+
+Dual-organ lifecycle tests now cover cancellation during handoff, retry after cancellation, and serialized concurrent morph requests. These tests validate the coordinator contract; they do not claim to exercise physical audio focus or network handover on an Android device.
+
+**Remaining integration boundary:** the app's current VidxLY playback path is still progressive/HLS and is not routed through `:core:sabr`. Batch 3 hardens the isolated SABR/session components but does not ship end-to-end SABR playback. A supported Android token provider, extractor-produced SABR descriptor, runtime coordinator injection, visitor-data contract (if required by upstream), and physical-device playback validation remain prerequisites.
