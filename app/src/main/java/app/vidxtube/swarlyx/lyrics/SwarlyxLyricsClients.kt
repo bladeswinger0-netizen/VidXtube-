@@ -351,8 +351,8 @@ class BetterLyricsAndUnisonClient(
             val text = words.joinToString("") { it.text }.trim()
             if (text.isBlank()) return@mapNotNull null
             val normalized = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
-            val normalized = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
-            val normalized = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
+            val titleKey = title.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
+            val artistKey = artist.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
             if (normalized == titleKey || normalized == artistKey) return@mapNotNull null
             SwarlyxLyricLine(lineStart, text, words)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
