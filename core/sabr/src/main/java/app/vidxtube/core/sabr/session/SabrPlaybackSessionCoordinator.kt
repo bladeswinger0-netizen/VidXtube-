@@ -164,7 +164,8 @@ class SabrPlaybackSessionCoordinator(
 
         // Keep the coordinator-owned credential only through request serialization.
         // This finally also covers malformed config, snapshot and request validation.
-        val body = try {
+        val (body, nextRequestNumber) = try {
+            val snapshot = processor.snapshotForNextRequest()
             val config = metadata.streamerConfigBase64()?.let { encoded ->
                 try {
                     Base64.getDecoder().decode(encoded)
@@ -173,7 +174,6 @@ class SabrPlaybackSessionCoordinator(
                 }
             } ?: ByteArray(0)
 
-            val snapshot = processor.snapshotForNextRequest()
             val request = SabrPlaybackRequest(
                 clientInfo = clientInfo,
                 abrState = SabrAbrState(playerTimeMs = positionMs),
@@ -182,13 +182,13 @@ class SabrPlaybackSessionCoordinator(
                 sessionContexts = snapshot.contexts,
                 poToken = token
             )
-            SabrPlaybackRequestEncoder.encode(request)
+            SabrPlaybackRequestEncoder.encode(request) to snapshot.transport.nextRequestNumber
         } finally {
             token?.fill(0)
         }
         val transportRequest = SabrTransportContract.buildRequest(
             streamingUrl = metadata.endpoint,
-            requestNumber = snapshot.transport.nextRequestNumber,
+            requestNumber = nextRequestNumber,
             protobufBody = body
         )
         val response = transport.execute(transportRequest, processor, onSegment)
