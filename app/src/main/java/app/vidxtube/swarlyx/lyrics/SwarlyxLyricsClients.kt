@@ -202,7 +202,7 @@ abstract class SwarlyxLyricsHttpClient(
             SwarlyxLyricLine(start, text, words)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source, rawLyrics = ttml)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, "Better Lyrics · QQ", rawLyrics = raw)
         }
     }
 
@@ -249,7 +249,7 @@ abstract class SwarlyxLyricsHttpClient(
             }
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source, rawLyrics = raw)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, "Better Lyrics · QQ", rawLyrics = raw)
         }
     }
 
@@ -329,12 +329,12 @@ class BetterLyricsAndUnisonClient(
      * is essential for languages where whitespace is meaningful.
      */
     private fun parseQrc(raw: String, title: String, artist: String): SwarlyxTrackLyrics? {
-        val envelope = Regex("""(?is)LyricContent="([\\s\\S]*?)"\\s*(?:/?>|[a-zA-Z]+=)""")
+        val envelope = Regex("""(?is)LyricContent="([\s\S]*?)"\s*(?:/?>|[a-zA-Z]+=)""")
             .find(raw)?.groupValues?.get(1) ?: raw
         val body = envelope.replace("&quot;", "\"").replace("&amp;", "&")
             .replace("&lt;", "<").replace("&gt;", ">").replace("&apos;", "'")
-        val lineHeader = Regex("""^\\[(\\d+),(\\d+)](.*)$""")
-        val wordToken = Regex("""\\((\\d+),(\\d+)\\)""")
+        val lineHeader = Regex("""^\[(\d+),(\d+)](.*)$""")
+        val wordToken = Regex("""\((\d+),(\d+)\)""")
         val lines = body.lineSequence().mapNotNull { rawLine ->
             val match = lineHeader.find(rawLine.trim()) ?: return@mapNotNull null
             val lineStart = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
@@ -350,14 +350,14 @@ class BetterLyricsAndUnisonClient(
             }
             val text = words.joinToString("") { it.text }.trim()
             if (text.isBlank()) return@mapNotNull null
-            val normalized = text.lowercase().replace(Regex("""[^\\p{L}\\p{N}]+"""), "")
-            val titleKey = title.lowercase().replace(Regex("""[^\\p{L}\\p{N}]+"""), "")
-            val artistKey = artist.lowercase().replace(Regex("""[^\\p{L}\\p{N}]+"""), "")
+            val normalized = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
+            val normalized = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
+            val normalized = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
             if (normalized == titleKey || normalized == artistKey) return@mapNotNull null
             SwarlyxLyricLine(lineStart, text, words)
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
-            SwarlyxTrackLyrics(it.joinToString("\\n") { line -> line.text }, it, true, "Better Lyrics · QQ", rawLyrics = raw)
+            SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, "Better Lyrics · QQ", rawLyrics = raw)
         }
     }
 
