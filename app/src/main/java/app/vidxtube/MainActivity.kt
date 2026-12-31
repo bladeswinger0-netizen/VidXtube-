@@ -5,6 +5,10 @@ import android.app.PictureInPictureParams
 import android.app.PendingIntent
 import android.app.RemoteAction
 import android.content.res.Configuration
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.app.AlertDialog
+import java.io.File
 import android.graphics.Bitmap
 import android.graphics.RenderEffect as PlatformRenderEffect
 import android.graphics.BitmapFactory
@@ -401,6 +405,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showPendingCrashReport() {
+        val reportFile = File(filesDir, VidXtubeApplication.CRASH_REPORT_FILE)
+        if (!reportFile.isFile) return
+        val report = runCatching { reportFile.readText().take(120_000) }.getOrNull()
+            ?.takeIf(String::isNotBlank) ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Previous crash captured")
+            .setMessage(
+                "Swarlyx or another app component crashed during the previous session. " +
+                    "Copy this diagnostic report and send it here so the exact failing line can be fixed.\n\n" +
+                    report
+            )
+            .setPositiveButton("Copy crash report") { _, _ ->
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("VidXtube crash report", report))
+            }
+            .setNeutralButton("Clear report") { _, _ -> reportFile.delete() }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
     private fun restoreCinemaGestureBrightness() {
         val original = originalCinemaWindowBrightness ?: return
         originalCinemaWindowBrightness = null
@@ -445,6 +470,7 @@ class MainActivity : ComponentActivity() {
                 onFullscreenChanged = ::setPlayerFullscreen
             )
         }
+        window.decorView.post { showPendingCrashReport() }
     }
 
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
