@@ -460,17 +460,28 @@ class SwarlyxViewModel(
         return 0
     }
 
+    /**
+     * Queue navigation is always evaluated on the main dispatcher, which is the
+     * MediaController application looper. Do not execute queue transitions from
+     * a controller callback: a rapid transition can otherwise re-enter extraction
+     * while the previous media item is still being replaced.
+     */
     fun skipNext() {
-        val active = controller
-        if (active == null) {
-            advanceQueueFromId(pendingTrackId ?: _currentTrack.value?.videoId)
-            return
-        }
-        active.onControllerLooper { connected ->
-            val currentId = pendingTrackId
-                ?: connected.currentMediaItem?.mediaId
-                ?: _currentTrack.value?.videoId
-            advanceQueueFromId(currentId)
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            try {
+                val active = controller
+                val currentId = pendingTrackId
+                    ?: active?.currentMediaItem?.mediaId
+                    ?: _currentMediaId.value
+                    ?: _currentTrack.value?.videoId
+                advanceQueueFromId(currentId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                pendingTrackId = null
+                _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "Swarlyx could not move to the next song."
+            }
         }
     }
 
@@ -503,7 +514,10 @@ class SwarlyxViewModel(
                 }
                 appendTracks(more)
                 val firstAdded = _queuedTracks.value.indexOfFirst { it.videoId == more.first().videoId }
-                if (firstAdded >= 0) playTrackAtIndex(firstAdded)
+                if (firstAdded >= 0) {
+                    currentCoroutineContext().ensureActive()
+                    playTrackAtIndex(firstAdded)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -514,39 +528,33 @@ class SwarlyxViewModel(
     }
 
     fun skipPrevious() {
-        val active = controller
-        if (active == null) {
-            val queue = _queuedTracks.value
-            val currentId = pendingTrackId ?: _currentMediaId.value ?: _currentTrack.value?.videoId
-            val index = queue.indexOfFirst { it.videoId == currentId }
-            val previous = AudioQueuePolicy.previousIndex(
-                queueSize = queue.size,
-                currentIndex = index,
-                currentPositionMs = _positionMs.value,
-                shuffleOrder = shuffleOrder.takeIf { it.size == queue.size }
-            )
-            if (previous != null && previous != index) playTrackAtIndex(previous)
-            return
-        }
-        active.onControllerLooper { active ->
-            val queue = _queuedTracks.value
-            val currentId = pendingTrackId
-                ?: active.currentMediaItem?.mediaId
-                ?: _currentMediaId.value
-            ?: _currentTrack.value?.videoId
-            val index = queue.indexOfFirst { it.videoId == currentId }
-            val posMs = active.currentPosition.coerceAtLeast(0L)
-            val previous = AudioQueuePolicy.previousIndex(
-                queueSize = queue.size,
-                currentIndex = index,
-                currentPositionMs = posMs,
-                shuffleOrder = shuffleOrder.takeIf { it.size == queue.size }
-            )
-            if (previous == index) {
-                active.seekTo(0L)
-                _positionMs.value = 0L
-            } else if (previous != null) {
-                playTrackAtIndex(previous)
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            try {
+                val active = controller
+                val currentId = pendingTrackId
+                    ?: active?.currentMediaItem?.mediaId
+                    ?: _currentMediaId.value
+                    ?: _currentTrack.value?.videoId
+                val queue = _queuedTracks.value
+                val index = queue.indexOfFirst { it.videoId == currentId }
+                val posMs = active?.currentPosition?.coerceAtLeast(0L) ?: _positionMs.value
+                val previous = AudioQueuePolicy.previousIndex(
+                    queueSize = queue.size,
+                    currentIndex = index,
+                    currentPositionMs = posMs,
+                    shuffleOrder = shuffleOrder.takeIf { it.size == queue.size }
+                )
+                if (previous == index) {
+                    active?.seekTo(0L)
+                    _positionMs.value = 0L
+                } else if (previous != null) {
+                    playTrackAtIndex(previous)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: "Swarlyx could not move to the previous song."
             }
         }
     }
