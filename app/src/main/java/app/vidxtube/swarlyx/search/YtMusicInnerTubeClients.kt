@@ -18,7 +18,8 @@ data class SwarlyxTrack(
     val artistId: String?,
     val artworkUrl: String?,
     val durationMs: Long?,
-    val watchUrl: String = "https://music.youtube.com/watch?v=$videoId"
+    val watchUrl: String = "https://music.youtube.com/watch?v=$videoId",
+    val albumName: String? = null
 )
 
 private fun highestResolutionArtwork(thumbnails: JSONArray?): String? {
@@ -102,6 +103,7 @@ class YtMusicInnerTubeSearchClient(
         val runs = columns.optJSONObject(1)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
             ?.optJSONObject("text")?.optJSONArray("runs")
         var artist = "Unknown Artist"; var artistId: String? = null; var duration: Long? = null
+        var albumName: String? = null
         if (runs != null) for (i in 0 until runs.length()) {
             val run = runs.optJSONObject(i) ?: continue
             val text = run.optString("text").trim()
@@ -109,6 +111,7 @@ class YtMusicInnerTubeSearchClient(
             val browse = run.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
             when {
                 browse.startsWith("UC") && artistId == null -> { artist = text; artistId = browse }
+                browse.startsWith("MPRE") && albumName == null -> albumName = text
                 text.matches(Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")) -> duration = InnerTubeRequest.duration(text)
                 artist == "Unknown Artist" && text !in setOf("Song", "Video") -> artist = text
             }
@@ -116,7 +119,7 @@ class YtMusicInnerTubeSearchClient(
         val thumbs = item.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")
             ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
         val artwork = highestResolutionArtwork(thumbs)
-        return SwarlyxTrack(id, title, artist, artistId, artwork, duration)
+        return SwarlyxTrack(id, title, artist, artistId, artwork, duration, albumName = albumName)
     }
 }
 
