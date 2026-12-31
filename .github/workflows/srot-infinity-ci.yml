@@ -102,12 +102,29 @@ jobs:
       - name: Run JVM tests, lint and debug APK build
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           tasks=(testDebugUnitTest lintDebug assembleDebug)
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             tasks+=(assembleRelease)
           fi
-          gradle --dependency-verification=strict "${tasks[@]}" --no-daemon --stacktrace --console=plain
+          gradle --dependency-verification=strict "${tasks[@]}" --no-daemon --stacktrace --console=plain 2>&1 | tee "${RUNNER_TEMP}/gradle-build.log"
+          gradle_status=${PIPESTATUS[0]}
+          if [[ "${gradle_status}" -ne 0 ]]; then
+            echo "========== GRADLE FAILURE SUMMARY =========="
+            grep -n -E 'FAILURE:|What went wrong:|Execution failed for task|Compilation error|Unresolved reference|e: file:|error:|Could not resolve|Could not find|No matching variant|There were failing tests|failed' "${RUNNER_TEMP}/gradle-build.log" | tail -n 100 || true
+            echo "========== GRADLE LOG TAIL =========="
+            tail -n 180 "${RUNNER_TEMP}/gradle-build.log"
+          fi
+          exit "${gradle_status}"
+
+      - name: Upload Gradle failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-failure-diagnostics
+          path: ${{ runner.temp }}/gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload generated Room schema exports
         if: success()
