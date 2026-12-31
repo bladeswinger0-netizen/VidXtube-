@@ -124,25 +124,30 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                     }
                     return false
                 }
-                fun collectTimedSpans(parent: Element) {
+                fun collectTimedSpans(parent: Element, separator: StringBuilder = StringBuilder()) {
                     var child = parent.firstChild
                     while (child != null) {
-                        if (child.nodeType == Node.ELEMENT_NODE) {
+                        if (child.nodeType == Node.TEXT_NODE || child.nodeType == Node.CDATA_SECTION_NODE) {
+                            val between = child.nodeValue.orEmpty()
+                            if (between.isNotBlank()) separator.append(between)
+                            else if (between.isNotEmpty() && words.isNotEmpty()) separator.append(' ')
+                        } else if (child.nodeType == Node.ELEMENT_NODE) {
                             val element = child as Element
                             val name = element.localName ?: element.tagName.substringAfter(':')
                             if (name == "span") {
                                 val start = parseTime(element.getAttribute("begin"))
                                 if (start != null && !hasTimedDescendant(element)) {
-                                    val text = element.textContent.orEmpty()
+                                    val text = separator.toString() + element.textContent.orEmpty()
+                                    separator.clear()
                                     if (text.isNotEmpty()) {
                                         val end = parseTime(element.getAttribute("end"))?.takeIf { it > start } ?: start
                                         words += LyricWord(start, end, text)
                                     }
                                 } else {
-                                    collectTimedSpans(element)
+                                    collectTimedSpans(element, separator)
                                 }
                             } else {
-                                collectTimedSpans(element)
+                                collectTimedSpans(element, separator)
                             }
                         }
                         child = child.nextSibling
