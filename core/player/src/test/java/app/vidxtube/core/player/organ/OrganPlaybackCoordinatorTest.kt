@@ -1,5 +1,6 @@
 package app.vidxtube.core.player.organ
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -102,14 +103,14 @@ class OrganPlaybackCoordinatorTest {
     fun concurrentMorphRequestsAreSerializedWithoutOverlappingHandoffs() = runBlocking {
         val coordinator = OrganPlaybackCoordinator()
         val events = mutableListOf<String>()
-        val first = kotlinx.coroutines.launch {
+        val first = this.launch {
             coordinator.morph(
                 destination = MediaOrgan.SWARLYX,
                 yieldSource = { _, _ -> events += "yield-1" },
                 activateDestination = { _, _ -> events += "activate-1" }
             )
         }
-        val second = kotlinx.coroutines.launch {
+        val second = this.launch {
             coordinator.morph(
                 destination = MediaOrgan.VIDXLY,
                 yieldSource = { _, _ -> events += "yield-2" },

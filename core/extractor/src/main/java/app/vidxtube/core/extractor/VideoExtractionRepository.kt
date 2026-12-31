@@ -23,6 +23,11 @@ interface ExtractionProvider {
     suspend fun resolve(url: String): ResolveOutcome
 }
 
+/** Providers that can request a genuinely audio-only upstream representation. */
+interface AudioOnlyExtractionProvider : ExtractionProvider {
+    suspend fun resolveAudioOnly(url: String): ResolveOutcome
+}
+
 class ExtractionCircuitBreaker(
     private val failureThreshold: Int = 3,
     private val cooldownMs: Long = 15 * 60_000L,
@@ -80,8 +85,15 @@ class VideoExtractionRepository(
         }
         when (first) {
             is ResolveOutcome.Resolved -> {
-                circuitBreaker.recordPrimarySuccess()
-                first
+                if (first.streams.any { it.url.isNotBlank() }) {
+                    circuitBreaker.recordPrimarySuccess()
+                    first
+                } else {
+                    circuitBreaker.recordRetryablePrimaryFailure()
+                    val reason = "Primary extractor returned no playable streams."
+                    if (secondary != null) resolveFallback(url, secondary, reason)
+                    else resolveTertiary(url, reason)
+                }
             }
             is ResolveOutcome.Failed -> {
                 if (first.retryable) circuitBreaker.recordRetryablePrimaryFailure()
@@ -98,7 +110,8 @@ class VideoExtractionRepository(
         primaryMessage: String
     ): ResolveOutcome = try {
         when (val second = secondary.resolve(url)) {
-            is ResolveOutcome.Resolved -> second
+            is ResolveOutcome.Resolved -> if (second.streams.any { it.url.isNotBlank() }) second
+                else resolveTertiary(url, "$primaryMessage\nFallback (${secondary.id}) returned no playable streams.")
             is ResolveOutcome.Failed -> {
                 val combined = "$primaryMessage\nFallback (${secondary.id}): ${second.message}"
                 if (second.retryable) resolveTertiary(url, combined)
@@ -108,10 +121,9 @@ class VideoExtractionRepository(
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        ResolveOutcome.Failed(
-            "$primaryMessage\nFallback (${secondary.id}): ${error.message ?: error.javaClass.simpleName}",
-            error is IOException
-        )
+        val combined = "$primaryMessage\nFallback (${secondary.id}): ${error.message ?: error.javaClass.simpleName}"
+        if (error is IOException) resolveTertiary(url, combined)
+        else ResolveOutcome.Failed(combined, false)
     }
 
     private suspend fun resolveTertiary(url: String, previousMessage: String): ResolveOutcome {
@@ -135,8 +147,9 @@ class VideoExtractionRepository(
     }
 
     suspend fun resolveAudioOnly(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
-        suspend fun attempt(provider: ExtractionProvider): ResolveOutcome = try {
-            provider.resolve(url)
+        suspend fun attemptAudio(provider: ExtractionProvider): ResolveOutcome = try {
+            if (provider is AudioOnlyExtractionProvider) provider.resolveAudioOnly(url)
+            else provider.resolve(url)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -148,23 +161,41 @@ class VideoExtractionRepository(
                 it.isAudioOnly && it.url.isNotBlank()
             } == true
 
-        val secondary = fallback
-        val primaryAllowed = secondary == null || circuitBreaker.shouldAttemptPrimary()
-        if (!primaryAllowed && secondary != null) {
-            val fallbackResult = attempt(secondary)
-            return@withContext if (hasAudioOnly(fallbackResult)) fallbackResult else {
-                val message = when (fallbackResult) {
-                    is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
-                    is ResolveOutcome.Failed -> fallbackResult.message
-                }
-                ResolveOutcome.Failed(
-                    "Primary extractor circuit is open. Fallback (${secondary.id}): $message",
-                    (fallbackResult as? ResolveOutcome.Failed)?.retryable ?: false
-                )
-            }
+        fun noAudioMessage(outcome: ResolveOutcome): String = when (outcome) {
+            is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
+            is ResolveOutcome.Failed -> outcome.message
         }
 
-        val primaryResult = attempt(primary)
+        suspend fun tryTertiary(previousMessage: String): ResolveOutcome {
+            val provider = tertiary ?: return ResolveOutcome.Failed(previousMessage, true)
+            val result = attemptAudio(provider)
+            if (hasAudioOnly(result)) return result
+            return ResolveOutcome.Failed(
+                "$previousMessage\nFallback (${provider.id}): ${noAudioMessage(result)}",
+                (result as? ResolveOutcome.Failed)?.retryable ?: false
+            )
+        }
+
+        val secondary = fallback
+        val primaryAllowed = circuitBreaker.shouldAttemptPrimary()
+        if (!primaryAllowed) {
+            if (secondary == null) {
+                return@withContext tryTertiary("Primary extractor circuit is open.")
+            }
+            val fallbackResult = attemptAudio(secondary)
+            if (hasAudioOnly(fallbackResult)) return@withContext fallbackResult
+            if (fallbackResult is ResolveOutcome.Failed && !fallbackResult.retryable) {
+                return@withContext ResolveOutcome.Failed(
+                    "Primary extractor circuit is open. Fallback (${secondary.id}): ${fallbackResult.message}",
+                    false
+                )
+            }
+            return@withContext tryTertiary(
+                "Primary extractor circuit is open. Fallback (${secondary.id}): ${noAudioMessage(fallbackResult)}"
+            )
+        }
+
+        val primaryResult = attemptAudio(primary)
         if (hasAudioOnly(primaryResult)) {
             circuitBreaker.recordPrimarySuccess()
             return@withContext primaryResult
@@ -172,38 +203,26 @@ class VideoExtractionRepository(
         if ((primaryResult as? ResolveOutcome.Failed)?.retryable == true) {
             circuitBreaker.recordRetryablePrimaryFailure()
         }
-
-        if (secondary == null) return@withContext when (primaryResult) {
-            is ResolveOutcome.Resolved -> ResolveOutcome.Failed(
-                "The primary extractor did not return a genuine audio-only stream.", false
-            )
-            is ResolveOutcome.Failed -> primaryResult
-        }
-
-        // Do not retry explicit access-control or other non-retryable failures
-        // through a second extractor. A successful video-only result is different:
-        // it may legitimately lack audio-only renditions, so fallback can help.
         if (primaryResult is ResolveOutcome.Failed && !primaryResult.retryable) {
             return@withContext primaryResult
         }
 
-        // Audio-only mode may try fallback when the primary failed transiently
-        // or succeeded but did not expose a genuine audio-only rendition.
-        val fallbackResult = attempt(secondary)
-        if (hasAudioOnly(fallbackResult)) return@withContext fallbackResult
+        val secondaryResult = if (secondary != null) attemptAudio(secondary) else null
+        if (secondaryResult != null && hasAudioOnly(secondaryResult)) {
+            return@withContext secondaryResult
+        }
+        if (secondaryResult is ResolveOutcome.Failed && !secondaryResult.retryable) {
+            return@withContext ResolveOutcome.Failed(
+                "Audio-only resolution failed. ${primary.id}: ${noAudioMessage(primaryResult)} " +
+                    "${secondary.id}: ${secondaryResult.message}",
+                false
+            )
+        }
 
-        val primaryMessage = when (primaryResult) {
-            is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
-            is ResolveOutcome.Failed -> primaryResult.message
-        }
-        val fallbackMessage = when (fallbackResult) {
-            is ResolveOutcome.Resolved -> "No genuine audio-only stream was returned."
-            is ResolveOutcome.Failed -> fallbackResult.message
-        }
-        ResolveOutcome.Failed(
-            "Audio-only resolution failed. ${primary.id}: $primaryMessage ${secondary.id}: $fallbackMessage",
-            (fallbackResult as? ResolveOutcome.Failed)?.retryable ?: false
-        )
+        val primaryMessage = "${primary.id}: ${noAudioMessage(primaryResult)}"
+        val secondaryMessage = secondary?.let { "${it.id}: ${noAudioMessage(secondaryResult!!)}" }
+        val previous = listOfNotNull(primaryMessage, secondaryMessage).joinToString(" ")
+        tryTertiary("Audio-only resolution failed. $previous")
     }
 
 }
@@ -531,7 +550,10 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
                 }
             }.distinctBy { it.url to it.audioUrl }
                 .sortedWith(compareByDescending<StreamVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L })
-            if (streams.isEmpty()) return@withContext ResolveOutcome.Failed("yt-dlp returned no compatible direct media formats.", false)
+            if (streams.isEmpty()) return@withContext ResolveOutcome.Failed(
+                "yt-dlp returned no compatible direct media formats; trying the SABR-capable provider may still succeed.",
+                true
+            )
 
             val uploadDate = string(info, "UploadDate")?.let { date ->
                 runCatching { java.time.LocalDate.parse(date, java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
@@ -553,7 +575,10 @@ class YtDlpFallbackProvider(private val context: Context) : ExtractionProvider {
             throw cancelled
         } catch (error: Exception) {
             val rootCause = error.cause ?: error
-            ResolveOutcome.Failed("yt-dlp fallback: ${ExtractionDiagnostics.safeMessage(rootCause)}", false)
+            ResolveOutcome.Failed(
+                "yt-dlp fallback: ${ExtractionDiagnostics.safeMessage(rootCause)}",
+                rootCause is IOException
+            )
         }
     }
 }

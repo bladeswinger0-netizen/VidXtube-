@@ -14,6 +14,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.vidxtube.core.player.AudioEngineEffects
 import app.vidxtube.core.player.PlaybackCommands
+import app.vidxtube.core.player.SabrPlaybackSourceFactory
 import app.vidxtube.core.model.AudioEnginePreset
 import app.vidxtube.core.model.AudioEqualizerBands
 
@@ -89,6 +90,43 @@ class SwarlyxPlaybackService : MediaSessionService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == PlaybackCommands.ACTION_PLAY_SWARLYX_SABR) {
+            val registryId = intent.getStringExtra(PlaybackCommands.EXTRA_SABR_REGISTRY_ID)
+            val metadata = PlaybackCommands.takeSwarlyxSabrMetadata(registryId)
+            val mediaUri = intent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
+                ?.takeIf { it.startsWith("sabr://") }
+            val active = player
+            if (metadata == null || active == null || mediaUri == null) {
+                metadata?.clearProofToken()
+                PlaybackCommands.discardSwarlyxSabrMetadata(registryId)
+                active?.stop()
+                active?.clearMediaItems()
+                return START_NOT_STICKY
+            }
+            val mediaId = intent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: mediaUri
+            val metadataBuilder = MediaMetadata.Builder()
+                .setTitle(intent.getStringExtra(PlaybackCommands.EXTRA_TITLE).orEmpty())
+            intent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.let(metadataBuilder::setArtist)
+            intent.getStringExtra(PlaybackCommands.EXTRA_ARTWORK_URI)?.takeIf(String::isNotBlank)
+                ?.let { metadataBuilder.setArtworkUri(android.net.Uri.parse(it)) }
+            val item = MediaItem.Builder()
+                .setMediaId(mediaId)
+                .setUri(mediaUri)
+                .setMediaMetadata(metadataBuilder.build())
+                .build()
+            try {
+                val source = SabrPlaybackSourceFactory.create(this, metadata, item)
+                active.setMediaSource(source, intent.getLongExtra(PlaybackCommands.EXTRA_START_POSITION, 0L).coerceAtLeast(0L))
+                active.prepare()
+                active.playWhenReady = true
+                active.play()
+            } catch (failure: Exception) {
+                metadata.clearProofToken()
+                active.stop()
+                active.clearMediaItems()
+            }
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             PlaybackCommands.ACTION_SET_AUDIO_ENGINE_PRESET -> {
                 preset = AudioEnginePreset.fromId(intent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_ENGINE_PRESET))
@@ -149,6 +187,7 @@ class SwarlyxPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        PlaybackCommands.clearSwarlyxSabrHandoffs()
         runCatching { effects?.release() }
         effects = null
         effectsSessionId = 0

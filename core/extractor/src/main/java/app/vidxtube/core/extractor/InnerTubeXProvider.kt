@@ -23,20 +23,24 @@ import java.util.Base64
 
 /** Last-resort InnerTubeX provider; real SABR bootstrap is handed to Media3 in memory only. */
 @OptIn(ExperimentalSabrApi::class)
-class InnerTubeXProvider(context: Context) : ExtractionProvider {
+class InnerTubeXProvider(context: Context) : AudioOnlyExtractionProvider {
     override val id: String = "innertubex"
     private val httpClient = HttpClient(OkHttp)
     private val innerTube = InnerTube(httpClient)
     private val tokenProvider = WebViewTokenProvider(context.applicationContext)
     private val streams = YouTubeStreams(innerTube, tokenProvider = tokenProvider)
 
-    override suspend fun resolve(url: String): ResolveOutcome = withContext(Dispatchers.IO) {
+    override suspend fun resolve(url: String): ResolveOutcome = resolveInternal(url, wantVideo = true)
+
+    override suspend fun resolveAudioOnly(url: String): ResolveOutcome = resolveInternal(url, wantVideo = false)
+
+    private suspend fun resolveInternal(url: String, wantVideo: Boolean): ResolveOutcome = withContext(Dispatchers.IO) {
         try {
             YouTubeUrlValidator.requireValid(url)
             val videoId = Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?.*v=|shorts/|embed/))([A-Za-z0-9_-]{11})")
                 .find(url)?.groupValues?.get(1)
                 ?: return@withContext ResolveOutcome.Failed("InnerTubeX could not identify the YouTube video ID.", false)
-            val hints = ContentHints(wantVideo = true, sabrFirst = true)
+            val hints = ContentHints(wantVideo = wantVideo, sabrFirst = true)
                 .withStreamCapabilities(allowHls = true, allowSabr = true, allowBoundedRange = true, allowProgressive = true)
             val playable = streams.resolve(videoId, hints, AudioQuality.AUTO)
             val source = playable.stream
@@ -114,21 +118,26 @@ class InnerTubeXProvider(context: Context) : ExtractionProvider {
                             )
                         )
                     }
-                    val sabr = SabrPlaybackMetadata(
-                        endpoint = bootstrap.serverAbrStreamingUrl,
-                        encodedStreamerConfig = Base64.getUrlEncoder().withoutPadding()
-                            .encodeToString(bootstrap.videoPlaybackUstreamerConfig),
-                        formats = listOf(audio) + videoFormats,
-                        requiresProofOfOriginToken = bootstrap.poToken == null,
-                        durationMs = bootstrap.durationMs,
-                        isDynamic = false,
-                        videoId = bootstrap.videoId,
-                        clientNameId = bootstrap.clientName,
-                        clientVersion = bootstrap.clientVersion,
-                        requestUserAgent = bootstrap.requestUserAgent,
-                        requestOrigin = bootstrap.requestOrigin,
-                        poToken = bootstrap.poToken
-                    )
+                    val suppliedPoToken = bootstrap.poToken
+                    val sabr = try {
+                        SabrPlaybackMetadata(
+                            endpoint = bootstrap.serverAbrStreamingUrl,
+                            encodedStreamerConfig = Base64.getUrlEncoder().withoutPadding()
+                                .encodeToString(bootstrap.videoPlaybackUstreamerConfig),
+                            formats = listOf(audio) + videoFormats,
+                            requiresProofOfOriginToken = suppliedPoToken == null,
+                            durationMs = bootstrap.durationMs,
+                            isDynamic = false,
+                            videoId = bootstrap.videoId,
+                            clientNameId = bootstrap.clientName,
+                            clientVersion = bootstrap.clientVersion,
+                            requestUserAgent = bootstrap.requestUserAgent,
+                            requestOrigin = bootstrap.requestOrigin,
+                            poToken = suppliedPoToken
+                        )
+                    } finally {
+                        suppliedPoToken?.fill(0)
+                    }
                     val audioOnly = bootstrap.selectedVideoFormat == null
                     val variant = StreamVariant(
                         url = "sabr://vod/${bootstrap.videoId}",

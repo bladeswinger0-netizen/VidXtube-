@@ -19,12 +19,30 @@ class SabrPlaybackMetadata(
     val requestOrigin: String? = null,
     poToken: ByteArray? = null
 ) {
-    private val proofToken: ByteArray? = poToken?.copyOf()
+    private var proofToken: ByteArray? = poToken?.copyOf()
+
     fun streamerConfigBase64(): String? = encodedStreamerConfig
-    fun poTokenCopy(): ByteArray? = proofToken?.copyOf()
+
+    @Synchronized
+    fun hasProofToken(): Boolean = proofToken?.isNotEmpty() == true
+
+    /** Transfers one copy and immediately wipes this object's private buffer. */
+    @Synchronized
+    fun takePoToken(): ByteArray? {
+        val owned = proofToken ?: return null
+        proofToken = null
+        return owned.copyOf().also { owned.fill(0) }
+    }
+
+    /** Wipes any token that was not consumed, including abandoned registry entries. */
+    @Synchronized
+    fun clearProofToken() {
+        proofToken?.fill(0)
+        proofToken = null
+    }
 
     override fun toString(): String =
-        "SabrPlaybackMetadata(videoId=$videoId, formats=${formats.size}, durationMs=$durationMs, isDynamic=$isDynamic, requiresProofOfOriginToken=$requiresProofOfOriginToken, poTokenPresent=${proofToken != null}, endpoint=[REDACTED], config=[REDACTED])"
+        "SabrPlaybackMetadata(videoId=$videoId, formats=${formats.size}, durationMs=$durationMs, isDynamic=$isDynamic, requiresProofOfOriginToken=$requiresProofOfOriginToken, poTokenPresent=${hasProofToken()}, endpoint=[REDACTED], config=[REDACTED])"
 }
 
 /** Inclusive byte range from DASH or UMP initialization/index metadata. */

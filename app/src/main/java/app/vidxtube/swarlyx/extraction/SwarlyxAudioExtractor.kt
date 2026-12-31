@@ -1,15 +1,15 @@
 package app.vidxtube.swarlyx.extraction
 
-import app.vidxtube.core.extractor.NewPipeRuntime
+import android.content.Context
+import app.vidxtube.core.extractor.InnerTubeXProvider
+import app.vidxtube.core.extractor.NewPipeProvider
+import app.vidxtube.core.extractor.VideoExtractionRepository
+import app.vidxtube.core.extractor.YtDlpFallbackProvider
+import app.vidxtube.core.model.ResolveOutcome
+import app.vidxtube.core.model.SabrPlaybackMetadata
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
-import org.schabi.newpipe.extractor.stream.StreamInfo
 
 data class ExtractedSwarlyxAudio(
     val videoId: String,
@@ -18,47 +18,54 @@ data class ExtractedSwarlyxAudio(
     val durationSeconds: Long,
     val streamUrl: String,
     val mimeType: String?,
-    val bitrate: Int
+    val bitrate: Int,
+    val sabrMetadata: SabrPlaybackMetadata? = null
 )
 
-/** Resolves a fresh progressive audio-only URL; stream URLs are never persisted. */
-class SwarlyxAudioExtractor {
+/** Resolves a genuine audio-only rendition, with InnerTubeX as the final SABR-capable fallback. */
+class SwarlyxAudioExtractor(context: Context) {
+    private val repository = VideoExtractionRepository(
+        primary = NewPipeProvider(),
+        fallback = YtDlpFallbackProvider(context.applicationContext),
+        tertiary = InnerTubeXProvider(context.applicationContext)
+    )
+
     suspend fun extractBestAudio(watchUrlOrId: String): Result<ExtractedSwarlyxAudio> =
         withContext(Dispatchers.IO) {
+            var unclaimedMetadata: SabrPlaybackMetadata? = null
             try {
-                NewPipeRuntime.initialize()
-                currentCoroutineContext().ensureActive()
                 val url = if (watchUrlOrId.startsWith("http", ignoreCase = true)) {
                     watchUrlOrId
                 } else {
                     "https://www.youtube.com/watch?v=$watchUrlOrId"
                 }
-                val info = StreamInfo.getInfo(ServiceList.YouTube, url)
-                currentCoroutineContext().ensureActive()
-                val best: AudioStream = info.audioStreams
-                    .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
-                        !it.content.isNullOrBlank()
-                    }
+                val outcome = repository.resolveAudioOnly(url)
+                val resolved = outcome as? ResolveOutcome.Resolved
+                    ?: error((outcome as ResolveOutcome.Failed).message)
+                unclaimedMetadata = resolved.sabr
+                val best = resolved.streams.asSequence()
+                    .filter { it.isAudioOnly && it.url.isNotBlank() }
                     .maxWithOrNull(
-                        compareBy<AudioStream> { it.averageBitrate }
-                            .thenBy { it.format?.mimeType?.contains("mp4") == true }
+                        compareBy<app.vidxtube.core.model.StreamVariant> { it.bitrate ?: 0L }
+                            .thenBy { it.mimeType?.contains("mp4", ignoreCase = true) == true }
+                    ) ?: error("No genuine audio-only stream was returned for ${resolved.video.id}")
+                val extracted = ExtractedSwarlyxAudio(
+                        videoId = resolved.video.id,
+                        title = resolved.video.title,
+                        artistName = resolved.video.channelName.orEmpty(),
+                        durationSeconds = resolved.video.durationSeconds ?: 0L,
+                        streamUrl = best.url,
+                        mimeType = best.mimeType,
+                        bitrate = (best.bitrate ?: 0L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                        sabrMetadata = resolved.sabr
                     )
-                    ?: error("No progressive audio-only stream was returned for ${info.id}")
-                currentCoroutineContext().ensureActive()
-                Result.success(
-                    ExtractedSwarlyxAudio(
-                        videoId = info.id,
-                        title = info.name,
-                        artistName = info.uploaderName,
-                        durationSeconds = info.duration,
-                        streamUrl = best.content,
-                        mimeType = best.format?.mimeType,
-                        bitrate = best.averageBitrate
-                    )
-                )
+                unclaimedMetadata = null
+                Result.success(extracted)
             } catch (cancelled: CancellationException) {
+                unclaimedMetadata?.clearProofToken()
                 throw cancelled
             } catch (failure: Throwable) {
+                unclaimedMetadata?.clearProofToken()
                 Result.failure(failure)
             }
         }

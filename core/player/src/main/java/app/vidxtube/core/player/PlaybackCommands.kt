@@ -10,6 +10,7 @@ import app.vidxtube.core.model.SabrPlaybackMetadata
 @UnstableApi
 object PlaybackCommands {
     const val ACTION_STOP_AND_DISMISS = "app.vidxtube.action.STOP_AND_DISMISS"
+    const val ACTION_PLAY_SWARLYX_SABR = "app.vidxtube.action.PLAY_SWARLYX_SABR"
     const val ACTION_ORGAN_HANDOFF_PAUSE = "app.vidxtube.action.ORGAN_HANDOFF_PAUSE"
     const val ACTION_ORGAN_HANDOFF_RESUME = "app.vidxtube.action.ORGAN_HANDOFF_RESUME"
     const val ACTION_UPDATE_SPONSOR_SEGMENTS = "app.vidxtube.action.UPDATE_SPONSOR_SEGMENTS"
@@ -60,7 +61,8 @@ object PlaybackCommands {
         sabrMetadata: SabrPlaybackMetadata? = null
     ) {
         val registryId = sabrMetadata?.let(SabrPlaybackRegistry::register)
-        val intent = Intent(context, VidxlyPlaybackService::class.java).apply {
+        try {
+            val intent = Intent(context, VidxlyPlaybackService::class.java).apply {
             putExtra(EXTRA_MEDIA_URI, uri)
             putExtra(EXTRA_VIDEO_MIME_TYPE, videoMimeType)
             putExtra(EXTRA_AUDIO_URI, audioUri)
@@ -85,13 +87,56 @@ object PlaybackCommands {
                 }) }
             }.toString())
         }
-        try {
             context.startForegroundService(intent)
         } catch (error: RuntimeException) {
             SabrPlaybackRegistry.discard(registryId)
             throw error
         }
     }
+
+
+    /** Starts SABR audio inside Swarlyx's independent MediaSession service. */
+    fun playSwarlyxSabr(
+        context: Context,
+        uri: String,
+        title: String,
+        mediaId: String,
+        artist: String?,
+        artworkUri: String?,
+        sabrMetadata: SabrPlaybackMetadata,
+        startPositionMs: Long = 0L
+    ) {
+        if (!uri.startsWith("sabr://")) {
+            sabrMetadata.clearProofToken()
+            throw IllegalArgumentException("Swarlyx SABR handoff requires an internal SABR URI")
+        }
+        val registryId = SabrPlaybackRegistry.registerSwarlyx(sabrMetadata)
+        try {
+            val intent = Intent().setClassName(
+                context,
+                "app.vidxtube.swarlyx.service.SwarlyxPlaybackService"
+            ).setAction(ACTION_PLAY_SWARLYX_SABR)
+                .putExtra(EXTRA_SABR_REGISTRY_ID, registryId)
+                .putExtra(EXTRA_MEDIA_URI, uri)
+                .putExtra(EXTRA_MEDIA_ID, mediaId)
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_ARTIST, artist)
+                .putExtra(EXTRA_ARTWORK_URI, artworkUri)
+                .putExtra(EXTRA_START_POSITION, startPositionMs.coerceAtLeast(0L))
+            context.startForegroundService(intent)
+        } catch (error: RuntimeException) {
+            SabrPlaybackRegistry.discardSwarlyx(registryId)
+            throw error
+        }
+    }
+
+    fun takeSwarlyxSabrMetadata(registryId: String?): SabrPlaybackMetadata? =
+        SabrPlaybackRegistry.takeSwarlyx(registryId)
+
+    fun discardSwarlyxSabrMetadata(registryId: String?) =
+        SabrPlaybackRegistry.discardSwarlyx(registryId)
+
+    fun clearSwarlyxSabrHandoffs() = SabrPlaybackRegistry.clearSwarlyx()
 
     /**
      * Installs one already-resolved Swarlyx successor in the service-owned Media3 playlist.

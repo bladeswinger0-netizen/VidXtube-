@@ -36,6 +36,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSessionService
 import app.vidxtube.core.network.HttpRequestHeaderPolicy
+import app.vidxtube.core.extractor.InnerTubeXProvider
 import app.vidxtube.core.extractor.NewPipeProvider
 import app.vidxtube.core.extractor.VideoExtractionRepository
 import app.vidxtube.core.extractor.YtDlpFallbackProvider
@@ -70,7 +71,11 @@ class VidxlyPlaybackService : MediaSessionService() {
     private var recoveryJob: Job? = null
     private var recoveryGeneration = 0L
     private val extractionRepository by lazy {
-        VideoExtractionRepository(NewPipeProvider(), YtDlpFallbackProvider(applicationContext))
+        VideoExtractionRepository(
+            primary = NewPipeProvider(),
+            fallback = YtDlpFallbackProvider(applicationContext),
+            tertiary = InnerTubeXProvider(applicationContext)
+        )
     }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sponsorSegments: List<Pair<Long, Long>> = emptyList()
@@ -263,9 +268,6 @@ class VidxlyPlaybackService : MediaSessionService() {
         val videoUri = commandIntent?.getStringExtra(PlaybackCommands.EXTRA_MEDIA_URI)
         if (!videoUri.isNullOrBlank()) {
             PlaybackFocusManager.onVidxlyPlaybackStarting()
-            val sabrMetadata = SabrPlaybackRegistry.take(
-                commandIntent.getStringExtra(PlaybackCommands.EXTRA_SABR_REGISTRY_ID)
-            )
             val audioUri = commandIntent.getStringExtra(PlaybackCommands.EXTRA_AUDIO_URI)?.takeIf(String::isNotBlank)
             val title = commandIntent.getStringExtra(PlaybackCommands.EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: "VidxSrot : Peak"
             val artist = commandIntent.getStringExtra(PlaybackCommands.EXTRA_ARTIST)?.takeIf(String::isNotBlank)
@@ -274,7 +276,10 @@ class VidxlyPlaybackService : MediaSessionService() {
             val mediaId = commandIntent.getStringExtra(PlaybackCommands.EXTRA_MEDIA_ID)?.takeIf(String::isNotBlank) ?: videoUri
             recoveryGeneration += 1L
             recoveryJob?.cancel()
-            val activePlayer = player ?: return START_NOT_STICKY
+            val activePlayer = player ?: run {
+                SabrPlaybackRegistry.discard(commandIntent.getStringExtra(PlaybackCommands.EXTRA_SABR_REGISTRY_ID))
+                return START_NOT_STICKY
+            }
             activePlayer.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true
@@ -320,9 +325,30 @@ class VidxlyPlaybackService : MediaSessionService() {
             // MergingMediaSource is reserved for video + separate DASH/HLS audio.
             // Treating two audio renditions as synchronized video/audio sources can
             // trigger an ExoPlayer source failure during rapid Next-song replacement.
+            val sabrMetadata = SabrPlaybackRegistry.take(
+                commandIntent.getStringExtra(PlaybackCommands.EXTRA_SABR_REGISTRY_ID)
+            )
             if (sabrMetadata != null) {
-                val source = SabrPlaybackSourceFactory.create(this, sabrMetadata, videoItem)
-                activePlayer.setMediaSource(source, resumePosition)
+                try {
+                    val source = SabrPlaybackSourceFactory.create(this, sabrMetadata, videoItem)
+                    activePlayer.setMediaSource(source, resumePosition)
+                } catch (error: Exception) {
+                    // Never send the internal sabr:// sentinel to the ordinary HTTP source factory.
+                    sabrMetadata.clearProofToken()
+                    PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
+                    activePlayer.stop()
+                    activePlayer.clearMediaItems()
+                    checkpointPrefs.edit().clear().apply()
+                    return START_NOT_STICKY
+                }
+            } else if (videoUri.startsWith("sabr://")) {
+                // A process restart or expired registry entry must never turn the
+                // private SABR sentinel into an ordinary HTTP media URI.
+                PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
+                activePlayer.stop()
+                activePlayer.clearMediaItems()
+                checkpointPrefs.edit().clear().apply()
+                return START_NOT_STICKY
             } else if (audioUri == null) {
                 val source = DefaultMediaSourceFactory(videoFactory).createMediaSource(videoItem)
                 activePlayer.setMediaSource(source, resumePosition)
@@ -363,7 +389,10 @@ class VidxlyPlaybackService : MediaSessionService() {
                 )) return@launch
             val resolved = outcome as? ResolveOutcome.Resolved ?: return@launch
             val streams = resolved.streams
-            if (streams.isEmpty()) return@launch
+            if (streams.isEmpty()) {
+                resolved.sabr?.clearProofToken()
+                return@launch
+            }
             val preferredHeight = extras.getInt(PlaybackCommands.EXTRA_PREFERRED_HEIGHT, -1).takeIf { it > 0 }
             val preferredBitrate = extras.getLong(PlaybackCommands.EXTRA_PREFERRED_BITRATE, -1L).takeIf { it > 0L }
             val videoIndices = streams.indices.filter { !streams[it].isAudioOnly && streams[it].url.isNotBlank() }
@@ -375,7 +404,10 @@ class VidxlyPlaybackService : MediaSessionService() {
                 val base = initialIndex
                 StreamVariantSelector.fallbackIndex(streams, base) ?: -1
             }
-            val variant = streams.getOrNull(selectedIndex) ?: return@launch
+            val variant = streams.getOrNull(selectedIndex) ?: run {
+                resolved.sabr?.clearProofToken()
+                return@launch
+            }
             val nextAttempt = if (previousAttempt == 0) StreamRecoveryPolicy.INITIAL_REFRESH_ATTEMPT
                 else StreamRecoveryPolicy.nextFallbackAttemptCount(previousAttempt, true) ?: return@launch
             val refreshedCaptions = org.json.JSONArray().apply { resolved.captions.forEach { track -> put(org.json.JSONObject().apply {
@@ -406,24 +438,37 @@ class VidxlyPlaybackService : MediaSessionService() {
             val replacement = MediaItem.Builder().setMediaId(mediaId).setUri(variant.url)
                 .setMediaMetadata(metadata).setSubtitleConfigurations(parseCaptions(encodedCaptions))
                 .apply { variant.mimeType?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }.build()
-            val videoFactory = cacheFactory(httpFactory(variant.httpHeaders), variant.httpHeaders)
-            val source = if (variant.audioUrl.isNullOrBlank()) {
-                DefaultMediaSourceFactory(videoFactory).createMediaSource(replacement)
-            } else {
-                val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(variant.audioUrl!!)
-                    .apply { variant.audioMimeType?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }.build()
-                val videoSource = DefaultMediaSourceFactory(videoFactory).createMediaSource(replacement)
-                val audioSource = DefaultMediaSourceFactory(cacheFactory(httpFactory(variant.audioHeaders), variant.audioHeaders)).createMediaSource(audioItem)
-                MergingMediaSource(videoSource, audioSource)
-            }
             if (!PlaybackContinuityPolicy.isCurrentRecovery(
                     generation, recoveryGeneration, mediaId, active.currentMediaItem?.mediaId, player === active
-                )) return@launch
+                )) {
+                resolved.sabr?.clearProofToken()
+                return@launch
+            }
             // Use the latest position even after an error: the user may have
             // scrubbed while extraction was in flight, including back to zero.
             val continuity = PlaybackContinuityPolicy.snapshot(
                 active.currentPosition, active.playWhenReady
             )
+            val source = try {
+                resolved.sabr?.let { sabr ->
+                    SabrPlaybackSourceFactory.create(this@VidxlyPlaybackService, sabr, replacement)
+                } ?: run {
+                    val videoFactory = cacheFactory(httpFactory(variant.httpHeaders), variant.httpHeaders)
+                    if (variant.audioUrl.isNullOrBlank()) {
+                        DefaultMediaSourceFactory(videoFactory).createMediaSource(replacement)
+                    } else {
+                        val audioItem = MediaItem.Builder().setMediaId("$mediaId:audio").setUri(variant.audioUrl!!)
+                            .apply { variant.audioMimeType?.takeIf(String::isNotBlank)?.let { setMimeType(it) } }.build()
+                        val videoSource = DefaultMediaSourceFactory(videoFactory).createMediaSource(replacement)
+                        val audioSource = DefaultMediaSourceFactory(cacheFactory(httpFactory(variant.audioHeaders), variant.audioHeaders)).createMediaSource(audioItem)
+                        MergingMediaSource(videoSource, audioSource)
+                    }
+                }
+            } catch (error: Exception) {
+                resolved.sabr?.clearProofToken()
+                PlaybackDiagnostics.record(PlaybackDiagnosticEvent.PLAYER_ERROR)
+                return@launch
+            }
             active.setMediaSource(source, continuity.positionMs)
             active.prepare()
             active.playWhenReady = continuity.playWhenReady
@@ -611,6 +656,7 @@ class VidxlyPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        SabrPlaybackRegistry.clearAll()
         handoffVolumeAnimator?.cancel()
         handoffVolumeAnimator = null
         // Capture the final live state before stopAndRelease stops/releases ExoPlayer.

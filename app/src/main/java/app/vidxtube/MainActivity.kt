@@ -1221,9 +1221,14 @@ private fun VidXtubeApp(
                 }
                 when (outcome) {
                     is ResolveOutcome.Resolved -> {
-                        if (requestId == playbackRequest && audioOnlyMode) {
+                        if (requestId != playbackRequest) {
+                            outcome.sabr?.clearProofToken()
+                            return@launch
+                        }
+                        if (audioOnlyMode) {
                             val match = AudioTrackMatchPolicy.evaluate(video, outcome.video)
                             if (!match.accepted) {
+                                outcome.sabr?.clearProofToken()
                                 skipUnavailableAutoplayItem(
                                     match.reason ?: "The resolved recording did not match the selected Swarlyx track."
                                 )
@@ -1268,6 +1273,8 @@ private fun VidXtubeApp(
                             streamHeaders = selectedStream?.httpHeaders.orEmpty()
                             streamAudioHeaders = selectedStream?.audioHeaders.orEmpty()
                             if (playable == null) {
+                                outcome.sabr?.clearProofToken()
+                                sabrPlaybackMetadata = null
                                 skipUnavailableAutoplayItem(if (audioOnlyMode) "No genuine audio-only stream was returned for this track." else "The extractor returned no playable video stream.")
                             }
                         }

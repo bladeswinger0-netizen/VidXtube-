@@ -21,6 +21,7 @@ import app.vidxtube.core.database.AudioQueueEntity
 import app.vidxtube.core.database.SwarlyxVaultDao
 import app.vidxtube.core.model.AudioQueuePolicy
 import app.vidxtube.core.model.AudioRepeatMode
+import app.vidxtube.core.model.SabrPlaybackMetadata
 import app.vidxtube.core.player.organ.PlaybackFocusManager
 import app.vidxtube.core.player.organ.onControllerLooper
 import app.vidxtube.swarlyx.extraction.SwarlyxAudioExtractor
@@ -53,7 +54,7 @@ class SwarlyxViewModel(
     private val appContext: Context,
     private val dao: SwarlyxVaultDao
 ) : ViewModel() {
-    private val extractor = SwarlyxAudioExtractor()
+    private val extractor = SwarlyxAudioExtractor(appContext)
     private val searchClient = YtMusicInnerTubeSearchClient()
     private val radioClient = YtMusicRadioQueueClient()
     private val betterLyricsAndUnison = BetterLyricsAndUnisonClient()
@@ -148,6 +149,12 @@ class SwarlyxViewModel(
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (controller !== mediaController || controllerConnectionReleased) return
                     _isPlaying.value = isPlaying
+                }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    if (controller !== mediaController || controllerConnectionReleased) return
+                    _isPlaying.value = false
+                    _error.value = error.localizedMessage?.takeIf(String::isNotBlank)
+                        ?: "Swarlyx audio playback failed."
                 }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (controller !== mediaController || controllerConnectionReleased) return
@@ -379,15 +386,40 @@ class SwarlyxViewModel(
                 }
                 pendingTrackId = track.videoId
                 _currentTrack.value = track
+                var unclaimedSabrMetadata: SabrPlaybackMetadata? = null
                 try {
                     val audio = extractor.extractBestAudio(track.watchUrl).getOrThrow()
+                    unclaimedSabrMetadata = audio.sabrMetadata
                     currentCoroutineContext().ensureActive()
-                    if (generation != requestGeneration) return@launch
+                    if (generation != requestGeneration) {
+                        unclaimedSabrMetadata?.clearProofToken()
+                        unclaimedSabrMetadata = null
+                        return@launch
+                    }
 
                     val active = controller
                     if (active == null) {
+                        unclaimedSabrMetadata?.clearProofToken()
+                        unclaimedSabrMetadata = null
                         pendingTrackId = null
                         _error.value = "Swarlyx audio service is not connected."
+                        return@launch
+                    }
+                    if (audio.sabrMetadata != null) {
+                        PlaybackFocusManager.onSwarlyxPlaybackStarting()
+                        PlaybackCommands.playSwarlyxSabr(
+                            context = appContext,
+                            uri = audio.streamUrl,
+                            title = track.title,
+                            mediaId = track.videoId,
+                            artist = track.artistName,
+                            artworkUri = track.artworkUrl,
+                            sabrMetadata = audio.sabrMetadata
+                        )
+                        // Ownership has moved into the bounded service handoff registry.
+                        unclaimedSabrMetadata = null
+                        pendingTrackId = null
+                        _durationMs.value = track.durationMs ?: audio.durationSeconds * 1_000L
                         return@launch
                     }
                     val item = MediaItem.Builder()
@@ -415,8 +447,10 @@ class SwarlyxViewModel(
                     }
                     return@launch
                 } catch (cancelled: CancellationException) {
+                    unclaimedSabrMetadata?.clearProofToken()
                     throw cancelled
                 } catch (failure: Throwable) {
+                    unclaimedSabrMetadata?.clearProofToken()
                     currentCoroutineContext().ensureActive()
                     if (generation != requestGeneration) return@launch
                     attemptedIds.add(track.videoId)

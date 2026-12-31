@@ -1,10 +1,10 @@
 # YouTube SABR integration assessment
 
-Status: research complete; runtime integration is not yet implemented.
+Status: runtime metadata handoff, Media3 source construction, recovery routing and proof-token lifecycle are implemented. CI and physical-device validation remain separate release gates.
 
 ## What the current application has
 
-The current extractor dependency is the upstream TeamNewPipe NewPipeExtractor release. Its current public stream model used by VidxSrot exposes direct progressive/video-only/audio URLs and an HLS URL. The application does not currently receive the SABR server URL or UStreamer configuration required to start a SABR session.
+The current extractor dependency is the upstream TeamNewPipe NewPipeExtractor release. Its current public stream model used by VidxSrot exposes direct progressive/video-only/audio URLs and an HLS URL. The standard NewPipe provider does not expose SABR session metadata. The configured tertiary InnerTubeX provider now supplies the SABR server URL, UStreamer configuration, track inventory and any token returned by its Android WebView token provider.
 
 The current player is Media3-based. It merges direct video and audio resources with ProgressiveMediaSource + MergingMediaSource. This is not a DASH MPD parser and is not a SABR/UMP client.
 
@@ -20,9 +20,9 @@ PipePipeExtractor contains a YouTube SABR extractor implementation and exposes Y
 - Preserve the current progressive and HLS fallback paths.
 - Do not claim SABR support until format initialization, UMP part parsing, segment delivery, seek, track selection, token/session handling and real YouTube playback have been validated.
 
-## Next implementation boundary
+## Remaining validation boundary
 
-Port or adapt the extractor protocol in an isolated YouTube-only module with explicit API compatibility and license review. Implement a Media3 MediaSource/MediaPeriod/ChunkSource backed by the UMP client. Add deterministic protocol fixtures and integration tests before routing normal playback to SABR.
+The isolated SABR module, extractor bootstrap, in-process handoff, Media3 source and service recovery path are now connected. Remaining release work is CI verification, captured-protocol regression coverage where fixtures are legally and technically available, and physical-device validation of real VOD playback, seeking, token availability, recovery and fallback.
 
 ## Detailed source audit (December 2026)
 
@@ -77,10 +77,51 @@ The response pipeline now retains bounded snapshots of NextRequestPolicy (part 3
 
 The isolated coordinator now accepts an optional `SabrOnesiePrewarmer`. When a response contains a decoded `PrewarmConnection` control part, the coordinator passes the advertised URL to the prewarmer. The prewarmer schedules a bounded asynchronous HEAD request only for HTTPS `googlevideo.com` hosts (including subdomains), rejects credentials/fragments/non-default ports, and does not follow redirects. A scheduled request is only a connection warm-up; its response is never treated as proof of authorization or playback success. The prewarmer remains optional and must be explicitly injected by a future runtime integration.
 
-Proof-token handling now treats a non-null provider array as a one-shot transferred buffer: the coordinator copies it and zeroes the provider-returned array immediately. Its private copy is zeroed after request serialization and also on intervening validation failures. This reduces in-memory lifetime but does not supply a token issuer. No supported Android PoToken minting implementation is present in this repository.
+Proof-token handling now treats a non-null provider array as a one-shot transferred buffer: the coordinator copies it and zeroes the provider-returned array immediately. Its private copy is zeroed after request serialization and also on intervening validation failures. This reduces in-memory lifetime but does not supply a token issuer. The Android integration uses InnerTubeX's WebViewTokenProvider. Token availability and server acceptance remain dependent on the current upstream flow, device and session; the app does not fabricate tokens.
 
 The checked-in `streamer_context.proto` schema defines `po_token` at field 2 and does not define a `visitorData` field. No undocumented protobuf field is added. Visitor data must only be introduced through a verified supported player-request/session contract when an upstream provider exposes it.
 
 Dual-organ lifecycle tests now cover cancellation during handoff, retry after cancellation, and serialized concurrent morph requests. These tests validate the coordinator contract; they do not claim to exercise physical audio focus or network handover on an Android device.
 
-**Remaining integration boundary:** the app's current VidxLY playback path is still progressive/HLS and is not routed through `:core:sabr`. Batch 3 hardens the isolated SABR/session components but does not ship end-to-end SABR playback. A supported Android token provider, extractor-produced SABR descriptor, runtime coordinator injection, visitor-data contract (if required by upstream), and physical-device playback validation remain prerequisites.
+**Remaining validation boundary:** VidxLY now receives real SABR bootstrap metadata from the InnerTubeX fallback provider and routes it through the in-process registry into the SABR Media3 source. Service recovery can rebuild that source from refreshed metadata. This is an implemented runtime path, not proof that all videos or networks are eligible. Physical-device validation of real VOD playback, seeking, token acceptance, recovery and progressive/HLS fallback remains outstanding. No undocumented visitor-data field has been added.
+
+
+## Runtime handoff and recovery hardening
+
+The normal extraction path already has a real tertiary InnerTubeX provider with its Android
+WebView token provider. When that provider returns a SABR bootstrap, the app passes its
+typed metadata through the in-process registry to VidxLY's playback service; the service
+constructs the Media3 SABR source. NewPipe and yt-dlp remain the first two extraction choices.
+
+The service recovery path now uses the same three-provider order. If a refreshed result
+contains a SABR bootstrap, recovery rebuilds the SABR MediaSource at the latest captured
+position instead of passing its internal SABR URI sentinel to Media3's ordinary HTTP
+source factory. If the refreshed result is progressive, HLS or merged DASH, the existing
+recovery path remains in use. Live SABR remains rejected by the VOD source factory.
+
+Proof-token ownership is explicitly one-shot across the model, registry and source factory:
+the extractor bootstrap token is wiped after the metadata object copies it; the metadata
+object transfers a copy once and wipes its private buffer; the source factory wipes the
+transferred temporary after SabrStreamInfo copies it; and expired or discarded registry
+entries wipe any token they still own. A bootstrap that declares a proof token mandatory
+but contains none fails closed before source creation.
+
+This closes the Android runtime metadata/recovery handoff boundary. It does not assert
+that every YouTube video is SABR-eligible or that every account/network can obtain a token.
+The Android WebView token provider is the actual provider in use; token availability and
+server acceptance remain runtime-dependent. Device-level playback, seek and recovery
+against real videos still require physical-device validation.
+
+
+## Swarlyx audio-only extraction and handoff hardening
+
+The audio-only resolver now uses the same provider order without pretending that a video-capable response is an audio-only result. Providers implementing `AudioOnlyExtractionProvider` receive an explicit audio-only request; InnerTubeX implements this contract by setting `ContentHints.wantVideo=false`. NewPipe and yt-dlp retain their existing resolution path, and the InnerTubeX tertiary path is attempted only after retryable failures or providers that return no genuine audio-only rendition. Explicit non-retryable failures remain terminal and are not bypassed.
+
+The audio-only tertiary route accepts a SABR result only when the returned variant is marked audio-only. This does not guarantee that InnerTubeX can return an audio-only SABR bootstrap for every recording; upstream availability remains variable. The normal video and audio-only provider paths are covered by repository unit tests, including circuit-breaker and access-control behavior.
+
+The same-process SABR registry is now synchronized and strictly bounded at eight pending entries. Registration overflow clears the rejected metadata token, discard/expiry/service destruction clear pending tokens, and command-construction or service-start failures discard the registry entry. The service takes the registry entry only immediately before source construction. If the entry has expired or was lost across process recreation, an internal `sabr://` sentinel is rejected rather than sent to the ordinary HTTP media source factory. Stale extraction requests and rejected audio-only matches also clear their unconsumed proof token.
+
+These checks harden ownership and failure behavior; they do not replace device validation. The final runtime acceptance criteria remain real-device playback of representative VOD and audio-only tracks, quality selection, seek, service restart, expired-session recovery, and fallback to supported progressive/HLS sources.
+
+
+Swarlyx now uses this same runtime path for eligible audio-only SABR results. Its extractor resolves a genuine audio-only stream through NewPipe, yt-dlp and the explicit InnerTubeX audio-only provider path. When InnerTubeX returns an audio-only SABR bootstrap, Swarlyx transfers the opaque metadata through its own bounded registry and asks its independent MediaSession service to construct the SABR MediaSource. VidxLY and Swarlyx have separate registry namespaces and independent player instances; destroying one service does not wipe the other's pending handoffs. Progressive audio continues through the original MediaController path. Runtime playback errors are surfaced through the Swarlyx controller listener.

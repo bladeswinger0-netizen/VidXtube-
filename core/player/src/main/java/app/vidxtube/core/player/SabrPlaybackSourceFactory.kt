@@ -16,9 +16,18 @@ import java.util.Locale
 
 /** Converts validated, in-memory InnerTubeX VOD bootstrap metadata into NewTube's Media3 source. */
 @UnstableApi
-internal object SabrPlaybackSourceFactory {
-    fun create(context: Context, metadata: SabrPlaybackMetadata, item: MediaItem): MediaSource {
+object SabrPlaybackSourceFactory {
+    fun create(context: Context, metadata: SabrPlaybackMetadata, item: MediaItem): MediaSource = try {
+        createOwned(context, metadata, item)
+    } finally {
+        metadata.clearProofToken()
+    }
+
+    private fun createOwned(context: Context, metadata: SabrPlaybackMetadata, item: MediaItem): MediaSource {
         require(!metadata.isDynamic) { "Live SABR is not supported by the imported VOD engine" }
+        require(!metadata.requiresProofOfOriginToken || metadata.hasProofToken()) {
+            "SABR proof-of-origin token is required but unavailable"
+        }
         val videoId = requireNotNull(metadata.videoId) { "SABR video identity is missing" }
         val durationUs = Math.multiplyExact(requireNotNull(metadata.durationMs).also { require(it > 0L) }, 1_000L)
         val clientName = clientName(metadata.clientNameId)
@@ -26,10 +35,15 @@ internal object SabrPlaybackSourceFactory {
         val config = requireNotNull(metadata.streamerConfigBase64())
         val tracks = metadata.formats.mapNotNull(::toTrack)
         require(tracks.isNotEmpty()) { "SABR bootstrap has no supported Media3 tracks" }
-        val info = SabrStreamInfo(
-            videoId, durationUs, metadata.endpoint, config, clientName, clientVersion,
-            "Android", Build.VERSION.RELEASE ?: "unknown", tracks, metadata.poTokenCopy()
-        )
+        val token = metadata.takePoToken()
+        val info = try {
+            SabrStreamInfo(
+                videoId, durationUs, metadata.endpoint, config, clientName, clientVersion,
+                "Android", Build.VERSION.RELEASE ?: "unknown", tracks, token
+            )
+        } finally {
+            token?.fill(0)
+        }
         val headers = buildMap {
             metadata.requestUserAgent?.takeIf(String::isNotBlank)?.let { put("User-Agent", it) }
             metadata.requestOrigin?.takeIf(String::isNotBlank)?.let {
