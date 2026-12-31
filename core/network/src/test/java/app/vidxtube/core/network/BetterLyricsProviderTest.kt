@@ -56,4 +56,19 @@ class BetterLyricsProviderTest {
             .replace("00:00:10.400", "00:06:00.400").replace("00:00:11.000", "00:06:01.000")
         assertNull(BetterLyricsProvider.parsePayload(tooLong, "/getLyrics", "Hello", "Adele", 295_000L, "abcdefghijk"))
     }
+    @Test fun parsesTtmlSeparatorsBetweenTimedSpans() {
+        val body = """{"score":0.99,"ttml":"<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"00:00:10.000\"><span begin=\"00:00:10.000\" end=\"00:00:10.400\">They</span> <span begin=\"00:00:10.400\" end=\"00:00:10.800\">say,</span> <span begin=\"00:00:10.800\" end=\"00:00:11.200\">hello</span></p></div></body></tt>"}"""
+        val result = BetterLyricsProvider.parsePayload(body, "/getLyrics", "Song", "Artist", 180_000L, "abcdefghijk")
+        assertEquals("They say, hello", result?.lines?.single()?.text)
+        assertEquals(listOf("They", " say,", " hello"), result?.lines?.single()?.words?.map { it.text })
+    }
+
+    @Test fun parsesWordTimedLrcWithoutLineTimestamp() {
+        val lines = LyricsRepository.parseLrcLines("<00:10.00>They <00:10.40>say, <00:10.80>hello")
+        assertEquals(1, lines.size)
+        assertEquals("They say, hello", lines.single().text)
+        assertEquals(10_000L, lines.single().timestampMs)
+        assertEquals(listOf("They ", "say, ", "hello"), lines.single().words.map { it.text })
+    }
+
 }
