@@ -326,7 +326,8 @@ class SwarlyxViewModel(
                         initialTrack.videoId,
                         initialTrack.title,
                         initialTrack.artistName,
-                        durationSeconds
+                        durationSeconds,
+                        initialTrack.albumName
                     )
                 },
                 {
