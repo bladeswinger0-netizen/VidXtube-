@@ -284,12 +284,15 @@ class BetterLyricsAndUnisonClient(
         val cleanArtist = sanitizeArtist(artist)
         if (cleanTitle.isBlank()) return@withContext null
 
+        // Better Lyrics API has three distinct response formats:
+        // /getLyrics -> { ttml }, /qq/getLyrics -> { lyrics: QRC XML },
+        // /kugou/getLyrics -> { lyrics: LRC }. Do not treat every response as LRC.
         val endpoints = listOf(
-            "getLyrics" to "Better Lyrics · TTML",
-            "kugou/getLyrics" to "Better Lyrics · Kugou",
-            "qq/getLyrics" to "Better Lyrics · QQ"
+            "getLyrics" to "ttml",
+            "qq/getLyrics" to "qq",
+            "kugou/getLyrics" to "kugou"
         )
-        for ((path, label) in endpoints) {
+        for ((path, format) in endpoints) {
             val builder = "https://api.betterlyrics.org".toHttpUrl().newBuilder()
                 .addPathSegments(path)
                 .addQueryParameter("s", cleanTitle)
@@ -302,14 +305,60 @@ class BetterLyricsAndUnisonClient(
                 }
             val payload = get(builder.build().toString(), betterLyricsApiKey) ?: continue
             val json = runCatching { JSONObject(payload) }.getOrNull() ?: continue
-            val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
-            if (ttml != null) parseTtml(ttml, label)?.let { return@withContext it }
-            val lrc = json.optString("lrc").takeIf { it.isNotBlank() && it != "null" }
-            if (lrc != null) parseLrc(lrc, label)?.let { return@withContext it }
-            // Some line-level endpoints return a raw LRC body instead of a JSON envelope.
-            parseLrc(payload, label)?.let { return@withContext it }
+            when (format) {
+                "ttml" -> {
+                    val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
+                    if (ttml != null) parseTtml(ttml, "Better Lyrics · TTML")?.let { return@withContext it }
+                }
+                "qq" -> {
+                    val qrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
+                    if (qrc != null) parseQrc(qrc, cleanTitle, cleanArtist)?.let { return@withContext it }
+                }
+                "kugou" -> {
+                    val lrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
+                    if (lrc != null) parseLrc(lrc, "Better Lyrics · Kugou")?.let { return@withContext it }
+                }
+            }
         }
         null
+    }
+
+    /**
+     * Better Lyrics' QQ endpoint returns QRC XML, not LRC. In QRC each word's
+     * text precedes its (startMs,durationMs) token; preserving that text exactly
+     * is essential for languages where whitespace is meaningful.
+     */
+    private fun parseQrc(raw: String, title: String, artist: String): SwarlyxTrackLyrics? {
+        val envelope = Regex("""(?is)LyricContent="([\\s\\S]*?)"\\s*(?:/?>|[a-zA-Z]+=)""")
+            .find(raw)?.groupValues?.get(1) ?: raw
+        val body = envelope.replace("&quot;", "\"").replace("&amp;", "&")
+            .replace("&lt;", "<").replace("&gt;", ">").replace("&apos;", "'")
+        val lineHeader = Regex("""^\\[(\\d+),(\\d+)](.*)$""")
+        val wordToken = Regex("""\\((\\d+),(\\d+)\\)""")
+        val lines = body.lineSequence().mapNotNull { rawLine ->
+            val match = lineHeader.find(rawLine.trim()) ?: return@mapNotNull null
+            val lineStart = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+            val rest = match.groupValues[3]
+            val tokens = wordToken.findAll(rest).toList()
+            if (tokens.isEmpty()) return@mapNotNull null
+            val words = tokens.mapIndexedNotNull { index, token ->
+                val start = token.groupValues[1].toLongOrNull() ?: return@mapIndexedNotNull null
+                val duration = token.groupValues[2].toLongOrNull()?.coerceAtLeast(1L) ?: 1L
+                val from = if (index == 0) 0 else tokens[index - 1].range.last + 1
+                val text = rest.substring(from, token.range.first)
+                if (text.isBlank()) null else SwarlyxWordTiming(text, start, start + duration)
+            }
+            val text = words.joinToString("") { it.text }.trim()
+            if (text.isBlank()) return@mapNotNull null
+            val normalized = text.lowercase().replace(Regex("""[^\\p{L}\\p{N}]+"""), "")
+            val titleKey = title.lowercase().replace(Regex("""[^\\p{L}\\p{N}]+"""), "")
+            val artistKey = artist.lowercase().replace(Regex("""[^\\p{L}\\p{N}]+"""), "")
+            if (normalized == titleKey || normalized == artistKey) return@mapNotNull null
+            SwarlyxLyricLine(lineStart, text, words)
+        }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
+        return lines.takeIf { it.isNotEmpty() }?.let {
+            SwarlyxTrackLyrics(it.joinToString("\\n") { line -> line.text }, it, true, "Better Lyrics · QQ", rawLyrics = raw)
+        }
     }
 
     suspend fun getUnisonLyrics(videoId: String): SwarlyxTrackLyrics? = withContext(Dispatchers.IO) {
