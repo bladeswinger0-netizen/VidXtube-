@@ -32,7 +32,7 @@ class VideoExtractionRepositoryTest {
         assertTrue(result is ResolveOutcome.Resolved)
         assertEquals(1, primary.calls)
         assertEquals(1, secondary.calls)
-        assertEquals(1, tertiary.audioCalls)
+        assertEquals(1, tertiary.calls)
     }
 
     @Test

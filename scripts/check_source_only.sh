@@ -605,19 +605,26 @@ PY
 python3 - <<'PY'
 from pathlib import Path
 extractor = Path("app/src/main/java/app/vidxtube/swarlyx/extraction/SwarlyxAudioExtractor.kt").read_text(encoding="utf-8")
-policy = Path("core/model/src/main/java/app/vidxtube/core/model/AudioStreamHealthPolicy.kt").read_text(encoding="utf-8")
-tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioStreamHealthPolicyTest.kt").read_text(encoding="utf-8")
-assert "filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP" in extractor
-assert "NewPipeRuntime.initialize()" in extractor
-assert "uri.scheme.equals(\"https\"" in policy
-assert "mime.startsWith(\"audio/\")" in policy
-assert "uri.rawUserInfo != null" in policy
-for case in ("acceptsHttpsAudioRendition", "rejectsHttpAndMalformedUrls",
-             "rejectsVideoMimeAndMergedAudioVariants",
-             "toleratesMissingMimeAndBitrateButRejectsDuplicateUrls",
-             "rejectsCredentialsAndLocalhost"):
-    assert case in tests
-print("PASS: Swarlyx extractor accepts genuine progressive audio-only streams")
+repository = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/VideoExtractionRepository.kt").read_text(encoding="utf-8")
+provider = Path("core/extractor/src/main/java/app/vidxtube/core/extractor/InnerTubeXProvider.kt").read_text(encoding="utf-8")
+vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
+service = Path("app/src/main/java/app/vidxtube/swarlyx/service/SwarlyxPlaybackService.kt").read_text(encoding="utf-8")
+assert "VideoExtractionRepository(" in extractor
+assert "primary = NewPipeProvider()" in extractor
+assert "fallback = YtDlpFallbackProvider(context.applicationContext)" in extractor
+assert "tertiary = InnerTubeXProvider(context.applicationContext)" in extractor
+assert "repository.resolveAudioOnly(url)" in extractor
+assert ".filter { it.isAudioOnly && it.url.isNotBlank() }" in extractor
+assert "sabrMetadata = resolved.sabr" in extractor
+assert "interface AudioOnlyExtractionProvider" in repository
+assert "suspend fun resolveAudioOnly(url: String)" in repository
+assert "resolveAudioOnly(url)" in provider and "wantVideo = false" in provider
+assert "sabrFirst = true" in provider and "allowSabr = true" in provider
+assert "SwarlyxAudioExtractor(appContext)" in vm
+assert "PlaybackCommands.playSwarlyxSabr(" in vm
+assert "SabrPlaybackSourceFactory.create(this, metadata, item)" in service
+assert "takeSwarlyxSabrMetadata(registryId)" in service
+print("PASS: Swarlyx audio-only extraction, InnerTubeX SABR fallback and independent MediaSession handoff")
 PY
 python3 - <<'PY'
 from pathlib import Path
