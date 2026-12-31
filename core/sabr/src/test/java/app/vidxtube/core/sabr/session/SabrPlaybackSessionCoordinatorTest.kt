@@ -36,7 +36,6 @@ class SabrPlaybackSessionCoordinatorTest {
         assertTrue(error is SabrSessionUnavailableException)
     }
 
-    
     @Test
     fun emptyProofTokenFailsClosedBeforeNetwork() = runBlocking {
         val error = runCatching {
@@ -76,7 +75,12 @@ class SabrPlaybackSessionCoordinatorTest {
     @Test
     fun providerTokenBufferIsWipedAfterCoordinatorTakesOwnership() = runBlocking {
         val supplied = byteArrayOf(0x12, 0x34, 0x56)
-        val invalidConfig = metadata.copy(encodedStreamerConfig = "not-base64")
+        val invalidConfig = SabrPlaybackMetadata(
+            endpoint = metadata.endpoint,
+            encodedStreamerConfig = "not-base64",
+            formats = metadata.formats,
+            requiresProofOfOriginToken = metadata.requiresProofOfOriginToken
+        )
         val error = runCatching {
             SabrPlaybackSessionCoordinator(tokenProvider = app.vidxtube.core.sabr.protocol.SabrPoTokenProvider {
                 supplied
