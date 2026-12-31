@@ -50,6 +50,30 @@ class OrganPlaybackCoordinatorTest {
     }
 
     @Test
+    fun destinationActivationFailureRestoresSourceAndAllowsRecovery() = runBlocking {
+        val coordinator = OrganPlaybackCoordinator()
+        val failure = runCatching {
+            coordinator.morph(
+                destination = MediaOrgan.SWARLYX,
+                yieldSource = { _, _ -> },
+                activateDestination = { _, _ -> error("destination service unavailable") }
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(MediaOrgan.VIDXLY, coordinator.state.value.activeOrgan)
+        assertFalse(coordinator.state.value.transitionInProgress)
+
+        val recovered = coordinator.morph(
+            destination = MediaOrgan.SWARLYX,
+            yieldSource = { _, _ -> },
+            activateDestination = { _, _ -> }
+        )
+        assertTrue(recovered)
+        assertEquals(MediaOrgan.SWARLYX, coordinator.state.value.activeOrgan)
+    }
+
+    @Test
     fun cancellationDuringHandoffRestoresSourceAndCanRetry() = runBlocking {
         val coordinator = OrganPlaybackCoordinator()
         val cancelled = kotlinx.coroutines.CancellationException("transition cancelled")
