@@ -1,5 +1,14 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
 
 plugins { id("com.android.library") }
 
@@ -28,40 +37,59 @@ dependencies {
 }
 
 
-// Pinned, reproducible SABR protobuf generation (protocol schemas are retained with provenance).
+// Pinned, reproducible SABR protobuf generation with configuration-cache-safe task inputs.
 val sabrProtoc = configurations.create("sabrProtoc")
 dependencies {
     add(sabrProtoc.name, "com.google.protobuf:protoc:3.22.3:linux-x86_64@exe")
     implementation("com.google.protobuf:protobuf-javalite:3.22.3")
 }
 
-abstract class GenerateSabrProto : Exec() {
+abstract class GenerateSabrProto @Inject constructor(
+    private val execOperations: ExecOperations
+) : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val protoDirectory: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val protoFiles: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val compilerFiles: ConfigurableFileCollection
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val compiler = compilerFiles.singleFile
+        if (!compiler.canExecute() && !compiler.setExecutable(true)) {
+            throw GradleException("Cannot execute pinned SABR protoc compiler")
+        }
+        val output = outputDirectory.get().asFile
+        output.mkdirs()
+        val sources = protoFiles.files.sortedBy { it.absolutePath }
+        execOperations.exec {
+            executable(compiler.absolutePath)
+            args(
+                listOf(
+                    "--proto_path=${protoDirectory.get().asFile.absolutePath}",
+                    "--java_out=lite:${output.absolutePath}"
+                ) + sources.map { it.absolutePath }
+            )
+        }
+    }
 }
 
 val protoRoot = layout.projectDirectory.dir("src/main/proto")
 val generatedSabrProto = layout.buildDirectory.dir("generated/sabrProto/java")
 val generateSabrProto = tasks.register<GenerateSabrProto>("generateSabrProto") {
-    inputs.files(fileTree(protoRoot) { include("**/*.proto") })
-    inputs.files(sabrProtoc)
+    protoDirectory.set(protoRoot)
+    protoFiles.from(fileTree(protoRoot) { include("**/*.proto") })
+    compilerFiles.from(sabrProtoc)
     outputDirectory.set(generatedSabrProto)
-    doFirst {
-        val compiler = sabrProtoc.singleFile
-        if (!compiler.canExecute() && !compiler.setExecutable(true)) {
-            throw GradleException("Cannot execute pinned SABR protoc compiler")
-        }
-        val protoFiles = fileTree(protoRoot) { include("**/*.proto") }.files.sortedBy { it.path }
-        val output = outputDirectory.get().asFile
-        output.mkdirs()
-        commandLine(
-            listOf(
-                compiler.absolutePath,
-                "--proto_path=${protoRoot.asFile.absolutePath}",
-                "--java_out=lite:${output.absolutePath}"
-            ) + protoFiles.map { it.absolutePath }
-        )
-    }
 }
 
 // Register the generated tree with AGP itself so compile, lint and IDE variants all see it.
