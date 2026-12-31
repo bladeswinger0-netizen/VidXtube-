@@ -40,6 +40,9 @@ class OrganPlaybackCoordinator(initialOrgan: MediaOrgan = MediaOrgan.VIDXLY) {
         val source = mutableState.value.activeOrgan
         if (source == destination) return@withLock false
 
+        check(mutableState.value.generation < Long.MAX_VALUE) {
+            "Organ playback generation exhausted"
+        }
         val generation = mutableState.value.generation + 1L
         mutableState.value = OrganPlaybackState(source, true, generation)
         try {

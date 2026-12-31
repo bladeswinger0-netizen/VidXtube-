@@ -74,6 +74,47 @@ class SabrPlaybackSessionCoordinatorTest {
     }
 
     @Test
+    fun providerTokenBufferIsWipedAfterCoordinatorTakesOwnership() = runBlocking {
+        val supplied = byteArrayOf(0x12, 0x34, 0x56)
+        val invalidConfig = metadata.copy(encodedStreamerConfig = "not-base64")
+        val error = runCatching {
+            SabrPlaybackSessionCoordinator(tokenProvider = app.vidxtube.core.sabr.protocol.SabrPoTokenProvider {
+                supplied
+            }).start(
+                videoId = "abcdefghijk",
+                metadata = invalidConfig,
+                clientInfo = SabrClientInfo(clientName = 1, clientVersion = "test"),
+                audioItag = 140,
+                videoItag = 137,
+                positionMs = 0,
+                processor = SabrUmpResponseProcessor()
+            )
+        }.exceptionOrNull()
+        assertTrue(error is SabrSessionUnavailableException)
+        assertTrue("Provider-owned token buffer must be wiped", supplied.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun providerTokenBufferIsWipedWhenProviderReturnsInvalidSize() = runBlocking {
+        val supplied = ByteArray(app.vidxtube.core.sabr.protocol.SabrPlaybackRequest.MAX_PO_TOKEN_BYTES + 1) { 7 }
+        val error = runCatching {
+            SabrPlaybackSessionCoordinator(tokenProvider = app.vidxtube.core.sabr.protocol.SabrPoTokenProvider {
+                supplied
+            }).start(
+                videoId = "abcdefghijk",
+                metadata = metadata,
+                clientInfo = SabrClientInfo(clientName = 1, clientVersion = "test"),
+                audioItag = 140,
+                videoItag = 137,
+                positionMs = 0,
+                processor = SabrUmpResponseProcessor()
+            )
+        }.exceptionOrNull()
+        assertTrue(error is SabrSessionUnavailableException)
+        assertTrue("Invalid provider token buffer must also be wiped", supplied.all { it == 0.toByte() })
+    }
+
+    @Test
     fun nextRequestPolicyCannotSwitchActiveVideoIdentity() {
         SabrSessionVideoIdentity.validate("abcdefghijk", null)
         SabrSessionVideoIdentity.validate("abcdefghijk", "abcdefghijk")

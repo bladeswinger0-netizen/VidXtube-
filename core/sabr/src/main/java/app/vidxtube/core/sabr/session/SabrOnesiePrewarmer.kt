@@ -4,6 +4,8 @@ import java.io.Closeable
 import java.net.URI
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -29,6 +31,31 @@ class SabrOnesiePrewarmer(
         }
     }
 
+    /**
+     * Queues a bounded HEAD request without waiting for the network. A true result
+     * means only that the request was accepted by OkHttp, never that auth succeeded.
+     */
+    fun prewarmAsync(advertisedUrl: String): Boolean {
+        if (!isEligible(advertisedUrl)) return false
+        val request = Request.Builder()
+            .url(advertisedUrl)
+            .head()
+            .header("Accept", "*/*")
+            .build()
+        return try {
+            client.newCall(request).enqueue(object : Callback {
+                override fun onFailure(call: Call, error: java.io.IOException) = Unit
+                override fun onResponse(call: Call, response: okhttp3.Response) {
+                    response.close()
+                }
+            })
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Synchronous diagnostic helper; playback code must use [prewarmAsync]. */
     fun prewarm(advertisedUrl: String): Boolean {
         if (!isEligible(advertisedUrl)) return false
         val request = Request.Builder()
@@ -37,11 +64,7 @@ class SabrOnesiePrewarmer(
             .header("Accept", "*/*")
             .build()
         return try {
-            client.newCall(request).execute().use { response ->
-                // A response, including a server rejection, still establishes that
-                // the advertised host was reachable. Never treat it as auth success.
-                response.code in 200..499
-            }
+            client.newCall(request).execute().use { response -> response.code in 200..499 }
         } catch (_: Exception) {
             false
         }

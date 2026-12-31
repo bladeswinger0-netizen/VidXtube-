@@ -5,6 +5,7 @@ import app.vidxtube.core.sabr.media.SabrUmpResponseProcessor
 import app.vidxtube.core.sabr.media.CompletedSabrSegment
 import app.vidxtube.core.sabr.media.SabrSegmentPipe
 import app.vidxtube.core.sabr.protocol.DecodedReloadPlayerResponse
+import app.vidxtube.core.sabr.protocol.DecodedPrewarmConnection
 import app.vidxtube.core.sabr.protocol.DecodedSabrError
 import app.vidxtube.core.sabr.protocol.ReloadPlaybackContextMetadata
 import app.vidxtube.core.sabr.protocol.SabrAbrState
@@ -111,7 +112,8 @@ class SabrPlaybackSessionCoordinator(
     private val tokenProvider: SabrPoTokenProvider?,
     private val transport: SabrHttpTransport = SabrHttpTransport(
         OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
-    )
+    ),
+    private val onesiePrewarmer: SabrOnesiePrewarmer? = null
 ) {
     data class InitialResponse(
         val responseCode: Int,
@@ -149,32 +151,37 @@ class SabrPlaybackSessionCoordinator(
                 ?: throw SabrSessionUnavailableException("This SABR session requires a supported proof-token provider")
             val supplied = provider.mintFor(videoId)
                 ?: throw SabrSessionUnavailableException("No supported proof token is available for this playback session")
-            if (supplied.isEmpty() || supplied.size > SabrPlaybackRequest.MAX_PO_TOKEN_BYTES) {
-                throw SabrSessionUnavailableException("The proof-token provider returned an invalid token size")
+            try {
+                if (supplied.isEmpty() || supplied.size > SabrPlaybackRequest.MAX_PO_TOKEN_BYTES) {
+                    throw SabrSessionUnavailableException("The proof-token provider returned an invalid token size")
+                }
+                supplied.copyOf()
+            } finally {
+                // The provider transfers this one-shot buffer to the coordinator.
+                supplied.fill(0)
             }
-            supplied.copyOf()
         } else null
 
-        val config = metadata.streamerConfigBase64()?.let { encoded ->
-            try {
-                Base64.getDecoder().decode(encoded)
-            } catch (error: IllegalArgumentException) {
-                throw SabrSessionUnavailableException("SABR streamer configuration is invalid", error)
-            }
-        } ?: ByteArray(0)
-
-        val snapshot = processor.snapshotForNextRequest()
-        val request = SabrPlaybackRequest(
-            clientInfo = clientInfo,
-            abrState = SabrAbrState(playerTimeMs = positionMs),
-            formats = SabrFormatSelection(audioItag = audioItag, videoItag = videoItag),
-            ustreamerConfig = config,
-            sessionContexts = snapshot.contexts,
-            poToken = token
-        )
-        // The token is a short-lived credential. The request encoder consumes it
-        // synchronously, so wipe our private copy immediately after serialization.
+        // Keep the coordinator-owned credential only through request serialization.
+        // This finally also covers malformed config, snapshot and request validation.
         val body = try {
+            val config = metadata.streamerConfigBase64()?.let { encoded ->
+                try {
+                    Base64.getDecoder().decode(encoded)
+                } catch (error: IllegalArgumentException) {
+                    throw SabrSessionUnavailableException("SABR streamer configuration is invalid", error)
+                }
+            } ?: ByteArray(0)
+
+            val snapshot = processor.snapshotForNextRequest()
+            val request = SabrPlaybackRequest(
+                clientInfo = clientInfo,
+                abrState = SabrAbrState(playerTimeMs = positionMs),
+                formats = SabrFormatSelection(audioItag = audioItag, videoItag = videoItag),
+                ustreamerConfig = config,
+                sessionContexts = snapshot.contexts,
+                poToken = token
+            )
             SabrPlaybackRequestEncoder.encode(request)
         } finally {
             token?.fill(0)
@@ -185,6 +192,12 @@ class SabrPlaybackSessionCoordinator(
             protobufBody = body
         )
         val response = transport.execute(transportRequest, processor, onSegment)
+        response.stream.batch.controlParts
+            .filterIsInstance<DecodedPrewarmConnection>()
+            .asSequence()
+            .mapNotNull { it.metadata.url }
+            .firstOrNull()
+            ?.let { advertisedUrl -> onesiePrewarmer?.prewarmAsync(advertisedUrl) }
         return InitialResponse(response.statusCode, response.contentType, response.stream)
     }
 
