@@ -192,7 +192,7 @@ class SabrPlaybackSessionCoordinator(
             protobufBody = body
         )
         val response = transport.execute(transportRequest, processor, onSegment)
-        response.stream.batch.controlParts
+        response.stream.controlParts
             .filterIsInstance<DecodedPrewarmConnection>()
             .asSequence()
             .mapNotNull { it.metadata.url }
