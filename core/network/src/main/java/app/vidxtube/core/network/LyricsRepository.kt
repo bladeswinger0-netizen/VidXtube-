@@ -277,9 +277,29 @@ class LyricsRepository(
             source.lineSequence().flatMap { line ->
                 val matches = TIMESTAMP.findAll(line).toList()
                 if (matches.isEmpty()) {
-                    val text = line.trim()
-                    if (text.isEmpty()) emptySequence()
-                    else sequenceOf(LyricLine(null, text))
+                    // Enhanced LRC may contain only word-level <mm:ss.xx> cues,
+                    // without a leading [mm:ss.xx] line timestamp.
+                    val wordMatches = WORD_TIMESTAMP.findAll(line).toList()
+                    if (wordMatches.isNotEmpty()) {
+                        val words = wordMatches.mapIndexedNotNull { index, match ->
+                            val start = timestampToMillis(match.groupValues)
+                            val next = wordMatches.getOrNull(index + 1)?.let {
+                                timestampToMillis(it.groupValues)
+                            }
+                            val textStart = match.range.last + 1
+                            val textEnd = wordMatches.getOrNull(index + 1)?.range?.first ?: line.length
+                            val wordText = line.substring(textStart, textEnd)
+                            if (wordText.isBlank()) null
+                            else LyricWord(start, (next ?: (start + 500L)).coerceAtLeast(start + 1L), wordText)
+                        }
+                        val text = WORD_TIMESTAMP.replace(line, "").trim()
+                        if (text.isBlank()) emptySequence()
+                        else sequenceOf(LyricLine(words.firstOrNull()?.startTimeMs, text, words))
+                    } else {
+                        val text = line.trim()
+                        if (text.isEmpty()) emptySequence()
+                        else sequenceOf(LyricLine(null, text))
+                    }
                 } else {
                     val body = TIMESTAMP.replace(line, "").trim()
                     val validMatches = matches.filter(::isValidTimestamp)
