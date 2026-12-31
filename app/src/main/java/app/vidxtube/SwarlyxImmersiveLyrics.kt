@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
@@ -165,34 +167,41 @@ internal fun SwarlyxImmersiveLyricsDialog(
         ) {
             SwarlyxAmbientMesh(artworkUrl, Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("SWARLYX · LYRICS", color = Color(0xFFE9C77A),
-                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                        Text(artist, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                    }
-                    if (document?.provider?.startsWith("Better Lyrics") == true) {
-                        TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
-                            Text("CREDIT", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("SWARLYX · LYRICS", color = Color(0xFFE9C77A),
+                                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                            Text(artist, color = Color(0xFFB9AEC8), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        }
+                        TextButton(onClick = onDismiss) {
+                            Text("DONE", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
                         }
                     }
-                    if (document?.provider == "Unison") {
-                        TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/song/$trackId") }) {
-                            Text("LYRICS FROM UNISON", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (document?.provider?.startsWith("Better Lyrics") == true) {
+                            TextButton(onClick = { uriHandler.openUri("https://github.com/better-lyrics/better-lyrics") }) {
+                                Text("CREDIT", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                            }
                         }
-                    }
-                    if (document?.provider == "Unison" && !document.submitterName.isNullOrBlank() && !document.submitterKeyId.isNullOrBlank()) {
-                        TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/curator/${document.submitterKeyId}") }) {
-                            Text("SUBMITTED BY ${document.submitterName}", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        if (document?.provider == "Unison") {
+                            TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/song/$trackId") }) {
+                                Text("LYRICS FROM UNISON", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                            }
                         }
-                    }
-                    TextButton(onClick = { onRomanizationChange(!romanizationEnabled) }) {
-                        Text(if (romanizationEnabled) "ROMANIZED" else "ROMANIZE",
-                            color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
-                    }
-                    TextButton(onClick = onDismiss) {
-                        Text("DONE", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        if (document?.provider == "Unison" && !document.submitterName.isNullOrBlank() && !document.submitterKeyId.isNullOrBlank()) {
+                            TextButton(onClick = { uriHandler.openUri("https://unison.betterlyrics.org/curator/${document.submitterKeyId}") }) {
+                                Text("SUBMITTED BY ${document.submitterName}", color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        TextButton(onClick = { onRomanizationChange(!romanizationEnabled) }) {
+                            Text(if (romanizationEnabled) "ROMANIZED" else "ROMANIZE",
+                                color = Color(0xFFE9C77A), fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
