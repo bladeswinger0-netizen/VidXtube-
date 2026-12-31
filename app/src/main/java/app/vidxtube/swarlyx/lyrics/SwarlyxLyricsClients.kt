@@ -330,7 +330,7 @@ class BetterLyricsAndUnisonClient(
      * text precedes its (startMs,durationMs) token; preserving that text exactly
      * is essential for languages where whitespace is meaningful.
      */
-    private fun parseQrc(raw: String, title: String, artist: String): SwarlyxTrackLyrics? {
+    internal fun parseQrc(raw: String, title: String, artist: String): SwarlyxTrackLyrics? {
         val envelope = Regex("""(?is)LyricContent="([\s\S]*?)"\s*(?:/?>|[a-zA-Z]+=)""")
             .find(raw)?.groupValues?.get(1) ?: raw
         val body = envelope.replace("&quot;", "\"").replace("&amp;", "&")
