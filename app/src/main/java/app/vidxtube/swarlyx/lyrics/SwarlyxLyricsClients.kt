@@ -178,20 +178,25 @@ abstract class SwarlyxLyricsHttpClient(
                 }
             }.getOrNull()?.takeIf { it >= 0L }
         }
-        fun clean(raw: String) = raw.replace(Regex("""(?is)<br\s*/?>"""), " ")
-            .replace(Regex("""(?is)<[^>]+>"""), "")
-            .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-            .replace("&quot;", "\"").replace("&apos;", "'").trim()
+        fun clean(raw: String, trim: Boolean = true): String {
+            val value = raw.replace(Regex("""(?is)<br\s*/?>"""), " ")
+                .replace(Regex("""(?is)<[^>]+>"""), "")
+                .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&apos;", "'")
+            return if (trim) value.trim() else value
+        }
         val lines = pTag.findAll(ttml).mapNotNull { p ->
             val attrs = p.groupValues[1]
             val inner = p.groupValues[2]
             val words = spanTag.findAll(inner).mapNotNull { span ->
-                val word = clean(span.groupValues[2])
+                // Keep whitespace inside timed spans: it is part of the lyric,
+                // not formatting to be discarded.
+                val word = clean(span.groupValues[2], trim = false)
                 val start = time(attr(span.groupValues[1], "begin")) ?: return@mapNotNull null
                 val end = time(attr(span.groupValues[1], "end")) ?: (start + 350L)
                 if (word.isBlank()) null else SwarlyxWordTiming(word, start, end.coerceAtLeast(start + 1L))
             }.toList()
-            val text = if (words.isNotEmpty()) words.joinToString("") { it.text } else clean(inner)
+            val text = if (words.isNotEmpty()) words.joinToString("") { it.text }.trim() else clean(inner)
             if (text.isBlank()) return@mapNotNull null
             val start = time(attr(attrs, "begin")) ?: words.firstOrNull()?.startTimeMs ?: return@mapNotNull null
             SwarlyxLyricLine(start, text, words)
@@ -203,20 +208,45 @@ abstract class SwarlyxLyricsHttpClient(
 
     protected fun parseLrc(raw: String, source: String): SwarlyxTrackLyrics? {
         val regex = Regex("""^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?](.*)$""")
-        val lines = raw.lineSequence().mapNotNull { row ->
-            val match = regex.find(row.trim()) ?: return@mapNotNull null
-            val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
-            val seconds = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
-            if (seconds !in 0L..59L) return@mapNotNull null
-            val fraction = match.groupValues[3]
+        val wordCue = Regex("""<((\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?)>""")
+        fun cueMillis(match: MatchResult): Long? {
+            val minutes = match.groupValues[2].toLongOrNull() ?: return null
+            val seconds = match.groupValues[3].toLongOrNull() ?: return null
+            if (seconds !in 0L..59L) return null
+            val fraction = match.groupValues[4]
             val millis = when (fraction.length) {
                 1 -> (fraction.toLongOrNull() ?: 0L) * 100L
                 2 -> (fraction.toLongOrNull() ?: 0L) * 10L
                 3 -> fraction.toLongOrNull() ?: 0L
                 else -> 0L
             }
-            val text = match.groupValues[4].trim()
-            if (text.isBlank()) null else SwarlyxLyricLine(minutes * 60_000L + seconds * 1_000L + millis, text)
+            return minutes * 60_000L + seconds * 1_000L + millis
+        }
+        val lines = raw.lineSequence().mapNotNull { sourceRow ->
+            val row = sourceRow.trim()
+            if (row.isBlank()) return@mapNotNull null
+            val lineMatch = regex.find(row)
+            val body = lineMatch?.groupValues?.get(4) ?: row
+            val cues = wordCue.findAll(body).toList()
+            if (cues.isNotEmpty()) {
+                val words = cues.mapIndexedNotNull { index, cue ->
+                    val start = cueMillis(cue) ?: return@mapIndexedNotNull null
+                    val next = cues.getOrNull(index + 1)?.let(::cueMillis)
+                    val from = cue.range.last + 1
+                    val until = cues.getOrNull(index + 1)?.range?.first ?: body.length
+                    val text = body.substring(from, until).trim()
+                    if (text.isBlank()) null
+                    else SwarlyxWordTiming(text, start, (next ?: (start + 500L)).coerceAtLeast(start + 1L))
+                }
+                if (words.isEmpty()) return@mapNotNull null
+                val start = lineMatch?.let { cueMillis(it) } ?: words.first().startTimeMs
+                SwarlyxLyricLine(start, words.joinToString(" ") { it.text }.trim(), words)
+            } else {
+                val match = lineMatch ?: return@mapNotNull null
+                val start = cueMillis(match) ?: return@mapNotNull null
+                val text = match.groupValues[4].trim()
+                if (text.isBlank()) null else SwarlyxLyricLine(start, text)
+            }
         }.toList().sortedBy(SwarlyxLyricLine::timestampMs)
         return lines.takeIf { it.isNotEmpty() }?.let {
             SwarlyxTrackLyrics(it.joinToString("\n") { line -> line.text }, it, true, source, rawLyrics = raw)
