@@ -278,7 +278,8 @@ class BetterLyricsAndUnisonClient(
         videoId: String,
         title: String,
         artist: String,
-        durationSeconds: Long?
+        durationSeconds: Long?,
+        albumName: String? = null
     ): SwarlyxTrackLyrics? = withContext(Dispatchers.IO) {
         val cleanTitle = sanitize(title)
         val cleanArtist = sanitizeArtist(artist)
@@ -297,7 +298,8 @@ class BetterLyricsAndUnisonClient(
                 .addPathSegments(path)
                 .addQueryParameter("s", cleanTitle)
                 .addQueryParameter("a", cleanArtist)
-                .apply { videoId.trim().takeIf(String::isNotBlank)?.let { addQueryParameter("v", it) } }
+                .apply { albumName?.trim()?.takeIf(String::isNotBlank)?.let { addQueryParameter("al", it) } }
+                .apply { if (format == "ttml") videoId.trim().takeIf(String::isNotBlank)?.let { addQueryParameter("v", it) } }
                 .apply {
                     if (durationSeconds != null && durationSeconds > 0L) {
                         addQueryParameter("d", durationSeconds.toString())
