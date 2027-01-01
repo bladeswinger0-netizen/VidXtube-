@@ -78,32 +78,71 @@ class YtMusicInnerTubeLyricsClient(
     private val client: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
 ) {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
-    private fun request(url: String, payload: JSONObject): Request = Request.Builder().url(url)
-        .post(payload.toString().toRequestBody(jsonType))
-        .header("Origin", "https://music.youtube.com").header("Referer", "https://music.youtube.com/")
-        .header("X-YouTube-Client-Name", "67").header("X-YouTube-Client-Version", "1.20241127.01.00")
-        .header("User-Agent", "Mozilla/5.0 Chrome/128 Safari/537.36").build()
-    private fun context() = JSONObject().put("client", JSONObject().put("clientName", "WEB_REMIX")
-        .put("clientVersion", "1.20241127.01.00").put("hl", "en").put("gl", "IN"))
+    private data class InnertubeClient(val name: String, val version: String, val headerName: String)
+
+    private fun request(url: String, payload: JSONObject, clientSpec: InnertubeClient): Request =
+        Request.Builder().url(url)
+            .post(payload.toString().toRequestBody(jsonType))
+            .header("Origin", "https://music.youtube.com")
+            .header("Referer", "https://music.youtube.com/")
+            .header("X-YouTube-Client-Name", clientSpec.headerName)
+            .header("X-YouTube-Client-Version", clientSpec.version)
+            .header("User-Agent", "Mozilla/5.0 Chrome/128 Safari/537.36").build()
+
+    private fun context(clientSpec: InnertubeClient) = JSONObject().put(
+        "client", JSONObject()
+            .put("clientName", clientSpec.name)
+            .put("clientVersion", clientSpec.version)
+            .put("hl", "en").put("gl", "IN")
+    )
 
     suspend fun getLyricsByVideoId(videoId: String): SwarlyxTrackLyrics? = withContext(Dispatchers.IO) {
-        val browseId = runCatching {
-            val payload = JSONObject().put("context", context()).put("videoId", videoId)
-            client.newCall(request("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", payload)).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                findBrowseId(JSONObject(response.body?.string().orEmpty()))
-            }
-        }.getOrNull() ?: return@withContext null
-        runCatching {
-            val payload = JSONObject().put("context", context()).put("browseId", browseId)
-            client.newCall(request("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", payload)).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val root = JSONObject(response.body?.string().orEmpty())
-                val timed = mutableListOf<SwarlyxLyricLine>(); collectTimed(root, timed)
-                if (timed.isNotEmpty()) SwarlyxTrackLyrics(timed.joinToString("\n") { it.text }, timed.sortedBy(SwarlyxLyricLine::timestampMs), true)
-                else collectPlain(root)?.let { SwarlyxTrackLyrics(it, emptyList(), false) }
-            }
-        }.getOrNull()
+        // WEB_REMIX is the stable public web client. ANDROID_MUSIC is a second
+        // catalogue path used by the YouTube Music Android client; it may expose
+        // timed lyrics unavailable from the web response.
+        val clients = listOf(
+            InnertubeClient("WEB_REMIX", "1.20241127.01.00", "67"),
+            InnertubeClient("ANDROID_MUSIC", "7.29.52", "21")
+        )
+        var plainFallback: SwarlyxTrackLyrics? = null
+        for (clientSpec in clients) {
+            val browseId = runCatching {
+                val payload = JSONObject().put("context", context(clientSpec)).put("videoId", videoId)
+                client.newCall(request(
+                    "https://music.youtube.com/youtubei/v1/next?prettyPrint=false", payload, clientSpec
+                )).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    findBrowseId(JSONObject(response.body?.string().orEmpty()))
+                }
+            }.getOrNull() ?: continue
+
+            val result = runCatching {
+                val payload = JSONObject().put("context", context(clientSpec)).put("browseId", browseId)
+                client.newCall(request(
+                    "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", payload, clientSpec
+                )).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val root = JSONObject(response.body?.string().orEmpty())
+                    val timed = mutableListOf<SwarlyxLyricLine>()
+                    collectTimed(root, timed)
+                    if (timed.isNotEmpty()) {
+                        SwarlyxTrackLyrics(
+                            timed.joinToString("\n") { it.text },
+                            timed.sortedBy(SwarlyxLyricLine::timestampMs),
+                            true,
+                            source = "YouTube Music · ${clientSpec.name}"
+                        )
+                    } else {
+                        collectPlain(root)?.let {
+                            SwarlyxTrackLyrics(it, emptyList(), false, source = "YouTube Music · ${clientSpec.name}")
+                        }
+                    }
+                }
+            }.getOrNull()
+            if (result?.isSynced == true && result.syncedLines.isNotEmpty()) return@withContext result
+            if (plainFallback == null) plainFallback = result
+        }
+        plainFallback
     }
 
     private fun findBrowseId(node: Any?): String? {
@@ -196,10 +235,15 @@ abstract class SwarlyxLyricsHttpClient(
                 val start = time(attr(span.groupValues[1], "begin")) ?: return@mapIndexedNotNull null
                 val end = time(attr(span.groupValues[1], "end")) ?: (start + 350L)
                 if (rawWord.isBlank()) return@mapIndexedNotNull null
-                val nextSpanStart = spanMatches.getOrNull(index + 1)?.range?.first
-                val separator = nextSpanStart?.let { inner.substring(span.range.last + 1, it) }.orEmpty()
+                val nextSpan = spanMatches.getOrNull(index + 1)
+                val separator = nextSpan?.let { inner.substring(span.range.last + 1, it.range.first) }.orEmpty()
+                val nextRaw = nextSpan?.groupValues?.get(2)?.let { clean(it).trim() }.orEmpty()
+                val nextStartsWithPunctuation = nextRaw.firstOrNull() in setOf(
+                    ',', '.', '!', '?', ':', ';', '।', '॥', ')', ']', '}', '…'
+                )
                 val hasSpaceAfter = rawWord.lastOrNull()?.isWhitespace() == true ||
-                    separator.any(Char::isWhitespace)
+                    separator.any(Char::isWhitespace) ||
+                    (nextSpan != null && !nextStartsWithPunctuation)
                 val formattedWord = if (index < spanMatches.lastIndex && hasSpaceAfter) {
                     rawWord.trimEnd() + " "
                 } else rawWord.trim()
