@@ -214,7 +214,7 @@ class VideoExtractionRepository(
         if (secondaryResult is ResolveOutcome.Failed && !secondaryResult.retryable) {
             return@withContext ResolveOutcome.Failed(
                 "Audio-only resolution failed. ${primary.id}: ${noAudioMessage(primaryResult)} " +
-                    "${secondary.id}: ${secondaryResult.message}",
+                    "${secondary?.id ?: "fallback"}: ${secondaryResult.message}",
                 false
             )
         }
