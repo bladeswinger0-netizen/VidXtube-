@@ -115,7 +115,9 @@ from pathlib import Path
 vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
 search = Path("app/src/main/java/app/vidxtube/swarlyx/search/YtMusicInnerTubeClients.kt").read_text(encoding="utf-8")
 tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt").read_text(encoding="utf-8")
-assert "extractor.extractBestAudio(track.watchUrl)" in vm
+assert "extractor.extractBestAudio(track.watchUrl, track.artistName)" in vm
+assert "ChaquopyLyricsClient(appContext)" in vm
+assert "chaquopyLyrics.getLyrics(" in vm
 assert "AudioQueuePolicy.nextAfterFailure(" in vm
 assert "radioClient.fetchRadioQueue" in vm
 assert '"RDAMVM$seedVideoId"' in search
@@ -631,7 +633,9 @@ from pathlib import Path
 vm = Path("app/src/main/java/app/vidxtube/swarlyx/SwarlyxViewModel.kt").read_text(encoding="utf-8")
 search = Path("app/src/main/java/app/vidxtube/swarlyx/search/YtMusicInnerTubeClients.kt").read_text(encoding="utf-8")
 tests = Path("core/model/src/test/java/app/vidxtube/core/model/AudioQueuePolicyTest.kt").read_text(encoding="utf-8")
-assert "extractor.extractBestAudio(track.watchUrl)" in vm
+assert "extractor.extractBestAudio(track.watchUrl, track.artistName)" in vm
+assert "ChaquopyLyricsClient(appContext)" in vm
+assert "chaquopyLyrics.getLyrics(" in vm
 assert "AudioQueuePolicy.nextAfterFailure(" in vm
 assert "radioClient.fetchRadioQueue" in vm
 assert '"RDAMVM$seedVideoId"' in search

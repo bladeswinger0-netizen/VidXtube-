@@ -1,7 +1,18 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
+chaquopy {
+    defaultConfig {
+        // Python 3.11 retains arm64 and x86_64 runtime support for phones and CI tooling.
+        version = "3.11"
+        pip {
+            install("syncedlyrics==1.0.1")
+        }
+    }
+}
+
 android {
     packaging {
         jniLibs {
@@ -14,6 +25,9 @@ android {
     defaultConfig {
         applicationId = "app.vidxtube"
         minSdk = 26
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
         targetSdk = 36
         versionCode = 10
         versionName = "3.0.0-infinity-dev"

@@ -27,6 +27,7 @@ import app.vidxtube.core.player.organ.PlaybackFocusManager
 import app.vidxtube.core.player.organ.onControllerLooper
 import app.vidxtube.swarlyx.extraction.SwarlyxAudioExtractor
 import app.vidxtube.swarlyx.lyrics.BetterLyricsAndUnisonClient
+import app.vidxtube.swarlyx.lyrics.ChaquopyLyricsClient
 import app.vidxtube.swarlyx.lyrics.LrclibLyricsRepository
 import app.vidxtube.swarlyx.lyrics.SwarlyxTrackLyrics
 import app.vidxtube.swarlyx.lyrics.YtMusicInnerTubeLyricsClient
@@ -59,6 +60,7 @@ class SwarlyxViewModel(
     private val searchClient = YtMusicInnerTubeSearchClient()
     private val radioClient = YtMusicRadioQueueClient()
     private val betterLyricsAndUnison = BetterLyricsAndUnisonClient()
+    private val chaquopyLyrics = ChaquopyLyricsClient(appContext)
     private val lrclib = LrclibLyricsRepository()
     private val innerTubeLyrics = YtMusicInnerTubeLyricsClient()
     private val queueMutex = Mutex()
@@ -342,6 +344,15 @@ class SwarlyxViewModel(
                     betterLyricsAndUnison.getUnisonLyrics(initialTrack.videoId)
                 },
                 {
+                    chaquopyLyrics.getLyrics(
+                        initialTrack.title,
+                        initialTrack.artistName,
+                        durationSeconds
+                    )
+                },
+                {
+                    // Native LRCLIB remains an independent safety net if the Python
+                    // runtime or one of its bundled providers is unavailable.
                     lrclib.getLyrics(
                         initialTrack.title,
                         initialTrack.artistName,

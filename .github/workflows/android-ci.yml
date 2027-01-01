@@ -16,6 +16,7 @@ on:
       - sprint5-community-feedback-20261228
       - sprint6-dearrow-community-20261228
       - sprint7-community-contributions-20261228
+      - srot-infinity-3.0-engineering-20261229
       - sprint8-caption-experience-20261228
   pull_request:
     branches:
@@ -50,6 +51,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Set up Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -213,6 +219,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Set up Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
