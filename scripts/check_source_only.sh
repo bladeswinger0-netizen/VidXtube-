@@ -618,7 +618,7 @@ assert ".filter { it.isAudioOnly && it.url.isNotBlank() }" in extractor
 assert "sabrMetadata = resolved.sabr" in extractor
 assert "interface AudioOnlyExtractionProvider" in repository
 assert "suspend fun resolveAudioOnly(url: String)" in repository
-assert "resolveAudioOnly(url)" in provider and "wantVideo = false" in provider
+assert "override suspend fun resolveAudioOnly(url: String)" in provider and "wantVideo = false" in provider
 assert "sabrFirst = true" in provider and "allowSabr = true" in provider
 assert "SwarlyxAudioExtractor(appContext)" in vm
 assert "PlaybackCommands.playSwarlyxSabr(" in vm
