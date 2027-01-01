@@ -39,7 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -193,7 +192,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
             if (activeItem != null) {
                 val viewportCenter = (viewport.viewportStartOffset + viewport.viewportEndOffset) / 2f
                 val itemCenter = activeItem.offset + activeItem.size / 2f
-                listState.animateScrollBy(itemCenter - viewportCenter)
+                listState.animateScrollToItem(activeIndex, scrollOffset = (itemCenter - viewportCenter).toInt())
             }
         }
     }
@@ -309,21 +308,29 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 // Prefer provider-supplied word cues. For line-timed lyrics only,
                                 // estimate word windows inside this line's real timestamp interval.
                                 // This is a visual estimate, never represented as provider word sync.
-                                val wordSegments = if (line.words.isNotEmpty()) {
-                                    line.words.map { Triple(it.text, it.startTimeMs, it.endTimeMs) }
-                                } else if (lineStart != null && nextStart != null && nextStart > lineStart) {
-                                    val matches = Regex("\\S+").findAll(line.text).toList()
-                                    val totalWeight = matches.sumOf { it.value.codePointCount(0, it.value.length).coerceAtLeast(1) }
-                                    var cursor = lineStart
-                                    matches.mapIndexed { wordIndex, match ->
-                                        val weight = match.value.codePointCount(0, match.value.length).coerceAtLeast(1)
-                                        val segmentStart = cursor
-                                        val segmentEnd = if (wordIndex == matches.lastIndex) nextStart else
-                                            (segmentStart + ((nextStart - lineStart) * weight / totalWeight)).coerceAtMost(nextStart)
-                                        cursor = segmentEnd
-                                        Triple(match.value, segmentStart, segmentEnd.coerceAtLeast(segmentStart + 1L))
+                                val wordSegments: List<Triple<String, Long, Long>> = if (line.words.isNotEmpty()) {
+                                    line.words.mapNotNull { word ->
+                                        val startMs = word.startTimeMs
+                                        val endMs = word.endTimeMs
+                                        if (startMs != null && endMs != null) Triple(word.text, startMs, endMs) else null
                                     }
-                                } else emptyList()
+                                } else {
+                                    val startMs = lineStart
+                                    val endMs = nextStart
+                                    if (startMs != null && endMs != null && endMs > startMs) {
+                                        val matches = Regex("\\S+").findAll(line.text).toList()
+                                        val totalWeight = matches.sumOf { it.value.codePointCount(0, it.value.length).coerceAtLeast(1) }
+                                        var cursor = startMs
+                                        matches.mapIndexed { wordIndex, match ->
+                                            val weight = match.value.codePointCount(0, match.value.length).coerceAtLeast(1)
+                                            val segmentStart = cursor
+                                            val segmentEnd = if (wordIndex == matches.lastIndex) endMs else
+                                                (segmentStart + ((endMs - startMs) * weight / totalWeight)).coerceAtMost(endMs)
+                                            cursor = segmentEnd
+                                            Triple(match.value, segmentStart, segmentEnd.coerceAtLeast(segmentStart + 1L))
+                                        }
+                                    } else emptyList()
+                                }
                                 val lyric = buildAnnotatedString {
                                     if (wordSegments.isNotEmpty()) {
                                         var previousEnd = 0
