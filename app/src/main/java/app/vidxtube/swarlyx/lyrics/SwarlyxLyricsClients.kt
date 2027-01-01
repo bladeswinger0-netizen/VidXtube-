@@ -34,9 +34,7 @@ class LrclibLyricsRepository(
             .replace(Regex("\\s+(ft\\.|feat\\.|featuring)\\s+.*", RegexOption.IGNORE_CASE), "").trim()
         val artist = artistRaw.replace(Regex("\\s*-\\s*Topic$", RegexOption.IGNORE_CASE), "").trim()
         val key = "$title|$artist|${durationSeconds ?: 0}"
-        synchronized(cache) { cache[key]?.let { candidate ->
-                                    if (bestCandidate == null || score(candidate) > score(bestCandidate!!)) bestCandidate = candidate
-                                } }
+        synchronized(cache) { cache[key]?.let { return@withContext it } }
         val exact = runCatching {
             val url = "https://lrclib.net/api/get".toHttpUrl().newBuilder()
                 .addQueryParameter("track_name", title).addQueryParameter("artist_name", artist)
