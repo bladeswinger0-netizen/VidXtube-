@@ -344,35 +344,47 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                             // Preserve the original spacing and punctuation exactly.
                                             val searchFrom = previousEnd.coerceAtMost(line.text.length)
                                             val found = line.text.indexOf(wordText, searchFrom)
-                                            if (found >= previousEnd && found >= 0) {
+                                            if (found > previousEnd) {
                                                 append(line.text.substring(previousEnd, found))
                                                 previousEnd = found + wordText.length
+                                            } else if (found == previousEnd) {
+                                                val punctuation = wordText.firstOrNull()?.let {
+                                                    it in setOf(',', '.', '!', '?', ':', ';', ')', ']', '}', '।', '،', '؟')
+                                                } == true
+                                                if (wordSegments.isNotEmpty() && !punctuation && previousEnd > 0) {
+                                                    append(" ")
+                                                }
+                                                previousEnd = found + wordText.length
+                                            } else if (previousEnd > 0) {
+                                                append(" ")
                                             }
                                             val progress = if (wordEnd > wordStart) {
                                                 ((effectivePositionMs - wordStart).toFloat() /
                                                     (wordEnd - wordStart).toFloat()).coerceIn(0f, 1f)
                                             } else if (effectivePositionMs >= wordStart) 1f else 0f
                                             val gold = Color(0xFFFFD36E)
-                                            val muted = Color(0xFFB9AEC8).copy(alpha = 0.58f)
-                                            val fill = if (isActive) {
-                                                when {
-                                                    progress <= 0f -> Brush.horizontalGradient(listOf(muted, muted))
-                                                    progress >= 1f -> Brush.horizontalGradient(listOf(gold, gold))
-                                                    else -> Brush.horizontalGradient(colorStops = arrayOf(
-                                                        0f to gold, progress to gold,
-                                                        (progress + 0.002f).coerceAtMost(1f) to muted, 1f to muted
-                                                    ))
-                                                }
-                                            } else Brush.horizontalGradient(listOf(muted, muted))
+                                            val bloom = Color(0xFFFFF6D6)
+                                            val muted = Color(0xFFB9AEC8).copy(alpha = 0.50f)
+                                            val wordColor = when {
+                                                !isActive -> muted
+                                                progress <= 0f -> muted
+                                                progress < 1f -> androidx.compose.ui.graphics.lerp(bloom, gold, progress)
+                                                else -> gold
+                                            }
                                             withStyle(SpanStyle(
-                                                brush = fill,
-                                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
+                                                color = wordColor,
+                                                fontWeight = when {
+                                                    !isActive -> FontWeight.Medium
+                                                    progress in 0.01f..0.99f -> FontWeight.Black
+                                                    progress >= 1f -> FontWeight.Bold
+                                                    else -> FontWeight.SemiBold
+                                                }
                                             )) { append(wordText) }
                                         }
                                         if (previousEnd < line.text.length) append(line.text.substring(previousEnd))
                                     } else {
                                         withStyle(SpanStyle(
-                                            color = if (isActive) Color.White else Color(0xFFB9AEC8).copy(alpha = 0.62f),
+                                            color = if (isActive) Color(0xFFFFD36E) else Color(0xFFB9AEC8).copy(alpha = 0.50f),
                                             fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold
                                         )) { append(line.text) }
                                     }
@@ -384,6 +396,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                         line.timestampMs?.let { timestamp -> playheadMs = timestamp; onSeekTo(timestamp) }
                                     }.padding(start = 4.dp, end = 18.dp, top = 8.dp, bottom = 8.dp)
                                 ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
                                         text = lyric,
                                         style = MaterialTheme.typography.headlineSmall.copy(
@@ -400,6 +413,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                     if (isActive && start != null && nextStart != null &&
                                         nextStart - start > 5_000L && effectivePositionMs < nextStart) {
                                         InstrumentalBreakVisualizer()
+                                    }
                                     }
                                 }
                             }
@@ -488,8 +502,12 @@ internal fun LiquidLyricRowPhysics(
     }
     val alpha by animateFloatAsState(targetAlpha, animationSpec = tween(320, easing = FastOutSlowInEasing), label = "liquid-row-alpha")
     val blurRadius by animateDpAsState(
-        if (!isSynced || active || isUserScrolling) 0.dp else if (absDistance == 1) 3.dp else 5.5.dp,
-        animationSpec = tween(320), label = "liquid-row-blur"
+        when {
+            !isSynced || active || isUserScrolling -> 0.dp
+            absDistance == 1 -> 3.2.dp
+            else -> 6.dp
+        },
+        animationSpec = tween(durationMillis = 300), label = "liquidBlur"
     )
     val wave by animateFloatAsState(
         if (isSynced && distance > 0) distance.coerceAtMost(5) * 6f else 0f,
@@ -502,7 +520,11 @@ internal fun LiquidLyricRowPhysics(
         this.alpha = alpha
         translationY = wave * density
         transformOrigin = TransformOrigin(0f, 0.5f)
-    }.blur(blurRadius)) { content() }
+    }.blur(blurRadius)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            content()
+        }
+    }
 }
 
 @Composable
