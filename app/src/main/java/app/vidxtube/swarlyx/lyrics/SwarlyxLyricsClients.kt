@@ -417,18 +417,18 @@ class BetterLyricsAndUnisonClient(
     )
 
     private fun sanitizeQuery(raw: String): String = raw
-        .replace(Regex("""\\(.*?\\)|\\[.*?]"""), "")
-        .replace(Regex("""\\s+"""), " ")
+        .replace(Regex("""\(.*?\)|\[.*?]"""), "")
+        .replace(Regex("""\s+"""), " ")
         .trim()
 
     private fun sanitizePrimaryArtist(raw: String): String = raw
-        .replace(Regex("""\\s*-\\s*Topic$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "")
         .split(",", "&", " feat.", " ft.", " featuring ", " x ")
         .firstOrNull()?.trim().orEmpty()
 
     private fun buildQueryPairs(rawTitle: String, rawArtist: String): List<Pair<String, String>> {
         val noTopicArtist = rawArtist
-            .replace(Regex("""\\s*-\\s*Topic$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "")
             .trim()
         val cleanTitle = sanitizeQuery(rawTitle)
         val primaryArtist = sanitizePrimaryArtist(noTopicArtist)
