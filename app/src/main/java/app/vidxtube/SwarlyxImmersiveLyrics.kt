@@ -129,7 +129,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
             val sourceLines = document.lines.map { it.text }
             val pythonLines = romanizer.romanizeLines(sourceLines)
             value = sourceLines.mapIndexed { index, line ->
-                pythonLines.getOrNull(index)?.takeIf(String::isNotBlank)
+                pythonLines.getOrNull(index)?.takeIf { it.isNotBlank() }
                     ?: SwarlyxRomanizer.romanize(line).takeIf { it.isNotBlank() && it != line }
             }
         }
@@ -300,7 +300,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                     if (line.words.isNotEmpty()) {
                                         line.words.forEachIndexed { wordIndex, word ->
                                             val displayWord = if (
-                                                wordIndex < line.words.lastIndex && !word.text.lastOrNull().isWhitespace()
+                                                wordIndex < line.words.lastIndex && word.text.lastOrNull()?.isWhitespace() != true
                                             ) "${word.text} " else word.text
                                             val progress = if (word.endTimeMs > word.startTimeMs) {
                                                 ((effectivePositionMs - word.startTimeMs).toFloat() /

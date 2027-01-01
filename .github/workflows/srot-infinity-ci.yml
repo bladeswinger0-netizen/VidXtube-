@@ -102,7 +102,7 @@ jobs:
           gradle-version: '9.6.0'
  
       - name: Generate checksums for pinned dependency graph
-        run: gradle :app:dependencies --configuration debugRuntimeClasspath --write-verification-metadata sha256 --no-daemon --console=plain
+        run: gradle :app:assembleDebug --write-verification-metadata sha256 --no-daemon --console=plain
 
       - name: Run source integrity checks
         run: bash scripts/check_source_only.sh
