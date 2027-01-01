@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.animateScrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -183,9 +184,16 @@ internal fun SwarlyxImmersiveLyricsDialog(
     }
     LaunchedEffect(activeIndex, userIsScrolling, document) {
         if (activeIndex >= 0 && !userIsScrolling && document != null) {
-            val viewportHeight = listState.layoutInfo.viewportSize.height
-            if (viewportHeight > 0) {
-                listState.animateScrollToItem(activeIndex, scrollOffset = -(viewportHeight / 3))
+            // First bring the active item into the viewport, then centre its measured
+            // bounds. This works for both one-line and wrapped/multi-line lyrics.
+            listState.animateScrollToItem(activeIndex)
+            withFrameNanos { }
+            val viewport = listState.layoutInfo
+            val activeItem = viewport.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+            if (activeItem != null) {
+                val viewportCenter = (viewport.viewportStartOffset + viewport.viewportEndOffset) / 2f
+                val itemCenter = activeItem.offset + activeItem.size / 2f
+                listState.animateScrollBy(itemCenter - viewportCenter)
             }
         }
     }
@@ -435,13 +443,13 @@ internal fun LiquidLyricRowPhysics(
         !isSynced -> 0.90f
         active -> 1f
         isUserScrolling -> 0.78f
-        absDistance == 1 -> 0.54f
-        absDistance == 2 -> 0.32f
-        else -> 0.20f
+        absDistance == 1 -> 0.38f
+        absDistance == 2 -> 0.19f
+        else -> 0.09f
     }
     val alpha by animateFloatAsState(targetAlpha, animationSpec = tween(300, easing = FastOutSlowInEasing), label = "liquid-row-alpha")
     val blurRadius by animateDpAsState(
-        if (!isSynced || active || isUserScrolling) 0.dp else if (absDistance == 1) 0.6.dp else 1.8.dp,
+        if (!isSynced || active || isUserScrolling) 0.dp else if (absDistance == 1) 2.2.dp else if (absDistance == 2) 4.5.dp else 7.dp,
         animationSpec = tween(280), label = "liquid-row-blur"
     )
     val wave by animateFloatAsState(
