@@ -4,6 +4,7 @@
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
+      <trust group="com.chaquo.python.runtime" name="bootstrap" version="17.2.0" reason="Exact Chaquopy 17.2.0 Python 3.11 runtime bootstrap published under the official Chaquopy Maven Central namespace; this module publishes a runtime .imy payload and POM without checksum metadata. Trust is limited to this single module version."/>
          <trust group="androidx.annotation" name="annotation-experimental" version="1.5.1" reason="Exact transitive Cronet transport artifact pinned for Media3 1.11.1; checksum metadata is not yet available from the upstream repository."/>
          <trust group="androidx.asynclayoutinflater" name="asynclayoutinflater" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available."/>
          <trust group="androidx.coordinatorlayout" name="coordinatorlayout" version="1.0.0" reason="Exact AndroidX transitive runtime artifact required by the pinned Media3 Cronet transport dependency; checksum metadata not yet available."/>
