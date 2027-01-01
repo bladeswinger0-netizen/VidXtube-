@@ -238,9 +238,9 @@ abstract class SwarlyxLyricsHttpClient(
                 val nextSpan = spanMatches.getOrNull(index + 1)
                 val separator = nextSpan?.let { inner.substring(span.range.last + 1, it.range.first) }.orEmpty()
                 val nextRaw = nextSpan?.groupValues?.get(2)?.let { clean(it).trim() }.orEmpty()
-                val nextStartsWithPunctuation = nextRaw.firstOrNull() in setOf(
+                val nextStartsWithPunctuation = nextRaw.firstOrNull()?.let { it in setOf(
                     ',', '.', '!', '?', ':', ';', '।', '॥', ')', ']', '}', '…'
-                )
+                ) } == true
                 val hasSpaceAfter = rawWord.lastOrNull()?.isWhitespace() == true ||
                     separator.any(Char::isWhitespace) ||
                     (nextSpan != null && !nextStartsWithPunctuation)
