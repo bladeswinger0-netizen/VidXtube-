@@ -304,16 +304,41 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 val activeAlpha by animateFloatAsState(
                                     if (isActive) 1f else 0.48f, label = "lyric-line-alpha"
                                 )
+                                val nextStart = document.lines.getOrNull(index + 1)?.timestampMs
+                                val lineStart = line.timestampMs
+                                // Prefer provider-supplied word cues. For line-timed lyrics only,
+                                // estimate word windows inside this line's real timestamp interval.
+                                // This is a visual estimate, never represented as provider word sync.
+                                val wordSegments = if (line.words.isNotEmpty()) {
+                                    line.words.map { Triple(it.text, it.startTimeMs, it.endTimeMs) }
+                                } else if (lineStart != null && nextStart != null && nextStart > lineStart) {
+                                    val matches = Regex("\\\\S+").findAll(line.text).toList()
+                                    val totalWeight = matches.sumOf { it.value.codePointCount(0, it.value.length).coerceAtLeast(1) }
+                                    var cursor = lineStart
+                                    matches.mapIndexed { wordIndex, match ->
+                                        val weight = match.value.codePointCount(0, match.value.length).coerceAtLeast(1)
+                                        val segmentStart = cursor
+                                        val segmentEnd = if (wordIndex == matches.lastIndex) nextStart else
+                                            (segmentStart + ((nextStart - lineStart) * weight / totalWeight)).coerceAtMost(nextStart)
+                                        cursor = segmentEnd
+                                        Triple(match.value, segmentStart, segmentEnd.coerceAtLeast(segmentStart + 1L))
+                                    }
+                                } else emptyList()
                                 val lyric = buildAnnotatedString {
-                                    if (line.words.isNotEmpty()) {
-                                        line.words.forEachIndexed { wordIndex, word ->
-                                            val displayWord = if (
-                                                wordIndex < line.words.lastIndex && word.text.lastOrNull()?.isWhitespace() != true
-                                            ) "${word.text} " else word.text
-                                            val progress = if (word.endTimeMs > word.startTimeMs) {
-                                                ((effectivePositionMs - word.startTimeMs).toFloat() /
-                                                    (word.endTimeMs - word.startTimeMs).toFloat()).coerceIn(0f, 1f)
-                                            } else if (effectivePositionMs >= word.startTimeMs) 1f else 0f
+                                    if (wordSegments.isNotEmpty()) {
+                                        var previousEnd = 0
+                                        wordSegments.forEach { (wordText, wordStart, wordEnd) ->
+                                            // Preserve the original spacing and punctuation exactly.
+                                            val searchFrom = previousEnd.coerceAtMost(line.text.length)
+                                            val found = line.text.indexOf(wordText, searchFrom)
+                                            if (found >= previousEnd && found >= 0) {
+                                                append(line.text.substring(previousEnd, found))
+                                                previousEnd = found + wordText.length
+                                            }
+                                            val progress = if (wordEnd > wordStart) {
+                                                ((effectivePositionMs - wordStart).toFloat() /
+                                                    (wordEnd - wordStart).toFloat()).coerceIn(0f, 1f)
+                                            } else if (effectivePositionMs >= wordStart) 1f else 0f
                                             val gold = Color(0xFFFFD36E)
                                             val muted = Color(0xFFB9AEC8).copy(alpha = 0.58f)
                                             val fill = if (isActive) {
@@ -329,8 +354,9 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                             withStyle(SpanStyle(
                                                 brush = fill,
                                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
-                                            )) { append(displayWord) }
+                                            )) { append(wordText) }
                                         }
+                                        if (previousEnd < line.text.length) append(line.text.substring(previousEnd))
                                     } else {
                                         withStyle(SpanStyle(
                                             color = if (isActive) Color.White else Color(0xFFB9AEC8).copy(alpha = 0.62f),
