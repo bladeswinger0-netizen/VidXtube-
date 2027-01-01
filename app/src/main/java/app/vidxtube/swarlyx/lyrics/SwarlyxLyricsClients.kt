@@ -34,7 +34,9 @@ class LrclibLyricsRepository(
             .replace(Regex("\\s+(ft\\.|feat\\.|featuring)\\s+.*", RegexOption.IGNORE_CASE), "").trim()
         val artist = artistRaw.replace(Regex("\\s*-\\s*Topic$", RegexOption.IGNORE_CASE), "").trim()
         val key = "$title|$artist|${durationSeconds ?: 0}"
-        synchronized(cache) { cache[key]?.let { return@withContext it } }
+        synchronized(cache) { cache[key]?.let { candidate ->
+                                    if (bestCandidate == null || score(candidate) > score(bestCandidate!!)) bestCandidate = candidate
+                                } }
         val exact = runCatching {
             val url = "https://lrclib.net/api/get".toHttpUrl().newBuilder()
                 .addQueryParameter("track_name", title).addQueryParameter("artist_name", artist)
@@ -304,6 +306,16 @@ class BetterLyricsAndUnisonClient(
             "qq/getLyrics" to "qq",
             "legacy/getLyrics" to "legacy"
         )
+        var bestCandidate: SwarlyxTrackLyrics? = null
+        fun score(candidate: SwarlyxTrackLyrics): Long {
+            val wordLines = candidate.syncedLines.count { it.words.isNotEmpty() }
+            val words = candidate.syncedLines.sumOf { it.words.size }
+            return when {
+                !candidate.isSynced || candidate.syncedLines.isEmpty() -> 0L
+                words > 0 -> 1_000_000L + wordLines * 10_000L + words * 100L + candidate.syncedLines.size
+                else -> 100_000L + candidate.syncedLines.size
+            }
+        }
         for ((songQuery, artistQuery) in queryPairs) {
             for ((path, format) in endpoints) {
                 val builder = "https://api.betterlyrics.org".toHttpUrl().newBuilder()
@@ -322,15 +334,21 @@ class BetterLyricsAndUnisonClient(
                 when (format) {
                     "ttml" -> {
                         val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
-                        if (ttml != null) parseTtml(ttml, "Better Lyrics · TTML")?.let { return@withContext it }
+                        if (ttml != null) parseTtml(ttml, "Better Lyrics · TTML")?.let { candidate ->
+                            if (bestCandidate == null || score(candidate) > score(bestCandidate!!)) bestCandidate = candidate
+                        }
                     }
                     "qq" -> {
                         val qrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
-                        if (qrc != null) parseQrc(qrc, songQuery, artistQuery)?.let { return@withContext it }
+                        if (qrc != null) parseQrc(qrc, songQuery, artistQuery)?.let { candidate ->
+                            if (bestCandidate == null || score(candidate) > score(bestCandidate!!)) bestCandidate = candidate
+                        }
                     }
                     "kugou" -> {
                         val lrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
-                        if (lrc != null) parseLrc(lrc, "Better Lyrics · Kugou")?.let { return@withContext it }
+                        if (lrc != null) parseLrc(lrc, "Better Lyrics · Kugou")?.let { candidate ->
+                            if (bestCandidate == null || score(candidate) > score(bestCandidate!!)) bestCandidate = candidate
+                        }
                     }
                     "legacy" -> {
                         val rawLyrics = sequenceOf("ttml", "lyrics", "lrc", "plainLyrics")
@@ -346,7 +364,7 @@ class BetterLyricsAndUnisonClient(
                 }
             }
         }
-        null
+        bestCandidate
     }
 
     /**
