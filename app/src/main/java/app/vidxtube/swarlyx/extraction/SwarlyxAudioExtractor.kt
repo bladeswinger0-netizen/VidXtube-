@@ -30,7 +30,10 @@ class SwarlyxAudioExtractor(context: Context) {
         tertiary = InnerTubeXProvider(context.applicationContext)
     )
 
-    suspend fun extractBestAudio(watchUrlOrId: String): Result<ExtractedSwarlyxAudio> =
+    suspend fun extractBestAudio(
+        watchUrlOrId: String,
+        preferredArtistName: String? = null
+    ): Result<ExtractedSwarlyxAudio> =
         withContext(Dispatchers.IO) {
             var unclaimedMetadata: SabrPlaybackMetadata? = null
             try {
@@ -52,7 +55,8 @@ class SwarlyxAudioExtractor(context: Context) {
                 val extracted = ExtractedSwarlyxAudio(
                         videoId = resolved.video.id,
                         title = resolved.video.title,
-                        artistName = resolved.video.channelName.orEmpty(),
+                        artistName = preferredArtistName?.trim()?.takeIf(String::isNotBlank)
+                            ?: resolved.video.channelName.orEmpty(),
                         durationSeconds = resolved.video.durationSeconds ?: 0L,
                         streamUrl = best.url,
                         mimeType = best.mimeType,
