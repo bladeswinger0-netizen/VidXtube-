@@ -1,4 +1,12 @@
 package app.vidxtube
+
+import android.content.Context
+import android.graphics.RuntimeShader
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
 import android.graphics.BitmapFactory
 import java.net.URL
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +20,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.TransformOrigin
@@ -65,10 +75,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.vidxtube.core.network.LyricsDocument
 import app.vidxtube.core.network.LyricsTimeline
+import app.vidxtube.swarlyx.lyrics.ChaquopyLyricsClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -99,9 +113,26 @@ internal fun SwarlyxImmersiveLyricsDialog(
 ) {
     val listState = rememberLazyListState()
     val uriHandler = LocalUriHandler.current
-    val romanizedLines = remember(document, romanizationEnabled) {
-        if (romanizationEnabled) document?.lines?.map { SwarlyxRomanizer.romanize(it.text) }.orEmpty()
-        else emptyList()
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val tilt by rememberGyroscopeTilt()
+    val romanizer = remember(context) { ChaquopyLyricsClient(context) }
+    val romanizedLines by produceState<List<String?>>(
+        initialValue = emptyList(),
+        key1 = document,
+        key2 = romanizationEnabled,
+        key3 = romanizer
+    ) {
+        if (!romanizationEnabled || document == null) {
+            value = emptyList()
+        } else {
+            val sourceLines = document.lines.map { it.text }
+            val pythonLines = romanizer.romanizeLines(sourceLines)
+            value = sourceLines.mapIndexed { index, line ->
+                pythonLines.getOrNull(index)?.takeIf(String::isNotBlank)
+                    ?: SwarlyxRomanizer.romanize(line).takeIf { it.isNotBlank() && it != line }
+            }
+        }
     }
     var playheadMs by remember(trackId) { mutableLongStateOf(positionMs.coerceAtLeast(0L)) }
     var userOffsetMs by rememberSaveable(trackId) { mutableLongStateOf(initialOffsetMs.coerceIn(-500L, 500L)) }
@@ -135,6 +166,11 @@ internal fun SwarlyxImmersiveLyricsDialog(
             document?.let { LyricsTimeline.activeLineIndex(it.lines, effectivePositionMs) } ?: -1
         }
     }
+    LaunchedEffect(activeIndex, trackId, document?.isSynced) {
+        if (activeIndex >= 0 && document?.isSynced == true) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     // Let listeners inspect another section without fighting automatic centering.
     LaunchedEffect(listState.isScrollInProgress) {
@@ -165,8 +201,16 @@ internal fun SwarlyxImmersiveLyricsDialog(
                 )
             )
         ) {
-            SwarlyxAmbientMesh(artworkUrl, Modifier.fillMaxSize())
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
+            SwarlyxAmbientMesh(artworkUrl, isPlaying, Modifier.fillMaxSize())
+            Column(
+                Modifier.fillMaxSize().graphicsLayer {
+                    rotationX = -tilt.y * 2.2f
+                    rotationY = tilt.x * 2.2f
+                    translationX = tilt.x * 10f
+                    translationY = tilt.y * 10f
+                    cameraDistance = 18f * density
+                }.padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -441,30 +485,132 @@ private fun InstrumentalBreakVisualizer() {
     }
 }
 
-/** Small, bounded album-art sampling keeps the ambient mesh native and dependency-free. */
+@androidx.annotation.RequiresApi(33)
+private const val SWARLYX_LIQUID_AURORA_SHADER = """
+    uniform float2 iResolution;
+    uniform float iTime;
+    uniform float3 uColor1;
+    uniform float3 uColor2;
+    uniform float3 uColor3;
+    half4 main(float2 fragCoord) {
+        float2 uv = fragCoord / max(iResolution.xy, float2(1.0, 1.0));
+        float2 p = uv * 2.0 - 1.0;
+        p.x *= iResolution.x / max(iResolution.y, 1.0);
+        float t = iTime * 0.45;
+        float2 q = float2(
+            sin(p.x * 1.8 + t) + cos(p.y * 1.5 - t * 0.8),
+            cos(p.x * 1.4 - t * 0.7) + sin(p.y * 1.9 + t)
+        );
+        float w = sin(length(p + q * 0.35) * 2.6 - t * 1.3);
+        float3 base = float3(0.025, 0.012, 0.035);
+        float3 col = mix(base, uColor1, smoothstep(-0.8, 0.7, w));
+        col = mix(col, uColor2, smoothstep(-0.3, 0.9, q.x * 0.5));
+        col = mix(col, uColor3, smoothstep(0.1, 1.0, q.y * 0.5) * 0.65);
+        return half4(col * 0.78, 1.0);
+    }
+"""
+
+/** Renders at the display's refresh rate (up to 120 Hz), with an API-26 fallback. */
 @Composable
-private fun SwarlyxAmbientMesh(artworkUrl: String?, modifier: Modifier = Modifier) {
+private fun QuantumLiquidBackdrop(
+    color1: Color, color2: Color, color3: Color,
+    isPlaying: Boolean, modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "swarlyx-liquid-time")
+    val time by transition.animateFloat(
+        initialValue = 0f, targetValue = 62.8318f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = if (isPlaying) 32_000 else 64_000,
+                easing = androidx.compose.animation.core.LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "swarlyx-liquid-shader-time"
+    )
+    val shader = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { RuntimeShader(SWARLYX_LIQUID_AURORA_SHADER) }.getOrNull()
+        } else null
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {
+        Canvas(modifier.fillMaxSize()) {
+            shader.setFloatUniform("iResolution", size.width, size.height)
+            shader.setFloatUniform("iTime", time)
+            shader.setFloatUniform("uColor1", color1.red, color1.green, color1.blue)
+            shader.setFloatUniform("uColor2", color2.red, color2.green, color2.blue)
+            shader.setFloatUniform("uColor3", color3.red, color3.green, color3.blue)
+            drawRect(brush = ShaderBrush(shader))
+        }
+    } else {
+        Canvas(modifier.fillMaxSize()) {
+            drawRect(Color(0xFF0A0509))
+            drawCircle(brush = Brush.radialGradient(
+                colors = listOf(color1.copy(alpha = 0.48f), Color.Transparent),
+                center = Offset(size.width * 0.28f, size.height * 0.28f), radius = size.width * 0.9f
+            ))
+            drawCircle(brush = Brush.radialGradient(
+                colors = listOf(color2.copy(alpha = 0.4f), Color.Transparent),
+                center = Offset(size.width * 0.76f, size.height * 0.7f), radius = size.width * 0.86f
+            ))
+            drawCircle(brush = Brush.radialGradient(
+                colors = listOf(color3.copy(alpha = 0.22f), Color.Transparent),
+                center = Offset(size.width * 0.54f, size.height * 0.48f), radius = size.width * 0.62f
+            ))
+        }
+    }
+}
+
+/** Rotation-vector tilt is smoothed and clamped; no sensor callbacks survive dismissal. */
+@Composable
+private fun rememberGyroscopeTilt(): androidx.compose.runtime.State<Offset> {
+    val context = LocalContext.current
+    val tilt = remember { mutableStateOf(Offset.Zero) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+            ?: manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (manager == null || sensor == null) {
+            onDispose { }
+        } else {
+            val matrix = FloatArray(9)
+            val orientation = FloatArray(3)
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (event.values.size < 3) return
+                    runCatching {
+                        SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                        SensorManager.getOrientation(matrix, orientation)
+                    }.onSuccess {
+                        val target = Offset(
+                            (orientation[2] / 0.58f).coerceIn(-1f, 1f),
+                            (orientation[1] / 0.58f).coerceIn(-1f, 1f)
+                        )
+                        tilt.value = Offset(
+                            tilt.value.x * 0.78f + target.x * 0.22f,
+                            tilt.value.y * 0.78f + target.y * 0.22f
+                        )
+                    }
+                }
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            onDispose { manager.unregisterListener(listener) }
+        }
+    }
+    return tilt
+}
+
+/** Small, bounded album-art sampling supplies the three aurora color stops. */
+@Composable
+private fun SwarlyxAmbientMesh(artworkUrl: String?, isPlaying: Boolean, modifier: Modifier = Modifier) {
     val fallback = remember {
         listOf(Color(0xFF3A245B), Color(0xFF211A48), Color(0xFF4A233F))
     }
     val colors by produceState(initialValue = fallback, key1 = artworkUrl) {
         value = sampleSwarlyxArtworkColors(artworkUrl) ?: fallback
     }
-    val transition = rememberInfiniteTransition(label = "swarlyx-mesh-drift")
-    val drift by transition.animateFloat(
-        initialValue = -110f, targetValue = 110f,
-        animationSpec = infiniteRepeatable(tween(18_000), RepeatMode.Reverse),
-        label = "swarlyx-mesh-drift-value"
-    )
-    Box(
-        modifier.background(
-            Brush.linearGradient(
-                colors = colors.map { it.copy(alpha = 0.42f) },
-                start = Offset(drift, 0f),
-                end = Offset(900f + drift, 1_500f)
-            )
-        )
-    )
+    QuantumLiquidBackdrop(colors[0], colors[1], colors[2], isPlaying, modifier)
 }
 
 private suspend fun sampleSwarlyxArtworkColors(url: String?): List<Color>? =

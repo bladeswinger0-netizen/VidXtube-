@@ -875,3 +875,15 @@ assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'VelocityTracker(
 assert_contains "app/src/main/java/app/vidxtube/ChronoDisc.kt" 'HapticFeedbackConstants.CLOCK_TICK'
 assert_contains "app/src/main/java/app/vidxtube/InfinityOrganTheme.kt" '0xFF070510'
 assert_contains "app/src/main/java/app/vidxtube/InfinityOrganTheme.kt" '0xFF05070F'
+
+
+# SROT × INFINITY 3.0 Swarlyx liquid shader, sensor parallax, Python romanization and line haptics.
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt" 'RuntimeShader(SWARLYX_LIQUID_AURORA_SHADER)'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt" 'Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt" 'Sensor.TYPE_GAME_ROTATION_VECTOR'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt" 'rotationX = -tilt.y * 2.2f'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt" 'HapticFeedbackType.TextHandleMove'
+assert_contains "app/src/main/java/app/vidxtube/SwarlyxImmersiveLyrics.kt" 'romanizer.romanizeLines(sourceLines)'
+assert_contains "app/src/main/java/app/vidxtube/swarlyx/service/StudioDynamicsController.kt" 'setLimiterAllChannelsTo'
+assert_contains "app/src/main/java/app/vidxtube/HorizonCapsule.kt" 'animateContentSize'
+echo 'PASS: SROT × INFINITY 3.0 Swarlyx AGSL/gyro/haptics, Python romanization, studio dynamics and Horizon Capsule guards'
