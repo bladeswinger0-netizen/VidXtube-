@@ -358,7 +358,9 @@ class BetterLyricsAndUnisonClient(
                             (parseTtml(rawLyrics, "Better Lyrics · Legacy")
                                 ?: parseLrc(rawLyrics, "Better Lyrics · Legacy")
                                 ?: SwarlyxTrackLyrics(rawLyrics.trim(), emptyList(), false, "Better Lyrics · Legacy"))
-                                .let { return@withContext it }
+                                .let { candidate ->
+                                    if (bestCandidate == null || score(candidate) > score(bestCandidate!!)) bestCandidate = candidate
+                                }
                         }
                     }
                 }
