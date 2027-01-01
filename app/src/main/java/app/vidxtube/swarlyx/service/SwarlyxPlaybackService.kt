@@ -26,6 +26,7 @@ class SwarlyxPlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private var effects: AudioEngineEffects? = null
+    private var dynamics: StudioDynamicsController? = null
     private var effectsSessionId: Int = 0
     private var preset = AudioEnginePreset.FLAT
     private var customGains: List<Int>? = null
@@ -153,22 +154,23 @@ class SwarlyxPlaybackService : MediaSessionService() {
     }
 
     private fun syncEffects(audioSessionId: Int) {
-        if (audioSessionId <= 0) return
-
-        runCatching {
-            if (effectsSessionId != audioSessionId) {
-                runCatching { effects?.release() }
-                effects = null
-                effectsSessionId = 0
-                effects = AudioEngineEffects(audioSessionId)
-                effectsSessionId = audioSessionId
-            }
-            applyEffects()
-        }.onFailure {
+        if (audioSessionId <= 0) {
             runCatching { effects?.release() }
+            runCatching { dynamics?.release() }
             effects = null
+            dynamics = null
             effectsSessionId = 0
+            return
         }
+        if (effectsSessionId != audioSessionId) {
+            runCatching { effects?.release() }
+            runCatching { dynamics?.release() }
+            effects = runCatching { AudioEngineEffects(audioSessionId) }.getOrNull()
+            // OEMs may reject DynamicsProcessing; EQ and playback continue normally.
+            dynamics = runCatching { StudioDynamicsController(audioSessionId) }.getOrNull()
+            effectsSessionId = audioSessionId
+        }
+        applyEffects()
     }
 
     private fun applyEffects() {
@@ -179,7 +181,7 @@ class SwarlyxPlaybackService : MediaSessionService() {
         }.onFailure {
             runCatching { effects?.release() }
             effects = null
-            effectsSessionId = 0
+            // Keep DynamicsProcessing independent from a failing OEM equalizer.
         }
     }
 
@@ -191,7 +193,9 @@ class SwarlyxPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         PlaybackCommands.clearSwarlyxSabrHandoffs()
         runCatching { effects?.release() }
+        runCatching { dynamics?.release() }
         effects = null
+        dynamics = null
         effectsSessionId = 0
 
         // The MediaSession owns the player connection; release the session before its player.

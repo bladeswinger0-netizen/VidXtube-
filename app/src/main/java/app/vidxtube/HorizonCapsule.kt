@@ -1,5 +1,6 @@
 package app.vidxtube
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -106,7 +108,9 @@ internal fun HorizonCapsule(
     }
 
     Surface(
-        modifier = modifier.fillMaxWidth().graphicsLayer {
+        modifier = modifier.fillMaxWidth()
+            .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 420f))
+            .graphicsLayer {
             val progress = expansionProgress.value
             scaleX = 1f + progress * 0.018f
             val fullHeightScale = (screenHeightPx / size.height.coerceAtLeast(1f)).coerceAtLeast(1f)
@@ -117,6 +121,7 @@ internal fun HorizonCapsule(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
         shadowElevation = 16.dp,
         tonalElevation = 8.dp
     ) {

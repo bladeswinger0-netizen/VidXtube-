@@ -70,3 +70,32 @@ def get_lyrics(title, artist):
         # Python runtime and provider failures are non-fatal; Kotlin continues
         # through native LRCLIB and YouTube Music InnerTube.
         return json.dumps({"lyrics": None, "provider": None})
+
+
+def romanize_lines(encoded_lines):
+    """Precompute Hindi/Gurmukhi-to-ITRANS display strings off the UI thread."""
+    try:
+        from indic_transliteration import sanscript
+        from indic_transliteration.sanscript import transliterate
+
+        source_lines = json.loads(encoded_lines)
+        converted = []
+        for line in source_lines:
+            text = str(line or "")
+            scheme = None
+            for character in text:
+                codepoint = ord(character)
+                if 0x0900 <= codepoint <= 0x097F:
+                    scheme = sanscript.DEVANAGARI
+                    break
+                if 0x0A00 <= codepoint <= 0x0A7F:
+                    scheme = sanscript.GURMUKHI
+                    break
+            if scheme is None:
+                converted.append(None)
+                continue
+            result = transliterate(text, scheme, sanscript.ITRANS).strip()
+            converted.append(result if result and result != text else None)
+        return json.dumps({"lines": converted}, ensure_ascii=False)
+    except Exception:
+        return json.dumps({"lines": [None for _ in json.loads(encoded_lines)]})

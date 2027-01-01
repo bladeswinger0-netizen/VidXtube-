@@ -49,6 +49,41 @@ class ChaquopyLyricsClient(context: Context) {
         }
     }
 
+    /**
+     * Computes Indic-script romanization in Python on Dispatchers.IO. Results are
+     * cached per exact line batch, so toggling ROMANIZE never runs transliteration
+     * work during composition or scrolling.
+     */
+    suspend fun romanizeLines(lines: List<String>): List<String?> = withContext(Dispatchers.IO) {
+        if (lines.isEmpty()) return@withContext emptyList()
+        val key = lines.joinToString("\u001f")
+        synchronized(romanizationCache) {
+            romanizationCache[key]?.let { return@withContext it }
+        }
+        try {
+            ensurePython()
+            val encoded = org.json.JSONArray(lines).toString()
+            val payload = Python.getInstance()
+                .getModule("swarlyx_lyrics")
+                .callAttr("romanize_lines", encoded)
+                .toString()
+            val array = JSONObject(payload).optJSONArray("lines") ?: return@withContext emptyList()
+            val result = lines.indices.map { index ->
+                if (index >= array.length() || array.isNull(index)) null
+                else array.optString(index).takeIf(String::isNotBlank)
+            }
+            synchronized(romanizationCache) {
+                romanizationCache[key] = result
+                while (romanizationCache.size > 24) romanizationCache.remove(romanizationCache.keys.first())
+            }
+            result
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
     private fun ensurePython() {
         synchronized(PYTHON_LOCK) {
             if (!Python.isStarted()) {
@@ -110,4 +145,6 @@ class ChaquopyLyricsClient(context: Context) {
     companion object {
         private val PYTHON_LOCK = Any()
     }
+
+    private val romanizationCache = LinkedHashMap<String, List<String?>>(24, 0.75f, true)
 }
