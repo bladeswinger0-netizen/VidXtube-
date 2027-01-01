@@ -25,6 +25,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -181,22 +182,6 @@ internal fun SwarlyxImmersiveLyricsDialog(
             userIsScrolling = false
         }
     }
-    LaunchedEffect(activeIndex, userIsScrolling, document) {
-        if (activeIndex >= 0 && !userIsScrolling && document != null) {
-            // First bring the active item into the viewport, then centre its measured
-            // bounds. This works for both one-line and wrapped/multi-line lyrics.
-            listState.animateScrollToItem(activeIndex)
-            withFrameNanos { }
-            val viewport = listState.layoutInfo
-            val activeItem = viewport.visibleItemsInfo.firstOrNull { it.index == activeIndex }
-            if (activeItem != null) {
-                val viewportCenter = (viewport.viewportStartOffset + viewport.viewportEndOffset) / 2f
-                val itemCenter = activeItem.offset + activeItem.size / 2f
-                listState.animateScrollToItem(activeIndex, scrollOffset = (itemCenter - viewportCenter).toInt())
-            }
-        }
-    }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -286,12 +271,32 @@ internal fun SwarlyxImmersiveLyricsDialog(
                         }
                     }
                     else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.weight(1f).fillMaxWidth().liquidLyricsVignette(),
-                            contentPadding = PaddingValues(vertical = 150.dp),
-                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                        BoxWithConstraints(
+                            modifier = Modifier.weight(1f).fillMaxWidth()
                         ) {
+                            val viewportHeightPx = constraints.maxHeight
+                            val halfViewportDp = maxHeight / 2
+                            LaunchedEffect(activeIndex, userIsScrolling, document, viewportHeightPx) {
+                                if (activeIndex >= 0 && !userIsScrolling && document?.isSynced == true) {
+                                    val activeItemHeightPx = listState.layoutInfo.visibleItemsInfo
+                                        .firstOrNull { it.index == activeIndex }
+                                        ?.size ?: 110
+                                    val centerOffset = -(viewportHeightPx / 2) + (activeItemHeightPx / 2)
+                                    listState.animateScrollToItem(
+                                        index = activeIndex,
+                                        scrollOffset = centerOffset
+                                    )
+                                }
+                            }
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize().liquidLyricsVignette(),
+                                contentPadding = PaddingValues(
+                                    top = (halfViewportDp - 40.dp).coerceAtLeast(0.dp),
+                                    bottom = (halfViewportDp - 40.dp).coerceAtLeast(0.dp)
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(22.dp)
+                            ) {
                             itemsIndexed(
                                 document.lines,
                                 key = { index, line -> "${index}_${line.timestampMs ?: -1L}" }
@@ -316,8 +321,9 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                     }
                                 } else {
                                     val startMs: Long = lineStart ?: -1L
-                                    val endMs: Long = nextStart ?: -1L
-                                    if (startMs >= 0L && endMs > startMs) {
+                                    val endMs: Long = nextStart?.takeIf { it > startMs }
+                                        ?: (startMs + 3_500L)
+                                    if (startMs >= 0L) {
                                         val matches = Regex("\\S+").findAll(line.text).toList()
                                         val totalWeight = matches.sumOf { it.value.codePointCount(0, it.value.length).coerceAtLeast(1) }
                                         var cursor = startMs
@@ -398,6 +404,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 }
                             }
                         }
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -468,22 +475,21 @@ internal fun LiquidLyricRowPhysics(
     val absDistance = kotlin.math.abs(distance)
     val active = isSynced && distance == 0
     val scale by animateFloatAsState(
-        if (!isSynced) 1f else if (active) 1.035f else if (absDistance == 1) 0.97f else 0.93f,
+        if (!isSynced) 1f else if (active) 1.06f else 0.94f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
         label = "liquid-row-scale"
     )
     val targetAlpha = when {
         !isSynced -> 0.90f
         active -> 1f
-        isUserScrolling -> 0.78f
-        absDistance == 1 -> 0.38f
-        absDistance == 2 -> 0.19f
-        else -> 0.09f
+        isUserScrolling -> 0.80f
+        absDistance == 1 -> 0.42f
+        else -> 0.22f
     }
-    val alpha by animateFloatAsState(targetAlpha, animationSpec = tween(300, easing = FastOutSlowInEasing), label = "liquid-row-alpha")
+    val alpha by animateFloatAsState(targetAlpha, animationSpec = tween(320, easing = FastOutSlowInEasing), label = "liquid-row-alpha")
     val blurRadius by animateDpAsState(
-        if (!isSynced || active || isUserScrolling) 0.dp else if (absDistance == 1) 2.2.dp else if (absDistance == 2) 4.5.dp else 7.dp,
-        animationSpec = tween(280), label = "liquid-row-blur"
+        if (!isSynced || active || isUserScrolling) 0.dp else if (absDistance == 1) 3.dp else 5.5.dp,
+        animationSpec = tween(320), label = "liquid-row-blur"
     )
     val wave by animateFloatAsState(
         if (isSynced && distance > 0) distance.coerceAtMost(5) * 6f else 0f,
