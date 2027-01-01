@@ -349,13 +349,13 @@ class VideoExtractionRepositoryTest {
         )
         val primary = FakeProvider("newpipe", noAudio)
         val secondary = FakeProvider("yt-dlp", noAudio)
+        var tertiaryCalls = 0
         val tertiary = object : AudioOnlyExtractionProvider {
             override val id = "innertubex"
-            var audioCalls = 0
             override suspend fun resolve(url: String): ResolveOutcome =
                 ResolveOutcome.Failed("regular video extraction must not be used", false)
             override suspend fun resolveAudioOnly(url: String): ResolveOutcome {
-                audioCalls++
+                tertiaryCalls++
                 return audio
             }
         }
@@ -367,7 +367,7 @@ class VideoExtractionRepositoryTest {
         assertTrue((result as ResolveOutcome.Resolved).streams.any { it.isAudioOnly })
         assertEquals(1, primary.calls)
         assertEquals(1, secondary.calls)
-        assertEquals(1, tertiary.calls)
+        assertEquals(1, tertiaryCalls)
     }
 
     @Test
@@ -377,13 +377,13 @@ class VideoExtractionRepositoryTest {
             url = "https://www.youtube.com/watch?v=abcdefghijk"
         )
         val primary = FakeProvider("newpipe", ResolveOutcome.Failed("must not run", true))
+        var tertiaryCalls = 0
         val tertiary = object : AudioOnlyExtractionProvider {
             override val id = "innertubex"
-            var calls = 0
             override suspend fun resolve(url: String): ResolveOutcome =
                 ResolveOutcome.Failed("normal resolve must not run", false)
             override suspend fun resolveAudioOnly(url: String): ResolveOutcome {
-                calls++
+                tertiaryCalls++
                 return ResolveOutcome.Resolved(
                     video,
                     listOf(app.vidxtube.core.model.StreamVariant(
@@ -401,7 +401,7 @@ class VideoExtractionRepositoryTest {
 
         assertTrue(result is ResolveOutcome.Resolved)
         assertEquals(0, primary.calls)
-        assertEquals(1, tertiary.calls)
+        assertEquals(1, tertiaryCalls)
     }
 
     @Test
@@ -412,13 +412,13 @@ class VideoExtractionRepositoryTest {
         )
         val primary = FakeProvider("newpipe", ResolveOutcome.Failed("primary timeout", true))
         val secondary = FakeProvider("yt-dlp", ResolveOutcome.Failed("secondary timeout", true))
+        var tertiaryCalls = 0
         val tertiary = object : AudioOnlyExtractionProvider {
             override val id = "innertubex"
-            var calls = 0
             override suspend fun resolve(url: String): ResolveOutcome =
                 ResolveOutcome.Failed("regular resolution must not run", false)
             override suspend fun resolveAudioOnly(url: String): ResolveOutcome {
-                calls++
+                tertiaryCalls++
                 return ResolveOutcome.Resolved(
                     video,
                     listOf(app.vidxtube.core.model.StreamVariant(
@@ -433,7 +433,7 @@ class VideoExtractionRepositoryTest {
             .resolveAudioOnly(video.url)
 
         assertTrue(result is ResolveOutcome.Resolved)
-        assertEquals(1, tertiary.calls)
+        assertEquals(1, tertiaryCalls)
     }
 
     @Test
