@@ -521,9 +521,7 @@ internal fun LiquidLyricRowPhysics(
         translationY = wave * density
         transformOrigin = TransformOrigin(0f, 0.5f)
     }.blur(blurRadius)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            content()
-        }
+        content()
     }
 }
 
