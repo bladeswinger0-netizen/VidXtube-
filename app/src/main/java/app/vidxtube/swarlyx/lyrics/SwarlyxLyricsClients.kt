@@ -188,15 +188,26 @@ abstract class SwarlyxLyricsHttpClient(
         val lines = pTag.findAll(ttml).mapNotNull { p ->
             val attrs = p.groupValues[1]
             val inner = p.groupValues[2]
-            val words = spanTag.findAll(inner).mapNotNull { span ->
-                // Keep whitespace inside timed spans: it is part of the lyric,
-                // not formatting to be discarded.
-                val word = clean(span.groupValues[2], trim = false)
-                val start = time(attr(span.groupValues[1], "begin")) ?: return@mapNotNull null
+            val spanMatches = spanTag.findAll(inner).toList()
+            val words = spanMatches.mapIndexedNotNull { index, span ->
+                // Whitespace may sit between TTML spans, not inside either span.
+                // Carry that separator onto the preceding timed word.
+                val rawWord = clean(span.groupValues[2], trim = false)
+                val start = time(attr(span.groupValues[1], "begin")) ?: return@mapIndexedNotNull null
                 val end = time(attr(span.groupValues[1], "end")) ?: (start + 350L)
-                if (word.isBlank()) null else SwarlyxWordTiming(word, start, end.coerceAtLeast(start + 1L))
-            }.toList()
-            val text = if (words.isNotEmpty()) words.joinToString("") { it.text }.trim() else clean(inner)
+                if (rawWord.isBlank()) return@mapIndexedNotNull null
+                val nextSpanStart = spanMatches.getOrNull(index + 1)?.range?.first
+                val separator = nextSpanStart?.let { inner.substring(span.range.last + 1, it) }.orEmpty()
+                val hasSpaceAfter = rawWord.lastOrNull()?.isWhitespace() == true ||
+                    separator.any(Char::isWhitespace)
+                val formattedWord = if (index < spanMatches.lastIndex && hasSpaceAfter) {
+                    rawWord.trimEnd() + " "
+                } else rawWord.trim()
+                SwarlyxWordTiming(formattedWord, start, end.coerceAtLeast(start + 1L))
+            }
+            val text = if (words.isNotEmpty()) {
+                words.joinToString("") { it.text }.replace(Regex("\\s+"), " ").trim()
+            } else clean(inner).replace(Regex("\\s+"), " ").trim()
             if (text.isBlank()) return@mapNotNull null
             val start = time(attr(attrs, "begin")) ?: words.firstOrNull()?.startTimeMs ?: return@mapNotNull null
             SwarlyxLyricLine(start, text, words)
