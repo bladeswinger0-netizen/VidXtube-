@@ -292,32 +292,24 @@ class BetterLyricsAndUnisonClient(
         durationSeconds: Long?,
         albumName: String? = null
     ): SwarlyxTrackLyrics? = withContext(Dispatchers.IO) {
-        val cleanTitle = sanitize(title)
-        if (cleanTitle.isBlank()) return@withContext null
-        val cleanArtist = sanitizeArtist(artist)
-        val titleArtist = artistFromTitle(title)
-        val artistCandidates = buildList {
-            if (cleanArtist.isNotBlank() && !isLabelName(cleanArtist)) add(cleanArtist)
-            if (!titleArtist.isNullOrBlank()) add(titleArtist)
-            if (cleanArtist.isNotBlank() && isLabelName(cleanArtist)) add(cleanArtist)
-        }.distinctBy { it.lowercase() }
-        if (artistCandidates.isEmpty()) return@withContext null
+        val queryPairs = buildQueryPairs(title, artist)
+        if (queryPairs.isEmpty()) return@withContext null
 
-        // Preserve the cache-friendly metadata tuple (s, a, al, d, v).
-        // Try the clean YT Music artist first, then a title-suffix fallback
-        // when YouTube metadata supplied a record-label/channel name.
+        // Better Lyrics is cache-key sensitive: preserve the original title
+        // and clean artist variants while trying regional upload title suffixes.
         val endpoints = listOf(
             "getLyrics" to "ttml",
             "ttml/getLyrics" to "ttml",
             "kugou/getLyrics" to "kugou",
-            "qq/getLyrics" to "qq"
+            "qq/getLyrics" to "qq",
+            "legacy/getLyrics" to "legacy"
         )
-        for (queryArtist in artistCandidates) {
+        for ((songQuery, artistQuery) in queryPairs) {
             for ((path, format) in endpoints) {
                 val builder = "https://api.betterlyrics.org".toHttpUrl().newBuilder()
                     .addPathSegments(path)
-                    .addQueryParameter("s", cleanTitle)
-                    .addQueryParameter("a", queryArtist)
+                    .addQueryParameter("s", songQuery)
+                    .addQueryParameter("a", artistQuery)
                     .apply { albumName?.trim()?.takeIf(String::isNotBlank)?.let { addQueryParameter("al", it) } }
                     .apply { videoId.trim().takeIf(String::isNotBlank)?.let { addQueryParameter("v", it) } }
                     .apply {
@@ -334,11 +326,22 @@ class BetterLyricsAndUnisonClient(
                     }
                     "qq" -> {
                         val qrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
-                        if (qrc != null) parseQrc(qrc, cleanTitle, queryArtist)?.let { return@withContext it }
+                        if (qrc != null) parseQrc(qrc, songQuery, artistQuery)?.let { return@withContext it }
                     }
                     "kugou" -> {
                         val lrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
                         if (lrc != null) parseLrc(lrc, "Better Lyrics · Kugou")?.let { return@withContext it }
+                    }
+                    "legacy" -> {
+                        val rawLyrics = sequenceOf("ttml", "lyrics", "lrc", "plainLyrics")
+                            .map { json.optString(it).takeIf(String::isNotBlank) }
+                            .firstOrNull { it != null && it != "null" }
+                        if (rawLyrics != null) {
+                            (parseTtml(rawLyrics, "Better Lyrics · Legacy")
+                                ?: parseLrc(rawLyrics, "Better Lyrics · Legacy")
+                                ?: SwarlyxTrackLyrics(rawLyrics.trim(), emptyList(), false, "Better Lyrics · Legacy"))
+                                .let { return@withContext it }
+                        }
                     }
                 }
             }
@@ -407,27 +410,45 @@ class BetterLyricsAndUnisonClient(
         return parsePayloadLyrics(body, data.optString("format", "lrc"), "Unison", name, keyId)
     }
 
-    private fun sanitize(raw: String) = raw
-        .replace(Regex("""\(.*?\)|\[.*?]"""), "")
-        .substringBefore("|").substringBefore(" - ").trim()
+    private val recordLabels = setOf(
+        "t-series", "zee music company", "sony music india", "saregama music",
+        "tips official", "yrf", "desi melodies", "speed records", "white hill music",
+        "jass records", "vyrl originals", "warner music india", "universal music india"
+    )
 
-    private fun sanitizeArtist(raw: String): String = raw
+    private fun sanitizeQuery(raw: String): String = raw
+        .replace(Regex("""\\(.*?\\)|\\[.*?]"""), "")
+        .replace(Regex("""\\s+"""), " ")
+        .trim()
+
+    private fun sanitizePrimaryArtist(raw: String): String = raw
         .replace(Regex("""\\s*-\\s*Topic$""", RegexOption.IGNORE_CASE), "")
-        .split(",", "&", " feat.", " ft.", " x ")
+        .split(",", "&", " feat.", " ft.", " featuring ", " x ")
         .firstOrNull()?.trim().orEmpty()
 
-    private fun isLabelName(value: String): Boolean {
-        val normalized = value.lowercase().replace(Regex("""[^a-z0-9]+"""), " ").trim()
-        return normalized in setOf(
-            "t series", "sony music india", "zee music company", "saregama music",
-            "tips official", "venus", "times music", "speed records"
-        )
-    }
+    private fun buildQueryPairs(rawTitle: String, rawArtist: String): List<Pair<String, String>> {
+        val noTopicArtist = rawArtist
+            .replace(Regex("""\\s*-\\s*Topic$""", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val cleanTitle = sanitizeQuery(rawTitle)
+        val primaryArtist = sanitizePrimaryArtist(noTopicArtist)
+        val pairs = linkedSetOf<Pair<String, String>>()
+        if (cleanTitle.isNotBlank() && noTopicArtist.isNotBlank()) pairs.add(cleanTitle to noTopicArtist)
+        if (cleanTitle.isNotBlank() && primaryArtist.isNotBlank()) pairs.add(cleanTitle to primaryArtist)
+        if (rawTitle.isNotBlank() && noTopicArtist.isNotBlank()) pairs.add(rawTitle.trim() to noTopicArtist)
 
-    private fun artistFromTitle(rawTitle: String): String? {
-        val suffix = rawTitle.substringAfterLast(" - ", "").trim()
-        if (suffix.isBlank()) return null
-        val candidate = sanitizeArtist(suffix)
-        return candidate.takeIf { it.isNotBlank() && !isLabelName(it) }
+        val normalizedArtist = noTopicArtist.lowercase().replace(Regex("""[^a-z0-9]+"""), " ").trim()
+        val isLabel = normalizedArtist in recordLabels.map { it.replace("-", " ") }.toSet()
+        if (isLabel || rawTitle.contains(" - ") || rawTitle.contains("|")) {
+            val parts = sanitizeQuery(rawTitle).split(" - ", "|").map(String::trim).filter(String::isNotBlank)
+            if (parts.size >= 2) {
+                val extractedSong = parts.first()
+                val extractedSinger = sanitizePrimaryArtist(parts.drop(1).joinToString(" "))
+                if (extractedSong.isNotBlank() && extractedSinger.isNotBlank()) {
+                    pairs.add(extractedSong to extractedSinger)
+                }
+            }
+        }
+        return pairs.toList()
     }
 }
