@@ -242,7 +242,7 @@ jobs:
           gradle-version: '9.6.0'
 
       - name: Generate checksums for the pinned InnerTubeX dependency graph
-        run: gradle :app:assembleDebug --write-verification-metadata sha256 --no-daemon --console=plain
+        run: gradle :app:dependencies --configuration debugRuntimeClasspath --write-verification-metadata sha256 --no-daemon --no-configuration-cache --console=plain
 
       - name: Validate dependency verification metadata XML
         run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('gradle/verification-metadata.xml')"
