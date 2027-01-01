@@ -315,16 +315,16 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                         if (startMs != null && endMs != null) Triple(word.text, startMs, endMs) else null
                                     }
                                 } else {
-                                    val startMs = lineStart
-                                    val endMs = nextStart
-                                    if (startMs != null && endMs != null && endMs > startMs) {
+                                    val startMs: Long = lineStart ?: -1L
+                                    val endMs: Long = nextStart ?: -1L
+                                    if (startMs >= 0L && endMs > startMs) {
                                         val matches = Regex("\\S+").findAll(line.text).toList()
                                         val totalWeight = matches.sumOf { it.value.codePointCount(0, it.value.length).coerceAtLeast(1) }
                                         var cursor = startMs
                                         matches.mapIndexed { wordIndex, match ->
                                             val weight = match.value.codePointCount(0, match.value.length).coerceAtLeast(1)
-                                            val segmentStart = cursor
-                                            val segmentEnd = if (wordIndex == matches.lastIndex) endMs else
+                                            val segmentStart: Long = cursor
+                                            val segmentEnd: Long = if (wordIndex == matches.lastIndex) endMs else
                                                 (segmentStart + ((endMs - startMs) * weight / totalWeight)).coerceAtMost(endMs)
                                             cursor = segmentEnd
                                             Triple(match.value, segmentStart, segmentEnd.coerceAtLeast(segmentStart + 1L))
