@@ -153,7 +153,7 @@ abstract class SwarlyxLyricsHttpClient(
         val builder = Request.Builder().url(url)
             .header("User-Agent", "Swarlyx-Android/3.0")
             .header("Accept", "application/json")
-        apiKey?.takeIf(String::isNotBlank)?.let { builder.header("Authorization", "Bearer $it") }
+        apiKey?.trim()?.takeIf(String::isNotBlank)?.let { builder.header("X-API-Key", it) }
         val request = builder.build()
         httpClient.newCall(request).execute().use { response ->
             if (response.isSuccessful) response.body?.string()?.takeIf(String::isNotBlank) else null
@@ -293,43 +293,53 @@ class BetterLyricsAndUnisonClient(
         albumName: String? = null
     ): SwarlyxTrackLyrics? = withContext(Dispatchers.IO) {
         val cleanTitle = sanitize(title)
-        val cleanArtist = sanitizeArtist(artist)
         if (cleanTitle.isBlank()) return@withContext null
+        val cleanArtist = sanitizeArtist(artist)
+        val titleArtist = artistFromTitle(title)
+        val artistCandidates = buildList {
+            if (cleanArtist.isNotBlank() && !isLabelName(cleanArtist)) add(cleanArtist)
+            if (!titleArtist.isNullOrBlank()) add(titleArtist)
+            if (cleanArtist.isNotBlank() && isLabelName(cleanArtist)) add(cleanArtist)
+        }.distinctBy { it.lowercase() }
+        if (artistCandidates.isEmpty()) return@withContext null
 
-        // Better Lyrics API has three distinct response formats:
-        // /getLyrics -> { ttml }, /qq/getLyrics -> { lyrics: QRC XML },
-        // /kugou/getLyrics -> { lyrics: LRC }. Do not treat every response as LRC.
+        // Preserve the cache-friendly metadata tuple (s, a, al, d, v).
+        // Try the clean YT Music artist first, then a title-suffix fallback
+        // when YouTube metadata supplied a record-label/channel name.
         val endpoints = listOf(
             "getLyrics" to "ttml",
-            "qq/getLyrics" to "qq",
-            "kugou/getLyrics" to "kugou"
+            "ttml/getLyrics" to "ttml",
+            "kugou/getLyrics" to "kugou",
+            "qq/getLyrics" to "qq"
         )
-        for ((path, format) in endpoints) {
-            val builder = "https://api.betterlyrics.org".toHttpUrl().newBuilder()
-                .addPathSegments(path)
-                .addQueryParameter("s", cleanTitle)
-                .addQueryParameter("a", cleanArtist)
-                .apply { albumName?.trim()?.takeIf(String::isNotBlank)?.let { addQueryParameter("al", it) } }
-                .apply { if (format == "ttml") videoId.trim().takeIf(String::isNotBlank)?.let { addQueryParameter("v", it) } }
-                .apply {
-                    if (durationSeconds != null && durationSeconds > 0L) {
-                        addQueryParameter("d", durationSeconds.toString())
+        for (queryArtist in artistCandidates) {
+            for ((path, format) in endpoints) {
+                val builder = "https://api.betterlyrics.org".toHttpUrl().newBuilder()
+                    .addPathSegments(path)
+                    .addQueryParameter("s", cleanTitle)
+                    .addQueryParameter("a", queryArtist)
+                    .apply { albumName?.trim()?.takeIf(String::isNotBlank)?.let { addQueryParameter("al", it) } }
+                    .apply { videoId.trim().takeIf(String::isNotBlank)?.let { addQueryParameter("v", it) } }
+                    .apply {
+                        if (durationSeconds != null && durationSeconds > 0L) {
+                            addQueryParameter("d", durationSeconds.toString())
+                        }
                     }
-                }
-            val payload = get(builder.build().toString(), betterLyricsApiKey) ?: continue
-            val json = runCatching { JSONObject(payload) }.getOrNull() ?: continue
-            when (format) {
-                "ttml" -> {
-                    val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
-                    if (ttml != null) parseTtml(ttml, "Better Lyrics · TTML")?.let { return@withContext it }
-                }
-                "qq" -> {
-                    val qrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
-                    if (qrc != null) parseQrc(qrc, cleanTitle, cleanArtist)?.let { return@withContext it }
-                }
-                "kugou" -> {
-                    val lrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
-                    if (lrc != null) parseLrc(lrc, "Better Lyrics · Kugou")?.let { return@withContext it }
+                val payload = get(builder.build().toString(), betterLyricsApiKey) ?: continue
+                val json = runCatching { JSONObject(payload) }.getOrNull() ?: continue
+                when (format) {
+                    "ttml" -> {
+                        val ttml = json.optString("ttml").takeIf { it.isNotBlank() && it != "null" }
+                        if (ttml != null) parseTtml(ttml, "Better Lyrics · TTML")?.let { return@withContext it }
+                    }
+                    "qq" -> {
+                        val qrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
+                        if (qrc != null) parseQrc(qrc, cleanTitle, queryArtist)?.let { return@withContext it }
+                    }
+                    "kugou" -> {
+                        val lrc = json.optString("lyrics").takeIf { it.isNotBlank() && it != "null" }
+                        if (lrc != null) parseLrc(lrc, "Better Lyrics · Kugou")?.let { return@withContext it }
+                    }
                 }
             }
         }
@@ -401,7 +411,23 @@ class BetterLyricsAndUnisonClient(
         .replace(Regex("""\(.*?\)|\[.*?]"""), "")
         .substringBefore("|").substringBefore(" - ").trim()
 
-    private fun sanitizeArtist(raw: String) = raw
+    private fun sanitizeArtist(raw: String): String = raw
+        .replace(Regex("""\\s*-\\s*Topic$""", RegexOption.IGNORE_CASE), "")
         .split(",", "&", " feat.", " ft.", " x ")
         .firstOrNull()?.trim().orEmpty()
+
+    private fun isLabelName(value: String): Boolean {
+        val normalized = value.lowercase().replace(Regex("""[^a-z0-9]+"""), " ").trim()
+        return normalized in setOf(
+            "t series", "sony music india", "zee music company", "saregama music",
+            "tips official", "venus", "times music", "speed records"
+        )
+    }
+
+    private fun artistFromTitle(rawTitle: String): String? {
+        val suffix = rawTitle.substringAfterLast(" - ", "").trim()
+        if (suffix.isBlank()) return null
+        val candidate = sanitizeArtist(suffix)
+        return candidate.takeIf { it.isNotBlank() && !isLabelName(it) }
+    }
 }
