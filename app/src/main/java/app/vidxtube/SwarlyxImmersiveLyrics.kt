@@ -254,7 +254,10 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 )
                                 val lyric = buildAnnotatedString {
                                     if (line.words.isNotEmpty()) {
-                                        line.words.forEach { word ->
+                                        line.words.forEachIndexed { wordIndex, word ->
+                                            val displayWord = if (
+                                                wordIndex < line.words.lastIndex && !word.text.lastOrNull().isWhitespace()
+                                            ) "${word.text} " else word.text
                                             val progress = if (word.endTimeMs > word.startTimeMs) {
                                                 ((effectivePositionMs - word.startTimeMs).toFloat() /
                                                     (word.endTimeMs - word.startTimeMs).toFloat()).coerceIn(0f, 1f)
@@ -274,7 +277,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                             withStyle(SpanStyle(
                                                 brush = fill,
                                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
-                                            )) { append(word.text) }
+                                            )) { append(displayWord) }
                                         }
                                     } else {
                                         withStyle(SpanStyle(
@@ -288,7 +291,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                     isSynced = document.isSynced, isUserScrolling = userIsScrolling,
                                     modifier = Modifier.fillMaxWidth().clickable(enabled = line.timestampMs != null) {
                                         line.timestampMs?.let { timestamp -> playheadMs = timestamp; onSeekTo(timestamp) }
-                                    }.padding(vertical = 5.dp)
+                                    }.padding(start = 4.dp, end = 18.dp, top = 8.dp, bottom = 8.dp)
                                 ) {
                                     Text(
                                         text = lyric,
