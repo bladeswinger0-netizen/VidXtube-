@@ -2,6 +2,7 @@ package app.vidxtube.swarlyx.service
 
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
+import androidx.annotation.RequiresApi
 
 /**
  * Optional Swarlyx-only dynamics stage bound to the service player's audio session.
@@ -34,6 +35,7 @@ internal class StudioDynamicsController(audioSessionId: Int) {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.P)
     private fun band(
         cutoffHz: Float, ratio: Float, thresholdDb: Float,
         attackMs: Float, releaseMs: Float
