@@ -102,7 +102,7 @@ jobs:
           gradle-version: '9.6.0'
  
       - name: Generate checksums for pinned dependency graph
-        run: gradle :app:dependencies --configuration debugRuntimeClasspath --write-verification-metadata sha256 --no-daemon --console=plain
+        run: gradle :app:generateDebugPythonMiscAssets --write-verification-metadata sha256 --no-configuration-cache --no-daemon --console=plain
 
       - name: Run source integrity checks
         run: bash scripts/check_source_only.sh
@@ -115,7 +115,7 @@ jobs:
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             tasks+=(assembleRelease)
           fi
-          if gradle --dependency-verification=strict "${tasks[@]}" --no-daemon --stacktrace --console=plain > "${RUNNER_TEMP}/gradle-build.log" 2>&1; then
+          if gradle --dependency-verification=strict "${tasks[@]}" --no-configuration-cache --no-daemon --stacktrace --console=plain > "${RUNNER_TEMP}/gradle-build.log" 2>&1; then
             echo "Gradle build succeeded. Final output:"
             tail -n 100 "${RUNNER_TEMP}/gradle-build.log"
           else
@@ -214,7 +214,7 @@ jobs:
           gradle-version: '9.6.0'
  
       - name: Generate checksums for pinned dependency graph
-        run: gradle :app:dependencies --configuration debugRuntimeClasspath --write-verification-metadata sha256 --no-daemon --console=plain
+        run: gradle :app:generateDebugPythonMiscAssets --write-verification-metadata sha256 --no-configuration-cache --no-daemon --console=plain
 
       - name: Enable KVM when available
         shell: bash
