@@ -129,7 +129,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
             val sourceLines = document.lines.map { it.text }
             val pythonLines = romanizer.romanizeLines(sourceLines)
             value = sourceLines.mapIndexed { index, line ->
-                pythonLines.getOrNull(index)?.takeIf { it.isNotBlank() }
+                pythonLines.getOrNull(index).orEmpty().takeIf { it.isNotBlank() }
                     ?: SwarlyxRomanizer.romanize(line).takeIf { it.isNotBlank() && it != line }
             }
         }
