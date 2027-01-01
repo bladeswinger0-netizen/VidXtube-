@@ -8,11 +8,13 @@ chaquopy {
         // Python 3.11 retains arm64 and x86_64 runtime support for phones and CI tooling.
         version = "3.11"
         pip {
-            // RapidFuzz has no Chaquopy Android wheel; syncedlyrics uses our stdlib shim.
+            // Avoid RapidFuzz's unavailable Android wheel; a pure-Python shim is bundled.
+            // Install all required pure-Python dependencies explicitly without transitive deps.
+            options("--no-deps")
             install("requests==2.32.5")
             install("beautifulsoup4==4.15.0")
             install("indic-transliteration==2.3.117")
-            install("syncedlyrics==1.0.1", options = listOf("--no-deps"))
+            install("syncedlyrics==1.0.1")
         }
     }
 }
