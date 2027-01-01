@@ -63,6 +63,25 @@ class CommunityApiTest {
     }
 
     @Test
+    fun deArrowCacheExpiresEntriesAndEvictsLeastRecentlyUsed() {
+        val cache = DeArrowBrandingCache(maxEntries = 2, ttlMs = 100L)
+        val first = DeArrowBranding("First", null, true)
+        val second = DeArrowBranding("Second", null, true)
+        val third = DeArrowBranding("Third", null, true)
+
+        cache.put("video01", first, 1_000L)
+        cache.put("video02", second, 1_000L)
+        assertEquals(first, cache.get("video01", 1_050L))
+        cache.put("video03", third, 1_060L)
+
+        assertNull(cache.get("video02", 1_061L))
+        assertEquals(first, cache.get("video01", 1_061L))
+        assertEquals(third, cache.get("video03", 1_061L))
+        assertNull(cache.get("video01", 1_100L))
+        assertEquals(1, cache.size())
+    }
+
+    @Test
     fun deArrowRemovesFormattingMarkerAndRejectsBlankTitle() {
         assertEquals("A Better Title", cleanDeArrowTitle(">A Better Title"))
         assertNull(cleanDeArrowTitle("   "))

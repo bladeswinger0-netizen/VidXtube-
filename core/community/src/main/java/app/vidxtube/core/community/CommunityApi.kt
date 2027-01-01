@@ -4,6 +4,8 @@ import app.vidxtube.core.network.HttpClientProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import java.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -52,8 +54,47 @@ object SponsorCategories {
     val defaults = setOf("sponsor", "selfpromo", "interaction", "intro", "outro")
 }
 
+/**
+ * Small process-local DeArrow cache. Entries are bounded and expire so stale
+ * community branding cannot remain selected indefinitely.
+ */
+internal class DeArrowBrandingCache(
+    private val maxEntries: Int = 256,
+    private val ttlMs: Long = 15L * 60L * 1000L
+) {
+    private data class Entry(val value: DeArrowBranding, val storedAtMs: Long)
+    private val entries = object : LinkedHashMap<String, Entry>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?): Boolean =
+            size > maxEntries
+    }
+
+    init {
+        require(maxEntries > 0)
+        require(ttlMs > 0L)
+    }
+
+    @Synchronized
+    fun get(videoId: String, nowMs: Long): DeArrowBranding? {
+        val entry = entries[videoId] ?: return null
+        if (nowMs < entry.storedAtMs || nowMs - entry.storedAtMs >= ttlMs) {
+            entries.remove(videoId)
+            return null
+        }
+        return entry.value
+    }
+
+    @Synchronized
+    fun put(videoId: String, value: DeArrowBranding, nowMs: Long) {
+        entries[videoId] = Entry(value, nowMs)
+    }
+
+    @Synchronized
+    fun size(): Int = entries.size
+}
+
 /** Optional community services. Failures are isolated and never block playback. */
 class CommunityApi {
+    private val deArrowCache = DeArrowBrandingCache()
     /**
      * SponsorBlock's hash-prefix endpoint returns records for every video sharing the
      * same four-character SHA-256 prefix. Filtering by the complete video ID is mandatory.
@@ -158,17 +199,42 @@ class CommunityApi {
     }
 
     suspend fun deArrowBranding(videoId: String): Result<DeArrowBranding?> = withContext(Dispatchers.IO) {
-        safeResult {
+        try {
             require(videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))) { "Invalid video ID" }
+            deArrowCache.get(videoId, System.currentTimeMillis())?.let {
+                return@withContext Result.success(it)
+            }
             val url = "https://sponsor.ajay.app/api/branding".toHttpUrl().newBuilder()
                 .addQueryParameter("videoID", videoId).build()
             val request = Request.Builder().url(url)
                 .header("User-Agent", "VidxSrot/1.0.0 (Android)").build()
-            HttpClientProvider.client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val parsed = parseDeArrowBranding(response.body?.string().orEmpty())
-                parsed
+            var lastFailure: Exception? = null
+            repeat(3) { attempt ->
+                try {
+                    HttpClientProvider.client.newCall(request).execute().use { response ->
+                        if (response.code == 404) return@withContext Result.success(null)
+                        if (response.isSuccessful) {
+                            val parsed = parseDeArrowBranding(response.body?.string().orEmpty())
+                            deArrowCache.put(videoId, parsed, System.currentTimeMillis())
+                            return@withContext Result.success(parsed)
+                        }
+                        if (response.code != 429 && response.code !in 500..599) {
+                            return@withContext Result.success(null)
+                        }
+                        lastFailure = IOException("DeArrow HTTP ${response.code}")
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    lastFailure = error
+                }
+                if (attempt < 2) delay(200L * (attempt + 1))
             }
+            Result.failure(lastFailure ?: IOException("DeArrow request failed"))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         }
     }
 
