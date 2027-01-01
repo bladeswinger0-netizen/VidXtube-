@@ -312,7 +312,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 val wordSegments = if (line.words.isNotEmpty()) {
                                     line.words.map { Triple(it.text, it.startTimeMs, it.endTimeMs) }
                                 } else if (lineStart != null && nextStart != null && nextStart > lineStart) {
-                                    val matches = Regex("\\\\S+").findAll(line.text).toList()
+                                    val matches = Regex("\\S+").findAll(line.text).toList()
                                     val totalWeight = matches.sumOf { it.value.codePointCount(0, it.value.length).coerceAtLeast(1) }
                                     var cursor = lineStart
                                     matches.mapIndexed { wordIndex, match ->
