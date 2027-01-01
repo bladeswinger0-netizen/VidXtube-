@@ -40,6 +40,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -364,25 +367,39 @@ class SwarlyxViewModel(
                 }
             )
 
-            var plainFallback: SwarlyxTrackLyrics? = null
-            var syncedMatch: SwarlyxTrackLyrics? = null
+            // Query every independent catalogue before choosing. A line-synced result
+            // must not win merely because its provider responded first: word-level
+            // cues are the defining input for the karaoke renderer.
+            val results = supervisorScope {
+                providers.map { provider ->
+                    async(Dispatchers.IO) { attempt(provider) }
+                }.awaitAll()
+            }
+            currentCoroutineContext().ensureActive()
+            if (generation != requestGeneration) return@launch
 
-            for (provider in providers) {
-                currentCoroutineContext().ensureActive()
-                if (generation != requestGeneration) return@launch
-
-                val result = attempt(provider) ?: continue
-                if (result.isSynced && result.syncedLines.isNotEmpty()) {
-                    syncedMatch = result
-                    break
-                } else if (plainFallback == null && !result.plainLyrics.isNullOrBlank()) {
-                    plainFallback = result
+            fun quality(result: SwarlyxTrackLyrics): Long {
+                val timedLines = result.syncedLines
+                val wordLines = timedLines.count { it.words.isNotEmpty() }
+                val wordCount = timedLines.sumOf { it.words.size }
+                // Word-timed coverage dominates line count. A longer plain LRC
+                // must never outrank a shorter genuine karaoke result.
+                return when {
+                    !result.isSynced || timedLines.isEmpty() -> 0L
+                    wordCount > 0 -> 1_000_000L + wordLines * 10_000L + wordCount * 100L + timedLines.size
+                    else -> 100_000L + timedLines.size
                 }
             }
 
+            val bestSynced = results.filterNotNull()
+                .filter { it.isSynced && it.syncedLines.isNotEmpty() }
+                .maxByOrNull(::quality)
+            val plainFallback = results.filterNotNull()
+                .firstOrNull { !it.plainLyrics.isNullOrBlank() && quality(it) == 0L }
+
             currentCoroutineContext().ensureActive()
             if (generation == requestGeneration) {
-                _lyrics.value = syncedMatch ?: plainFallback
+                _lyrics.value = bestSynced ?: plainFallback
             }
         }
 
