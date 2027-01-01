@@ -389,7 +389,7 @@ class SwarlyxViewModel(
                 _currentTrack.value = track
                 var unclaimedSabrMetadata: SabrPlaybackMetadata? = null
                 try {
-                    val audio = extractor.extractBestAudio(track.watchUrl).getOrThrow()
+                    val audio = extractor.extractBestAudio(track.watchUrl, track.artistName).getOrThrow()
                     unclaimedSabrMetadata = audio.sabrMetadata
                     currentCoroutineContext().ensureActive()
                     if (generation != requestGeneration) {
