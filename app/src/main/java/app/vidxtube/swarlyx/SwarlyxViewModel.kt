@@ -210,6 +210,14 @@ class SwarlyxViewModel(
                                     if (resumePlayback) connected.play()
                                 }
                             })
+                            // A recovery belongs only to the item/controller generation
+                            // that failed. Never let a late result clear or replace a newer
+                            // track's error state.
+                            if (generation != requestGeneration ||
+                                controller !== mediaController ||
+                                controllerConnectionReleased ||
+                                _currentMediaId.value != mediaId
+                            ) return@launch
                             _error.value = if (recovered) null
                                 else "The Swarlyx stream expired and could not be refreshed."
                         }
@@ -360,6 +368,9 @@ class SwarlyxViewModel(
         val generation = ++requestGeneration
         extractionJob?.cancel()
         lyricsJob?.cancel()
+        // A refresh for the previous item must not race this new selection.
+        streamRecoveryJob?.cancel()
+        streamRecoveryJob = null
         pendingTrackId = initialTrack.videoId
         _error.value = null
         _currentTrack.value = initialTrack
