@@ -160,6 +160,11 @@ internal fun SwarlyxImmersiveLyricsDialog(
         }
     }
     var userIsScrolling by remember { mutableStateOf(false) }
+    LaunchedEffect(trackId) {
+        // A new song starts at its first lyric, never at the previous song's scroll offset.
+        userIsScrolling = false
+        listState.scrollToItem(0)
+    }
 
     val effectivePositionMs = (playheadMs - userOffsetMs).coerceAtLeast(0L)
     val activeIndex by remember(document, effectivePositionMs) {

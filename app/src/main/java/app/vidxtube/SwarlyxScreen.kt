@@ -260,6 +260,7 @@ internal fun SwarlyxScreen(
     val lyricsRepository = remember { LyricsRepository(aggregatorBaseUrl = BuildConfig.SWARLYX_LYRICS_API_BASE_URL) }
     val lyricsListState = rememberLazyListState()
     var lyricsLoading by remember { mutableStateOf(false) }
+    var lyricsRequestGeneration by remember { mutableStateOf(0) }
     var lyricsDocument by remember { mutableStateOf<LyricsDocument?>(null) }
     var lyricOffsetMs by remember { mutableStateOf(0L) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
@@ -278,6 +279,8 @@ internal fun SwarlyxScreen(
     val vmRepeatMode by swarlyxViewModel.repeatModeState.collectAsState()
     val vmShuffleEnabled by swarlyxViewModel.shuffleEnabledState.collectAsState()
     LaunchedEffect(currentMediaId) {
+        // Invalidate every in-flight lookup before the next track can render.
+        lyricsRequestGeneration += 1
         lyricsDocument = null
         lyricOffsetMs = 0L
         lyricsError = null
@@ -1287,6 +1290,8 @@ internal fun SwarlyxScreen(
             // The 500 ms UI ticker may still hold the previous song's duration.
             val duration = durationMs.takeIf { it > 0L }
             val requestedMediaId = currentMediaId ?: return
+            val requestGeneration = lyricsRequestGeneration + 1
+            lyricsRequestGeneration = requestGeneration
             scope.launch {
                 lyricsLoading = true
                 lyricsError = null
@@ -1298,13 +1303,13 @@ internal fun SwarlyxScreen(
                             cached.trackName, cached.artistName, cached.rawLyrics,
                             cached.provider, cached.isSynced
                         )
-                        if (cachedDocument != null && currentMediaId == requestedMediaId) {
+                        if (cachedDocument != null && currentMediaId == requestedMediaId && lyricsRequestGeneration == requestGeneration) {
                             lyricsDocument = cachedDocument
                             lyricOffsetMs = cached.userOffsetMs.coerceIn(-500L, 500L)
                         }
                     }
                     val result = lyricsRepository.findLyrics(title, artist, duration, videoId = requestedMediaId)
-                    val dedicatedLyrics = vmLyrics?.takeIf { currentMediaId == requestedMediaId }
+                    val dedicatedLyrics = vmLyrics?.takeIf { currentMediaId == requestedMediaId && lyricsRequestGeneration == requestGeneration }
                     val dedicatedDocument = dedicatedLyrics?.let { found ->
                         val lines = if (found.syncedLines.isNotEmpty()) {
                             found.syncedLines.map { line ->
@@ -1328,7 +1333,7 @@ internal fun SwarlyxScreen(
                     }
                     // A slow response for the previous song must never overwrite the
                     // lyrics panel after the MediaSession has advanced to another item.
-                    if (currentMediaId == requestedMediaId) {
+                    if (currentMediaId == requestedMediaId && lyricsRequestGeneration == requestGeneration) {
                         if (result != null || dedicatedDocument != null) {
                             lyricsDocument = dedicatedDocument?.takeIf { it.provider.startsWith("Better Lyrics") || it.provider == "Unison" } ?: result ?: dedicatedDocument
                             lyricsError = null
@@ -1354,12 +1359,12 @@ internal fun SwarlyxScreen(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    if (currentMediaId == requestedMediaId && lyricsDocument == null) {
+                    if (currentMediaId == requestedMediaId && lyricsRequestGeneration == requestGeneration && lyricsDocument == null) {
                         lyricsError = failure.localizedMessage?.takeIf(String::isNotBlank)
                             ?: "Lyrics could not be retrieved."
                     }
                 } finally {
-                    if (currentMediaId == requestedMediaId) {
+                    if (currentMediaId == requestedMediaId && lyricsRequestGeneration == requestGeneration) {
                         lyricsLoading = false
                     }
                 }
