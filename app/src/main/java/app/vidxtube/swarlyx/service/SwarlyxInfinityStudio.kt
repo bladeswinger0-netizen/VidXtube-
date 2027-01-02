@@ -25,6 +25,8 @@ internal fun SwarlyxInfinityStudio(title: String, artist: String, modifier: Modi
     var energy by remember { mutableFloatStateOf(.56f) }
     var lyrics by remember { mutableStateOf("") }
     var exporting by remember { mutableStateOf(false) }
+    // Keep discovery usable on phone-sized screens; expand the creative workspace on demand.
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val mood = SwarlyxMoodClassifier.classify(SwarlyxMoodFeatures(bpm, energy, .58f, .62f))
     val orbColor = when (mood) {
         SwarlyxMood.CALM -> Color(0xFF72C7B5)
@@ -34,10 +36,28 @@ internal fun SwarlyxInfinityStudio(title: String, artist: String, modifier: Modi
         SwarlyxMood.INTENSE -> Color(0xFFE87878)
     }
     Column(modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .42f), RoundedCornerShape(22.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("INFINITY STUDIO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text("FREE • ON-DEVICE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("FREE • ON-DEVICE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Collapse" else "Open Studio") }
+            }
         }
+        if (!expanded) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Canvas(Modifier.size(42.dp)) {
+                    val radius = size.minDimension * (.20f + energy * .15f)
+                    drawCircle(orbColor.copy(alpha = .14f), radius * 1.65f)
+                    drawCircle(orbColor.copy(alpha = .32f), radius * 1.25f)
+                    drawCircle(orbColor, radius, style = Stroke(2.dp.toPx()))
+                    drawCircle(orbColor.copy(alpha = .8f), radius * .48f)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(mood.label.uppercase(), color = orbColor, style = MaterialTheme.typography.titleSmall)
+                    Text("${bpm.toInt()} BPM • ${(energy * 100).toInt()}% energy", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        } else {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Canvas(Modifier.weight(1f).height(76.dp)) {
                 val radius = size.minDimension * (.20f + energy * .15f)
@@ -82,5 +102,6 @@ internal fun SwarlyxInfinityStudio(title: String, artist: String, modifier: Modi
                 } finally { exporting = false }
             }
         }) { Text(if (exporting) "Rendering postcard…" else "Export 6-second 60 FPS MP4") }
+        }
     }
 }
