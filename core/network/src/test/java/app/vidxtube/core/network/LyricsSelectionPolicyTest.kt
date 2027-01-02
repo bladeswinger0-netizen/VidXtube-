@@ -26,6 +26,38 @@ class LyricsSelectionPolicyTest {
     }
 
     @Test
+    fun malformedWordCuesDoNotOutrankValidLineSyncedLyrics() {
+        val malformed = LyricsDocument(
+            trackName = "Track",
+            artistName = "Artist",
+            lines = listOf(LyricLine(1_000L, "Line", listOf(
+                LyricWord(1_000L, 1_000L, "zero length"),
+                LyricWord(1_200L, 1_500L, "valid")
+            ))),
+            isSynced = true,
+            provider = "Malformed provider"
+        )
+        val lineSynced = document("LRCLIB", true)
+        assertSame(lineSynced, LyricsSelectionPolicy.best(malformed, lineSynced))
+    }
+
+    @Test
+    fun overlappingWordCuesDoNotQualifyAsWordSynced() {
+        val overlapping = LyricsDocument(
+            trackName = "Track",
+            artistName = "Artist",
+            lines = listOf(LyricLine(1_000L, "Line", listOf(
+                LyricWord(1_000L, 1_500L, "first"),
+                LyricWord(1_300L, 1_800L, "second")
+            ))),
+            isSynced = true,
+            provider = "Overlapping provider"
+        )
+        val lineSynced = document("LRCLIB", true)
+        assertSame(lineSynced, LyricsSelectionPolicy.best(overlapping, lineSynced))
+    }
+
+    @Test
     fun lineSyncedLyricsBeatPlainResults() {
         val plain = document("LRCLIB", false)
         val synced = document("LyricsPlus", true)

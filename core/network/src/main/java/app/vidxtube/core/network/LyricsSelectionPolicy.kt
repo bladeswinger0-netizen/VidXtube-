@@ -12,8 +12,20 @@ internal object LyricsSelectionPolicy {
         )?.value
 
     private fun quality(document: LyricsDocument): Int = when {
-        document.isSynced && document.lines.any { it.words.isNotEmpty() } -> 2
-        document.isSynced && document.lines.any { it.timestampMs != null } -> 1
+        document.isSynced && document.lines.any(::hasValidWordTimeline) -> 2
+        document.isSynced && document.lines.any { it.timestampMs != null && it.timestampMs >= 0L } -> 1
         else -> 0
+    }
+
+    private fun hasValidWordTimeline(line: LyricLine): Boolean {
+        val words = line.words
+        if (words.isEmpty() || words.any {
+                it.startTimeMs < 0L || it.endTimeMs <= it.startTimeMs || it.text.isBlank()
+            }
+        ) return false
+        val ordered = words.sortedBy { it.startTimeMs }
+        return ordered.zipWithNext().all { (current, next) ->
+            current.startTimeMs < next.startTimeMs && current.endTimeMs <= next.startTimeMs
+        }
     }
 }
