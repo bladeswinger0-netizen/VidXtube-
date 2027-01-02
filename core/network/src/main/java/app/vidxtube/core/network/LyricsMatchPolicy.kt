@@ -41,10 +41,22 @@ internal object LyricsMatchPolicy {
         return normalizeTitle(cleaned)
     }
 
-    private fun normalizeTitle(value: String): String =
-        value.lowercase()
-            .replace(Regex("""\((official|audio|lyrics|video)\)"""), " ")
-            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+    private fun normalizeTitle(value: String): String {
+        val withoutBracketedPromotion = value
+            .replace(
+                Regex("""[\\[(](?:official(?:\\s+(?:music\\s+)?)?(?:audio|video)?|audio|lyrics|lyric\\s+video|music\\s+video|visualizer|hd|4k)[\\])]""", RegexOption.IGNORE_CASE),
+                " "
+            )
+        val withoutTrailingPromotion = withoutBracketedPromotion.replace(
+            Regex(
+                """(?:\\s*[-|:]\\s*|\\s+)\\b(?:official(?:\\s+(?:music\\s+)?)?(?:audio|video)?|audio|lyrics|lyric\\s+video|music\\s+video|visualizer|hd|4k)\\b\\s*$""",
+                RegexOption.IGNORE_CASE
+            ),
+            " "
+        )
+        return withoutTrailingPromotion.lowercase()
+            .replace(Regex("""[^\\p{L}\\p{N}]+"""), " ")
             .trim()
-            .replace(Regex("""\s+"""), " ")
+            .replace(Regex("""\\s+"""), " ")
+    }
 }

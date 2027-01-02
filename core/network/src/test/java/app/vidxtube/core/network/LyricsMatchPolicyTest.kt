@@ -41,4 +41,15 @@ class LyricsMatchPolicyTest {
         assertTrue(LyricsMatchPolicy.accepts("Track", "Artist", null,
             "Track", "Artist - Topic", null))
     }
+
+    @Test fun acceptsKnownPromotionalTitleSuffixesWithoutLooseningRecordingIdentity() {
+        assertTrue(LyricsMatchPolicy.accepts("Track", "Artist", null,
+            "Track - Official Music Video", "Artist", null))
+        assertTrue(LyricsMatchPolicy.accepts("Track", "Artist", null,
+            "Track [Lyrics]", "Artist", null))
+        assertFalse(LyricsMatchPolicy.accepts("Track", "Artist", null,
+            "Track (Live)", "Artist", null))
+        assertFalse(LyricsMatchPolicy.accepts("Track", "Artist", null,
+            "Track (Remix)", "Artist", null))
+    }
 }

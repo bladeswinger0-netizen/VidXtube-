@@ -11,8 +11,11 @@ internal object LyricsSelectionPolicy {
                 .thenBy { -it.index }
         )?.value
 
+    fun hasValidWordTiming(document: LyricsDocument): Boolean =
+        document.isSynced && document.lines.any(::hasValidWordTimeline)
+
     private fun quality(document: LyricsDocument): Int = when {
-        document.isSynced && document.lines.any(::hasValidWordTimeline) -> 2
+        hasValidWordTiming(document) -> 2
         document.isSynced && document.lines.any { it.timestampMs != null && it.timestampMs >= 0L } -> 1
         else -> 0
     }

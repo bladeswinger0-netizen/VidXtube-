@@ -101,9 +101,10 @@ class LyricsRepository(
         val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
         val better = artist?.let { betterLyrics.findLyrics(title, it, albumName, duration, videoId) }
         val nativeBest = LyricsSelectionPolicy.best(exact, searched, better, aggregated)
-        // Avoid an extra remote hop when a native provider already returned
-        // word-timed lyrics; the Python engine is a quality fallback, not a tax.
-        val python = if (nativeBest?.lines?.any { it.words.isNotEmpty() } == true) null
+        // Skip the fallback only when native lyrics contain a genuinely valid
+        // word timeline. A malformed/non-positive/overlapping cue list must not
+        // suppress another provider that may return usable karaoke timings.
+        val python = if (nativeBest?.let(LyricsSelectionPolicy::hasValidWordTiming) == true) null
             else artist?.let { pythonEngine.findLyrics(title, it, albumName, duration, videoId) }
         val best = LyricsSelectionPolicy.best(nativeBest, python)
         if (best?.isSynced == true) {
