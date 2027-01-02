@@ -21,22 +21,34 @@ internal object LyricsSelectionPolicy {
         durationMs: Long?
     ): LyricsDocument? {
         document ?: return null
-        if (durationMs == null || durationMs <= 0L) return document
-        val boundedLines = document.lines
-            .filter { line -> line.timestampMs == null || line.timestampMs < durationMs }
-            .map { line ->
-                line.copy(words = line.words
-                    .filter { word -> word.startTimeMs < durationMs }
-                    .map { word ->
-                        if (word.endTimeMs > durationMs) word.copy(endTimeMs = durationMs)
-                        else word
-                    })
-            }
+        val boundedLines = if (durationMs == null || durationMs <= 0L) {
+            document.lines
+        } else {
+            document.lines
+                .filter { line -> line.timestampMs == null || line.timestampMs < durationMs }
+                .map { line ->
+                    line.copy(words = line.words
+                        .filter { word -> word.startTimeMs < durationMs }
+                        .map { word ->
+                            if (word.endTimeMs > durationMs) word.copy(endTimeMs = durationMs)
+                            else word
+                        })
+                }
+        }
         if (boundedLines.isEmpty()) return null
+        val safeLines = boundedLines.map { line ->
+            if (line.words.isEmpty()) line
+            else {
+                val ordered = line.words.sortedBy { it.startTimeMs }
+                if (hasValidWordTimeline(ordered)) line.copy(words = ordered)
+                else line.copy(words = emptyList())
+            }
+        }
+        if (safeLines == document.lines) return document
         return document.copy(
-            lines = boundedLines,
+            lines = safeLines,
             isSynced = document.isSynced &&
-                boundedLines.any { it.timestampMs != null && it.timestampMs >= 0L }
+                safeLines.any { it.timestampMs != null && it.timestampMs >= 0L }
         )
     }
 
@@ -49,14 +61,15 @@ internal object LyricsSelectionPolicy {
         else -> 0
     }
 
-    private fun hasValidWordTimeline(line: LyricLine): Boolean {
-        val words = line.words
+    private fun hasValidWordTimeline(line: LyricLine): Boolean =
+        hasValidWordTimeline(line.words)
+
+    private fun hasValidWordTimeline(words: List<LyricWord>): Boolean {
         if (words.isEmpty() || words.any {
                 it.startTimeMs < 0L || it.endTimeMs <= it.startTimeMs || it.text.isBlank()
             }
         ) return false
-        val ordered = words.sortedBy { it.startTimeMs }
-        return ordered.zipWithNext().all { (current, next) ->
+        return words.zipWithNext().all { (current, next) ->
             current.startTimeMs < next.startTimeMs && current.endTimeMs <= next.startTimeMs
         }
     }

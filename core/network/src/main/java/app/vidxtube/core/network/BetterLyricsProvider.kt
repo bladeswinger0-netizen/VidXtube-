@@ -76,10 +76,16 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                 "/kugou/getLyrics" -> LyricsRepository.parseLrcLines(payload)
                 else -> return null
             }
+            val durationLimit = requestedDurationMs?.let { duration ->
+                if (duration > Long.MAX_VALUE - 15_000L) Long.MAX_VALUE else duration + 15_000L
+            }
+            fun beyondDurationTolerance(timestamp: Long): Boolean =
+                requestedDurationMs != null && timestamp > requestedDurationMs &&
+                    timestamp - requestedDurationMs > 15_000L
             val usable = lines.mapNotNull { line ->
                 val lineTime = line.timestampMs
                 if (line.text.isBlank() || (lineTime != null &&
-                    (lineTime < 0L || (requestedDurationMs != null && lineTime > requestedDurationMs + 15_000L)))) {
+                    (lineTime < 0L || beyondDurationTolerance(lineTime)))) {
                     return@mapNotNull null
                 }
                 // Keep only real, ordered provider cues. Reject overlaps and
@@ -90,9 +96,9 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                     val start = word.startTimeMs
                     val rawEnd = word.endTimeMs
                     if (start < 0L || rawEnd <= start || start < previousEnd ||
-                        (requestedDurationMs != null && start > requestedDurationMs + 15_000L)
+                        beyondDurationTolerance(start)
                     ) return@mapNotNull null
-                    val end = requestedDurationMs?.let { rawEnd.coerceAtMost(it + 15_000L) } ?: rawEnd
+                    val end = durationLimit?.let { rawEnd.coerceAtMost(it) } ?: rawEnd
                     if (end <= start) return@mapNotNull null
                     previousEnd = end
                     word.copy(endTimeMs = end)

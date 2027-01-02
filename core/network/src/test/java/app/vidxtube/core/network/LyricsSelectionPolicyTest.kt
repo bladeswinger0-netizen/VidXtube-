@@ -98,6 +98,56 @@ class LyricsSelectionPolicyTest {
     }
 
     @Test
+    fun durationConstraintRemovesEntireMalformedWordTimeline() {
+        val malformed = LyricsDocument(
+            "Track", "Artist",
+            listOf(LyricLine(1_000L, "words", listOf(
+                LyricWord(1_000L, 1_600L, "overlap"),
+                LyricWord(1_500L, 1_900L, "cue"),
+            ))),
+            isSynced = true
+        )
+        val safe = LyricsSelectionPolicy.constrainToDuration(malformed, 5_000L)
+        assertEquals(emptyList<LyricWord>(), safe?.lines?.single()?.words)
+        assertEquals(false, safe?.let(LyricsSelectionPolicy::hasValidWordTiming))
+    }
+
+    @Test
+    fun durationConstraintPreservesValidWordTimelineInStartOrder() {
+        val source = LyricsDocument(
+            "Track", "Artist",
+            listOf(LyricLine(1_000L, "words", listOf(
+                LyricWord(1_500L, 1_900L, "second"),
+                LyricWord(1_000L, 1_400L, "first")
+            ))),
+            isSynced = true
+        )
+        val safe = LyricsSelectionPolicy.constrainToDuration(source, 5_000L)
+        assertEquals(
+            listOf(
+                LyricWord(1_000L, 1_400L, "first"),
+                LyricWord(1_500L, 1_900L, "second")
+            ),
+            safe?.lines?.single()?.words
+        )
+        assertEquals(true, safe?.let(LyricsSelectionPolicy::hasValidWordTiming))
+    }
+
+    @Test
+    fun durationConstraintRemovesBlankCueAndInvalidatesItsWholeLine() {
+        val source = LyricsDocument(
+            "Track", "Artist",
+            listOf(LyricLine(1_000L, "words", listOf(
+                LyricWord(1_000L, 1_400L, "valid"),
+                LyricWord(1_500L, 1_900L, "   ")
+            ))),
+            isSynced = true
+        )
+        val safe = LyricsSelectionPolicy.constrainToDuration(source, null)
+        assertEquals(emptyList<LyricWord>(), safe?.lines?.single()?.words)
+    }
+
+    @Test
     fun lineSyncedLyricsBeatPlainResults() {
         val plain = document("LRCLIB", false)
         val synced = document("LyricsPlus", true)
