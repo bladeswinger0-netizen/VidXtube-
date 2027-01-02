@@ -42,6 +42,22 @@ class BetterLyricsProviderTest {
         assertEquals(listOf(10_400L, 10_900L), result?.lines?.single()?.words?.map { it.endTimeMs })
     }
 
+    @Test fun rejectsQrcWordCuesOutsideTheirLineWindow() {
+        val qrc = """{"lyrics":"<QrcInfos><LyricInfo><Lyric_1 LyricContent='[10000,1000]Hello (9000,300)world(10500,800)&#10;[12000,1000]Again (12000,400)'/></LyricInfo></QrcInfos>"}"""
+        val result = BetterLyricsProvider.parsePayload(qrc, "/qq/getLyrics", "Song", "Artist", 180_000L, "abcdefghijk")
+        assertNotNull(result)
+        val first = result!!.lines.first()
+        assertEquals(listOf("world"), first.words.map { it.text })
+        assertEquals(listOf(10_500L), first.words.map { it.startTimeMs })
+        assertEquals(listOf(11_000L), first.words.map { it.endTimeMs })
+    }
+
+    @Test fun clipsQrcWordEndToLineDuration() {
+        val qrc = """{"lyrics":"<QrcInfos><LyricInfo><Lyric_1 LyricContent='[10000,1000]Hello (10000,2500)'/></LyricInfo></QrcInfos>"}"""
+        val result = BetterLyricsProvider.parsePayload(qrc, "/qq/getLyrics", "Song", "Artist", 180_000L, "abcdefghijk")
+        assertEquals(11_000L, result?.lines?.single()?.words?.single()?.endTimeMs)
+    }
+
     @Test fun parsesKugouLrcFallbackWithoutInventingWordTiming() {
         val body = """{"lyrics":"[00:10.00]Hello\n[00:12.00]world","provider":"kugou"}"""
         val result = BetterLyricsProvider.parsePayload(body, "/kugou/getLyrics", "Hello", "Adele", 295_000L, "abcdefghijk")

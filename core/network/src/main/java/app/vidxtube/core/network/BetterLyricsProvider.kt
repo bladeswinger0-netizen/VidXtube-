@@ -216,11 +216,15 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                 val nextLine = pending.getOrNull(index + 1)?.start
                 val lineEnd = if (line.duration > 0L && line.start <= Long.MAX_VALUE - line.duration)
                     line.start + line.duration else nextLine ?: durationMs ?: line.start + 500L
-                val words = line.words.mapIndexed { wordIndex, word ->
-                    if (word.endTimeMs > word.startTimeMs) word else {
-                        val end = line.words.getOrNull(wordIndex + 1)?.startTimeMs ?: lineEnd
-                        word.copy(endTimeMs = end.coerceAtLeast(word.startTimeMs + 1L))
-                    }
+                val words = line.words.mapNotNull { word ->
+                    // QRC word offsets are absolute recording offsets. Keep a cue
+                    // only when it is inside this line's own declared time window.
+                    // Never stretch a zero-length or out-of-line cue into karaoke.
+                    val start = word.startTimeMs
+                    val end = word.endTimeMs
+                    if (start < line.start || start >= lineEnd || end <= start) return@mapNotNull null
+                    val clippedEnd = end.coerceAtMost(lineEnd)
+                    if (clippedEnd <= start) null else word.copy(endTimeMs = clippedEnd)
                 }
                 LyricLine(line.start, line.text, words)
             }
