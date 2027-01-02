@@ -3,6 +3,8 @@ package app.vidxtube
 import android.annotation.SuppressLint
 import android.graphics.RuntimeShader
 import android.os.Build
+import app.vidxtube.swarlyx.service.SwarlyxRenderBudget
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -20,6 +22,8 @@ import app.vidxtube.core.player.PcmSpectrumBus
 @Composable
 internal fun FluidNebula(modifier: Modifier = Modifier) {
     val frame by PcmSpectrumBus.frame.collectAsState()
+    val context = LocalContext.current
+    val renderBudget = remember(context) { SwarlyxRenderBudget.from(context) }
     val scheme = MaterialTheme.colorScheme
     val primary = scheme.primary
     val secondary = scheme.secondary
@@ -40,19 +44,21 @@ internal fun FluidNebula(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) {
         if (shader != null && brush != null) {
             shader.setFloatUniform("uResolution", size.width, size.height)
-            shader.setFloatUniform("uTime", frame.sequence.toFloat() * 0.035f)
-            shader.setFloatUniform("uBassEnergy", reactiveEnergy)
+            val budgetedEnergy = reactiveEnergy * renderBudget.energyScale
+            shader.setFloatUniform("uTime", frame.sequence.toFloat() * 0.035f * renderBudget.motionScale)
+            shader.setFloatUniform("uBassEnergy", budgetedEnergy)
             shader.setFloatUniform("uColorPrimary", primary.red, primary.green, primary.blue, primary.alpha)
             shader.setFloatUniform("uColorSecondary", secondary.red, secondary.green, secondary.blue, secondary.alpha)
             shader.setFloatUniform("uColorAccent", accent.red, accent.green, accent.blue, accent.alpha)
             drawRect(brush)
         } else {
-            val radius = size.minDimension * (0.30f + reactiveEnergy * 0.22f)
-            drawCircle(primary.copy(alpha = 0.055f + reactiveEnergy * 0.24f), radius,
+            val budgetedEnergy = reactiveEnergy * renderBudget.energyScale
+            val radius = size.minDimension * (0.30f + budgetedEnergy * 0.22f)
+            drawCircle(primary.copy(alpha = 0.055f + budgetedEnergy * 0.24f), radius,
                 Offset(size.width * 0.28f, size.height * 0.48f))
-            drawCircle(secondary.copy(alpha = 0.055f + reactiveEnergy * 0.27f), radius * 0.82f,
+            drawCircle(secondary.copy(alpha = 0.055f + budgetedEnergy * 0.27f), radius * 0.82f,
                 Offset(size.width * 0.72f, size.height * 0.56f))
-            drawCircle(accent.copy(alpha = 0.025f + reactiveEnergy * 0.16f), radius * 0.56f,
+            drawCircle(accent.copy(alpha = 0.025f + budgetedEnergy * 0.16f), radius * 0.56f,
                 Offset(size.width * 0.52f, size.height * 0.34f))
         }
     }

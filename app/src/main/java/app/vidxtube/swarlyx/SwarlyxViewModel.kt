@@ -36,6 +36,7 @@ import app.vidxtube.swarlyx.search.SwarlyxTrack
 import app.vidxtube.swarlyx.search.YtMusicInnerTubeSearchClient
 import app.vidxtube.swarlyx.search.YtMusicRadioQueueClient
 import app.vidxtube.swarlyx.service.SwarlyxPlaybackService
+import app.vidxtube.swarlyx.service.SwarlyxStreamRecovery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,6 +76,7 @@ class SwarlyxViewModel(
     val playerController: StateFlow<MediaController?> = _playerController.asStateFlow()
     private var extractionJob: Job? = null
     private var prefetchJob: Job? = null
+    private var streamRecoveryJob: Job? = null
     private val prefetchedAudio = AtomicReference<PrefetchedAudio?>(null)
     private var lyricsJob: Job? = null
     private var radioJob: Job? = null
@@ -163,8 +165,58 @@ class SwarlyxViewModel(
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     if (controller !== mediaController || controllerConnectionReleased) return
                     _isPlaying.value = false
-                    _error.value = error.localizedMessage?.takeIf(String::isNotBlank)
-                        ?: "Swarlyx audio playback failed."
+                    val statusCode = SwarlyxStreamRecovery.responseCode(error.cause)
+                    val failedTrack = _currentTrack.value
+                    if ((statusCode == 403 || statusCode == 410) && failedTrack != null) {
+                        streamRecoveryJob?.cancel()
+                        val positionSnapshot = mediaController.currentPosition.coerceAtLeast(0L)
+                        val resumePlayback = mediaController.playWhenReady
+                        val mediaId = failedTrack.videoId
+                        val generation = requestGeneration
+                        _error.value = "Refreshing the expired Swarlyx stream…"
+                        streamRecoveryJob = viewModelScope.launch {
+                            val recovered = SwarlyxStreamRecovery.refresh(statusCode, {
+                                extractor.extractBestAudio(mediaId, failedTrack.artistName).getOrThrow()
+                                    .also { audio ->
+                                        if (!audio.streamUrl.startsWith("https://") &&
+                                            !audio.streamUrl.startsWith("http://")
+                                        ) {
+                                            audio.sabrMetadata?.clearProofToken()
+                                            error("A fresh direct audio URL was not available.")
+                                        }
+                                    }
+                            }, { audio ->
+                                val freshItem = MediaItem.Builder()
+                                    .setMediaId(mediaId)
+                                    .setUri(Uri.parse(audio.streamUrl))
+                                    .apply { audio.mimeType?.let { setMimeType(it) } }
+                                    .setMediaMetadata(
+                                        MediaMetadata.Builder()
+                                            .setTitle(failedTrack.title)
+                                            .setArtist(failedTrack.artistName)
+                                            .setArtworkUri(failedTrack.artworkUrl?.let(Uri::parse))
+                                            .build()
+                                    )
+                                    .build()
+                                audio.sabrMetadata?.clearProofToken()
+                                mediaController.onControllerLooper { connected ->
+                                    if (controller !== mediaController || controllerConnectionReleased ||
+                                        generation != requestGeneration ||
+                                        connected.currentMediaItem?.mediaId != mediaId
+                                    ) return@onControllerLooper
+                                    connected.setMediaItem(freshItem, positionSnapshot)
+                                    connected.prepare()
+                                    connected.playWhenReady = resumePlayback
+                                    if (resumePlayback) connected.play()
+                                }
+                            })
+                            _error.value = if (recovered) null
+                                else "The Swarlyx stream expired and could not be refreshed."
+                        }
+                    } else {
+                        _error.value = error.localizedMessage?.takeIf(String::isNotBlank)
+                            ?: "Swarlyx audio playback failed."
+                    }
                 }
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (controller !== mediaController || controllerConnectionReleased) return
@@ -745,6 +797,7 @@ class SwarlyxViewModel(
         lyricsJob?.cancel()
         radioJob?.cancel()
         prefetchJob?.cancel()
+        streamRecoveryJob?.cancel()
         prefetchedAudio.set(null)
 
         val active = controller
