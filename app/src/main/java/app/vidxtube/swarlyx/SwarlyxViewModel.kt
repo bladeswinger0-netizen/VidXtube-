@@ -719,6 +719,8 @@ class SwarlyxViewModel(
     }
 
     private suspend fun replaceQueue(queue: List<SwarlyxTrack>, selectedIndex: Int) {
+        prefetchJob?.cancel()
+        prefetchedAudio.set(null)
         queueMutex.withLock {
             dao.replaceAudioQueue(queue.mapIndexed { order, item -> item.toEntity(order) })
             _queuedTracks.value = queue
@@ -733,6 +735,7 @@ class SwarlyxViewModel(
             if (updated.size == current.size) return
             dao.replaceAudioQueue(updated.mapIndexed { order, item -> item.toEntity(order) })
             _queuedTracks.value = updated
+            _currentMediaId.value?.let(::scheduleNextPrefetch)
         }
     }
     override fun onCleared() {
