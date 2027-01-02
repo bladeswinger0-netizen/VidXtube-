@@ -82,9 +82,20 @@ internal class BetterLyricsProvider(private val client: OkHttpClient) {
                     (lineTime < 0L || (requestedDurationMs != null && lineTime > requestedDurationMs + 15_000L)))) {
                     return@mapNotNull null
                 }
-                val validWords = line.words.filter { word ->
-                    word.startTimeMs >= 0L && word.endTimeMs > word.startTimeMs &&
-                        (requestedDurationMs == null || word.startTimeMs <= requestedDurationMs + 15_000L)
+                // Keep only real, ordered provider cues. Reject overlaps and
+                // timestamps beyond the recording instead of letting malformed
+                // metadata drive a misleading karaoke highlight.
+                var previousEnd = -1L
+                val validWords = line.words.sortedBy { it.startTimeMs }.mapNotNull { word ->
+                    val start = word.startTimeMs
+                    val rawEnd = word.endTimeMs
+                    if (start < 0L || rawEnd <= start || start < previousEnd ||
+                        (requestedDurationMs != null && start > requestedDurationMs + 15_000L)
+                    ) return@mapNotNull null
+                    val end = requestedDurationMs?.let { rawEnd.coerceAtMost(it + 15_000L) } ?: rawEnd
+                    if (end <= start) return@mapNotNull null
+                    previousEnd = end
+                    word.copy(endTimeMs = end)
                 }
                 line.copy(words = validWords)
             }

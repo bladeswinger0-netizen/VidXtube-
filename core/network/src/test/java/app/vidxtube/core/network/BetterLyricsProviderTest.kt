@@ -71,4 +71,20 @@ class BetterLyricsProviderTest {
         assertEquals(listOf("They ", "say, ", "hello"), lines.single().words.map { it.text })
     }
 
+    @Test fun dropsOverlappingAndOutOfDurationWordCues() {
+        val payload = """{"score":0.99,"ttml":"<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"00:00:10.000\" end=\"00:00:12.000\"><span begin=\"00:00:10.000\" end=\"00:00:10.800\">First </span><span begin=\"00:00:10.500\" end=\"00:00:11.000\">overlap </span><span begin=\"00:00:11.000\" end=\"00:00:12.000\">last</span></p></div></body></tt>"}"""
+        val result = BetterLyricsProvider.parsePayload(payload, "/getLyrics", "Song", "Artist", 10_900L, "abcdefghijk")
+        assertNotNull(result)
+        assertEquals(listOf("First ", "last"), result?.lines?.single()?.words?.map { it.text })
+        assertEquals(listOf(10_000L, 11_000L), result?.lines?.single()?.words?.map { it.startTimeMs })
+    }
+
+    @Test fun rejectsZeroLengthWordCueInsteadOfCreatingKaraokeTiming() {
+        val payload = """{"score":0.99,"ttml":"<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"00:00:10.000\"><span begin=\"00:00:10.000\">untimed</span></p></div></body></tt>"}"""
+        val result = BetterLyricsProvider.parsePayload(payload, "/getLyrics", "Song", "Artist", 180_000L, "abcdefghijk")
+        assertNotNull(result)
+        assertEquals(emptyList<LyricWord>(), result?.lines?.single()?.words)
+        assertEquals("untimed", result?.lines?.single()?.text)
+    }
+
 }
