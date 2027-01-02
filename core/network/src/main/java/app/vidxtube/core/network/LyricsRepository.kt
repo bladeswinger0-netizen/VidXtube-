@@ -235,7 +235,6 @@ class LyricsRepository(
         }
         return LyricsSelectionPolicy.constrainToDuration(parsed, durationMs)
     }
-    }
 
     private fun parseLrclibDocument(
         json: JSONObject,
