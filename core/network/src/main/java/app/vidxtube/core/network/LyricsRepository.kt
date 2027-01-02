@@ -206,32 +206,35 @@ class LyricsRepository(
         artistName: String,
         rawLyrics: String,
         provider: String,
-        isSynced: Boolean
+        isSynced: Boolean,
+        durationMs: Long? = null
     ): LyricsDocument? {
         val text = rawLyrics.trim().takeIf(String::isNotEmpty) ?: return null
-        if (provider == LyricsPlusProvider.PROVIDER_NAME) {
-            return LyricsPlusProvider.parsePayload(
-                text.removePrefix(LyricsPlusProvider.CACHE_PREFIX), trackName, artistName, null
+        val parsed = if (provider == LyricsPlusProvider.PROVIDER_NAME) {
+            LyricsPlusProvider.parsePayload(
+                text.removePrefix(LyricsPlusProvider.CACHE_PREFIX), trackName, artistName, durationMs
             )
-        }
-        if (provider.startsWith(BetterLyricsProvider.PROVIDER_NAME)) {
+        } else if (provider.startsWith(BetterLyricsProvider.PROVIDER_NAME)) {
             val cached = text.removePrefix(BetterLyricsProvider.CACHE_PREFIX)
             val endpoint = cached.substringBefore('\n')
             val body = cached.substringAfter('\n', "")
-            return BetterLyricsProvider.parsePayload(
-                body, endpoint, trackName, artistName, Long.MAX_VALUE - 15_000L, "cached"
+            BetterLyricsProvider.parsePayload(
+                body, endpoint, trackName, artistName,
+                durationMs ?: (Long.MAX_VALUE - 15_000L), "cached"
+            )
+        } else {
+            val lines = if (isSynced) parseLrcLines(text) else parsePlainLines(text)
+            if (lines.isEmpty()) null else LyricsDocument(
+                trackName = trackName,
+                artistName = artistName,
+                lines = lines,
+                isSynced = isSynced && lines.any { it.timestampMs != null },
+                provider = provider,
+                rawLyrics = text
             )
         }
-        val lines = if (isSynced) parseLrcLines(text) else parsePlainLines(text)
-        if (lines.isEmpty()) return null
-        return LyricsDocument(
-            trackName = trackName,
-            artistName = artistName,
-            lines = lines,
-            isSynced = isSynced && lines.any { it.timestampMs != null },
-            provider = provider,
-            rawLyrics = text
-        )
+        return LyricsSelectionPolicy.constrainToDuration(parsed, durationMs)
+    }
     }
 
     private fun parseLrclibDocument(

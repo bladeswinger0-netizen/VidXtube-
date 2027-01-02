@@ -1301,7 +1301,7 @@ internal fun SwarlyxScreen(
                     if (cached != null) {
                         val cachedDocument = lyricsRepository.parseCachedLyrics(
                             cached.trackName, cached.artistName, cached.rawLyrics,
-                            cached.provider, cached.isSynced
+                            cached.provider, cached.isSynced, duration
                         )
                         if (cachedDocument != null && currentMediaId == requestedMediaId && lyricsRequestGeneration == requestGeneration) {
                             lyricsDocument = cachedDocument
@@ -1323,7 +1323,7 @@ internal fun SwarlyxScreen(
                             }
                         } else {
                             lyricsRepository.parseCachedLyrics(title, artist ?: "Unknown Artist", found.plainLyrics.orEmpty(),
-                                "${found.source} (plain)", false)?.lines.orEmpty()
+                                "${found.source} (plain)", false, duration)?.lines.orEmpty()
                         }
                         if (lines.isEmpty()) null else app.vidxtube.core.network.LyricsDocument(
                             trackName = title, artistName = artist ?: "Unknown Artist", lines = lines,
