@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicReference
 
 /** Independent Swarlyx state owner. No VidxLY selected-video or stream state is referenced. */
 @UnstableApi
@@ -72,6 +73,8 @@ class SwarlyxViewModel(
     private val _playerController = MutableStateFlow<MediaController?>(null)
     val playerController: StateFlow<MediaController?> = _playerController.asStateFlow()
     private var extractionJob: Job? = null
+    private var prefetchJob: Job? = null
+    private val prefetchedAudio = AtomicReference<PrefetchedAudio?>(null)
     private var lyricsJob: Job? = null
     private var radioJob: Job? = null
     private var shuffleOrder: List<Int> = emptyList()
@@ -314,7 +317,8 @@ class SwarlyxViewModel(
         _lyrics.value = null
         _positionMs.value = 0L
 
-        controller.onControllerLooper { it.pause() }
+        // Keep the currently playing item audible while the next source resolves.
+        // The new MediaItem replaces it atomically only after extraction succeeds.
         PlaybackFocusManager.onSwarlyxPlaybackStarting()
 
         lyricsJob = viewModelScope.launch {
@@ -417,7 +421,8 @@ class SwarlyxViewModel(
                 _currentTrack.value = track
                 var unclaimedSabrMetadata: SabrPlaybackMetadata? = null
                 try {
-                    val audio = extractor.extractBestAudio(track.watchUrl, track.artistName).getOrThrow()
+                    val audio = takePrefetchedAudio(track.videoId)
+                        ?: extractor.extractBestAudio(track.watchUrl, track.artistName).getOrThrow()
                     unclaimedSabrMetadata = audio.sabrMetadata
                     currentCoroutineContext().ensureActive()
                     if (generation != requestGeneration) {
@@ -449,6 +454,7 @@ class SwarlyxViewModel(
                         unclaimedSabrMetadata = null
                         pendingTrackId = null
                         _durationMs.value = track.durationMs ?: audio.durationSeconds * 1_000L
+                        scheduleNextPrefetch(track.videoId)
                         return@launch
                     }
                     val item = MediaItem.Builder()
@@ -474,6 +480,7 @@ class SwarlyxViewModel(
                         pendingTrackId = null
                         _durationMs.value = track.durationMs ?: 0L
                     }
+                    scheduleNextPrefetch(track.videoId)
                     return@launch
                 } catch (cancelled: CancellationException) {
                     unclaimedSabrMetadata?.clearProofToken()
@@ -508,6 +515,58 @@ class SwarlyxViewModel(
                     }
                     candidateIndex = next
                 }
+            }
+        }
+    }
+
+    /**
+     * Keeps at most one short-lived, ordinary audio URL in memory. SABR handoffs
+     * carry ephemeral proof material and are deliberately never cached.
+     */
+    private data class PrefetchedAudio(
+        val videoId: String,
+        val audio: ExtractedSwarlyxAudio,
+        val createdAtMs: Long
+    )
+
+    private fun takePrefetchedAudio(videoId: String): ExtractedSwarlyxAudio? {
+        val cached = prefetchedAudio.getAndSet(null) ?: return null
+        if (cached.videoId != videoId) {
+            prefetchedAudio.compareAndSet(null, cached)
+            return null
+        }
+        if (System.currentTimeMillis() - cached.createdAtMs > 60_000L) return null
+        return cached.audio
+    }
+
+    private fun scheduleNextPrefetch(currentVideoId: String) {
+        val queue = _queuedTracks.value
+        val currentIndex = queue.indexOfFirst { it.videoId == currentVideoId }
+        if (currentIndex < 0 || queue.size < 2) return
+        val nextIndex = AudioQueuePolicy.nextIndex(
+            queue.size,
+            currentIndex,
+            if (repeatMode == AudioRepeatMode.ONE) AudioRepeatMode.OFF else repeatMode,
+            shuffleOrder.takeIf { it.size == queue.size }
+        ) ?: return
+        val next = queue.getOrNull(nextIndex) ?: return
+        if (prefetchedAudio.get()?.videoId == next.videoId) return
+        prefetchJob?.cancel()
+        prefetchJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val result = extractor.extractBestAudio(next.watchUrl, next.artistName).getOrThrow()
+                currentCoroutineContext().ensureActive()
+                // SABR metadata contains a short-lived proof token. Never retain it
+                // in the prefetch cache; the normal playback path will resolve it.
+                if (result.sabrMetadata != null) {
+                    result.sabrMetadata.clearProofToken()
+                    return@launch
+                }
+                prefetchedAudio.set(PrefetchedAudio(next.videoId, result, System.currentTimeMillis()))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                // Prefetch is opportunistic. Playback still performs normal extraction.
             }
         }
     }
@@ -681,6 +740,8 @@ class SwarlyxViewModel(
         extractionJob?.cancel()
         lyricsJob?.cancel()
         radioJob?.cancel()
+        prefetchJob?.cancel()
+        prefetchedAudio.set(null)
 
         val active = controller
         val listener = controllerListener
