@@ -80,6 +80,8 @@ class SwarlyxViewModel(
     private val prefetchedAudio = AtomicReference<PrefetchedAudio?>(null)
     private var lyricsJob: Job? = null
     private var radioJob: Job? = null
+    private var searchJob: Job? = null
+    private var searchGeneration = 0L
     private var shuffleOrder: List<Int> = emptyList()
     private var repeatMode: AudioRepeatMode = AudioRepeatMode.OFF
     private var shuffleEnabled: Boolean = false
@@ -310,13 +312,33 @@ class SwarlyxViewModel(
     suspend fun searchTracksNow(query: String): List<SwarlyxTrack> = searchClient.searchTracks(query)
 
     fun search(query: String) {
-        viewModelScope.launch {
+        val normalized = query.trim()
+        val generation = ++searchGeneration
+        searchJob?.cancel()
+        if (normalized.isBlank()) {
+            _searchResults.value = emptyList()
+            _searchLoading.value = false
+            return
+        }
+        searchJob = viewModelScope.launch {
             _searchLoading.value = true
             _error.value = null
-            try { _searchResults.value = searchClient.searchTracks(query) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { _error.value = failure.localizedMessage ?: "Song search failed." }
-            finally { _searchLoading.value = false }
+            try {
+                val results = searchClient.searchTracks(normalized)
+                currentCoroutineContext().ensureActive()
+                if (generation == searchGeneration) {
+                    _searchResults.value = results.distinctBy(SwarlyxTrack::videoId)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (generation == searchGeneration) {
+                    _error.value = failure.localizedMessage?.takeIf(String::isNotBlank)
+                        ?: "Song search failed."
+                }
+            } finally {
+                if (generation == searchGeneration) _searchLoading.value = false
+            }
         }
     }
 
@@ -807,6 +829,8 @@ class SwarlyxViewModel(
         extractionJob?.cancel()
         lyricsJob?.cancel()
         radioJob?.cancel()
+        searchJob?.cancel()
+        searchGeneration++
         prefetchJob?.cancel()
         streamRecoveryJob?.cancel()
         prefetchedAudio.set(null)
