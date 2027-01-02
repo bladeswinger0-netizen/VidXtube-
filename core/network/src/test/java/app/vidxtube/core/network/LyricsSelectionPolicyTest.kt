@@ -58,6 +58,46 @@ class LyricsSelectionPolicyTest {
     }
 
     @Test
+    fun durationConstraintDropsLinesStartingAtOrAfterTrackEnd() {
+        val source = LyricsDocument(
+            "Track", "Artist",
+            listOf(
+                LyricLine(1_000L, "Keep"),
+                LyricLine(9_999L, "Keep last"),
+                LyricLine(10_000L, "Drop at end"),
+                LyricLine(12_000L, "Drop after end")
+            ),
+            isSynced = true
+        )
+        val bounded = LyricsSelectionPolicy.constrainToDuration(source, 10_000L)
+        assertEquals(listOf("Keep", "Keep last"), bounded?.lines?.map { it.text })
+    }
+
+    @Test
+    fun durationConstraintClipsFinalWordAndDropsWordsStartingAfterEnd() {
+        val source = LyricsDocument(
+            "Track", "Artist",
+            listOf(LyricLine(9_000L, "last words", listOf(
+                LyricWord(9_000L, 9_700L, "last"),
+                LyricWord(9_700L, 10_500L, "word"),
+                LyricWord(10_000L, 10_300L, "outside")
+            ))),
+            isSynced = true
+        )
+        val bounded = LyricsSelectionPolicy.constrainToDuration(source, 10_000L)
+        assertEquals(
+            listOf(LyricWord(9_000L, 9_700L, "last"), LyricWord(9_700L, 10_000L, "word")),
+            bounded?.lines?.single()?.words
+        )
+    }
+
+    @Test
+    fun unknownDurationDoesNotChangeProviderTimeline() {
+        val source = document("LyricsPlus", true, wordTimed = true)
+        assertSame(source, LyricsSelectionPolicy.constrainToDuration(source, null))
+    }
+
+    @Test
     fun lineSyncedLyricsBeatPlainResults() {
         val plain = document("LRCLIB", false)
         val synced = document("LyricsPlus", true)

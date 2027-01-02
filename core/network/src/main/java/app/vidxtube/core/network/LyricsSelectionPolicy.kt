@@ -11,6 +11,35 @@ internal object LyricsSelectionPolicy {
                 .thenBy { -it.index }
         )?.value
 
+    /**
+     * Removes cues outside the actual media window. A final word that runs
+     * past the track end is clipped; cues starting at/after the end are dropped.
+     * Unknown duration leaves provider data untouched.
+     */
+    fun constrainToDuration(
+        document: LyricsDocument?,
+        durationMs: Long?
+    ): LyricsDocument? {
+        document ?: return null
+        if (durationMs == null || durationMs <= 0L) return document
+        val boundedLines = document.lines
+            .filter { line -> line.timestampMs == null || line.timestampMs < durationMs }
+            .map { line ->
+                line.copy(words = line.words
+                    .filter { word -> word.startTimeMs < durationMs }
+                    .map { word ->
+                        if (word.endTimeMs > durationMs) word.copy(endTimeMs = durationMs)
+                        else word
+                    })
+            }
+        if (boundedLines.isEmpty()) return null
+        return document.copy(
+            lines = boundedLines,
+            isSynced = document.isSynced &&
+                boundedLines.any { it.timestampMs != null && it.timestampMs >= 0L }
+        )
+    }
+
     fun hasValidWordTiming(document: LyricsDocument): Boolean =
         document.isSynced && document.lines.any(::hasValidWordTimeline)
 

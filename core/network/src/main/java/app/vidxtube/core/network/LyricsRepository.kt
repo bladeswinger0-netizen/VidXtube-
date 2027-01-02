@@ -100,13 +100,21 @@ class LyricsRepository(
         // plain text. The selection policy below keeps the strongest match.
         val aggregated = artist?.let { lyricsPlus.findLyrics(title, it, duration) }
         val better = artist?.let { betterLyrics.findLyrics(title, it, albumName, duration, videoId) }
-        val nativeBest = LyricsSelectionPolicy.best(exact, searched, better, aggregated)
+        val nativeBest = LyricsSelectionPolicy.best(
+            LyricsSelectionPolicy.constrainToDuration(exact, duration),
+            LyricsSelectionPolicy.constrainToDuration(searched, duration),
+            LyricsSelectionPolicy.constrainToDuration(better, duration),
+            LyricsSelectionPolicy.constrainToDuration(aggregated, duration)
+        )
         // Skip the fallback only when native lyrics contain a genuinely valid
         // word timeline. A malformed/non-positive/overlapping cue list must not
         // suppress another provider that may return usable karaoke timings.
         val python = if (nativeBest?.let(LyricsSelectionPolicy::hasValidWordTiming) == true) null
             else artist?.let { pythonEngine.findLyrics(title, it, albumName, duration, videoId) }
-        val best = LyricsSelectionPolicy.best(nativeBest, python)
+        val best = LyricsSelectionPolicy.best(
+            nativeBest,
+            LyricsSelectionPolicy.constrainToDuration(python, duration)
+        )
         if (best?.isSynced == true) {
             cache[cacheKey] = best
             return@withContext best
