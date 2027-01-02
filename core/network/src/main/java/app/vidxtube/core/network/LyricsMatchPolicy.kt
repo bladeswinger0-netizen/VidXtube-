@@ -44,19 +44,19 @@ internal object LyricsMatchPolicy {
     private fun normalizeTitle(value: String): String {
         val withoutBracketedPromotion = value
             .replace(
-                Regex("""[\\[(](?:official(?:\\s+(?:music\\s+)?)?(?:audio|video)?|audio|lyrics|lyric\\s+video|music\\s+video|visualizer|hd|4k)[\\])]""", RegexOption.IGNORE_CASE),
+                Regex("""[\[(](?:official(?:\s+(?:music\s+)?)?(?:audio|video)?|audio|lyrics|lyric\s+video|music\s+video|visualizer|hd|4k)[\])]""", RegexOption.IGNORE_CASE),
                 " "
             )
         val withoutTrailingPromotion = withoutBracketedPromotion.replace(
             Regex(
-                """(?:\\s*[-|:]\\s*|\\s+)\\b(?:official(?:\\s+(?:music\\s+)?)?(?:audio|video)?|audio|lyrics|lyric\\s+video|music\\s+video|visualizer|hd|4k)\\b\\s*$""",
+                """(?:\s*[-|:]\s*|\s+)\b(?:official(?:\s+(?:music\s+)?)?(?:audio|video)?|audio|lyrics|lyric\s+video|music\s+video|visualizer|hd|4k)\b\s*$""",
                 RegexOption.IGNORE_CASE
             ),
             " "
         )
         return withoutTrailingPromotion.lowercase()
-            .replace(Regex("""[^\\p{L}\\p{N}]+"""), " ")
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
             .trim()
-            .replace(Regex("""\\s+"""), " ")
+            .replace(Regex("""\s+"""), " ")
     }
 }
