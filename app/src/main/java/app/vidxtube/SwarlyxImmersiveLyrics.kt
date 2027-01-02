@@ -315,37 +315,19 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 )
                                 // Only provider-supplied word timestamps may drive
                                 // karaoke highlighting. Line timestamps are not word timing.
-                                val wordSegments: List<Triple<String, Long, Long>> =
-                                    if (LyricsTimeline.hasValidWordTimeline(line)) {
-                                        line.words.map { word ->
-                                            Triple(word.text, word.startTimeMs, word.endTimeMs)
-                                        }
-                                    } else emptyList()
+                                val wordRanges = LyricsTimeline.alignWordsToText(line)
                                 val lyric = buildAnnotatedString {
-                                    if (wordSegments.isNotEmpty()) {
+                                    if (wordRanges != null) {
                                         var previousEnd = 0
-                                        wordSegments.forEach { (wordText, wordStart, wordEnd) ->
-                                            // Preserve the original spacing and punctuation exactly.
-                                            val searchFrom = previousEnd.coerceAtMost(line.text.length)
-                                            val found = line.text.indexOf(wordText, searchFrom)
-                                            if (found > previousEnd) {
-                                                append(line.text.substring(previousEnd, found))
-                                                previousEnd = found + wordText.length
-                                            } else if (found == previousEnd) {
-                                                val punctuation = wordText.firstOrNull()?.let {
-                                                    it in setOf(',', '.', '!', '?', ':', ';', ')', ']', '}', '।', '،', '؟')
-                                                } == true
-                                                if (wordSegments.isNotEmpty() && !punctuation && previousEnd > 0) {
-                                                    append(" ")
-                                                }
-                                                previousEnd = found + wordText.length
-                                            } else if (previousEnd > 0) {
-                                                append(" ")
+                                        wordRanges.forEachIndexed { wordIndex, range ->
+                                            if (range.startIndex > previousEnd) {
+                                                append(line.text.substring(previousEnd, range.startIndex))
                                             }
-                                            val progress = if (wordEnd > wordStart) {
-                                                ((effectivePositionMs - wordStart).toFloat() /
-                                                    (wordEnd - wordStart).toFloat()).coerceIn(0f, 1f)
-                                            } else if (effectivePositionMs >= wordStart) 1f else 0f
+                                            val word = line.words[wordIndex]
+                                            val wordStart = word.startTimeMs
+                                            val wordEnd = word.endTimeMs
+                                            val progress = ((effectivePositionMs - wordStart).toFloat() /
+                                                (wordEnd - wordStart).toFloat()).coerceIn(0f, 1f)
                                             val gold = Color(0xFFFFD36E)
                                             val bloom = Color(0xFFFFF6D6)
                                             val muted = Color(0xFFB9AEC8).copy(alpha = 0.50f)
@@ -363,7 +345,10 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                                     progress >= 1f -> FontWeight.Bold
                                                     else -> FontWeight.SemiBold
                                                 }
-                                            )) { append(wordText) }
+                                            )) {
+                                                append(line.text.substring(range.startIndex, range.endIndex))
+                                            }
+                                            previousEnd = range.endIndex
                                         }
                                         if (previousEnd < line.text.length) append(line.text.substring(previousEnd))
                                     } else {

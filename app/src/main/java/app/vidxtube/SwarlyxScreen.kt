@@ -1700,9 +1700,14 @@ internal fun SwarlyxScreen(
                                 itemsIndexed(displayedLyricsDocument.lines) { index, line ->
                                     val lineIsActive = displayedLyricsDocument.isSynced && index == activeLyricIndex
                                     val activeWordIndex = LyricsTimeline.activeWordIndex(line, lyricPositionMs, lyricOffsetMs)
+                                    val wordRanges = LyricsTimeline.alignWordsToText(line)
                                     val lyricText = buildAnnotatedString {
-                                        if (LyricsTimeline.hasValidWordTimeline(line)) {
-                                            line.words.forEachIndexed { wordIndex, word ->
+                                        if (wordRanges != null) {
+                                            var previousEnd = 0
+                                            wordRanges.forEachIndexed { wordIndex, range ->
+                                                if (range.startIndex > previousEnd) {
+                                                    append(line.text.substring(previousEnd, range.startIndex))
+                                                }
                                                 withStyle(
                                                     SpanStyle(
                                                         color = if (lineIsActive && wordIndex == activeWordIndex)
@@ -1714,8 +1719,12 @@ internal fun SwarlyxScreen(
                                                         else if (lineIsActive) FontWeight.Bold
                                                         else FontWeight.Normal
                                                     )
-                                                ) { append(word.text) }
+                                                ) {
+                                                    append(line.text.substring(range.startIndex, range.endIndex))
+                                                }
+                                                previousEnd = range.endIndex
                                             }
+                                            if (previousEnd < line.text.length) append(line.text.substring(previousEnd))
                                         } else {
                                             withStyle(
                                                 SpanStyle(
