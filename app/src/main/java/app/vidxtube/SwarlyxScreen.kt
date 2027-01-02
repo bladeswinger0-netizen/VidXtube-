@@ -18,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import app.vidxtube.swarlyx.SwarlyxViewModel
+import app.vidxtube.swarlyx.service.SwarlyxInfinityStudio
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.vidxtube.swarlyx.service.SwarlyxPlaybackService
 import app.vidxtube.swarlyx.search.SwarlyxTrack
@@ -785,6 +786,12 @@ internal fun SwarlyxScreen(
                 style = MaterialTheme.typography.bodyMedium
             )
         }
+
+        SwarlyxInfinityStudio(
+            title = vmTrack?.title ?: "Untitled sound",
+            artist = vmTrack?.artistName ?: "Swarlyx",
+            modifier = Modifier.fillMaxWidth()
+        )
 
         playbackError?.let {
             Text(it, color = Color(0xFFE7A6A6), style = MaterialTheme.typography.bodySmall)
