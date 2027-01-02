@@ -26,6 +26,7 @@ import app.vidxtube.core.player.PlaybackCommands
 import app.vidxtube.core.player.organ.PlaybackFocusManager
 import app.vidxtube.core.player.organ.onControllerLooper
 import app.vidxtube.swarlyx.extraction.SwarlyxAudioExtractor
+import app.vidxtube.swarlyx.extraction.ExtractedSwarlyxAudio
 import app.vidxtube.swarlyx.lyrics.BetterLyricsAndUnisonClient
 import app.vidxtube.swarlyx.lyrics.ChaquopyLyricsClient
 import app.vidxtube.swarlyx.lyrics.LrclibLyricsRepository
