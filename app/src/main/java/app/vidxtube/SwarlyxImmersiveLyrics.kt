@@ -316,13 +316,11 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 // Only provider-supplied word timestamps may drive
                                 // karaoke highlighting. Line timestamps are not word timing.
                                 val wordSegments: List<Triple<String, Long, Long>> =
-                                    line.words.mapNotNull { word ->
-                                        val startMs = word.startTimeMs
-                                        val endMs = word.endTimeMs
-                                        if (startMs != null && endMs != null && endMs > startMs)
-                                            Triple(word.text, startMs, endMs)
-                                        else null
-                                    }
+                                    if (LyricsTimeline.hasValidWordTimeline(line)) {
+                                        line.words.map { word ->
+                                            Triple(word.text, word.startTimeMs, word.endTimeMs)
+                                        }
+                                    } else emptyList()
                                 val lyric = buildAnnotatedString {
                                     if (wordSegments.isNotEmpty()) {
                                         var previousEnd = 0

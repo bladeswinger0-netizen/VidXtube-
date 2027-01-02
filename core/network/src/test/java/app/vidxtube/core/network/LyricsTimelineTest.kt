@@ -20,6 +20,32 @@ class LyricsTimelineTest {
     }
 
     @Test
+    fun invalidWordTimelineNeverProducesActiveWord() {
+        val overlapping = line.copy(words = listOf(
+            LyricWord(1_000L, 1_700L, "hello "),
+            LyricWord(1_500L, 2_000L, "world")
+        ))
+        assertEquals(false, LyricsTimeline.hasValidWordTimeline(overlapping))
+        assertEquals(-1, LyricsTimeline.activeWordIndex(overlapping, 1_600L))
+    }
+
+    @Test
+    fun blankAndZeroDurationCuesDisableWordHighlighting() {
+        val malformed = line.copy(words = listOf(
+            LyricWord(1_000L, 1_000L, "hello "),
+            LyricWord(1_500L, 2_000L, "   ")
+        ))
+        assertEquals(false, LyricsTimeline.hasValidWordTimeline(malformed))
+        assertEquals(-1, LyricsTimeline.activeWordIndex(malformed, 1_750L))
+    }
+
+    @Test
+    fun validOrderedNonOverlappingTimelineRemainsEligible() {
+        assertEquals(true, LyricsTimeline.hasValidWordTimeline(line))
+        assertEquals(1, LyricsTimeline.activeWordIndex(line, 1_750L))
+    }
+
+    @Test
     fun wordLookupAppliesUserSyncOffset() {
         assertEquals(0, LyricsTimeline.activeWordIndex(line, 1_750L, 500L))
         assertEquals(1, LyricsTimeline.activeWordIndex(line, 1_250L, -500L))
