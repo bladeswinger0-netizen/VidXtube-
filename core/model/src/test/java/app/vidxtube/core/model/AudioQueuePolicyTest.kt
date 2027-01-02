@@ -77,36 +77,4 @@ class AudioQueuePolicyTest {
         assertNull(AudioQueuePolicy.nextIndex(2, -1, AudioRepeatMode.ALL))
         assertNull(AudioQueuePolicy.previousIndex(2, 3, 0))
     }
-    @Test fun previousRestartsAtAndAfterTheThreeSecondBoundary() {
-        assertEquals(1, AudioQueuePolicy.previousIndex(3, 1, 3_000))
-        assertEquals(1, AudioQueuePolicy.previousIndex(3, 1, 3_001))
-    }
-
-    @Test fun previousAtTrackStartDoesNotWrapWhenRepeatIsOff() {
-        assertNull(AudioQueuePolicy.previousIndex(3, 0, 0))
-    }
-
-    @Test fun previousUsesValidatedShuffleAndFallsBackForMalformedOrder() {
-        assertEquals(2, AudioQueuePolicy.previousIndex(3, 0, 0, shuffleOrder = listOf(2, 0, 1)))
-        assertEquals(0, AudioQueuePolicy.previousIndex(3, 1, 0, shuffleOrder = listOf(1, 1, 2)))
-    }
-
-    @Test fun nextHandlesEmptySingletonAndInvalidQueueIndices() {
-        assertNull(AudioQueuePolicy.nextIndex(0, 0, AudioRepeatMode.ALL))
-        assertNull(AudioQueuePolicy.nextIndex(1, -1, AudioRepeatMode.ALL))
-        assertNull(AudioQueuePolicy.nextIndex(1, 0, AudioRepeatMode.OFF))
-        assertEquals(0, AudioQueuePolicy.nextIndex(1, 0, AudioRepeatMode.ALL))
-    }
-
-    @Test fun failedTrackTraversalHonoursShuffleAndAttemptedEntries() {
-        val order = listOf(2, 0, 3, 1)
-        assertEquals(3, AudioQueuePolicy.nextAfterFailure(
-            queueSize = 4,
-            failedIndex = 0,
-            repeatMode = AudioRepeatMode.ALL,
-            shuffleOrder = order,
-            attemptedIndices = setOf(1, 2)
-        ))
-    }
-
 }

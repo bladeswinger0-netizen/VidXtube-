@@ -242,7 +242,7 @@ internal fun SwarlyxImmersiveLyricsDialog(
                 }
                 Spacer(Modifier.height(12.dp))
                 val subtitleText = buildString {
-                    append(if (document?.isSynced == true) "SYNCED LYRICS" else "UNSYNCED TEXT")
+                    append(when { document?.lines?.any { it.words.isNotEmpty() } == true -> "WORD-SYNCED KARAOKE"; document?.isSynced == true -> "LINE-SYNCED LYRICS"; else -> "UNSYNCED TEXT" })
                     document?.provider?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
                     document?.submitterName?.takeIf { it.isNotBlank() }?.let {
                         append(" · Synced by ").append(it)
@@ -308,35 +308,16 @@ internal fun SwarlyxImmersiveLyricsDialog(
                                 val activeAlpha by animateFloatAsState(
                                     if (isActive) 1f else 0.48f, label = "lyric-line-alpha"
                                 )
-                                val nextStart = document.lines.getOrNull(index + 1)?.timestampMs
-                                val lineStart = line.timestampMs
-                                // Prefer provider-supplied word cues. For line-timed lyrics only,
-                                // estimate word windows inside this line's real timestamp interval.
-                                // This is a visual estimate, never represented as provider word sync.
-                                val wordSegments: List<Triple<String, Long, Long>> = if (line.words.isNotEmpty()) {
+                                // Only provider-supplied word timestamps may drive
+                                // karaoke highlighting. Line timestamps are not word timing.
+                                val wordSegments: List<Triple<String, Long, Long>> =
                                     line.words.mapNotNull { word ->
                                         val startMs = word.startTimeMs
                                         val endMs = word.endTimeMs
-                                        if (startMs != null && endMs != null) Triple(word.text, startMs, endMs) else null
+                                        if (startMs != null && endMs != null && endMs > startMs)
+                                            Triple(word.text, startMs, endMs)
+                                        else null
                                     }
-                                } else {
-                                    val startMs: Long = lineStart ?: -1L
-                                    val endMs: Long = nextStart?.takeIf { it > startMs }
-                                        ?: (startMs + 3_500L)
-                                    if (startMs >= 0L) {
-                                        val matches = Regex("\\S+").findAll(line.text).toList()
-                                        val totalWeight = matches.sumOf { it.value.codePointCount(0, it.value.length).coerceAtLeast(1) }
-                                        var cursor = startMs
-                                        matches.mapIndexed { wordIndex, match ->
-                                            val weight = match.value.codePointCount(0, match.value.length).coerceAtLeast(1)
-                                            val segmentStart: Long = cursor
-                                            val segmentEnd: Long = if (wordIndex == matches.lastIndex) endMs else
-                                                (segmentStart + ((endMs - startMs) * weight / totalWeight)).coerceAtMost(endMs)
-                                            cursor = segmentEnd
-                                            Triple(match.value, segmentStart, segmentEnd.coerceAtLeast(segmentStart + 1L))
-                                        }
-                                    } else emptyList()
-                                }
                                 val lyric = buildAnnotatedString {
                                     if (wordSegments.isNotEmpty()) {
                                         var previousEnd = 0
