@@ -1,6 +1,9 @@
 package app.vidxtube
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.graphics.RuntimeShader
 import android.os.Build
 import app.vidxtube.swarlyx.service.SwarlyxRenderBudget
@@ -11,6 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.geometry.Offset
@@ -22,8 +30,34 @@ import app.vidxtube.core.player.PcmSpectrumBus
 @Composable
 internal fun FluidNebula(modifier: Modifier = Modifier) {
     val frame by PcmSpectrumBus.frame.collectAsState()
-    val context = LocalContext.current
-    val renderBudget = remember(context) { SwarlyxRenderBudget.from(context) }
+    val context = LocalContext.current.applicationContext
+    var renderBudget by remember(context) { mutableStateOf(SwarlyxRenderBudget.from(context)) }
+    DisposableEffect(context) {
+        val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
+        val powerReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                context?.let { renderBudget = SwarlyxRenderBudget.from(it) }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            powerReceiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        val thermalListener = if (Build.VERSION.SDK_INT >= 29 && powerManager != null) {
+            PowerManager.OnThermalStatusChangedListener {
+                renderBudget = SwarlyxRenderBudget.from(context)
+            }.also { powerManager.addThermalStatusListener(it) }
+        } else null
+        renderBudget = SwarlyxRenderBudget.from(context)
+        onDispose {
+            runCatching { context.unregisterReceiver(powerReceiver) }
+            if (thermalListener != null && Build.VERSION.SDK_INT >= 29) {
+                runCatching { powerManager?.removeThermalStatusListener(thermalListener) }
+            }
+        }
+    }
     val scheme = MaterialTheme.colorScheme
     val primary = scheme.primary
     val secondary = scheme.secondary
